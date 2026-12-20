@@ -1161,12 +1161,14 @@ function UI.row(
 		local detail = if description and description ~= "" then UI.label(s, row, description, true) else nil
 		local glyph = UI.icon(s, row, icon, 16, 20, nil, 18)
 		local lastW, lastScale, lastRowH = -1, -1, -1
+		local lastLabelW, lastLabelText, lastLabelExtra = -1, "", 0
 		local lastMeasureW, lastMeasureText, lastExtra = -1, "", 0
 		local function layout()
 			local sc = s.ctx.scale()
 			local w = row.AbsoluteSize.X / sc
+			local labelText = label.Text
 			local detailText = if detail then detail.Text else ""
-			if w == lastW and sc == lastScale and detailText == lastMeasureText then
+			if w == lastW and sc == lastScale and labelText == lastLabelText and detailText == lastMeasureText then
 				return
 			end
 			lastW, lastScale = w, sc
@@ -1174,10 +1176,27 @@ function UI.row(
 			local left = if glyph and w >= 235 then 50 else 16
 			local below = isInline and w < 350 and detail ~= nil
 			local trailingW = if isInline then 104 else math.min(220, math.floor(w * 0.45)) + 32
-			label.Size = UDim2.new(1, -left - (if narrow then 16 else trailingW), 0, 20)
+			local labelOffset = -left - (if narrow then 16 else trailingW)
+			local labelWidth = math.max(1, math.floor(w + labelOffset) - 2)
+			if labelWidth ~= lastLabelW or labelText ~= lastLabelText then
+				local lMeasured =
+					textService:GetTextSize(labelText, label.TextSize, label.Font, Vector2.new(labelWidth, 10000))
+				lastLabelExtra = math.max(0, math.ceil(lMeasured.Y) + 2 - 20)
+				lastLabelW = labelWidth
+				lastLabelText = labelText
+			end
+			local labelExtra = lastLabelExtra
+			if labelExtra > 0 then
+				label.TextWrapped = true
+				label.TextTruncate = Enum.TextTruncate.None
+			else
+				label.TextWrapped = false
+				label.TextTruncate = Enum.TextTruncate.AtEnd
+			end
+			label.Size = UDim2.new(1, labelOffset, 0, 20 + labelExtra)
 			local extra = 0
 			if detail then
-				local inset = if below then -32 else label.Size.X.Offset
+				local inset = if below then -32 else labelOffset
 				local width = math.max(1, math.floor(w + inset) - 2)
 				if width ~= lastMeasureW or detailText ~= lastMeasureText then
 					local measured =
@@ -1193,7 +1212,7 @@ function UI.row(
 			end
 			local rowH = (
 				if narrow then (if detail then 98 else 78) elseif below then 76 else (if detail then 60 else 56)
-			) + extra + (if narrow and UI.isTouchOnly() then 6 else 0)
+			) + labelExtra + extra + (if narrow and UI.isTouchOnly() then 6 else 0)
 			if glyph then
 				glyph.Visible = w >= 235
 				glyph.Position =
@@ -1202,20 +1221,20 @@ function UI.row(
 			if narrow then
 				label.Position = UDim2.fromOffset(left, 10)
 				if detail then
-					detail.Position = UDim2.fromOffset(left, 30)
+					detail.Position = UDim2.fromOffset(left, 30 + labelExtra)
 				end
 			elseif below then
 				label.Position = UDim2.fromOffset(left, 19)
 				if detail then
-					detail.Position = UDim2.fromOffset(16, 46)
+					detail.Position = UDim2.fromOffset(16, 46 + labelExtra)
 				end
 			elseif detail then
-				local blockH = 40 + extra
+				local blockH = 40 + labelExtra + extra
 				local topY = math.max(10, math.round((rowH - blockH) / 2))
 				label.Position = UDim2.fromOffset(left, topY)
-				detail.Position = UDim2.fromOffset(left, topY + 20)
+				detail.Position = UDim2.fromOffset(left, topY + 20 + labelExtra)
 			else
-				label.Position = UDim2.fromOffset(left, math.round((rowH - 20) / 2))
+				label.Position = UDim2.fromOffset(left, math.round((rowH - (20 + labelExtra)) / 2))
 			end
 			if rowH ~= lastRowH then
 				lastRowH = rowH

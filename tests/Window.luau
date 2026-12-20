@@ -1718,6 +1718,61 @@ do
 	for _, iconName in { "user", "earth", "world", "bug", "sword", "wind" } do
 		assert(core.UI.isGlyphName(iconName), "Expected glyph/alias: " .. iconName)
 	end
+
+	-- Section Description renders muted wrapped caption above the card.
+	local descSec = dynamic:AddTab({ Title = "DescTab" }):AddSection({ Title = "Group", Description = "Muted caption" })
+	assert(objects.SectionDescription ~= nil and objects.SectionDescription.Text == "Muted caption")
+
+	-- RangeSlider dynamically widens RangeValue to prevent truncation.
+	local charge = descSec:AddRangeSlider({
+		Title = "Charge", Min = 0, Max = 1000, DefaultLow = 1000, DefaultHigh = 1000, Rounding = 1,
+	})
+	assert(objects.RangeValue.Text == "1000.0 – 1000.0")
+	local dragWidth = objects.RangeDrag.Size.X.Offset
+	charge:SetValue(0, 1)
+	assert(objects.RangeDrag.Size.X.Offset == dragWidth)
+	assert(objects.RangeValue.Size.X.Offset >= 86)
+	objects.RangeSlider.Size = rb.UDim2.fromOffset(150, 34)
+	objects.RangeSlider.Changed.fire()
+	assert(objects.RangeValue.Size.X.Scale == 1 and objects.RangeDrag.Position.Y.Offset == 14)
+
+	-- Multi-select Dropdown falls back to "<N> selected" when text overflows button width.
+	local narrowDd = descSec:AddDropdown({
+		Title = "Flags", Values = { "Alpha", "Beta", "Gamma" }, Default = { "Alpha", "Beta" }, Multi = true,
+	})
+	objects.Choose.Size = rb.UDim2.fromOffset(100, 34)
+	objects.Choose.Changed.fire()
+	assert(objects.Choose.Text == "2 selected", "Got: " .. tostring(objects.Choose.Text))
+	assert(#narrowDd:GetValue() == 2)
+	objects.Choose.Size = rb.UDim2.fromOffset(220, 34)
+	objects.Choose.Changed.fire()
+	assert(objects.Choose.Text == "Alpha, Beta")
+	narrowDd:Destroy()
+
+	-- Long row title wraps and grows row height instead of clipping.
+	descSec:AddSlider({ Title = "Two lines", Min = 0, Max = 10, Default = 5 })
+	assert(objects["Two lines"].Size.Y.Offset >= 66)
+
+	local wideWin = Window.new({ Parent = {}, Title = "Columns", Scale = 1 })
+	local page = wideWin:AddTab({ Title = "Adaptive", Columns = 2 })
+	local function resize(width: number)
+		wideWin.Content.AbsoluteSize = rb.Vector2.new(width, 500)
+		wideWin.Content.Changed.fire()
+	end
+	resize(864)
+	page:AddSection()
+	local first = objects.Section
+	local secondHandle = page:AddSection()
+	local second = objects.Section
+	assert(first.Parent == objects.Column1 and second.Parent == objects.Column2)
+	resize(863)
+	assert(not objects.Column2.Visible and second.Parent == first.Parent and first.LayoutOrder < second.LayoutOrder)
+	resize(864)
+	assert(objects.Column2.Visible and second.Parent == objects.Column2)
+	secondHandle:Destroy()
+	resize(600)
+	assert(second.Parent == objects.Column2, "Destroyed sections must stop responding to layout changes")
+	wideWin:Destroy()
 end
 top:Destroy()
 assert(not divider.Visible)

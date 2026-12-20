@@ -1603,9 +1603,9 @@ Callback:((boolean)->())?}type Options__DARKLUA_TYPE_aw={Title:string,Icon:
 string?,Description:string?,Default:Color3?,Transparency:number?,Callback:((
 Color3,number)->())?}type PaletteOptions__DARKLUA_TYPE_ax={Title:string,Colors:{
 {Name:string,Color:Color3}},ShowAccent:boolean?,Default:Color3?,Callback:((
-Color3)->())?}type Options__DARKLUA_TYPE_ay={Title:string?}type
-ExpanderOptions__DARKLUA_TYPE_az={Title:string,Icon:string?,Default:boolean?,
-Callback:((boolean)->())?}local __DARKLUA_BUNDLE_MODULES={cache={}::any}do do
+Color3)->())?}type Options__DARKLUA_TYPE_ay={Title:string?,Description:string?}
+type ExpanderOptions__DARKLUA_TYPE_az={Title:string,Icon:string?,Default:boolean
+?,Callback:((boolean)->())?}local __DARKLUA_BUNDLE_MODULES={cache={}::any}do do
 local function __modImpl()local rgb=Color3.fromRGB local white,black=rgb(255,255
 ,255),rgb(0,0,0)local function over(bg:Color3,fg:Color3,alpha:number):Color3
 return bg:Lerp(fg,alpha/255)end local darkBase,lightBase=rgb(32,32,32),rgb(243,
@@ -2341,78 +2341,87 @@ IsDestroyed()and row.Visible~=false end}end s.host=row s.ctx.sequence+=1 row.
 LayoutOrder=s.ctx.sequence if height>0 then local label=UI.label(s,row,title,
 false)local detail=if description and description~=''then UI.label(s,row,
 description,true)else nil local glyph=UI.icon(s,row,icon,16,20,nil,18)local
-lastW,lastScale,lastRowH=-1,-1,-1 local lastMeasureW,lastMeasureText,lastExtra=-
-1,'',0 local function layout()local sc=s.ctx.scale()local w=row.AbsoluteSize.X/
-sc local detailText=if detail then detail.Text else''if w==lastW and sc==
-lastScale and detailText==lastMeasureText then return end lastW,lastScale=w,sc
-local narrow=w<350 and not isInline local left=if glyph and w>=235 then 50 else
-16 local below=isInline and w<350 and detail~=nil local trailingW=if isInline
-then 104 else math.min(220,math.floor(w*0.45))+32 label.Size=UDim2.new(1,-left-(
-if narrow then 16 else trailingW),0,20)local extra=0 if detail then local inset=
-if below then-32 else label.Size.X.Offset local width=math.max(1,math.floor(w+
-inset)-2)if width~=lastMeasureW or detailText~=lastMeasureText then local
-measured=textService:GetTextSize(detailText,detail.TextSize,detail.Font,Vector2.
-new(width,10000))lastExtra=math.max(0,math.ceil(measured.Y)+4-20)lastMeasureW=
-width lastMeasureText=detailText end extra=lastExtra detail.Size=UDim2.new(1,
-inset,0,20+extra)else lastMeasureText=detailText end local rowH=(if narrow then(
-if detail then 98 else 78)elseif below then 76 else(if detail then 60 else 56))+
-extra+(if narrow and UI.isTouchOnly()then 6 else 0)if glyph then glyph.Visible=w
->=235 glyph.Position=UDim2.fromOffset(16,if narrow then 11 elseif below then 20
-else math.round((rowH-18)/2))end if narrow then label.Position=UDim2.fromOffset(
-left,10)if detail then detail.Position=UDim2.fromOffset(left,30)end elseif below
-then label.Position=UDim2.fromOffset(left,19)if detail then detail.Position=
-UDim2.fromOffset(16,46)end elseif detail then local blockH=40+extra local topY=
-math.max(10,math.round((rowH-blockH)/2))label.Position=UDim2.fromOffset(left,
-topY)detail.Position=UDim2.fromOffset(left,topY+20)else label.Position=UDim2.
-fromOffset(left,math.round((rowH-20)/2))end if rowH~=lastRowH then lastRowH=rowH
-row.Size=UDim2.new(1,0,0,rowH)end end if detail then detail.TextWrapped=true
-detail.TextTruncate=Enum.TextTruncate.None end Flux.effect(s.owner,layout)s.
-owner:Give(row:GetPropertyChangedSignal('AbsoluteSize'):Connect(layout))end
-return s end function UI.trailing(s:Scope__DARKLUA_TYPE_r,v:GuiObject,
-preferredWidth:((number,boolean)->number)?):()->()local lastW,lastScale,lastRowH
-=-1,-1,-1 local function layout()local sc=s.ctx.scale()local w=s.host.
-AbsoluteSize.X/sc local rowH=s.host.Size.Y.Offset if w==lastW and sc==lastScale
-and rowH==lastRowH then return end lastW,lastScale,lastRowH=w,sc,rowH local
-narrow=w<350 local maxW=if narrow then math.max(1,w-32)else math.min(220,math.
-floor(w*0.45))local width=if preferredWidth then math.clamp(preferredWidth(maxW,
-narrow),math.min(48,maxW),maxW)else maxW local controlH=34+(if UI.isTouchOnly()
-then 6 else 0)v.Size=UDim2.fromOffset(width,controlH)v.Position=UDim2.new(1,-
-width-16,0,if narrow then math.max(10,rowH-(controlH+10))else math.round((rowH-
-controlH)/2))end Flux.effect(s.owner,layout)s.owner:Give(s.host:
-GetPropertyChangedSignal('AbsoluteSize'):Connect(layout))s.owner:Give(s.host:
-GetPropertyChangedSignal('Size'):Connect(layout))return layout end function UI.
-scroll(s:Scope__DARKLUA_TYPE_r,parent:GuiObject):ScrollingFrame local scroll=
-create(s.owner,'ScrollingFrame',parent,function(f:ScrollingFrame)f.
-BackgroundTransparency=1 f.BorderSizePixel=0 f.Size=UDim2.fromScale(1,1)f.
-ScrollBarThickness=3 f.CanvasSize=UDim2.fromOffset(0,0)f.AutomaticCanvasSize=
-Enum.AutomaticSize.Y f.ScrollingDirection=Enum.ScrollingDirection.Y f.
-VerticalScrollBarInset=Enum.ScrollBarInset.ScrollBar end)UI.paint(s,function(p)
-scroll.ScrollBarImageColor3=p.StrokeStrong end)UI.list(s,scroll,4)return scroll
-end function UI.dismiss(ctx:Context__DARKLUA_TYPE_o)if ctx.popup then ctx.popup:
-Destroy()end if ctx.capture then ctx.capture()end end function UI.popup(parent:
-Scope__DARKLUA_TYPE_r,anchor:GuiObject?,width:number,height:number,options:{pad:
-number?,modal:boolean?,alignLeft:boolean?,lightDismiss:boolean?}?):
-Scope__DARKLUA_TYPE_r local ctx=parent.ctx local isSameAnchor=anchor~=nil and
-ctx.popupAnchor==anchor UI.dismiss(ctx)local s=UI.child(parent)if isSameAnchor
-then s.owner:Destroy()return s end ctx.popup=s.owner ctx.popupAnchor=anchor s.
-owner:Give(function()if ctx.popup==s.owner then ctx.popup=nil ctx.popupAnchor=
-nil end end)local modalHost:Frame=if options and options.modal and ctx.shell
-then ctx.shell else ctx.view local overlay=UI.frame(s,modalHost,'PopupOverlay',
-UDim2.fromScale(1,1))overlay.ZIndex=100 s.overlay=overlay s.surface=if options
-and options.modal then'Dialog'else'Flyout'local blocker=create(s.owner,
-'TextButton',overlay,function(b:TextButton)b.Name='Backdrop'b.Text=''b.Size=
-UDim2.fromScale(1,1)b.ZIndex=1 b.AutoButtonColor=false b.Selectable=false b.
-BorderSizePixel=0 end)if options and options.modal then pcall(function()local
-behavior=(Enum::any).SelectionBehavior.Stop local oAny:any=overlay oAny.
-SelectionGroup=true oAny.SelectionBehaviorUp=behavior oAny.SelectionBehaviorDown
-=behavior oAny.SelectionBehaviorLeft=behavior oAny.SelectionBehaviorRight=
-behavior end)end if options and options.modal and ctx.shell then UI.round(s,
-blocker,Theme.Radius.Surface)end local lightDismiss=anchor~=nil or(options~=nil
-and options.lightDismiss==true)UI.paint(s,function(p)blocker.BackgroundColor3=p.
-Scrim blocker.BackgroundTransparency=if lightDismiss then 1 else p.
-ScrimTransparency end)if lightDismiss then s.owner:Give(blocker.Activated:
-Connect(function()s.owner:Destroy()end))end local panel=create(s.owner,
-'TextButton',overlay,function(v:TextButton)v.Name='Flyout'v.Text=''v.
+lastW,lastScale,lastRowH=-1,-1,-1 local lastLabelW,lastLabelText,lastLabelExtra=
+-1,'',0 local lastMeasureW,lastMeasureText,lastExtra=-1,'',0 local function 
+layout()local sc=s.ctx.scale()local w=row.AbsoluteSize.X/sc local labelText=
+label.Text local detailText=if detail then detail.Text else''if w==lastW and sc
+==lastScale and labelText==lastLabelText and detailText==lastMeasureText then
+return end lastW,lastScale=w,sc local narrow=w<350 and not isInline local left=
+if glyph and w>=235 then 50 else 16 local below=isInline and w<350 and detail~=
+nil local trailingW=if isInline then 104 else math.min(220,math.floor(w*0.45))+
+32 local labelOffset=-left-(if narrow then 16 else trailingW)local labelWidth=
+math.max(1,math.floor(w+labelOffset)-2)if labelWidth~=lastLabelW or labelText~=
+lastLabelText then local lMeasured=textService:GetTextSize(labelText,label.
+TextSize,label.Font,Vector2.new(labelWidth,10000))lastLabelExtra=math.max(0,math
+.ceil(lMeasured.Y)+2-20)lastLabelW=labelWidth lastLabelText=labelText end local
+labelExtra=lastLabelExtra if labelExtra>0 then label.TextWrapped=true label.
+TextTruncate=Enum.TextTruncate.None else label.TextWrapped=false label.
+TextTruncate=Enum.TextTruncate.AtEnd end label.Size=UDim2.new(1,labelOffset,0,20
++labelExtra)local extra=0 if detail then local inset=if below then-32 else
+labelOffset local width=math.max(1,math.floor(w+inset)-2)if width~=lastMeasureW
+or detailText~=lastMeasureText then local measured=textService:GetTextSize(
+detailText,detail.TextSize,detail.Font,Vector2.new(width,10000))lastExtra=math.
+max(0,math.ceil(measured.Y)+4-20)lastMeasureW=width lastMeasureText=detailText
+end extra=lastExtra detail.Size=UDim2.new(1,inset,0,20+extra)else
+lastMeasureText=detailText end local rowH=(if narrow then(if detail then 98 else
+78)elseif below then 76 else(if detail then 60 else 56))+labelExtra+extra+(if
+narrow and UI.isTouchOnly()then 6 else 0)if glyph then glyph.Visible=w>=235
+glyph.Position=UDim2.fromOffset(16,if narrow then 11 elseif below then 20 else
+math.round((rowH-18)/2))end if narrow then label.Position=UDim2.fromOffset(left,
+10)if detail then detail.Position=UDim2.fromOffset(left,30+labelExtra)end elseif
+below then label.Position=UDim2.fromOffset(left,19)if detail then detail.
+Position=UDim2.fromOffset(16,46+labelExtra)end elseif detail then local blockH=
+40+labelExtra+extra local topY=math.max(10,math.round((rowH-blockH)/2))label.
+Position=UDim2.fromOffset(left,topY)detail.Position=UDim2.fromOffset(left,topY+
+20+labelExtra)else label.Position=UDim2.fromOffset(left,math.round((rowH-(20+
+labelExtra))/2))end if rowH~=lastRowH then lastRowH=rowH row.Size=UDim2.new(1,0,
+0,rowH)end end if detail then detail.TextWrapped=true detail.TextTruncate=Enum.
+TextTruncate.None end Flux.effect(s.owner,layout)s.owner:Give(row:
+GetPropertyChangedSignal('AbsoluteSize'):Connect(layout))end return s end
+function UI.trailing(s:Scope__DARKLUA_TYPE_r,v:GuiObject,preferredWidth:((number
+,boolean)->number)?):()->()local lastW,lastScale,lastRowH=-1,-1,-1 local 
+function layout()local sc=s.ctx.scale()local w=s.host.AbsoluteSize.X/sc local
+rowH=s.host.Size.Y.Offset if w==lastW and sc==lastScale and rowH==lastRowH then
+return end lastW,lastScale,lastRowH=w,sc,rowH local narrow=w<350 local maxW=if
+narrow then math.max(1,w-32)else math.min(220,math.floor(w*0.45))local width=if
+preferredWidth then math.clamp(preferredWidth(maxW,narrow),math.min(48,maxW),
+maxW)else maxW local controlH=34+(if UI.isTouchOnly()then 6 else 0)v.Size=UDim2.
+fromOffset(width,controlH)v.Position=UDim2.new(1,-width-16,0,if narrow then math
+.max(10,rowH-(controlH+10))else math.round((rowH-controlH)/2))end Flux.effect(s.
+owner,layout)s.owner:Give(s.host:GetPropertyChangedSignal('AbsoluteSize'):
+Connect(layout))s.owner:Give(s.host:GetPropertyChangedSignal('Size'):Connect(
+layout))return layout end function UI.scroll(s:Scope__DARKLUA_TYPE_r,parent:
+GuiObject):ScrollingFrame local scroll=create(s.owner,'ScrollingFrame',parent,
+function(f:ScrollingFrame)f.BackgroundTransparency=1 f.BorderSizePixel=0 f.Size=
+UDim2.fromScale(1,1)f.ScrollBarThickness=3 f.CanvasSize=UDim2.fromOffset(0,0)f.
+AutomaticCanvasSize=Enum.AutomaticSize.Y f.ScrollingDirection=Enum.
+ScrollingDirection.Y f.VerticalScrollBarInset=Enum.ScrollBarInset.ScrollBar end)
+UI.paint(s,function(p)scroll.ScrollBarImageColor3=p.StrokeStrong end)UI.list(s,
+scroll,4)return scroll end function UI.dismiss(ctx:Context__DARKLUA_TYPE_o)if
+ctx.popup then ctx.popup:Destroy()end if ctx.capture then ctx.capture()end end
+function UI.popup(parent:Scope__DARKLUA_TYPE_r,anchor:GuiObject?,width:number,
+height:number,options:{pad:number?,modal:boolean?,alignLeft:boolean?,
+lightDismiss:boolean?}?):Scope__DARKLUA_TYPE_r local ctx=parent.ctx local
+isSameAnchor=anchor~=nil and ctx.popupAnchor==anchor UI.dismiss(ctx)local s=UI.
+child(parent)if isSameAnchor then s.owner:Destroy()return s end ctx.popup=s.
+owner ctx.popupAnchor=anchor s.owner:Give(function()if ctx.popup==s.owner then
+ctx.popup=nil ctx.popupAnchor=nil end end)local modalHost:Frame=if options and
+options.modal and ctx.shell then ctx.shell else ctx.view local overlay=UI.frame(
+s,modalHost,'PopupOverlay',UDim2.fromScale(1,1))overlay.ZIndex=100 s.overlay=
+overlay s.surface=if options and options.modal then'Dialog'else'Flyout'local
+blocker=create(s.owner,'TextButton',overlay,function(b:TextButton)b.Name=
+'Backdrop'b.Text=''b.Size=UDim2.fromScale(1,1)b.ZIndex=1 b.AutoButtonColor=false
+b.Selectable=false b.BorderSizePixel=0 end)if options and options.modal then
+pcall(function()local behavior=(Enum::any).SelectionBehavior.Stop local oAny:any
+=overlay oAny.SelectionGroup=true oAny.SelectionBehaviorUp=behavior oAny.
+SelectionBehaviorDown=behavior oAny.SelectionBehaviorLeft=behavior oAny.
+SelectionBehaviorRight=behavior end)end if options and options.modal and ctx.
+shell then UI.round(s,blocker,Theme.Radius.Surface)end local lightDismiss=anchor
+~=nil or(options~=nil and options.lightDismiss==true)UI.paint(s,function(p)
+blocker.BackgroundColor3=p.Scrim blocker.BackgroundTransparency=if lightDismiss
+then 1 else p.ScrimTransparency end)if lightDismiss then s.owner:Give(blocker.
+Activated:Connect(function()s.owner:Destroy()end))end local panel=create(s.owner
+,'TextButton',overlay,function(v:TextButton)v.Name='Flyout'v.Text=''v.
 AutoButtonColor=false v.BorderSizePixel=0 v.BackgroundTransparency=0 v.Size=
 UDim2.fromOffset(width,height)v.Active=true v.Selectable=false v.ZIndex=3 end)if
 options and options.modal then UI.shadow(s,overlay,panel,Theme.Radius.Surface,2,
@@ -3308,59 +3317,67 @@ DefaultHigh or max))local lowSig,setLow=Flux.signal(initLow)local highSig,
 setHigh=Flux.signal(initHigh)local s=UI.row(parent,o.Title,60,o.Icon,o.
 Description)local host=UI.frame(s,s.host,'RangeSlider',UDim2.new())UI.trailing(s
 ,host)local display=UI.label(s,host,'',true,'RangeValue')display.TextXAlignment=
-Enum.TextXAlignment.Right display.TextSize=Theme.Typography.CaptionSize display.
-Size=UDim2.fromOffset(72,34)display.Position=UDim2.new(1,-72,0,0)local hit=UI.
-frame(s,host,'RangeDrag',UDim2.new(1,-76,0,32))hit.Position=UDim2.fromOffset(0,1
-)hit.Active=true local bar=UI.frame(s,hit,'RangeTrack',UDim2.new(1,-20,0,4))bar.
-AnchorPoint=Vector2.new(0,0.5)bar.Position=UDim2.new(0,10,0.5,0)bar.
-BackgroundTransparency=0 UI.round(s,bar,'Pill')local fill=UI.frame(s,bar,
-'RangeFill',UDim2.fromScale(0,1))fill.BackgroundTransparency=0 UI.round(s,fill,
-'Pill')local function makeThumb(name:string)local thumb=UI.frame(s,bar,name,
-UDim2.fromOffset(20,20))thumb.AnchorPoint=Vector2.new(0.5,0.5)thumb.ZIndex=2
-local stroke=UI.surface(s,thumb,'Pill')local dot=UI.frame(s,thumb,'Dot',UDim2.
-fromOffset(12,12))dot.AnchorPoint=Vector2.new(0.5,0.5)dot.Position=UDim2.
-fromScale(0.5,0.5)dot.BackgroundTransparency=0 UI.round(s,dot,'Pill')return
-thumb,stroke,dot,UI.tween(s,dot)end local lowThumb,lowStroke,lowDot,lowZoom=
-makeThumb('LowThumb')local highThumb,highStroke,highDot,highZoom=makeThumb(
-'HighThumb')local scroll=host:FindFirstAncestorWhichIsA('ScrollingFrame')local
-tip=UI.label(s,bar,'',false,'RangeTip')tip.TextXAlignment=Enum.TextXAlignment.
-Center tip.TextSize=Theme.Typography.CaptionSize tip.AnchorPoint=Vector2.new(0.5
-,1)tip.ZIndex=5 tip.Visible=false local tipStroke=UI.surface(s,tip,Theme.Radius.
-Control)UI.tooltipShadow(s,tip)UI.paint(s,function(p)bar.BackgroundColor3=p.
-SliderTrack fill.BackgroundColor3=p.AccentFillDefault lowDot.BackgroundColor3=p.
-AccentFillDefault highDot.BackgroundColor3=p.AccentFillDefault lowThumb.
-BackgroundColor3=p.ControlSolid highThumb.BackgroundColor3=p.ControlSolid
-lowStroke.Color=p.StrokeDefault lowStroke.Transparency=if p.IsDark then 0 else
-0.45 highStroke.Color=lowStroke.Color highStroke.Transparency=lowStroke.
-Transparency UI.paintFlyout(p,tip,tipStroke)end)local dragInput:InputObject?=nil
-local activeThumb:('low'|'high')?=nil local hoverThumb:('low'|'high')?=nil local 
-function updateTip()local which=activeThumb tip.Visible=which~=nil if not which
-then return end local val=if which=='low'then lowSig()else highSig()local thumb=
-if which=='low'then lowThumb else highThumb tip.Text=string.format('%.'..digits
-..'f',val)local bounds=textService:GetTextSize(tip.Text,tip.TextSize,tip.Font,
-Vector2.new(1000,28))tip.Size=UDim2.fromOffset(math.max(36,math.ceil(bounds.X)+
-18),28)local ratio=if max>min then(val-min)/(max-min)else 0 local f=s.ctx.scale(
-)local below=scroll and thumb.AbsolutePosition.Y-scroll.AbsolutePosition.Y<36*f
-local shift=0 if scroll and scroll.AbsoluteSize and scroll.AbsoluteSize.X>0 then
-local half=tip.Size.X.Offset*0.5 local center=(thumb.AbsolutePosition.X+thumb.
-AbsoluteSize.X*0.5-scroll.AbsolutePosition.X)/f local right=scroll.AbsoluteSize.
-X/f if center-half<4 then shift=math.ceil(4-(center-half))elseif center+half>
-right-4 then shift=-math.ceil(center+half-(right-4))end end tip.AnchorPoint=
-Vector2.new(0.5,if below then 0 else 1)tip.Position=UDim2.new(ratio,shift,if
-below then 1 else 0,if below then 14 else-14)end local function updateDots()
-local ld=if activeThumb=='low'then 10 elseif hoverThumb=='low'then 14 else 12
-local hd=if activeThumb=='high'then 10 elseif hoverThumb=='high'then 14 else 12
-lowZoom({Size=UDim2.fromOffset(ld,ld)},if activeThumb=='low'then Theme.Motion.
-Press else Theme.Motion.Control)highZoom({Size=UDim2.fromOffset(hd,hd)},if
-activeThumb=='high'then Theme.Motion.Press else Theme.Motion.Control)lowThumb.
-ZIndex=if activeThumb=='low'then 3 else 2 highThumb.ZIndex=if activeThumb==
-'high'then 3 else 2 updateTip()end Flux.effect(s.owner,function()local lo,hi=
-lowSig(),highSig()local span=max-min local r1=if span>0 then(lo-min)/span else 0
-local r2=if span>0 then(hi-min)/span else 1 fill.Position=UDim2.fromScale(r1,0)
-fill.Size=UDim2.fromScale(math.max(0,r2-r1),1)lowThumb.Position=UDim2.fromScale(
-r1,0.5)highThumb.Position=UDim2.fromScale(r2,0.5)display.Text=string.format('%.'
-..digits..'f \u{2013} %.'..digits..'f',lo,hi)updateTip()end)local function set(
-lo:number,hi:number,silent:boolean?)if s.owner:IsDestroyed()then return end
+Enum.TextXAlignment.Right display.TextSize=Theme.Typography.CaptionSize local
+formatPair='%.'..digits..'f \u{2013} %.'..digits..'f'local function pairWidth(
+value:number)local text=string.format(formatPair,value,value)return textService:
+GetTextSize(text,display.TextSize,display.Font,Vector2.new(10000,34)).X end
+local valueWidth=math.max(48,math.ceil(math.max(pairWidth(min),pairWidth(max)))+
+6)local hit=UI.frame(s,host,'RangeDrag',UDim2.new())local function layoutRange()
+if host.Size.X.Offset<valueWidth+76 then display.Size=UDim2.new(1,0,0,16)display
+.Position=UDim2.fromOffset(0,-1)hit.Size=UDim2.new(1,0,0,22)hit.Position=UDim2.
+fromOffset(0,14)else display.Size=UDim2.fromOffset(valueWidth,34)display.
+Position=UDim2.new(1,-valueWidth,0,0)hit.Size=UDim2.new(1,-(valueWidth+4),0,32)
+hit.Position=UDim2.fromOffset(0,1)end end layoutRange()s.owner:Give(host:
+GetPropertyChangedSignal('Size'):Connect(layoutRange))hit.Active=true local bar=
+UI.frame(s,hit,'RangeTrack',UDim2.new(1,-20,0,4))bar.AnchorPoint=Vector2.new(0,
+0.5)bar.Position=UDim2.new(0,10,0.5,0)bar.BackgroundTransparency=0 UI.round(s,
+bar,'Pill')local fill=UI.frame(s,bar,'RangeFill',UDim2.fromScale(0,1))fill.
+BackgroundTransparency=0 UI.round(s,fill,'Pill')local function makeThumb(name:
+string)local thumb=UI.frame(s,bar,name,UDim2.fromOffset(20,20))thumb.AnchorPoint
+=Vector2.new(0.5,0.5)thumb.ZIndex=2 local stroke=UI.surface(s,thumb,'Pill')local
+dot=UI.frame(s,thumb,'Dot',UDim2.fromOffset(12,12))dot.AnchorPoint=Vector2.new(
+0.5,0.5)dot.Position=UDim2.fromScale(0.5,0.5)dot.BackgroundTransparency=0 UI.
+round(s,dot,'Pill')return thumb,stroke,dot,UI.tween(s,dot)end local lowThumb,
+lowStroke,lowDot,lowZoom=makeThumb('LowThumb')local highThumb,highStroke,highDot
+,highZoom=makeThumb('HighThumb')local scroll=host:FindFirstAncestorWhichIsA(
+'ScrollingFrame')local tip=UI.label(s,bar,'',false,'RangeTip')tip.TextXAlignment
+=Enum.TextXAlignment.Center tip.TextSize=Theme.Typography.CaptionSize tip.
+AnchorPoint=Vector2.new(0.5,1)tip.ZIndex=5 tip.Visible=false local tipStroke=UI.
+surface(s,tip,Theme.Radius.Control)UI.tooltipShadow(s,tip)UI.paint(s,function(p)
+bar.BackgroundColor3=p.SliderTrack fill.BackgroundColor3=p.AccentFillDefault
+lowDot.BackgroundColor3=p.AccentFillDefault highDot.BackgroundColor3=p.
+AccentFillDefault lowThumb.BackgroundColor3=p.ControlSolid highThumb.
+BackgroundColor3=p.ControlSolid lowStroke.Color=p.StrokeDefault lowStroke.
+Transparency=if p.IsDark then 0 else 0.45 highStroke.Color=lowStroke.Color
+highStroke.Transparency=lowStroke.Transparency UI.paintFlyout(p,tip,tipStroke)
+end)local dragInput:InputObject?=nil local activeThumb:('low'|'high')?=nil local
+hoverThumb:('low'|'high')?=nil local function updateTip()local which=activeThumb
+tip.Visible=which~=nil if not which then return end local val=if which=='low'
+then lowSig()else highSig()local thumb=if which=='low'then lowThumb else
+highThumb tip.Text=string.format('%.'..digits..'f',val)local bounds=textService:
+GetTextSize(tip.Text,tip.TextSize,tip.Font,Vector2.new(1000,28))tip.Size=UDim2.
+fromOffset(math.max(36,math.ceil(bounds.X)+18),28)local ratio=if max>min then(
+val-min)/(max-min)else 0 local f=s.ctx.scale()local below=scroll and thumb.
+AbsolutePosition.Y-scroll.AbsolutePosition.Y<36*f local shift=0 if scroll and
+scroll.AbsoluteSize and scroll.AbsoluteSize.X>0 then local half=tip.Size.X.
+Offset*0.5 local center=(thumb.AbsolutePosition.X+thumb.AbsoluteSize.X*0.5-
+scroll.AbsolutePosition.X)/f local right=scroll.AbsoluteSize.X/f if center-half<
+4 then shift=math.ceil(4-(center-half))elseif center+half>right-4 then shift=-
+math.ceil(center+half-(right-4))end end tip.AnchorPoint=Vector2.new(0.5,if below
+then 0 else 1)tip.Position=UDim2.new(ratio,shift,if below then 1 else 0,if below
+then 14 else-14)end local function updateDots()local ld=if activeThumb=='low'
+then 10 elseif hoverThumb=='low'then 14 else 12 local hd=if activeThumb=='high'
+then 10 elseif hoverThumb=='high'then 14 else 12 lowZoom({Size=UDim2.fromOffset(
+ld,ld)},if activeThumb=='low'then Theme.Motion.Press else Theme.Motion.Control)
+highZoom({Size=UDim2.fromOffset(hd,hd)},if activeThumb=='high'then Theme.Motion.
+Press else Theme.Motion.Control)lowThumb.ZIndex=if activeThumb=='low'then 3 else
+2 highThumb.ZIndex=if activeThumb=='high'then 3 else 2 updateTip()end Flux.
+effect(s.owner,function()local lo,hi=lowSig(),highSig()local span=max-min local
+r1=if span>0 then(lo-min)/span else 0 local r2=if span>0 then(hi-min)/span else
+1 fill.Position=UDim2.fromScale(r1,0)fill.Size=UDim2.fromScale(math.max(0,r2-r1)
+,1)lowThumb.Position=UDim2.fromScale(r1,0.5)highThumb.Position=UDim2.fromScale(
+r2,0.5)display.Text=string.format(formatPair,lo,hi)updateTip()end)local function 
+set(lo:number,hi:number,silent:boolean?)if s.owner:IsDestroyed()then return end
 local nextLo=normalize(lo)local nextHi=normalize(hi)if nextLo>nextHi then if
 activeThumb=='low'then nextLo=nextHi else nextHi=nextLo end end if nextLo==
 lowSig()and nextHi==highSig()then return end setLow(nextLo)setHigh(nextHi)if not
@@ -4215,20 +4232,20 @@ math.floor(o.Rounding or 0),0,6)local scale=10^digits local read:()->number
 local write:(number)->()local function normalize(n:number):number if n~=n then
 return min elseif n<=min then return min elseif n>=max then return max end local
 rounded=math.clamp(math.round(n*scale)/scale,min,max)return if rounded==0 then 0
-else rounded end read,write=Flux.signal(normalize(o.Default or min))local label=
-UI.label(s,host,o.Title,false)label.Size=UDim2.new(1,-64,0,20)local display=UI.
-label(s,host,'',true)display.TextXAlignment=Enum.TextXAlignment.Right display.
-Size=UDim2.fromOffset(60,20)display.Position=UDim2.new(1,-60,0,0)local hit=UI.
-frame(s,host,'Drag',UDim2.new(1,0,0,32))hit.Position=UDim2.fromOffset(0,20)hit.
-Active=true if inline then label.Visible=false display.Size=UDim2.fromOffset(44,
-34)display.Position=UDim2.new(1,-44,0,0)display.TextSize=Theme.Typography.
-BodySize-1 hit.Position=UDim2.fromOffset(0,1)hit.Size=UDim2.new(1,-48,0,32)end
-local barH=if extra and extra.trackHeight then extra.trackHeight else 4 local
-bar=UI.frame(s,hit,'Track',UDim2.new(1,-20,0,barH))bar.AnchorPoint=Vector2.new(0
-,0.5)bar.Position=UDim2.new(0,10,0.5,0)bar.BackgroundTransparency=0 UI.round(s,
-bar,'Pill')local fill=UI.frame(s,bar,'Fill',UDim2.fromScale(0,1))fill.
-BackgroundTransparency=if extra and extra.hideFill then 1 else 0 UI.round(s,fill
-,'Pill')local thumb=UI.frame(s,bar,'Thumb',UDim2.fromOffset(20,20))thumb.
+else rounded end read,write=Flux.signal(normalize(o.Default or min))if not
+inline then local label=UI.label(s,host,o.Title,false)label.Size=UDim2.new(1,-64
+,0,20)end local display=UI.label(s,host,'',true)display.TextXAlignment=Enum.
+TextXAlignment.Right display.Size=UDim2.fromOffset(60,20)display.Position=UDim2.
+new(1,-60,0,0)local hit=UI.frame(s,host,'Drag',UDim2.new(1,0,0,32))hit.Position=
+UDim2.fromOffset(0,20)hit.Active=true if inline then display.Size=UDim2.
+fromOffset(44,34)display.Position=UDim2.new(1,-44,0,0)display.TextSize=Theme.
+Typography.BodySize-1 hit.Position=UDim2.fromOffset(0,1)hit.Size=UDim2.new(1,-48
+,0,32)end local barH=if extra and extra.trackHeight then extra.trackHeight else
+4 local bar=UI.frame(s,hit,'Track',UDim2.new(1,-20,0,barH))bar.AnchorPoint=
+Vector2.new(0,0.5)bar.Position=UDim2.new(0,10,0.5,0)bar.BackgroundTransparency=0
+UI.round(s,bar,'Pill')local fill=UI.frame(s,bar,'Fill',UDim2.fromScale(0,1))fill
+.BackgroundTransparency=if extra and extra.hideFill then 1 else 0 UI.round(s,
+fill,'Pill')local thumb=UI.frame(s,bar,'Thumb',UDim2.fromOffset(20,20))thumb.
 AnchorPoint=Vector2.new(0.5,0.5)local thumbStroke=UI.surface(s,thumb,'Pill')
 local dot=UI.frame(s,thumb,'Dot',UDim2.fromOffset(12,12))dot.AnchorPoint=Vector2
 .new(0.5,0.5)dot.Position=UDim2.fromScale(0.5,0.5)dot.BackgroundTransparency=0
@@ -4300,19 +4317,25 @@ assert(o.Max>o.Min,'Slider Max must exceed Min')local s=UI.row(parent,o.Title,60
 ,track=track})end function __DARKLUA_BUNDLE_MODULES.G():typeof(__modImpl())local
 v=__DARKLUA_BUNDLE_MODULES.cache.G if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.G=v end return v.c end end do local function 
-__modImpl()local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
-__DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local create=
-Flux.create local function new(parent:Scope__DARKLUA_TYPE_r,o:
-Options__DARKLUA_TYPE_ap)local s=UI.row(parent,o.Title,60,o.Icon,o.Description)
-local b=UI.button(s,s.host,'Choose',false,10,30)UI.trailing(s,b)b.TextXAlignment
-=Enum.TextXAlignment.Left local arrow=UI.glyph(s,b,'down',0,0,function(p)return
-p.TextSecondary end,16)local turn=UI.tween(s,arrow)arrow.AnchorPoint=Vector2.
-new(0,0.5)arrow.Position=UDim2.new(1,8,0.5,0)local items=table.clone(o.Values)
-local read,write=Flux.signal({}::{string})Flux.effect(s.owner,function()local
-selected=read()b.Text=if#selected==0 then'Choose'else table.concat(selected,', '
-)end)local function apply(v:string|{string},silent:boolean?)local nextValues:{
-string}={}local values=if type(v)=='string'then{v}else v for _,item in values do
-if table.find(items,item)and not table.find(nextValues,item)then table.insert(
+__modImpl()local textService=game:GetService('TextService')local Flux=
+__DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=
+__DARKLUA_BUNDLE_MODULES.h()local create=Flux.create local function new(parent:
+Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_ap)local s=UI.row(parent,o.Title,
+60,o.Icon,o.Description)local b=UI.button(s,s.host,'Choose',false,10,30)UI.
+trailing(s,b)b.TextXAlignment=Enum.TextXAlignment.Left local arrow=UI.glyph(s,b,
+'down',0,0,function(p)return p.TextSecondary end,16)local turn=UI.tween(s,arrow)
+arrow.AnchorPoint=Vector2.new(0,0.5)arrow.Position=UDim2.new(1,8,0.5,0)local
+items=table.clone(o.Values)local read,write=Flux.signal({}::{string})local 
+function updateButtonText()local selected=read()if#selected==0 then b.Text=
+'Choose'return end local joined=table.concat(selected,', ')if o.Multi and#
+selected>1 then local avail=math.max(1,b.Size.X.Offset-40)local measured=
+textService:GetTextSize(joined,b.TextSize,b.Font,Vector2.new(10000,34))if
+measured.X>avail then b.Text=string.format('%d selected',#selected)return end
+end b.Text=joined end Flux.effect(s.owner,updateButtonText)if o.Multi then s.
+owner:Give(b:GetPropertyChangedSignal('Size'):Connect(updateButtonText))end
+local function apply(v:string|{string},silent:boolean?)local nextValues:{string}
+={}local values=if type(v)=='string'then{v}else v for _,item in values do if
+table.find(items,item)and not table.find(nextValues,item)then table.insert(
 nextValues,item)if not o.Multi then break end end end if not o.Multi and#
 nextValues==0 and not silent then return end local selected=read()local same=#
 nextValues==#selected for i,item in nextValues do if selected[i]~=item then same
@@ -4832,31 +4855,38 @@ Callback then o.Callback(v)end end s.owner:Give(header.Activated:Connect(
 function()set(not opened)end))return{Content=controls(child),GetValue=function(_
 :unknown)return opened end,SetValue=function(_,v:boolean)set(v)end,Destroy=
 function(_:unknown)s.owner:Destroy()end}end local function new(parent:
-Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_ay?)local s=UI.child(parent)s.ctx.
-sequence+=1 local group=UI.frame(s,parent.host,'Section',UDim2.new(1,0,0,0))
-group.AutomaticSize=Enum.AutomaticSize.Y group.LayoutOrder=s.ctx.sequence Flux.
-create(s.owner,'UISizeConstraint',group,function(c:UISizeConstraint)c.MaxSize=
-Vector2.new(1000,100000)end)UI.list(s,group,8)if o and o.Title and o.Title~=''
-then local header=UI.label(s,group,o.Title,false)header.FontFace=Theme.
-Typography.SemiBoldFace header.TextSize=Theme.Typography.SectionSize UI.wrap(
-header)end local card=UI.frame(s,group,'Card',UDim2.new(1,0,0,0))card.
-LayoutOrder=1 card.AutomaticSize=Enum.AutomaticSize.Y UI.round(s,card,Theme.
-Radius.Surface)local stroke=UI.hairline(s.owner,card,s.ctx.scale)card.
-BackgroundTransparency=0 UI.list(s,card,0)s.dividers={}UI.paint(s,function(p)
-card.BackgroundColor3=p.CardFillDefault stroke.Color=p.CardStroke end)s.host=
-card local result=controls(s)return setmetatable(result,{__index={AddExpander=
-function(_,options:ExpanderOptions__DARKLUA_TYPE_az)s.lastRow=nil return
-withVisibility(s,expander(s,options))end}})end return table.freeze({new=new})end
-function __DARKLUA_BUNDLE_MODULES.L():typeof(__modImpl())local v=
-__DARKLUA_BUNDLE_MODULES.cache.L if not v then v={c=__modImpl()}
-__DARKLUA_BUNDLE_MODULES.cache.L=v end return v.c end end end type
-Section__DARKLUA_TYPE_aA=typeof(__DARKLUA_BUNDLE_MODULES.L().new(nil::any,nil))
-type Palette__DARKLUA_TYPE_aB=typeof(table.freeze((nil::any)::
-Palette__DARKLUA_TYPE_c))type BadgeKind__DARKLUA_TYPE_aC=
-BadgeKind__DARKLUA_TYPE_v type BadgeValue__DARKLUA_TYPE_aD=
-BadgeValue__DARKLUA_TYPE_w type Options__DARKLUA_TYPE_aE={Title:string,Icon:
-string?,Badge:BadgeValue__DARKLUA_TYPE_aD?,BadgeKind:BadgeKind__DARKLUA_TYPE_aC?
-}type Tab__DARKLUA_TYPE_aF={Content:ScrollingFrame,AddSection:(self:
+Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_ay?,column:(()->GuiObject)?)local
+s=UI.child(parent)s.ctx.sequence+=1 local group=UI.frame(s,parent.host,'Section'
+,UDim2.new(1,0,0,0))if column then Flux.effect(s.owner,function()group.Parent=
+column()end)end group.AutomaticSize=Enum.AutomaticSize.Y group.LayoutOrder=s.ctx
+.sequence Flux.create(s.owner,'UISizeConstraint',group,function(c:
+UISizeConstraint)c.MaxSize=Vector2.new(1000,100000)end)UI.list(s,group,8)local
+title=if o then o.Title else nil local description=if o then o.Description else
+nil if(title and title~='')or(description and description~='')then local head=UI
+.frame(s,group,'Header',UDim2.new(1,0,0,0))head.AutomaticSize=Enum.AutomaticSize
+.Y head.LayoutOrder=0 UI.list(s,head,2)if title and title~=''then local header=
+UI.label(s,head,title,false)header.FontFace=Theme.Typography.SemiBoldFace header
+.TextSize=Theme.Typography.SectionSize UI.wrap(header)end if description and
+description~=''then local desc=UI.label(s,head,description,true,
+'SectionDescription')desc.LayoutOrder=1 UI.wrap(desc)end end local card=UI.
+frame(s,group,'Card',UDim2.new(1,0,0,0))card.LayoutOrder=1 card.AutomaticSize=
+Enum.AutomaticSize.Y UI.round(s,card,Theme.Radius.Surface)local stroke=UI.
+hairline(s.owner,card,s.ctx.scale)card.BackgroundTransparency=0 UI.list(s,card,0
+)s.dividers={}UI.paint(s,function(p)card.BackgroundColor3=p.CardFillDefault
+stroke.Color=p.CardStroke end)s.host=card local result=controls(s)return
+setmetatable(result,{__index={AddExpander=function(_,options:
+ExpanderOptions__DARKLUA_TYPE_az)s.lastRow=nil return withVisibility(s,expander(
+s,options))end}})end return table.freeze({new=new})end function
+__DARKLUA_BUNDLE_MODULES.L():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
+.cache.L if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.L=v end
+return v.c end end end type Section__DARKLUA_TYPE_aA=typeof(
+__DARKLUA_BUNDLE_MODULES.L().new(nil::any,nil))type Palette__DARKLUA_TYPE_aB=
+typeof(table.freeze((nil::any)::Palette__DARKLUA_TYPE_c))type
+BadgeKind__DARKLUA_TYPE_aC=BadgeKind__DARKLUA_TYPE_v type
+BadgeValue__DARKLUA_TYPE_aD=BadgeValue__DARKLUA_TYPE_w type
+Options__DARKLUA_TYPE_aE={Title:string,Icon:string?,Badge:
+BadgeValue__DARKLUA_TYPE_aD?,BadgeKind:BadgeKind__DARKLUA_TYPE_aC?,Columns:
+number?}type Tab__DARKLUA_TYPE_aF={Content:ScrollingFrame,AddSection:(self:
 Tab__DARKLUA_TYPE_aF,options:Options__DARKLUA_TYPE_ay?)->
 Section__DARKLUA_TYPE_aA,SetBadge:(self:Tab__DARKLUA_TYPE_aF,value:
 BadgeValue__DARKLUA_TYPE_aD,kind:BadgeKind__DARKLUA_TYPE_aC?)->(),GetBadge:(self
@@ -4963,16 +4993,27 @@ then 1 else-1 choose(item)reveal()end parent:Give(rail:GetPropertyChangedSignal(
 clear(entries)end)local function build(owner:Maid__DARKLUA_TYPE_j,options:
 Options__DARKLUA_TYPE_aE):Entry__DARKLUA_TYPE_aG serial+=1 local scope:
 Scope__DARKLUA_TYPE_r={owner=owner,ctx=ctx,host=content}local page=list(owner,
-content,options.Title,24,18)local pagePad=create(owner,'UIPadding',page,function
-(p:UIPadding)p.PaddingLeft=UDim.new(0,2)p.PaddingTop=UDim.new(0,2)p.PaddingRight
-=UDim.new(0,17)p.PaddingBottom=UDim.new(0,20)end)local heading=UI.label(scope,
-content,options.Title,false,'PageTitle')heading.Visible=false heading.FontFace=
-Theme.Typography.SemiBoldFace local padLeft,topY,titleY=22,68,18 local active,
-hover,pressed=false,false,false local pressedSig,setPressedSig=Flux.signal(false
-)local fade=UI.frame(scope,content,'PageFade',UDim2.new(1,-4,1,-4))fade.Position
-=UDim2.fromOffset(2,2)fade.ZIndex=3 fade.Visible=false UI.round(scope,fade,Theme
-.Radius.Surface)local rule=UI.frame(scope,content,'HeaderDivider',UDim2.new())
-rule.Visible=false local function scrollState()local amount=math.clamp(page.
+content,options.Title,24,18)local sectionHost:GuiObject=page local secondHost:((
+)->GuiObject)?=nil local setWide:((boolean)->())?=nil local sectionCount=0 if
+options.Columns==2 then local columns=UI.frame(scope,page,'Columns',UDim2.new(1,
+0,0,0))columns.AutomaticSize=Enum.AutomaticSize.Y UI.list(scope,columns,16).
+FillDirection=Enum.FillDirection.Horizontal local function stack(order:number)
+local frame=UI.frame(scope,columns,'Column'..order,UDim2.new(0.5,-8,0,0))frame.
+LayoutOrder=order frame.AutomaticSize=Enum.AutomaticSize.Y UI.list(scope,frame,
+18)return frame end local left,right=stack(1),stack(2)local wide,writeWide=Flux.
+signal(false)sectionHost=left secondHost=function()return if wide()then right
+else left end setWide=writeWide Flux.effect(owner,function()right.Visible=wide()
+left.Size=if wide()then UDim2.new(0.5,-8,0,0)else UDim2.new(1,0,0,0)end)end
+local pagePad=create(owner,'UIPadding',page,function(p:UIPadding)p.PaddingLeft=
+UDim.new(0,2)p.PaddingTop=UDim.new(0,2)p.PaddingRight=UDim.new(0,17)p.
+PaddingBottom=UDim.new(0,20)end)local heading=UI.label(scope,content,options.
+Title,false,'PageTitle')heading.Visible=false heading.FontFace=Theme.Typography.
+SemiBoldFace local padLeft,topY,titleY=22,68,18 local active,hover,pressed=false
+,false,false local pressedSig,setPressedSig=Flux.signal(false)local fade=UI.
+frame(scope,content,'PageFade',UDim2.new(1,-4,1,-4))fade.Position=UDim2.
+fromOffset(2,2)fade.ZIndex=3 fade.Visible=false UI.round(scope,fade,Theme.Radius
+.Surface)local rule=UI.frame(scope,content,'HeaderDivider',UDim2.new())rule.
+Visible=false local function scrollState()local amount=math.clamp(page.
 CanvasPosition.Y/12,0,1)rule.Visible=active and amount>0 rule.
 BackgroundTransparency=1-amount end owner:Give(page:GetPropertyChangedSignal(
 'CanvasPosition'):Connect(scrollState))local progress=1 local function place(
@@ -4983,48 +5024,49 @@ BackgroundTransparency=progress fade.Visible=active and progress<1 end local
 enter=UI.transition(owner,1,place)local function layoutPage()local cw=content.
 AbsoluteSize.X/ctx.scale()local compact=cw>0 and cw<420 local short=content.
 AbsoluteSize.Y/ctx.scale()<340 local margin=math.max(if compact then 14 else 24,
-math.floor((cw-1000)/2))local top=if short then 6 elseif compact then 12 else 18
-local titleHeight=if short then 28 else 36 heading.TextSize=if short then Theme.
-Typography.HeadingSize else Theme.Typography.TitleSize titleY=top heading.Size=
-UDim2.new(1,-2*margin,0,titleHeight)padLeft=margin-2 topY=top+titleHeight+(if
-short then 6 else 14)pagePad.PaddingRight=UDim.new(0,margin-7)pagePad.
-PaddingBottom=UDim.new(0,if compact then 16 else 20)rule.Position=UDim2.
-fromOffset(margin,topY-2)rule.Size=UDim2.new(1,-2*margin,0,1)place(progress)page
-.Size=UDim2.new(1,-padLeft-4,1,-topY-6)end layoutPage()owner:Give(content:
-GetPropertyChangedSignal('AbsoluteSize'):Connect(layoutPage))local button=
-create(owner,'TextButton',rail,function(b:TextButton)b.Name=options.Title b.Size
-=UDim2.new(1,0,0,ITEM_HEIGHT)b.LayoutOrder=serial b.AutoButtonColor=false b.
-BorderSizePixel=0 b.BackgroundTransparency=1 b.Text=''b.ClipsDescendants=true
-end)UI.corner(owner,button,Theme.Radius.Control)UI.focusRing(scope,button,Theme.
-Radius.Control)local pill=create(owner,'Frame',button,function(f:Frame)f.Name=
-'Indicator'f.AnchorPoint=Vector2.new(0,0.5)f.Position=UDim2.fromScale(0,0.5)f.
-Size=UDim2.fromOffset(3,0)f.BackgroundTransparency=1 f.BorderSizePixel=0 end)UI.
-corner(owner,pill,'Pill')local function text(value:string,icon:boolean)return
-create(owner,'TextLabel',button,function(l:TextLabel)l.Name=if icon then
-'Initial'else'Label'l.BackgroundTransparency=1 l.Position=UDim2.fromOffset(if
-icon then 0 else 40,0)l.Size=if icon then UDim2.fromOffset(40,ITEM_HEIGHT)else
-UDim2.new(1,-48,1,0)l.Font=if icon then Theme.Typography.Heading else Theme.
-Typography.Body l.FontFace=if icon then Theme.Typography.SemiBoldFace else Theme
-.Typography.BodyFace l.TextSize=Theme.Typography.BodySize-1 l.TextXAlignment=if
-icon then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left l.
-TextTruncate=Enum.TextTruncate.AtEnd l.Text=value end)end local title=text(
-options.Title,false)local badgeValue:BadgeValue__DARKLUA_TYPE_aD=options.Badge
-local badgeKind:BadgeKind__DARKLUA_TYPE_aC=options.BadgeKind or'Accent'local
-badge,drawBadge=Identity.badge(scope,button)local function paintBadge()local
-collapsed=navigation.AbsoluteSize.X/ctx.scale()<=Layout.Rail+48 local width=
-drawBadge(badgeValue,badgeKind,collapsed)if badgeValue==nil then title.Size=
-UDim2.new(1,-48,1,0)elseif badgeValue=='dot'then badge.AnchorPoint=if collapsed
-then Vector2.new(0.5,0.5)else Vector2.new(1,0.5)badge.Position=if collapsed then
-UDim2.fromOffset(29,10)else UDim2.new(1,-12,0.5,0)title.Size=UDim2.new(1,-68,1,0
-)else badge.AnchorPoint=if collapsed then Vector2.new(1,0)else Vector2.new(1,0.5
-)badge.Position=if collapsed then UDim2.new(1,-2,0,4)else UDim2.new(1,-8,0.5,0)
-title.Size=UDim2.new(1,-(56+width),1,0)end end local function resize()local
-width=navigation.AbsoluteSize.X/ctx.scale()title.Visible=width>Layout.Rail+48
-title.TextTransparency=1-math.clamp((width-96)/64,0,1)paintBadge()end resize()
-owner:Give(navigation:GetPropertyChangedSignal('AbsoluteSize'):Connect(resize))
-local image:ImageLabel?=nil local initialLabel:TextLabel?=nil local icon=options
-.Icon if icon and icon~=''and(icon:sub(1,6)=='vitra:'or UI.isGlyphName(icon))
-then UI.glyph(scope,button,icon,11,10,function(p)return if pressedSig()then p.
+math.floor((cw-1000)/2))if setWide then setWide(cw-2*margin>=816)end local top=
+if short then 6 elseif compact then 12 else 18 local titleHeight=if short then
+28 else 36 heading.TextSize=if short then Theme.Typography.HeadingSize else
+Theme.Typography.TitleSize titleY=top heading.Size=UDim2.new(1,-2*margin,0,
+titleHeight)padLeft=margin-2 topY=top+titleHeight+(if short then 6 else 14)
+pagePad.PaddingRight=UDim.new(0,margin-7)pagePad.PaddingBottom=UDim.new(0,if
+compact then 16 else 20)rule.Position=UDim2.fromOffset(margin,topY-2)rule.Size=
+UDim2.new(1,-2*margin,0,1)place(progress)page.Size=UDim2.new(1,-padLeft-4,1,-
+topY-6)end layoutPage()owner:Give(content:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(layoutPage))local button=create(owner,'TextButton',rail,
+function(b:TextButton)b.Name=options.Title b.Size=UDim2.new(1,0,0,ITEM_HEIGHT)b.
+LayoutOrder=serial b.AutoButtonColor=false b.BorderSizePixel=0 b.
+BackgroundTransparency=1 b.Text=''b.ClipsDescendants=true end)UI.corner(owner,
+button,Theme.Radius.Control)UI.focusRing(scope,button,Theme.Radius.Control)local
+pill=create(owner,'Frame',button,function(f:Frame)f.Name='Indicator'f.
+AnchorPoint=Vector2.new(0,0.5)f.Position=UDim2.fromScale(0,0.5)f.Size=UDim2.
+fromOffset(3,0)f.BackgroundTransparency=1 f.BorderSizePixel=0 end)UI.corner(
+owner,pill,'Pill')local function text(value:string,icon:boolean)return create(
+owner,'TextLabel',button,function(l:TextLabel)l.Name=if icon then'Initial'else
+'Label'l.BackgroundTransparency=1 l.Position=UDim2.fromOffset(if icon then 0
+else 40,0)l.Size=if icon then UDim2.fromOffset(40,ITEM_HEIGHT)else UDim2.new(1,-
+48,1,0)l.Font=if icon then Theme.Typography.Heading else Theme.Typography.Body l
+.FontFace=if icon then Theme.Typography.SemiBoldFace else Theme.Typography.
+BodyFace l.TextSize=Theme.Typography.BodySize-1 l.TextXAlignment=if icon then
+Enum.TextXAlignment.Center else Enum.TextXAlignment.Left l.TextTruncate=Enum.
+TextTruncate.AtEnd l.Text=value end)end local title=text(options.Title,false)
+local badgeValue:BadgeValue__DARKLUA_TYPE_aD=options.Badge local badgeKind:
+BadgeKind__DARKLUA_TYPE_aC=options.BadgeKind or'Accent'local badge,drawBadge=
+Identity.badge(scope,button)local function paintBadge()local collapsed=
+navigation.AbsoluteSize.X/ctx.scale()<=Layout.Rail+48 local width=drawBadge(
+badgeValue,badgeKind,collapsed)if badgeValue==nil then title.Size=UDim2.new(1,-
+48,1,0)elseif badgeValue=='dot'then badge.AnchorPoint=if collapsed then Vector2.
+new(0.5,0.5)else Vector2.new(1,0.5)badge.Position=if collapsed then UDim2.
+fromOffset(29,10)else UDim2.new(1,-12,0.5,0)title.Size=UDim2.new(1,-68,1,0)else
+badge.AnchorPoint=if collapsed then Vector2.new(1,0)else Vector2.new(1,0.5)badge
+.Position=if collapsed then UDim2.new(1,-2,0,4)else UDim2.new(1,-8,0.5,0)title.
+Size=UDim2.new(1,-(56+width),1,0)end end local function resize()local width=
+navigation.AbsoluteSize.X/ctx.scale()title.Visible=width>Layout.Rail+48 title.
+TextTransparency=1-math.clamp((width-96)/64,0,1)paintBadge()end resize()owner:
+Give(navigation:GetPropertyChangedSignal('AbsoluteSize'):Connect(resize))local
+image:ImageLabel?=nil local initialLabel:TextLabel?=nil local icon=options.Icon
+if icon and icon~=''and(icon:sub(1,6)=='vitra:'or UI.isGlyphName(icon))then UI.
+glyph(scope,button,icon,11,10,function(p)return if pressedSig()then p.
 TextSecondary else p.TextPrimary end,18)elseif icon and icon~=''then image=
 create(owner,'ImageLabel',button,function(i:ImageLabel)i.Name='Icon'i.
 BackgroundTransparency=1 i.Position=UDim2.fromOffset(11,10)i.Size=UDim2.
@@ -5055,13 +5097,14 @@ then motion.Slide else motion.Press,if value then 0 else nil)scrollState()enter(
 1,if value then motion.Slide else 0,0)update(ctx.palette())end local item:
 Entry__DARKLUA_TYPE_aG local handle:Tab__DARKLUA_TYPE_aF={Content=page,
 AddSection=function(_self:Tab__DARKLUA_TYPE_aF,config:Options__DARKLUA_TYPE_ay?)
-return Section.new({owner=owner,host=page,ctx=ctx},config)end,SetBadge=function(
-_self:Tab__DARKLUA_TYPE_aF,value:BadgeValue__DARKLUA_TYPE_aD,kind:
-BadgeKind__DARKLUA_TYPE_aC?)if owner:IsDestroyed()then return end badgeValue=
-value if kind then badgeKind=kind end paintBadge()end,GetBadge=function(_self:
-Tab__DARKLUA_TYPE_aF)return badgeValue,badgeKind end,Select=function(_self:
-Tab__DARKLUA_TYPE_aF)selectEntry(item)end,IsSelected=function(_self:
-Tab__DARKLUA_TYPE_aF)return current()==item end,Destroy=function(_self:
+sectionCount+=1 local column=if sectionCount%2==0 then secondHost else nil
+return Section.new({owner=owner,host=sectionHost,ctx=ctx},config,column)end,
+SetBadge=function(_self:Tab__DARKLUA_TYPE_aF,value:BadgeValue__DARKLUA_TYPE_aD,
+kind:BadgeKind__DARKLUA_TYPE_aC?)if owner:IsDestroyed()then return end
+badgeValue=value if kind then badgeKind=kind end paintBadge()end,GetBadge=
+function(_self:Tab__DARKLUA_TYPE_aF)return badgeValue,badgeKind end,Select=
+function(_self:Tab__DARKLUA_TYPE_aF)selectEntry(item)end,IsSelected=function(
+_self:Tab__DARKLUA_TYPE_aF)return current()==item end,Destroy=function(_self:
 Tab__DARKLUA_TYPE_aF)local index=table.find(entries,item)if not index then
 return end table.remove(entries,index)local wasSelected=current()==item if
 wasSelected then choose(nil)end hideTooltip(item)owner:Destroy()if wasSelected

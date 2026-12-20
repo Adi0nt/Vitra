@@ -40,10 +40,29 @@ local function new(parent: UI.Scope, o: Options)
 	local display = UI.label(s, host, "", true, "RangeValue")
 	display.TextXAlignment = Enum.TextXAlignment.Right
 	display.TextSize = Theme.Typography.CaptionSize
-	display.Size = UDim2.fromOffset(72, 34)
-	display.Position = UDim2.new(1, -72, 0, 0)
-	local hit = UI.frame(s, host, "RangeDrag", UDim2.new(1, -76, 0, 32))
-	hit.Position = UDim2.fromOffset(0, 1)
+	-- Reserve the widest endpoint pair once so dragging never moves the track.
+	local formatPair = "%." .. digits .. "f – %." .. digits .. "f"
+	local function pairWidth(value: number)
+		local text = string.format(formatPair, value, value)
+		return textService:GetTextSize(text, display.TextSize, display.Font, Vector2.new(10000, 34)).X
+	end
+	local valueWidth = math.max(48, math.ceil(math.max(pairWidth(min), pairWidth(max))) + 6)
+	local hit = UI.frame(s, host, "RangeDrag", UDim2.new())
+	local function layoutRange()
+		if host.Size.X.Offset < valueWidth + 76 then
+			display.Size = UDim2.new(1, 0, 0, 16)
+			display.Position = UDim2.fromOffset(0, -1)
+			hit.Size = UDim2.new(1, 0, 0, 22)
+			hit.Position = UDim2.fromOffset(0, 14)
+		else
+			display.Size = UDim2.fromOffset(valueWidth, 34)
+			display.Position = UDim2.new(1, -valueWidth, 0, 0)
+			hit.Size = UDim2.new(1, -(valueWidth + 4), 0, 32)
+			hit.Position = UDim2.fromOffset(0, 1)
+		end
+	end
+	layoutRange()
+	s.owner:Give(host:GetPropertyChangedSignal("Size"):Connect(layoutRange))
 	hit.Active = true
 	local bar = UI.frame(s, hit, "RangeTrack", UDim2.new(1, -20, 0, 4))
 	bar.AnchorPoint = Vector2.new(0, 0.5)
@@ -147,7 +166,7 @@ local function new(parent: UI.Scope, o: Options)
 		fill.Size = UDim2.fromScale(math.max(0, r2 - r1), 1)
 		lowThumb.Position = UDim2.fromScale(r1, 0.5)
 		highThumb.Position = UDim2.fromScale(r2, 0.5)
-		display.Text = string.format("%." .. digits .. "f – %." .. digits .. "f", lo, hi)
+		display.Text = string.format(formatPair, lo, hi)
 		updateTip()
 	end)
 	local function set(lo: number, hi: number, silent: boolean?)

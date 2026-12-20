@@ -1,4 +1,5 @@
 --!strict
+local textService = game:GetService("TextService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -37,10 +38,27 @@ local function new(parent: UI.Scope, o: Options)
 	arrow.Position = UDim2.new(1, 8, 0.5, 0)
 	local items = table.clone(o.Values)
 	local read, write = Flux.signal({} :: { string })
-	Flux.effect(s.owner, function()
+	local function updateButtonText()
 		local selected = read()
-		b.Text = if #selected == 0 then "Choose" else table.concat(selected, ", ")
-	end)
+		if #selected == 0 then
+			b.Text = "Choose"
+			return
+		end
+		local joined = table.concat(selected, ", ")
+		if o.Multi and #selected > 1 then
+			local avail = math.max(1, b.Size.X.Offset - 40)
+			local measured = textService:GetTextSize(joined, b.TextSize, b.Font, Vector2.new(10000, 34))
+			if measured.X > avail then
+				b.Text = string.format("%d selected", #selected)
+				return
+			end
+		end
+		b.Text = joined
+	end
+	Flux.effect(s.owner, updateButtonText)
+	if o.Multi then
+		s.owner:Give(b:GetPropertyChangedSignal("Size"):Connect(updateButtonText))
+	end
 	local function apply(v: string | { string }, silent: boolean?)
 		local nextValues: { string } = {}
 		local values = if type(v) == "string" then { v } else v

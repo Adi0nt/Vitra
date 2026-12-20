@@ -11,7 +11,7 @@ local Layout = require(Core.WindowLayout)
 type Palette = typeof(Theme.Dark)
 export type BadgeKind = Identity.BadgeKind
 export type BadgeValue = Identity.BadgeValue
-export type Options = { Title: string, Icon: string?, Badge: BadgeValue?, BadgeKind: BadgeKind? }
+export type Options = { Title: string, Icon: string?, Badge: BadgeValue?, BadgeKind: BadgeKind?, Columns: number? }
 export type Tab = {
 	Content: ScrollingFrame,
 	AddSection: (self: Tab, options: Section.Options?) -> Section.Section,
@@ -172,6 +172,33 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 		serial += 1
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
 		local page = list(owner, content, options.Title, 24, 18)
+		local sectionHost: GuiObject = page
+		local secondHost: (() -> GuiObject)? = nil
+		local setWide: ((boolean) -> ())? = nil
+		local sectionCount = 0
+		if options.Columns == 2 then
+			local columns = UI.frame(scope, page, "Columns", UDim2.new(1, 0, 0, 0))
+			columns.AutomaticSize = Enum.AutomaticSize.Y
+			UI.list(scope, columns, 16).FillDirection = Enum.FillDirection.Horizontal
+			local function stack(order: number)
+				local frame = UI.frame(scope, columns, "Column" .. order, UDim2.new(0.5, -8, 0, 0))
+				frame.LayoutOrder = order
+				frame.AutomaticSize = Enum.AutomaticSize.Y
+				UI.list(scope, frame, 18)
+				return frame
+			end
+			local left, right = stack(1), stack(2)
+			local wide, writeWide = Flux.signal(false)
+			sectionHost = left
+			secondHost = function()
+				return if wide() then right else left
+			end
+			setWide = writeWide
+			Flux.effect(owner, function()
+				right.Visible = wide()
+				left.Size = if wide() then UDim2.new(0.5, -8, 0, 0) else UDim2.new(1, 0, 0, 0)
+			end)
+		end
 		local pagePad = create(owner, "UIPadding", page, function(p: UIPadding)
 			p.PaddingLeft = UDim.new(0, 2)
 			p.PaddingTop = UDim.new(0, 2)
@@ -214,6 +241,9 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 			local short = content.AbsoluteSize.Y / ctx.scale() < 340
 			-- Keep the title and cards on the same center line at the 1000px card cap.
 			local margin = math.max(if compact then 14 else 24, math.floor((cw - 1000) / 2))
+			if setWide then
+				setWide(cw - 2 * margin >= 816)
+			end
 			local top = if short then 6 elseif compact then 12 else 18
 			local titleHeight = if short then 28 else 36
 			heading.TextSize = if short then Theme.Typography.HeadingSize else Theme.Typography.TitleSize
@@ -371,7 +401,9 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 		local handle: Tab = {
 			Content = page,
 			AddSection = function(_self: Tab, config: Section.Options?)
-				return Section.new({ owner = owner, host = page, ctx = ctx }, config)
+				sectionCount += 1
+				local column = if sectionCount % 2 == 0 then secondHost else nil
+				return Section.new({ owner = owner, host = sectionHost, ctx = ctx }, config, column)
 			end,
 			SetBadge = function(_self: Tab, value: BadgeValue, kind: BadgeKind?)
 				if owner:IsDestroyed() then

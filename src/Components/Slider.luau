@@ -37,8 +37,10 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		return if rounded == 0 then 0 else rounded
 	end
 	read, write = Flux.signal(normalize(o.Default or min))
-	local label = UI.label(s, host, o.Title, false)
-	label.Size = UDim2.new(1, -64, 0, 20)
+	if not inline then
+		local label = UI.label(s, host, o.Title, false)
+		label.Size = UDim2.new(1, -64, 0, 20)
+	end
 	local display = UI.label(s, host, "", true)
 	display.TextXAlignment = Enum.TextXAlignment.Right
 	display.Size = UDim2.fromOffset(60, 20)
@@ -47,7 +49,6 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 	hit.Position = UDim2.fromOffset(0, 20)
 	hit.Active = true
 	if inline then
-		label.Visible = false
 		display.Size = UDim2.fromOffset(44, 34)
 		display.Position = UDim2.new(1, -44, 0, 0)
 		display.TextSize = Theme.Typography.BodySize - 1

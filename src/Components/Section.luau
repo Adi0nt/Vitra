@@ -30,7 +30,7 @@ local Dropdown = require(script.Parent.Dropdown)
 local Input = require(script.Parent.Input)
 local Keybind = require(script.Parent.Keybind)
 local ColorPicker = require(script.Parent.ColorPicker)
-export type Options = { Title: string? }
+export type Options = { Title: string?, Description: string? }
 export type ExpanderOptions = { Title: string, Icon: string?, Default: boolean?, Callback: ((boolean) -> ())? }
 local function withVisibility<T>(s: UI.Scope, handle: T): T
 	local row = s.lastRow
@@ -278,21 +278,39 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 		end,
 	}
 end
-local function new(parent: UI.Scope, o: Options?)
+local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	local s = UI.child(parent)
 	s.ctx.sequence += 1
 	local group = UI.frame(s, parent.host, "Section", UDim2.new(1, 0, 0, 0))
+	if column then
+		Flux.effect(s.owner, function()
+			group.Parent = column()
+		end)
+	end
 	group.AutomaticSize = Enum.AutomaticSize.Y
 	group.LayoutOrder = s.ctx.sequence
 	Flux.create(s.owner, "UISizeConstraint", group, function(c: UISizeConstraint)
 		c.MaxSize = Vector2.new(1000, 100000)
 	end)
 	UI.list(s, group, 8)
-	if o and o.Title and o.Title ~= "" then
-		local header = UI.label(s, group, o.Title, false)
-		header.FontFace = Theme.Typography.SemiBoldFace
-		header.TextSize = Theme.Typography.SectionSize
-		UI.wrap(header)
+	local title = if o then o.Title else nil
+	local description = if o then o.Description else nil
+	if (title and title ~= "") or (description and description ~= "") then
+		local head = UI.frame(s, group, "Header", UDim2.new(1, 0, 0, 0))
+		head.AutomaticSize = Enum.AutomaticSize.Y
+		head.LayoutOrder = 0
+		UI.list(s, head, 2)
+		if title and title ~= "" then
+			local header = UI.label(s, head, title, false)
+			header.FontFace = Theme.Typography.SemiBoldFace
+			header.TextSize = Theme.Typography.SectionSize
+			UI.wrap(header)
+		end
+		if description and description ~= "" then
+			local desc = UI.label(s, head, description, true, "SectionDescription")
+			desc.LayoutOrder = 1
+			UI.wrap(desc)
+		end
 	end
 	local card = UI.frame(s, group, "Card", UDim2.new(1, 0, 0, 0))
 	card.LayoutOrder = 1

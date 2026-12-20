@@ -128,6 +128,7 @@ palette:Destroy()
 ```
 
 - The first tab opens automatically.
+- Use `window:AddTab({ Title = "Settings", Columns = 2 })` for dense pages. Sections alternate between two independent stacks when the page has at least 816 logical pixels available after margins. Narrower pages return to one column in creation order. The default is one column.
 - `Icon` accepts a built-in name, `vitra:<name>`, or a Roblox image string; omitting it shows the title's initial.
 - Supports WinUI-style InfoBadges via `Badge` (`number | "dot"`) and `BadgeKind` (`"Accent" | "Info" | "Success" | "Warning" | "Error"`), or `tab:SetBadge(value, kind)` / `tab:GetBadge()`. Badges sit on the right when expanded and overlay the icon when collapsed.
 - `tab.Content` is a vertical `ScrollingFrame` sorted by `LayoutOrder` that preserves scroll position across selections.
@@ -135,8 +136,10 @@ palette:Destroy()
 
 ## Sections & Controls
 
-Use `tab:AddSection({ Title = "Section" })` or `tab:AddSection()` for a card without a header. Page titles stay visible while scrolling. Section headers and cards are centered and capped at `1000 px` logical width on maximized/ultrawide windows while keeping the scrollbar at the window edge.
+Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device and volume." })` for a heading with a muted, wrapping caption. Both fields are optional. Use `tab:AddSection()` for a card without a header. Page titles stay visible while scrolling. Section headers and cards are centered and capped at `1000 px` logical width on maximized/ultrawide windows while keeping the scrollbar at the window edge.
 
+- Long setting titles wrap above their descriptions. Range sliders reserve space for both formatted endpoints and move the readout above the track when space is tight.
+- Multi-select dropdowns show a count such as `5 selected` when the selected names do not fit. `GetValue()` still returns the full selection.
 - Settings rows accept optional `Description` and `Icon`. Use `Label` on button rows to show a separate setting name with a trailing action.
 - Controls reflow below their labels when a card is narrower than `350 px`.
 - Every component handle exposes `:Destroy()`, `:SetVisible(visible)`, and `:IsVisible()` (hiding a row automatically reflows adjacent card dividers).
