@@ -495,6 +495,17 @@ function UI.wrap(l: TextLabel)
 	l.TextTruncate = Enum.TextTruncate.None
 	l.TextWrapped = true
 	l.AutomaticSize = Enum.AutomaticSize.Y
+	-- A window resize can pass through a near-zero width. Roblox then keeps the
+	-- one-character-per-line wrap after the width returns, so reflow on width change.
+	local lastWidth = l.AbsoluteSize.X
+	l:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		local width = l.AbsoluteSize.X
+		if width ~= lastWidth then
+			l.TextWrapped = false
+			l.TextWrapped = true
+		end
+		lastWidth = width
+	end)
 end
 function UI.padText(s: Scope, object: GuiObject, left: number, right: number)
 	create(s.owner, "UIPadding", object, function(p: UIPadding)

@@ -2174,44 +2174,47 @@ muted then Theme.Typography.CaptionSize else Theme.Typography.BodySize l.
 TextTruncate=Enum.TextTruncate.AtEnd end)UI.paint(s,function(p)label.TextColor3=
 if muted then p.TextSecondary else p.TextPrimary end)return label end function
 UI.wrap(l:TextLabel)l.TextTruncate=Enum.TextTruncate.None l.TextWrapped=true l.
-AutomaticSize=Enum.AutomaticSize.Y end function UI.padText(s:
-Scope__DARKLUA_TYPE_s,object:GuiObject,left:number,right:number)create(s.owner,
-'UIPadding',object,function(p:UIPadding)p.PaddingLeft=UDim.new(0,left)p.
-PaddingRight=UDim.new(0,right)end)end local function elevation(lightEdge:boolean
-,edgeAlpha:number,faceAlpha:number,accent:boolean)local edge=if lightEdge then
-Color3.new(1,1,1)else Color3.new()local face=if accent then Color3.new(1,1,1)
-else edge local function opacity(alpha:number)return 1-alpha/255 end return{
-color=ColorSequence.new({ColorSequenceKeypoint.new(0,edge),ColorSequenceKeypoint
-.new(1/34,edge),ColorSequenceKeypoint.new(3/34,face),ColorSequenceKeypoint.new(1
-,face)}),transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,opacity(
-edgeAlpha)),NumberSequenceKeypoint.new(1/34,opacity(edgeAlpha)),
-NumberSequenceKeypoint.new(3/34,opacity(faceAlpha)),NumberSequenceKeypoint.new(1
-,opacity(faceAlpha))})}end local darkControl=elevation(true,0x18,0x12,false)
-local lightControl=elevation(false,0x29,0xf,false)local darkAccent=elevation(
-false,0x23,0x14,true)local lightAccent=elevation(false,0x66,0x14,true)function
-UI.button(s:Scope__DARKLUA_TYPE_s,parent:GuiObject,text:string,accent:boolean,
-padLeft:number?,padRight:number?,borderOverride:((Palette__DARKLUA_TYPE_m)->
-Color3?)?,checked:(()->boolean)?):TextButton local b=create(s.owner,'TextButton'
-,parent,function(v:TextButton)v.Name=text v.AutoButtonColor=false v.Text=text v.
-Font=Theme.Typography.Body v.FontFace=Theme.Typography.BodyFace v.TextSize=Theme
-.Typography.BodySize v.Size=UDim2.new(1,0,0,34)v.BorderSizePixel=0 v.
-TextTruncate=Enum.TextTruncate.AtEnd end)UI.padText(s,b,padLeft or 8,padRight or
-8)UI.round(s,b,Theme.Radius.Control)UI.focusRing(s,b,Theme.Radius.Control)local
-stroke=UI.hairline(s.owner,b,s.ctx.scale)local edge=create(s.owner,'UIGradient',
-stroke,function(g:UIGradient)g.Name='ButtonEdge'end)local animate,cancelAnimate=
-UI.tween(s,b)local hover,down=false,false local lastPalette:
-Palette__DARKLUA_TYPE_m?=nil local function update(p:Palette__DARKLUA_TYPE_m,
-snap:boolean?)local disabled=b.Interactable==false local highlighted=not
-disabled and(accent or(checked~=nil and checked()))local color=if disabled then
-p.ControlFillDisabled elseif s.surface then Theme.buttonFill(p,if s.surface==
-'Dialog'then p.LayerFillAlt else p.FlyoutFillDefault,highlighted,hover,down)
-elseif highlighted then(if down then p.AccentFillPressed elseif hover then p.
-AccentFillHover else p.AccentFillDefault)else(if down then p.ControlFillPressed
-elseif hover then p.ControlFillHover else p.ControlFillDefault)b.TextColor3=if
-disabled then p.TextDisabled elseif highlighted then p.TextOnAccent elseif down
-then p.TextSecondary else p.TextPrimary b.TextTransparency=0 local customBorder=
-if borderOverride then borderOverride(p)else nil edge.Enabled=not disabled and
-not down and borderOverride==nil if edge.Enabled then local brush=if highlighted
+AutomaticSize=Enum.AutomaticSize.Y local lastWidth=l.AbsoluteSize.X l:
+GetPropertyChangedSignal('AbsoluteSize'):Connect(function()local width=l.
+AbsoluteSize.X if width~=lastWidth then l.TextWrapped=false l.TextWrapped=true
+end lastWidth=width end)end function UI.padText(s:Scope__DARKLUA_TYPE_s,object:
+GuiObject,left:number,right:number)create(s.owner,'UIPadding',object,function(p:
+UIPadding)p.PaddingLeft=UDim.new(0,left)p.PaddingRight=UDim.new(0,right)end)end
+local function elevation(lightEdge:boolean,edgeAlpha:number,faceAlpha:number,
+accent:boolean)local edge=if lightEdge then Color3.new(1,1,1)else Color3.new()
+local face=if accent then Color3.new(1,1,1)else edge local function opacity(
+alpha:number)return 1-alpha/255 end return{color=ColorSequence.new({
+ColorSequenceKeypoint.new(0,edge),ColorSequenceKeypoint.new(1/34,edge),
+ColorSequenceKeypoint.new(3/34,face),ColorSequenceKeypoint.new(1,face)}),
+transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,opacity(edgeAlpha)
+),NumberSequenceKeypoint.new(1/34,opacity(edgeAlpha)),NumberSequenceKeypoint.
+new(3/34,opacity(faceAlpha)),NumberSequenceKeypoint.new(1,opacity(faceAlpha))})}
+end local darkControl=elevation(true,0x18,0x12,false)local lightControl=
+elevation(false,0x29,0xf,false)local darkAccent=elevation(false,0x23,0x14,true)
+local lightAccent=elevation(false,0x66,0x14,true)function UI.button(s:
+Scope__DARKLUA_TYPE_s,parent:GuiObject,text:string,accent:boolean,padLeft:number
+?,padRight:number?,borderOverride:((Palette__DARKLUA_TYPE_m)->Color3?)?,checked:
+(()->boolean)?):TextButton local b=create(s.owner,'TextButton',parent,function(v
+:TextButton)v.Name=text v.AutoButtonColor=false v.Text=text v.Font=Theme.
+Typography.Body v.FontFace=Theme.Typography.BodyFace v.TextSize=Theme.Typography
+.BodySize v.Size=UDim2.new(1,0,0,34)v.BorderSizePixel=0 v.TextTruncate=Enum.
+TextTruncate.AtEnd end)UI.padText(s,b,padLeft or 8,padRight or 8)UI.round(s,b,
+Theme.Radius.Control)UI.focusRing(s,b,Theme.Radius.Control)local stroke=UI.
+hairline(s.owner,b,s.ctx.scale)local edge=create(s.owner,'UIGradient',stroke,
+function(g:UIGradient)g.Name='ButtonEdge'end)local animate,cancelAnimate=UI.
+tween(s,b)local hover,down=false,false local lastPalette:Palette__DARKLUA_TYPE_m
+?=nil local function update(p:Palette__DARKLUA_TYPE_m,snap:boolean?)local
+disabled=b.Interactable==false local highlighted=not disabled and(accent or(
+checked~=nil and checked()))local color=if disabled then p.ControlFillDisabled
+elseif s.surface then Theme.buttonFill(p,if s.surface=='Dialog'then p.
+LayerFillAlt else p.FlyoutFillDefault,highlighted,hover,down)elseif highlighted
+then(if down then p.AccentFillPressed elseif hover then p.AccentFillHover else p
+.AccentFillDefault)else(if down then p.ControlFillPressed elseif hover then p.
+ControlFillHover else p.ControlFillDefault)b.TextColor3=if disabled then p.
+TextDisabled elseif highlighted then p.TextOnAccent elseif down then p.
+TextSecondary else p.TextPrimary b.TextTransparency=0 local customBorder=if
+borderOverride then borderOverride(p)else nil edge.Enabled=not disabled and not
+down and borderOverride==nil if edge.Enabled then local brush=if highlighted
 then(if p.IsDark then darkAccent else lightAccent)else(if p.IsDark then
 darkControl else lightControl)edge.Rotation=if p.IsDark and not highlighted then
 90 else-90 edge.Color=brush.color edge.Transparency=brush.transparency stroke.
