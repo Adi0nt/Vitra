@@ -387,7 +387,7 @@ At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/463626
 ## Flux, Sizing & Core Conventions
 
 - **Flux & Maid:** Vitra embeds the reactive graph from [Flux 0.6.0](https://github.com/kohltastrophe/flux/releases/tag/v0.6.0). Flux scopes own reactive effects while `Maid` directly owns UI instances, disposal, input connections, and timers. `TweenService` drives transitions, and `Vitra.Creator` remains available for callers.
-- **Logical scaling:** Desktop windows automatically use about `0.8×` at 720p, `0.85×` at 1080p, `1×` at 1440p, and `1.25×` at 4K. The smaller safe-area dimension relative to 1920×1080 drives the scale, so ultrawide screens do not enlarge the UI just because they are wider. Narrow and touch-only screens retain larger targets. Set `Scale = 1` for native pixels or choose a fixed scale from `0.65` to `2`.
+- **Logical scaling:** Desktop windows use the smaller safe-area ratio relative to 1920×1080, with a floor of `0.9×` and a cap of `1×`. Near-1080p safe areas (ratio ≥ 0.94) use native pixels. A larger Player window therefore keeps the same control sizes as a near-1080p Studio viewport. Touch-only screens retain automatic scaling up to `1.5×`. Set `Scale = 1` for fixed native pixels on any viewport, or choose a fixed scale from `0.65` to `2`.
 - **Strict Luau:** All modules under `src/` use `--!strict`. The generated `src/Core/FluxRuntime.luau` and compact standalone `dist/Vitra.luau` disable type checking because the embedded Flux runtime strips internal types.
 
 ```luau

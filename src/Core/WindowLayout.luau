@@ -1,31 +1,15 @@
 --!strict
 local Layout = { Header = 48, Rail = 48, Breakpoint = 560, ShortHeight = 400, ShortBreakpoint = 760 }
 
--- Leave room for gameplay. Hold the same scale with or without the Roblox
--- top bar at common desktop resolutions, interpolating between them.
-local function desktopScale(reference: number): number
-	if reference < 0.93 then
-		return 0.8 + 0.05 * math.clamp((reference - 0.75) / 0.18, 0, 1)
-	elseif reference <= 1.04 then
-		return 0.85
-	elseif reference < 1.28 then
-		return 0.85 + 0.15 * ((reference - 1.04) / 0.24)
-	end
-	return 1 + 0.25 * math.clamp((reference - 4 / 3) / 0.6, 0, 1)
-end
-
+-- Use a uniform 1920x1080 reference, snapping near-1080p safe areas (including
+-- Play-mode 1920x1022 with a 58px top bar) to exact 1.0x crisp native pixels.
+-- A larger desktop viewport gives the game more space, not larger controls.
+-- Touch-only screens retain their original automatic scaling up to 1.5x.
 function Layout.scale(view: Vector2, override: number?, touchOnly: boolean?): number
 	if override then
 		return math.clamp(override, 0.65, 2)
 	end
 	local reference = math.min(view.X / 1920, view.Y / 1080)
-	if not touchOnly and view.X > 560 and view.Y >= Layout.ShortHeight then
-		local blend = math.min(1, (view.X - 560) / 320)
-		local target = 1 + (desktopScale(reference) - 1) * blend
-		local heightBlend = math.min(1, (view.Y - Layout.ShortHeight) / 100)
-		return 0.9 + (target - 0.9) * heightBlend
-	end
-	-- Preserve the larger targets on touch devices and short landscape views.
 	if reference >= 0.94 and reference <= 1.04 then
 		return 1
 	end
@@ -33,7 +17,7 @@ function Layout.scale(view: Vector2, override: number?, touchOnly: boolean?): nu
 	if view.Y > 0 and view.Y < Layout.ShortHeight and view.X >= 560 then
 		floor = math.min(floor, 0.9)
 	end
-	return math.clamp(reference, floor, 1.5)
+	return math.clamp(reference, floor, if touchOnly then 1.5 else 1)
 end
 
 -- UDim offsets are integers. Keep the logical offset and express its

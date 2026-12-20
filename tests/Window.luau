@@ -1427,6 +1427,8 @@ assert(dynamic.Content.UICorner.TopRightRadius.Offset == 0 and dynamic.Content.U
 for _, size in
 	{
 		rb.Vector2.new(1920, 1080),
+		rb.Vector2.new(2034, 1066),
+		rb.Vector2.new(2560, 1311),
 		rb.Vector2.new(1280, 720),
 		rb.Vector2.new(375, 650),
 		rb.Vector2.new(2560, 1440),
@@ -1436,6 +1438,9 @@ do
 	objects.SafeArea.AbsoluteSize = size
 	objects.SafeArea.Changed.fire()
 	local f = objects.UIScale.Scale
+	if size.X >= 1920 and size.Y >= 1066 then
+		assert(f == 1 and objects.Window.Size.X.Offset == 850 and objects.Window.Size.Y.Offset == 540)
+	end
 	assert(math.abs(objects.Window.UIStroke.Thickness * f - 1) < 0.0001)
 	assert(math.abs(objects.Field.UIStroke.Thickness * f - 1) < 0.0001)
 	objects.Next.AbsoluteSize = rb.Vector2.new(420, 60 * f)

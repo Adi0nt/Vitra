@@ -27,17 +27,19 @@ for _, view in { v(320, 568), v(568, 320), v(390, 844), v(1440, 900), v(200, 160
 	end
 end
 
-assert(layout.scale(v(1280, 720)) == 0.8)
-assert(layout.scale(v(1920, 1080)) == 0.85)
-assert(layout.scale(v(1920, 1022)) == 0.85)
-assert(layout.scale(v(2000, 1012)) == 0.85)
-assert(layout.scale(v(2560, 1080)) == 0.85)
-assert(layout.scale(v(2034, 558)) == 0.8)
-assert(layout.scale(v(2560, 1440)) == 1)
-assert(layout.scale(v(3840, 2160)) == 1.25)
-assert(layout.scale(v(1920, 1022), nil, true) == 1)
-assert(layout.scale(v(1280, 720), nil, true) == 0.9)
-assert(layout.scale(v(1280, 720), 1, true) == 1)
+assert(layout.scale(v(1920, 1080)) == 1)
+assert(layout.scale(v(1920, 1022)) == 1)
+assert(layout.scale(v(2560, 1080)) == 1)
+assert(layout.scale(v(2034, 558)) == 0.9)
+-- Same logical window in the docked Studio viewport and the larger Player.
+for _, safe in { v(2034, 1066), v(2560, 1311), v(2560, 1369), v(3840, 2160) } do
+	local factor = layout.scale(safe)
+	local _, size = layout.fit(safe / factor, requested, nil, 1)
+	assert(factor == 1 and size * factor == requested)
+end
+assert(layout.scale(v(2560, 1311), 1.25) == 1.25)
+assert(layout.scale(v(3840, 2160), nil, true) == 1.5)
+assert(layout.scale(v(1280, 720)) == 0.9)
 assert(layout.scale(v(375, 650)) == 1)
 assert(layout.scale(v(568, 262)) == 0.9)
 assert(layout.scale(v(667, 317)) == 0.9)
@@ -49,7 +51,7 @@ assert(not layout.isCompact(v(850, 540)))
 assert(not layout.isCompact(v(1280, 720)))
 
 -- Check fractional, half-pixel and high-DPI sizes using the actual UDim storage.
-for _, factor in { 0.65, 0.75, 0.8, 0.85, 0.9, 1, 1.125, 1.25, 4 / 3, 1.5, 2 } do
+for _, factor in { 0.65, 0.75, 0.9, 1, 1.125, 1.25, 4 / 3, 1.5, 2 } do
 	for _, view in { v(375, 667), v(1281, 719), v(2034, 558), v(2560, 1440) } do
 		local pos, _, size = layout.fit(view / factor, v(851, 541), nil, 1)
 		for _, value in { pos, size } do
