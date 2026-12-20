@@ -1,0 +1,21 @@
+# Roblox Studio lock and temp files
+*.rbxl.lock
+*.rbxlx.lock
+
+# Local build outputs at repo root (release artifacts live under dist/)
+/VitraDemo.rbxl
+/Vitra.rbxm
+
+# Bundle staging directory
+dist/.stage/
+
+# Node dependencies for tools/icons.cjs
+node_modules/
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.bak

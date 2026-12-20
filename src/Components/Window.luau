@@ -1,0 +1,815 @@
+--!strict
+local Identity = require(script.Parent.Identity)
+local Players = game:GetService("Players")
+local Input = game:GetService("UserInputService")
+local Tweens = game:GetService("TweenService")
+local Tab = require(script.Parent.Tab)
+local Core = script.Parent.Parent.Core
+local UI = require(Core.UI)
+local Notification = require(script.Parent.Notification)
+local Dialog = require(script.Parent.Dialog)
+local TeachingTip = require(script.Parent.TeachingTip)
+local Actions = require(script.Parent.Actions)
+local CommandBar = require(script.Parent.CommandBar)
+local Maid = require(Core.Maid)
+local Flux = require(Core.Flux)
+local Theme = require(Core.Theme)
+local Layout = require(Core.WindowLayout)
+
+export type Options = {
+	Parent: Instance?,
+	Title: string,
+	Subtitle: string?,
+	Icon: string?,
+	Theme: Theme.Name?,
+	Accent: Theme.Accent?,
+	AccentTitleBar: boolean?,
+	Size: Vector2?,
+	Scale: number?,
+	DisplayOrder: number?,
+	ToggleKey: Enum.KeyCode?,
+	Resizable: boolean?,
+	SidebarCollapsed: boolean?,
+	Profile: { Name: string, Detail: string, Image: string? }?,
+}
+export type Window = {
+	Content: Frame,
+	Notify: (self: Window, config: Notification.Options) -> UI.Handle,
+	Dialog: (self: Window, config: Dialog.Options) -> UI.Handle,
+	TeachingTip: (self: Window, config: TeachingTip.Options) -> UI.Handle,
+	MenuFlyout: (self: Window, config: Actions.MenuFlyoutOptions) -> UI.Handle,
+	CommandBarFlyout: (self: Window, config: CommandBar.FlyoutOptions) -> UI.Handle,
+	Navigation: Frame,
+	AddTab: (self: Window, options: Tab.Options) -> Tab.Tab,
+	SelectTab: (self: Window, target: number | string | Tab.Tab) -> boolean,
+	GetSelectedTab: (self: Window) -> Tab.Tab?,
+	SetTheme: (self: Window, name: Theme.Name) -> (),
+	GetTheme: (self: Window) -> Theme.Name,
+	SetAccent: (self: Window, color: Theme.Accent?) -> (),
+	GetAccent: (self: Window) -> Color3,
+	GetResolvedAccent: (self: Window) -> Color3,
+	SetAccentTitleBar: (self: Window, enabled: boolean) -> (),
+	GetAccentTitleBar: (self: Window) -> boolean,
+	SetTitle: (self: Window, title: string) -> (),
+	SetVisible: (self: Window, value: boolean) -> (),
+	IsVisible: (self: Window) -> boolean,
+	SetMinimized: (self: Window, value: boolean) -> (),
+	SetSidebarCollapsed: (self: Window, value: boolean) -> (),
+	Destroy: (self: Window) -> (),
+}
+local motion = Theme.Motion
+local function build(owner: Maid.Maid, options: Options): Window
+	local parent = options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
+	local themeName: Theme.Name = if options.Theme == "Light" then "Light" else "Dark"
+	local customAccent = Theme.snapshotAccent(options.Accent)
+	local function resolvePalette(): typeof(Theme.Dark)
+		local base = if themeName == "Light" then Theme.Light else Theme.Dark
+		return if customAccent then Theme.withAccent(base, customAccent) else base
+	end
+	local palette, setPalette = Flux.signal(resolvePalette())
+	local function bind(paint: (typeof(Theme.Dark)) -> ())
+		Flux.effect(owner, function()
+			paint(palette())
+		end)
+	end
+	local running: { [Instance]: Tween } = {}
+	owner:Give(function()
+		for _, tween in running do
+			tween:Cancel()
+			tween:Destroy()
+		end
+		table.clear(running)
+	end)
+	local function animate(target: Instance, duration: number, goal: { [string]: any })
+		local previous = running[target]
+		if previous then
+			previous:Cancel()
+			previous:Destroy()
+		end
+		local tween = Tweens:Create(target, TweenInfo.new(duration, motion.Style, motion.Direction), goal)
+		running[target] = tween
+		tween:Play()
+	end
+	local create = Flux.create
+	local gui = create(owner, "ScreenGui", nil, function(g: ScreenGui)
+		g.Name = "Vitra"
+		g.ResetOnSpawn = false
+		-- Keep the window above the default mobile movement controls.
+		g.DisplayOrder = options.DisplayOrder or 1
+		g.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+		g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	end)
+	local function frame(container: Instance, name: string): Frame
+		return create(owner, "Frame", container, function(f: Frame)
+			f.Name = name
+			f.Size = UDim2.fromScale(1, 1)
+			f.BackgroundTransparency = 1
+			f.BorderSizePixel = 0
+		end)
+	end
+	local safe = frame(gui, "SafeArea")
+	local view = frame(safe, "Canvas")
+	local scaler = create(owner, "UIScale", view, function(v: UIScale)
+		v.Scale = 1
+	end)
+	local viewport, setViewport = Flux.signal(safe.AbsoluteSize)
+	local function scale(): number
+		return Layout.scale(viewport(), options.Scale)
+	end
+	Flux.effect(owner, function()
+		local factor = scale()
+		scaler.Scale = factor
+		view.Size = UDim2.fromScale(1 / factor, 1 / factor)
+	end)
+	local shell = frame(view, "Window")
+	shell.Active = true
+	shell.ZIndex = 2
+	shell.BackgroundTransparency = 0
+	UI.corner(owner, shell, Theme.Radius.Surface)
+	local stroke = UI.hairline(owner, shell, scale)
+	local accented, setAccented = Flux.signal(options.AccentTitleBar == true)
+	local function captionInk(p: Theme.Palette)
+		return if accented() then Theme.accentInk(p.AccentBase) else p.TextPrimary
+	end
+	local header = frame(shell, "TitleBar")
+	local headerCorner = UI.corner(owner, header, Theme.Radius.Surface)
+	-- An inner shell stroke can be covered by the content pane. Keep the
+	-- optional accent hairline above both panes without intercepting input.
+	local outline = frame(shell, "AccentBorder")
+	outline.ZIndex = 5
+	UI.corner(owner, outline, Theme.Radius.Surface)
+	local rim = UI.hairline(owner, outline, scale)
+	header.Size = UDim2.new(1, 0, 0, Layout.Header)
+	local drag = frame(header, "DragRegion")
+	drag.Active = true
+	drag.Position = UDim2.fromOffset(Layout.Rail, 0)
+	drag.Size = UDim2.new(1, if options.Resizable == false then -144 else -188, 1, 0)
+	local hasWindowIcon = options.Icon ~= nil and options.Icon ~= ""
+	local isGlyphWindowIcon = hasWindowIcon
+		and ((options.Icon :: string):sub(1, 6) == "vitra:" or UI.isGlyphName(options.Icon :: string))
+	local inset = if hasWindowIcon then 28 else 0
+	if hasWindowIcon and not isGlyphWindowIcon then
+		local icon = options.Icon :: string
+		create(owner, "ImageLabel", drag, function(i: ImageLabel)
+			i.Name = "Icon"
+			i.BackgroundTransparency = 1
+			i.Size = UDim2.fromOffset(18, 18)
+			i.Position = UDim2.fromOffset(0, 15)
+			i.Image = icon
+			i.ScaleType = Enum.ScaleType.Fit
+		end)
+	end
+	local function caption(value: string, secondary: boolean)
+		local label = create(owner, "TextLabel", drag, function(l: TextLabel)
+			l.Name = if secondary then "Subtitle" else "Title"
+			l.BackgroundTransparency = 1
+			l.Text = value
+			l.TextTruncate = Enum.TextTruncate.AtEnd
+			l.TextXAlignment = Enum.TextXAlignment.Left
+			l.Font = Theme.Typography.Body
+			l.FontFace = if secondary then Theme.Typography.BodyFace else Theme.Typography.MediumFace
+			l.TextSize = Theme.Typography.CaptionSize
+			l.Position = UDim2.fromOffset(inset, 14)
+			l.Size = UDim2.new(1, -inset, 0, 20)
+		end)
+		bind(function(p)
+			label.TextColor3 = if secondary and not accented() then p.TextSecondary else captionInk(p)
+		end)
+		return label
+	end
+	local primary = caption(options.Title, false)
+	if options.Subtitle then
+		local subtitle = caption(options.Subtitle, true)
+		local separator = frame(drag, "CaptionDivider")
+		separator.BackgroundTransparency = 0
+		separator.Size = UDim2.fromOffset(1, 14)
+		bind(function(p)
+			separator.BackgroundColor3 = if accented() then p.AccentBase:Lerp(captionInk(p), 0.35) else p.StrokeDefault
+		end)
+		local function align()
+			local width = math.min(
+				math.ceil(primary.TextBounds.X / scale()) + 2,
+				math.max(0, drag.AbsoluteSize.X / scale() - inset)
+			)
+			primary.Size = UDim2.new(1, -inset, 0, 20)
+			separator.Position = UDim2.fromOffset(inset + width + 9, 17)
+			subtitle.Position = UDim2.fromOffset(inset + width + 20, 14)
+			subtitle.Visible = drag.AbsoluteSize.X / scale() > inset + width + 96
+			separator.Visible = subtitle.Visible
+			subtitle.Size = UDim2.new(1, -inset - width - 20, 0, 20)
+		end
+		owner:Give(primary:GetPropertyChangedSignal("TextBounds"):Connect(align))
+		owner:Give(drag:GetPropertyChangedSignal("AbsoluteSize"):Connect(align))
+		Flux.effect(owner, align)
+	end
+
+	local function control(name: string, position: UDim2, destructive: boolean?): (TextButton, () -> boolean)
+		local button = create(owner, "TextButton", header, function(b: TextButton)
+			b.Name = name
+			b.AutoButtonColor = false
+			b.BackgroundTransparency = 1
+			b.BorderSizePixel = 0
+			b.Size = UDim2.fromOffset(40, if UI.isTouchOnly() then 40 else 36)
+			b.Position = position
+			b.Font = Theme.Typography.Body
+			b.TextSize = 16
+			b.Text = ""
+		end)
+		UI.corner(owner, button, Theme.Radius.Control)
+		local over, pressed = false, false
+		local lastPalette: typeof(Theme.Dark)? = nil
+		local function isHot()
+			return destructive == true and (over or pressed)
+		end
+		local function update(snap: boolean?)
+			local p = palette()
+			local goalColor = if destructive
+				then (if pressed then p.ClosePressed elseif over then p.CloseHover else p.SubtleFillHover)
+				else (if pressed then p.SubtleFillPressed else p.SubtleFillHover)
+			local goalTrans = if over or pressed
+				then (if destructive
+					then 0
+					elseif pressed then p.SubtleFillPressedTransparency
+					else p.SubtleFillHoverTransparency)
+				else 1
+			if accented() and not destructive then
+				-- A dark hover wash behind white captions, and vice versa.
+				goalColor = if captionInk(p) == Color3.new() then Color3.new(1, 1, 1) else Color3.new()
+				goalTrans = if pressed then 0.79 elseif over then 0.87 else 1
+			end
+			if snap then
+				if running[button] then
+					running[button]:Cancel()
+					running[button]:Destroy()
+					running[button] = nil
+				end
+				button.BackgroundColor3 = goalColor
+				button.BackgroundTransparency = goalTrans
+			else
+				animate(button, if pressed then motion.Press else motion.Hover, {
+					BackgroundTransparency = goalTrans,
+					BackgroundColor3 = goalColor,
+				})
+			end
+		end
+		bind(function(p)
+			local snap = lastPalette ~= nil and lastPalette ~= p
+			lastPalette = p
+			update(snap or (not over and not pressed))
+		end)
+		owner:Give(button.MouseEnter:Connect(function()
+			over = true
+			update()
+		end))
+		owner:Give(button.MouseLeave:Connect(function()
+			over, pressed = false, false
+			update()
+		end))
+		owner:Give(button.MouseButton1Down:Connect(function()
+			pressed = true
+			update()
+		end))
+		owner:Give(button.MouseButton1Up:Connect(function()
+			pressed = false
+			update()
+		end))
+		return button, isHot
+	end
+	local capY = if UI.isTouchOnly() then 4 else 6
+	local menu = control("ToggleNavigation", UDim2.fromOffset(4, capY))
+	local minimize = control("Minimize", UDim2.new(1, -88, 0, capY))
+	local maximize = control("Maximize", UDim2.new(1, -88, 0, capY))
+	maximize.Visible = options.Resizable ~= false
+	if maximize.Visible then
+		minimize.Position = UDim2.new(1, -130, 0, capY)
+	end
+	local close, closeHot = control("Close", UDim2.new(1, -46, 0, capY), true)
+	local clip = frame(shell, "Body")
+	clip.Position = UDim2.fromOffset(0, Layout.Header)
+	clip.Size = UDim2.new(1, 0, 1, -Layout.Header)
+	clip.ClipsDescendants = true
+	local body = frame(clip, "BodyLayout")
+	local navigation = frame(body, "Navigation")
+	navigation.ClipsDescendants = true
+	local content = frame(body, "Content")
+	content.BackgroundTransparency = 0
+	content.ClipsDescendants = true
+	local contentCorner = UI.corner(owner, content, Theme.Radius.Surface)
+	-- The top right and bottom left meet flat edges inside the window.
+	contentCorner.TopRightRadius = UDim.new(0, 0)
+	contentCorner.BottomLeftRadius = UDim.new(0, 0)
+	-- Crisp 1px top & left separator lines plus seamless 8px curved top-left corner arc.
+	local contentTopEdge = frame(body, "ContentTopEdge")
+	contentTopEdge.BackgroundTransparency = 0
+	local contentLeftEdge = frame(body, "ContentLeftEdge")
+	contentLeftEdge.BackgroundTransparency = 0
+	local contentCornerClip = frame(body, "ContentCornerClip")
+	contentCornerClip.ClipsDescendants = true
+	local contentCornerArc = frame(contentCornerClip, "Arc")
+	contentCornerArc.Size = UDim2.fromOffset(Theme.Radius.Surface * 2, Theme.Radius.Surface * 2)
+	UI.corner(owner, contentCornerArc, if UI.hasInnerStroke then Theme.Radius.Surface else Theme.Radius.Surface - 1)
+	local contentCornerStroke = UI.hairline(owner, contentCornerArc, scale)
+	local grip = frame(shell, "Resize")
+	grip.Size = UDim2.fromOffset(32, 32)
+	grip.AnchorPoint = Vector2.one
+	grip.Position = UDim2.fromScale(1, 1)
+	grip.ZIndex = 3
+	grip.Active = true
+	local gripLines: { Frame } = {}
+	for i = 1, 2 do
+		local line = frame(grip, "Line")
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Position = UDim2.fromOffset(19 + i * 3, 19 + i * 3)
+		line.Size = UDim2.fromOffset(15 - i * 5, 1)
+		line.Rotation = -45
+		line.BackgroundTransparency = 0.45
+		table.insert(gripLines, line)
+	end
+	owner:Give(grip.MouseEnter:Connect(function()
+		for _, line in gripLines do
+			animate(line, motion.Hover, { BackgroundTransparency = 0 })
+		end
+	end))
+	owner:Give(grip.MouseLeave:Connect(function()
+		for _, line in gripLines do
+			animate(line, motion.Hover, { BackgroundTransparency = 0.45 })
+		end
+	end))
+	bind(function(p)
+		shell.BackgroundColor3 = p.LayerFillAlt
+		header.BackgroundColor3 = p.AccentBase
+		header.BackgroundTransparency = if accented() then 0 else 1
+		rim.Color = p.AccentBase
+		outline.Visible = accented()
+		content.BackgroundColor3 = p.LayerFillDefault
+		contentTopEdge.BackgroundColor3 = p.CardStroke
+		contentLeftEdge.BackgroundColor3 = p.CardStroke
+		contentCornerStroke.Color = p.CardStroke
+		stroke.Color = p.StrokeDefault
+		for _, line in gripLines do
+			line.BackgroundColor3 = p.StrokeStrong
+		end
+	end)
+	local open, expanded = 1, 1
+	local layout: () -> ()
+	local moveWindow = UI.transition(owner, 1, function(value)
+		open = value
+		layout()
+	end)
+	local movePane = UI.transition(owner, 1, function(value)
+		expanded = value
+		layout()
+	end)
+	local requested = options.Size or Vector2.new(760, 540)
+	local origin: Vector2? = nil
+	local position, full = Vector2.zero, requested
+	local minimized = false
+	local maximized = false
+	local collapsed = options.SidebarCollapsed == true
+	local compact: boolean? = nil
+	local inLayout = false
+	layout = function()
+		if inLayout then
+			return
+		end
+		inLayout = true
+		local size = viewport() / scale()
+		if size.X <= 0 or size.Y <= 0 then
+			inLayout = false
+			return
+		end
+		local visible: Vector2
+		position, full, visible =
+			Layout.fit(size, if maximized then size else requested, if maximized then Vector2.zero else origin, open)
+		local narrow = Layout.isCompact(full)
+		if compact ~= narrow then
+			collapsed = if compact == nil and options.SidebarCollapsed ~= nil then options.SidebarCollapsed else narrow
+			compact = narrow
+			movePane(if collapsed then 0 else 1, 0)
+		end
+		local factor = scale()
+		local width = Layout.sidebar(full.X, expanded)
+		shell.Position = Layout.pixels(position, viewport(), factor)
+		shell.Size = Layout.pixels(visible, viewport(), factor)
+		clip.Visible = open > 0
+		local lowerRadius = UDim.new(0, math.clamp(Theme.Radius.Surface - (visible.Y - Layout.Header), 0, Theme.Radius.Surface))
+		headerCorner.BottomLeftRadius = lowerRadius
+		headerCorner.BottomRightRadius = lowerRadius
+		-- Reveal a fixed layout so minimizing cannot reflow rows or reset scroll.
+		body.Size = UDim2.new(1, 0, 0, math.max(0, full.Y - Layout.Header))
+		grip.Visible = options.Resizable ~= false and open == 1 and not minimized and not maximized
+		navigation.Size = UDim2.new(0, width, 1, 0)
+		content.Position = UDim2.fromOffset(width, 0)
+		content.Size = UDim2.new(1, -width, 1, 0)
+		local hairline = Theme.StrokeWidth / factor
+		local r = Theme.Radius.Surface
+		local bodyH = math.max(1, full.Y - Layout.Header)
+		contentTopEdge.Position = UDim2.fromOffset(width + r, 0)
+		contentTopEdge.Size = UDim2.new(1, -width - r, hairline / bodyH, 0)
+		contentLeftEdge.Position = UDim2.fromOffset(width, r)
+		contentLeftEdge.Size = UDim2.new(hairline / math.max(1, full.X), 0, 1, -r)
+		contentCornerClip.Position = UDim2.fromOffset(width, 0)
+		contentCornerClip.Size = UDim2.fromOffset(r, r)
+		contentCornerArc.Position = if UI.hasInnerStroke
+			then UDim2.fromOffset(0, 0)
+			else UDim2.fromScale(hairline / r, hairline / r)
+		contentCornerArc.Size = UDim2.fromOffset(r * 2, r * 2)
+		for i, line in gripLines do
+			line.Size = UDim2.fromScale((15 - i * 5) / 32, math.max(1, hairline) / 32)
+		end
+		inLayout = false
+	end
+
+	type Gesture = { input: InputObject, resize: boolean, start: Vector2, pos: Vector2, size: Vector2 }
+	local gesture: Gesture? = nil
+	local function point(input: InputObject): Vector2
+		return Vector2.new(input.Position.X, input.Position.Y)
+	end
+	local function capture(region: Frame, resize: boolean)
+		owner:Give(region.InputBegan:Connect(function(input)
+			local kind = input.UserInputType
+			if
+				maximized
+				or gesture
+				or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch)
+			then
+				return
+			end
+			if resize and not grip.Visible then
+				return
+			end
+			gesture = { input = input, resize = resize, start = point(input), pos = position, size = full }
+		end))
+	end
+	capture(drag, false)
+	if options.Resizable ~= false then
+		capture(grip, true)
+	end
+	owner:Give(Input.InputChanged:Connect(function(input)
+		local g = gesture
+		if not g then
+			return
+		end
+		if g.input.UserInputType == Enum.UserInputType.Touch then
+			if input ~= g.input then
+				return
+			end
+		elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
+			return
+		end
+		local delta = (point(input) - g.start) / scale()
+		if g.resize then
+			origin = g.pos
+			local limit = viewport() / scale() - g.pos - Vector2.new(8, 8)
+			requested = Vector2.new(
+				math.clamp(g.size.X + delta.X, 320, math.max(320, limit.X)),
+				math.clamp(g.size.Y + delta.Y, 240, math.max(240, limit.Y))
+			)
+		else
+			origin = g.pos + delta
+		end
+		layout()
+		origin = position
+	end))
+	owner:Give(Input.InputEnded:Connect(function(input)
+		local g = gesture
+		if
+			g
+			and (
+				input == g.input
+				or (
+					g.input.UserInputType == Enum.UserInputType.MouseButton1
+					and input.UserInputType == Enum.UserInputType.MouseButton1
+				)
+			)
+		then
+			gesture = nil
+		end
+	end))
+	owner:Give(Input.WindowFocusReleased:Connect(function()
+		gesture = nil
+	end))
+	Flux.effect(owner, layout)
+	owner:Give(safe:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		gesture = nil
+		setViewport(safe.AbsoluteSize)
+	end))
+	local ctx: UI.Context = {
+		view = view,
+		shell = shell,
+		palette = palette,
+		scale = scale,
+
+		sequence = 0,
+		stack = Notification.stack(owner, view),
+	}
+	owner:Give(Input.InputEnded:Connect(function(key)
+		if ctx.capturedInput == key then
+			ctx.capturedInput = nil
+		end
+	end))
+	local root: UI.Scope = { owner = owner, host = view, ctx = ctx }
+	UI.windowShadow(root, shell)
+	for _, capBtn in { menu, minimize, maximize, close } do
+		UI.focusRing(root, capBtn, Theme.Radius.Control)
+	end
+	UI.tooltip(root, menu, function()
+		return if collapsed then "Expand navigation" else "Collapse navigation"
+	end)
+	UI.tooltip(root, minimize, function()
+		return if minimized then "Restore" else "Minimize"
+	end)
+	UI.tooltip(root, maximize, function()
+		return if maximized then "Restore down" else "Maximize"
+	end)
+	UI.tooltip(root, close, "Close")
+	if isGlyphWindowIcon then
+		UI.glyph(root, drag, options.Icon :: string, 0, 14, function(p)
+			return if accented() then captionInk(p) else p.AccentText
+		end, 20)
+	end
+	-- Crisp integer-aligned vector caption glyphs (never drop edges on fractional scaling).
+	UI.glyph(root, menu, "menu", 11, 9, captionInk, 18)
+	local minBar = UI.frame(root, minimize, "Bar", UDim2.fromOffset(10, 1))
+	minBar.AnchorPoint = Vector2.new(0.5, 0.5)
+	minBar.Position = UDim2.fromScale(0.5, 0.5)
+	minBar.BackgroundTransparency = 0
+	local restoreBar = UI.frame(root, minimize, "RestoreBar", UDim2.fromOffset(1, 10))
+	restoreBar.AnchorPoint = Vector2.new(0.5, 0.5)
+	restoreBar.Position = UDim2.fromScale(0.5, 0.5)
+	restoreBar.BackgroundTransparency = 0
+	restoreBar.Visible = false
+	-- Four explicit solid edges guarantee maximize box never loses top/right borders like UIStroke.
+	local sqFrame = UI.frame(root, maximize, "Square", UDim2.fromOffset(10, 10))
+	sqFrame.Position = UDim2.fromOffset(15, 13)
+	local sqEdges: { Frame } = {}
+	local function makeEdge(container: Instance, x: number, y: number, w: number, h: number)
+		local e = create(owner, "Frame", container, function(f: Frame)
+			f.BorderSizePixel = 0
+			f.BackgroundTransparency = 0
+			f.Position = UDim2.fromOffset(x, y)
+			f.Size = UDim2.fromOffset(w, h)
+		end)
+		table.insert(sqEdges, e)
+		return e
+	end
+	local sqTop = makeEdge(sqFrame, 0, 0, 10, 1)
+	local sqBot = makeEdge(sqFrame, 0, 9, 10, 1)
+	sqBot.AnchorPoint = Vector2.new(0, 1)
+	sqBot.Position = UDim2.fromScale(0, 1)
+	local sqLeft = makeEdge(sqFrame, 0, 0, 1, 10)
+	local sqRight = makeEdge(sqFrame, 9, 0, 1, 10)
+	sqRight.AnchorPoint = Vector2.new(1, 0)
+	sqRight.Position = UDim2.fromScale(1, 0)
+	local back = UI.frame(root, maximize, "RestoreCorner", UDim2.fromOffset(9, 9))
+	back.Position = UDim2.fromOffset(17, 11)
+	back.Visible = false
+	local backTop = makeEdge(back, 0, 0, 9, 1)
+	local backRight = makeEdge(back, 8, 0, 1, 9)
+	backRight.AnchorPoint = Vector2.new(1, 0)
+	backRight.Position = UDim2.fromScale(1, 0)
+	local closeLines: { Frame } = {}
+	for _, angle in { 45, -45 } do
+		local bar = UI.frame(root, close, "Path", UDim2.fromScale(13 / 40, 1.35 / 36))
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromOffset(20, 18)
+		bar.Rotation = angle
+		bar.BackgroundTransparency = 0
+		UI.round(root, bar, "Pill")
+		table.insert(closeLines, bar)
+	end
+	local function paintCloseGlyph()
+		local c = if closeHot() then Color3.new(1, 1, 1) else captionInk(palette())
+		for _, bar in closeLines do
+			bar.BackgroundColor3 = c
+		end
+	end
+	local function layoutCaptionStrokes()
+		-- Use Scale thickness so fractional scale < 1 never truncates 1.11px Offset down to 0.9px physical.
+		local t = math.max(1, Theme.StrokeWidth / scale())
+		local ct = math.max(1.25, 1.2 / scale())
+		local sqDim = if maximized then 8 else 10
+		minBar.Size = UDim2.fromScale(10 / 40, t / 36)
+		restoreBar.Size = UDim2.fromScale(t / 40, 10 / 36)
+		sqTop.Size = UDim2.new(1, 0, t / sqDim, 0)
+		sqBot.Size = UDim2.new(1, 0, t / sqDim, 0)
+		sqLeft.Size = UDim2.new(t / sqDim, 0, 1, 0)
+		sqRight.Size = UDim2.new(t / sqDim, 0, 1, 0)
+		backTop.Size = UDim2.new(1, 0, t / 9, 0)
+		backRight.Size = UDim2.new(t / 9, 0, 1, 0)
+		for _, bar in closeLines do
+			bar.Size = UDim2.fromScale(13 / 40, ct / 36)
+		end
+	end
+	owner:Give(close.MouseEnter:Connect(paintCloseGlyph))
+	owner:Give(close.MouseLeave:Connect(paintCloseGlyph))
+	owner:Give(close.MouseButton1Down:Connect(paintCloseGlyph))
+	owner:Give(close.MouseButton1Up:Connect(paintCloseGlyph))
+	bind(function(p)
+		minBar.BackgroundColor3 = captionInk(p)
+		restoreBar.BackgroundColor3 = captionInk(p)
+		for _, e in sqEdges do
+			e.BackgroundColor3 = captionInk(p)
+		end
+		layoutCaptionStrokes()
+		paintCloseGlyph()
+	end)
+	Flux.effect(owner, layoutCaptionStrokes)
+	local function toggleMaximize()
+		if options.Resizable == false then
+			return
+		end
+		gesture = nil
+		maximized = not maximized
+		back.Visible = maximized
+		sqFrame.Size = if maximized then UDim2.fromOffset(8, 8) else UDim2.fromOffset(10, 10)
+		sqFrame.Position = if maximized then UDim2.fromOffset(14, 15) else UDim2.fromOffset(15, 13)
+		layoutCaptionStrokes()
+		layout()
+	end
+	local lastTitleClick = 0
+	local lastTitlePos = Vector2.zero
+	owner:Give(drag.InputBegan:Connect(function(input)
+		if options.Resizable == false or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+			return
+		end
+		local now = os.clock()
+		local pos = point(input)
+		if now - lastTitleClick <= 0.32 and (pos - lastTitlePos).Magnitude <= 6 then
+			lastTitleClick = 0
+			toggleMaximize()
+		else
+			lastTitleClick = now
+			lastTitlePos = pos
+		end
+	end))
+	owner:Give(maximize.Activated:Connect(toggleMaximize))
+	local profile = options.Profile
+	if profile then
+		local avatar = Identity.portrait(root, navigation, 36, profile.Name, profile.Image)
+		local name = UI.label(root, navigation, profile.Name, false)
+		local detail = UI.label(root, navigation, profile.Detail, true)
+		name.FontFace = Theme.Typography.SemiBoldFace
+		name.TextSize = Theme.Typography.CaptionSize + 1
+		detail.TextSize = Theme.Typography.CaptionSize - 1
+		local function resizeProfile()
+			local width = navigation.AbsoluteSize.X / scale()
+			local visible = width >= 140
+			local showAvatar = width >= 108
+			local avatarSize = 36
+			local opacity = math.clamp((width - 108) / 56, 0, 1)
+			name.TextTransparency = 1 - opacity
+			detail.TextTransparency = 1 - opacity
+			avatar.Visible = showAvatar
+			avatar.Size = UDim2.fromOffset(avatarSize, avatarSize)
+			avatar.Position = UDim2.fromOffset(12, math.round((56 - avatarSize) / 2))
+			local left = if showAvatar then 12 + avatarSize + 10 else 12
+			name.Position = UDim2.fromOffset(left, 11)
+			detail.Position = UDim2.fromOffset(left, 29)
+			name.Size = UDim2.new(1, -left - 10, 0, 18)
+			detail.Size = name.Size
+			name.Visible = visible
+			detail.Visible = visible
+		end
+		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeProfile))
+		resizeProfile()
+	end
+	local addTab, selectTab, getSelectedTab = Tab.attach(owner, navigation, content, ctx, profile ~= nil)
+	local window: Window = {
+		Notify = function(_self: Window, config: Notification.Options)
+			return Notification.new(root, config)
+		end,
+		Dialog = function(_self: Window, config: Dialog.Options)
+			return Dialog.new(root, config)
+		end,
+		TeachingTip = function(_self: Window, config: TeachingTip.Options)
+			return TeachingTip.new(root, config)
+		end,
+		MenuFlyout = function(_self: Window, config: Actions.MenuFlyoutOptions)
+			return Actions.menuFlyout(root, config)
+		end,
+		CommandBarFlyout = function(_self: Window, config: CommandBar.FlyoutOptions)
+			return CommandBar.flyout(root, config)
+		end,
+		AddTab = function(_self: Window, config: Tab.Options): Tab.Tab
+			return addTab(config)
+		end,
+		SelectTab = function(_self: Window, target: number | string | Tab.Tab): boolean
+			return selectTab(target)
+		end,
+		GetSelectedTab = function(_self: Window): Tab.Tab?
+			return getSelectedTab()
+		end,
+		Content = content,
+		Navigation = navigation,
+		SetTheme = function(_self: Window, name: Theme.Name)
+			if owner:IsDestroyed() then
+				return
+			end
+			themeName = if name == "Light" then "Light" else "Dark"
+			setPalette(resolvePalette())
+		end,
+		GetTheme = function(_self: Window): Theme.Name
+			return themeName
+		end,
+		SetAccent = function(_self: Window, color: Theme.Accent?)
+			if owner:IsDestroyed() then
+				return
+			end
+			customAccent = Theme.snapshotAccent(color)
+			setPalette(resolvePalette())
+		end,
+		GetAccent = function(_self: Window): Color3
+			local selected = customAccent
+			return if type(selected) == "table" then selected.Accent else selected or palette().AccentFillDefault
+		end,
+		SetAccentTitleBar = function(_self: Window, enabled: boolean)
+			if not owner:IsDestroyed() then setAccented(enabled) end
+		end,
+		GetAccentTitleBar = function(_self: Window)
+			return accented()
+		end,
+		GetResolvedAccent = function(_self: Window): Color3
+			return palette().AccentFillDefault
+		end,
+		SetTitle = function(_self: Window, value: string)
+			if not owner:IsDestroyed() then
+				primary.Text = value
+			end
+		end,
+		SetVisible = function(_self: Window, value: boolean)
+			if owner:IsDestroyed() then
+				return
+			end
+			if not value then
+				gesture = nil
+				UI.dismiss(ctx)
+			end
+			gui.Enabled = value
+		end,
+		IsVisible = function(_self: Window): boolean
+			return not owner:IsDestroyed() and gui.Enabled ~= false
+		end,
+		SetMinimized = function(_self: Window, value: boolean)
+			if owner:IsDestroyed() or minimized == value then
+				return
+			end
+			gesture = nil
+			UI.dismiss(ctx)
+			minimized = value
+			restoreBar.Visible = value
+			minimize.Name = if value then "Restore" else "Minimize"
+			grip.Visible = false
+			moveWindow(if value then 0 else 1, if value then motion.Control else motion.Slide)
+		end,
+		SetSidebarCollapsed = function(_self: Window, value: boolean)
+			if owner:IsDestroyed() or collapsed == value then
+				return
+			end
+			collapsed = value
+			movePane(if value then 0 else 1, if value then motion.Control else motion.Slide)
+		end,
+		Destroy = function(_self: Window)
+			owner:Destroy()
+		end,
+	}
+	owner:Give(menu.Activated:Connect(function()
+		window:SetSidebarCollapsed(not collapsed)
+	end))
+	owner:Give(minimize.Activated:Connect(function()
+		window:SetMinimized(not minimized)
+	end))
+	owner:Give(close.Activated:Connect(function()
+		window:Destroy()
+	end))
+	owner:Give(gui.Destroying:Connect(function()
+		owner:Destroy()
+	end))
+	if options.ToggleKey then
+		local toggleKey = options.ToggleKey
+		owner:Give(Input.InputBegan:Connect(function(key, processed)
+			if processed or key.KeyCode ~= toggleKey or key.UserInputType ~= Enum.UserInputType.Keyboard then
+				return
+			end
+			if Input:GetFocusedTextBox() ~= nil or ctx.capture ~= nil then
+				return
+			end
+			window:SetVisible(not window:IsVisible())
+		end))
+	end
+	gui.Parent = parent
+	setViewport(safe.AbsoluteSize)
+	layout()
+	return window
+end
+
+local function new(options: Options): Window
+	local owner = Maid.new()
+	local ok, result = pcall(build, owner, options)
+	if not ok then
+		owner:Destroy()
+		error(result, 2)
+	end
+	return result
+end
+return table.freeze({ new = new })

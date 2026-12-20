@@ -1,0 +1,12 @@
+{
+  "name": "VitraDemo",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Vitra": { "$path": "src" } },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "VitraDemo": { "$path": "examples/Demo.client.luau" }
+      }
+    }
+  }
+}

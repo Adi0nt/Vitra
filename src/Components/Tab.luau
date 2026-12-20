@@ -1,0 +1,501 @@
+--!strict
+local Identity = require(script.Parent.Identity)
+local Core = script.Parent.Parent.Core
+local Section = require(script.Parent.Section)
+local UI = require(Core.UI)
+local Maid = require(Core.Maid)
+local Flux = require(Core.Flux)
+local Theme = require(Core.Theme)
+local Layout = require(Core.WindowLayout)
+
+type Palette = typeof(Theme.Dark)
+export type BadgeKind = Identity.BadgeKind
+export type BadgeValue = Identity.BadgeValue
+export type Options = { Title: string, Icon: string?, Badge: BadgeValue?, BadgeKind: BadgeKind? }
+export type Tab = {
+	Content: ScrollingFrame,
+	AddSection: (self: Tab, options: Section.Options?) -> Section.Section,
+	SetBadge: (self: Tab, value: BadgeValue, kind: BadgeKind?) -> (),
+	GetBadge: (self: Tab) -> (BadgeValue, BadgeKind),
+	Select: (self: Tab) -> (),
+	IsSelected: (self: Tab) -> boolean,
+	Destroy: (self: Tab) -> (),
+}
+
+type Entry = {
+	order: number,
+	handle: Tab,
+	owner: Maid.Maid,
+}
+
+local create = Flux.create
+local motion = Theme.Motion
+local ITEM_HEIGHT = 38
+local ITEM_GAP = 4
+local ITEM_STRIDE = ITEM_HEIGHT + ITEM_GAP
+
+local function list(owner: Maid.Maid, parent: Frame, name: string, inset: number, gap: number): ScrollingFrame
+	local scroll = create(owner, "ScrollingFrame", parent, function(s: ScrollingFrame)
+		s.Name = name
+		s.BackgroundTransparency = 1
+		s.BorderSizePixel = 0
+		s.Position = UDim2.fromOffset(inset, inset)
+		s.Size = UDim2.new(1, -2 * inset, 1, -2 * inset)
+		s.ScrollingDirection = Enum.ScrollingDirection.Y
+		s.CanvasSize = UDim2.fromOffset(0, 0)
+		s.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		s.ScrollBarThickness = 3
+		s.ScrollBarImageTransparency = 0.35
+		s.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+		s.Visible = false
+	end)
+	create(owner, "UIListLayout", scroll, function(layout: UIListLayout)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Padding = UDim.new(0, gap)
+	end)
+	return scroll
+end
+
+local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx: UI.Context, profile: boolean)
+	local rail = list(parent, navigation, "TabList", 4, ITEM_GAP)
+	local tooltip = create(parent, "TextLabel", ctx.view, function(l: TextLabel)
+		l.Name = "NavTooltip"
+		l.Visible = false
+		l.Active = false
+		l.ZIndex = 90
+		l.BackgroundTransparency = 0
+		l.BorderSizePixel = 0
+		l.Font = Theme.Typography.Body
+		l.FontFace = Theme.Typography.BodyFace
+		l.TextSize = Theme.Typography.CaptionSize
+		l.TextXAlignment = Enum.TextXAlignment.Center
+		l.Size = UDim2.fromOffset(64, 28)
+	end)
+	UI.corner(parent, tooltip, Theme.Radius.Control)
+	UI.tooltipShadow({ owner = parent, ctx = ctx, host = navigation }, tooltip)
+	local tooltipStroke = UI.hairline(parent, tooltip, ctx.scale)
+	local tooltipOwner: Entry? = nil
+	local function hideTooltip(ownerEntry: Entry?)
+		if ownerEntry == nil or tooltipOwner == ownerEntry then
+			tooltipOwner = nil
+			tooltip.Visible = false
+		end
+	end
+	local function showTooltip(ownerEntry: Entry, button: TextButton, labelText: string)
+		local factor = ctx.scale()
+		if navigation.AbsoluteSize.X / factor >= 140 then
+			hideTooltip(ownerEntry)
+			return
+		end
+		tooltipOwner = ownerEntry
+		tooltip.Text = labelText
+		local textService = game:GetService("TextService")
+		local bounds = textService:GetTextSize(labelText, tooltip.TextSize, tooltip.Font, Vector2.new(320, 28))
+		local w = math.max(40, math.ceil(bounds.X) + 18)
+		local viewSize = ctx.view.AbsoluteSize / factor
+		local x = (button.AbsolutePosition.X + button.AbsoluteSize.X - ctx.view.AbsolutePosition.X) / factor + 8
+		local y = (button.AbsolutePosition.Y + button.AbsoluteSize.Y * 0.5 - ctx.view.AbsolutePosition.Y) / factor - 14
+		tooltip.Size = UDim2.fromOffset(w, 28)
+		tooltip.Position = Layout.pixels(
+			Vector2.new(
+				math.clamp(x, 4, math.max(4, viewSize.X - w - 4)),
+				math.clamp(y, 4, math.max(4, viewSize.Y - 32))
+			),
+			ctx.view.AbsoluteSize,
+			factor
+		)
+		tooltip.Visible = true
+	end
+	local function positionRail()
+		local width = navigation.AbsoluteSize.X / ctx.scale()
+		local collapsed = width < 140
+		local fraction = math.clamp((width - Layout.Rail) / (176 - Layout.Rail), 0, 1)
+		local top = if profile then 8 + math.round(56 * fraction) else 8
+		local edge = 4 + math.round(4 * fraction)
+		rail.Position = UDim2.fromOffset(edge, top)
+		rail.Size = UDim2.new(1, -edge * 2, 1, -top - 8)
+		if not collapsed then
+			hideTooltip(nil)
+		end
+	end
+	positionRail()
+	parent:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(positionRail))
+	rail.Visible = true
+	rail.ScrollBarThickness = 2
+
+	local entries: { Entry } = {}
+	local current, choose = Flux.signal(nil :: Entry?)
+	local serial = 0
+	local travelDirection = 0
+	Flux.effect(parent, function()
+		local p = ctx.palette()
+		rail.ScrollBarImageColor3 = p.StrokeStrong
+		UI.paintFlyout(p, tooltip, tooltipStroke)
+		tooltip.TextColor3 = p.TextPrimary
+	end)
+	local function reveal()
+		local selected = current()
+		if not selected then
+			return
+		end
+		local index = table.find(entries, selected)
+		local height = rail.AbsoluteSize.Y / ctx.scale()
+		if not index or height <= 0 then
+			return
+		end
+		local top = (index - 1) * ITEM_STRIDE
+		local y = rail.CanvasPosition.Y
+		if top < y or top + ITEM_HEIGHT > y + height then
+			rail.CanvasPosition = Vector2.new(0, if top < y then top else top + ITEM_HEIGHT - height)
+		end
+	end
+	local function selectEntry(item: Entry)
+		if current() == item or parent:IsDestroyed() or item.owner:IsDestroyed() then
+			return
+		end
+		if current() then
+			UI.dismiss(ctx)
+		end
+		local previous = current()
+		travelDirection = if not previous then 0 elseif item.order > previous.order then 1 else -1
+		choose(item)
+		reveal()
+	end
+	parent:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(reveal))
+	parent:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(reveal))
+	parent:Give(function()
+		choose(nil)
+		table.clear(entries)
+	end)
+
+	local function build(owner: Maid.Maid, options: Options): Entry
+		serial += 1
+		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
+		local page = list(owner, content, options.Title, 24, 18)
+		local pagePad = create(owner, "UIPadding", page, function(p: UIPadding)
+			p.PaddingLeft = UDim.new(0, 2)
+			p.PaddingTop = UDim.new(0, 2)
+			p.PaddingRight = UDim.new(0, 17)
+			p.PaddingBottom = UDim.new(0, 20)
+		end)
+		local heading = UI.label(scope, content, options.Title, false, "PageTitle")
+		heading.Visible = false
+		heading.FontFace = Theme.Typography.SemiBoldFace
+		local padLeft, topY, titleY = 22, 68, 18
+		local active, hover, pressed = false, false, false
+		local pressedSig, setPressedSig = Flux.signal(false)
+		-- Fade against the page surface without rasterizing text into a CanvasGroup.
+		local fade = UI.frame(scope, content, "PageFade", UDim2.new(1, -4, 1, -4))
+		fade.Position = UDim2.fromOffset(2, 2)
+		fade.ZIndex = 3
+		fade.Visible = false
+		UI.round(scope, fade, Theme.Radius.Surface)
+		local rule = UI.frame(scope, content, "HeaderDivider", UDim2.new())
+		rule.Visible = false
+		local function scrollState()
+			local amount = math.clamp(page.CanvasPosition.Y / 12, 0, 1)
+			rule.Visible = active and amount > 0
+			rule.BackgroundTransparency = 1 - amount
+		end
+		owner:Give(page:GetPropertyChangedSignal("CanvasPosition"):Connect(scrollState))
+		local progress = 1
+		local function place(progressValue: number)
+			progress = progressValue
+			local shift = math.round((1 - progress) * (if topY < 50 then 12 else 28))
+			heading.Position = UDim2.fromOffset(padLeft + 2, titleY + shift)
+			page.Position = UDim2.fromOffset(padLeft, topY + shift)
+			fade.BackgroundTransparency = progress
+			fade.Visible = active and progress < 1
+		end
+		local enter = UI.transition(owner, 1, place)
+		local function layoutPage()
+			local cw = content.AbsoluteSize.X / ctx.scale()
+			local compact = cw > 0 and cw < 420
+			local short = content.AbsoluteSize.Y / ctx.scale() < 340
+			-- Keep the title and cards on the same center line at the 1000px card cap.
+			local margin = math.max(if compact then 14 else 24, math.floor((cw - 1000) / 2))
+			local top = if short then 6 elseif compact then 12 else 18
+			local titleHeight = if short then 28 else 36
+			heading.TextSize = if short then Theme.Typography.HeadingSize else Theme.Typography.TitleSize
+			titleY = top
+			heading.Size = UDim2.new(1, -2 * margin, 0, titleHeight)
+			padLeft = margin - 2
+			topY = top + titleHeight + (if short then 6 else 14)
+			pagePad.PaddingRight = UDim.new(0, margin - 7)
+			pagePad.PaddingBottom = UDim.new(0, if compact then 16 else 20)
+			rule.Position = UDim2.fromOffset(margin, topY - 2)
+			rule.Size = UDim2.new(1, -2 * margin, 0, 1)
+			place(progress)
+			page.Size = UDim2.new(1, -padLeft - 4, 1, -topY - 6)
+		end
+		layoutPage()
+		owner:Give(content:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPage))
+		local button = create(owner, "TextButton", rail, function(b: TextButton)
+			b.Name = options.Title
+			b.Size = UDim2.new(1, 0, 0, ITEM_HEIGHT)
+			b.LayoutOrder = serial
+			b.AutoButtonColor = false
+			b.BorderSizePixel = 0
+			b.BackgroundTransparency = 1
+			b.Text = ""
+			b.ClipsDescendants = true
+		end)
+		UI.corner(owner, button, Theme.Radius.Control)
+		UI.focusRing(scope, button, Theme.Radius.Control)
+		local pill = create(owner, "Frame", button, function(f: Frame)
+			f.Name = "Indicator"
+			f.AnchorPoint = Vector2.new(0, 0.5)
+			f.Position = UDim2.fromScale(0, 0.5)
+			f.Size = UDim2.fromOffset(3, 0)
+			f.BackgroundTransparency = 1
+			f.BorderSizePixel = 0
+		end)
+		UI.corner(owner, pill, "Pill")
+		local function text(value: string, icon: boolean)
+			return create(owner, "TextLabel", button, function(l: TextLabel)
+				l.Name = if icon then "Initial" else "Label"
+				l.BackgroundTransparency = 1
+				l.Position = UDim2.fromOffset(if icon then 0 else 40, 0)
+				l.Size = if icon then UDim2.fromOffset(40, ITEM_HEIGHT) else UDim2.new(1, -48, 1, 0)
+				l.Font = if icon then Theme.Typography.Heading else Theme.Typography.Body
+				l.FontFace = if icon then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
+				l.TextSize = Theme.Typography.BodySize - 1
+				l.TextXAlignment = if icon then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+				l.TextTruncate = Enum.TextTruncate.AtEnd
+				l.Text = value
+			end)
+		end
+		local title = text(options.Title, false)
+		local badgeValue: BadgeValue = options.Badge
+		local badgeKind: BadgeKind = options.BadgeKind or "Accent"
+		local badge, drawBadge = Identity.badge(scope, button)
+		local function paintBadge()
+			local collapsed = navigation.AbsoluteSize.X / ctx.scale() <= Layout.Rail + 48
+			local width = drawBadge(badgeValue, badgeKind, collapsed)
+			if badgeValue == nil then
+				title.Size = UDim2.new(1, -48, 1, 0)
+			elseif badgeValue == "dot" then
+				badge.AnchorPoint = if collapsed then Vector2.new(0.5, 0.5) else Vector2.new(1, 0.5)
+				badge.Position = if collapsed then UDim2.fromOffset(29, 10) else UDim2.new(1, -12, 0.5, 0)
+				title.Size = UDim2.new(1, -68, 1, 0)
+			else
+				badge.AnchorPoint = if collapsed then Vector2.new(1, 0) else Vector2.new(1, 0.5)
+				badge.Position = if collapsed then UDim2.new(1, -2, 0, 4) else UDim2.new(1, -8, 0.5, 0)
+				title.Size = UDim2.new(1, -(56 + width), 1, 0)
+			end
+		end
+		local function resize()
+			local width = navigation.AbsoluteSize.X / ctx.scale()
+			title.Visible = width > Layout.Rail + 48
+			title.TextTransparency = 1 - math.clamp((width - 96) / 64, 0, 1)
+			paintBadge()
+		end
+		resize()
+		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+		local image: ImageLabel? = nil
+		local initialLabel: TextLabel? = nil
+		local icon = options.Icon
+		if icon and icon ~= "" and (icon:sub(1, 6) == "vitra:" or UI.isGlyphName(icon)) then
+			UI.glyph(scope, button, icon, 11, 10, function(p)
+				return if pressedSig() then p.TextSecondary else p.TextPrimary
+			end, 18)
+		elseif icon and icon ~= "" then
+			image = create(owner, "ImageLabel", button, function(i: ImageLabel)
+				i.Name = "Icon"
+				i.BackgroundTransparency = 1
+				i.Position = UDim2.fromOffset(11, 10)
+				i.Size = UDim2.fromOffset(18, 18)
+				i.ScaleType = Enum.ScaleType.Fit
+				i.Image = icon
+			end)
+		else
+			local first = utf8.codepoint(options.Title, 1)
+			initialLabel = text(string.upper(utf8.char(first)), true)
+		end
+		local lastPalette: Palette? = nil
+		local tint, cancelTint = UI.tween(scope, button)
+		local function update(p: Palette, snap: boolean?)
+			fade.BackgroundColor3 = p.LayerFillDefault
+			rule.BackgroundColor3 = p.CardStroke
+			local color = if pressed then p.TextSecondary else p.TextPrimary
+			title.TextColor3 = color
+			title.FontFace = if active then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
+			if image then
+				image.ImageColor3 = color
+			end
+			if initialLabel then
+				initialLabel.TextColor3 = color
+			end
+			pill.BackgroundColor3 = p.AccentFillDefault
+			page.ScrollBarImageColor3 = p.StrokeStrong
+			paintBadge()
+			local goalColor = if pressed then p.SubtleFillPressed else p.SubtleFillHover
+			local goalTrans = if active
+					or hover
+					or pressed
+				then (if pressed
+					then p.SubtleFillPressedTransparency
+					elseif active and hover then p.SubtleFillHoverTransparency - 0.035
+					else p.SubtleFillHoverTransparency)
+				else 1
+			if snap then
+				cancelTint()
+				button.BackgroundColor3 = goalColor
+				button.BackgroundTransparency = goalTrans
+			else
+				tint({
+					BackgroundColor3 = goalColor,
+					BackgroundTransparency = goalTrans,
+				}, if pressed then motion.Press else motion.Hover)
+			end
+		end
+		local direction = 0
+		local indicator = UI.transition(owner, 1, function(t)
+			-- The leading edge reaches the destination before the trailing edge.
+			local stretch = if active then 4 * t * (1 - t) else 0
+			pill.Size = UDim2.fromOffset(3, math.round(16 * t + 12 * stretch))
+			pill.Position = UDim2.new(0, 0, 0.5, math.round(-direction * 14 * (1 - t)))
+			pill.BackgroundTransparency = 1 - t
+		end)
+		local function activate(value: boolean)
+			direction = if value then travelDirection else -travelDirection
+			active = value
+			page.Visible = value
+			heading.Visible = value
+			indicator(if value then 1 else 0, if value then motion.Slide else motion.Press, if value then 0 else nil)
+			scrollState()
+			enter(1, if value then motion.Slide else 0, 0)
+			update(ctx.palette())
+		end
+		local item: Entry
+		local handle: Tab = {
+			Content = page,
+			AddSection = function(_self: Tab, config: Section.Options?)
+				return Section.new({ owner = owner, host = page, ctx = ctx }, config)
+			end,
+			SetBadge = function(_self: Tab, value: BadgeValue, kind: BadgeKind?)
+				if owner:IsDestroyed() then
+					return
+				end
+				badgeValue = value
+				if kind then
+					badgeKind = kind
+				end
+				paintBadge()
+			end,
+			GetBadge = function(_self: Tab)
+				return badgeValue, badgeKind
+			end,
+			Select = function(_self: Tab)
+				selectEntry(item)
+			end,
+			IsSelected = function(_self: Tab)
+				return current() == item
+			end,
+			Destroy = function(_self: Tab)
+				local index = table.find(entries, item)
+				if not index then
+					return
+				end
+				table.remove(entries, index)
+				local wasSelected = current() == item
+				if wasSelected then
+					choose(nil)
+				end
+				hideTooltip(item)
+				owner:Destroy()
+				if wasSelected and #entries > 0 then
+					selectEntry(entries[math.min(index, #entries)])
+				end
+			end,
+		}
+		item = { handle = handle, owner = owner, order = serial }
+		Flux.effect(owner, function()
+			local nextActive = current() == item
+			if nextActive ~= active then
+				activate(nextActive)
+			end
+		end)
+		owner:Give(button.Activated:Connect(function()
+			hideTooltip(item)
+			handle:Select()
+		end))
+		owner:Give(button.MouseEnter:Connect(function()
+			hover = true
+			update(ctx.palette())
+			showTooltip(item, button, options.Title)
+		end))
+		owner:Give(button.MouseLeave:Connect(function()
+			hover, pressed = false, false
+			setPressedSig(false)
+			update(ctx.palette())
+			hideTooltip(item)
+		end))
+		owner:Give(button.MouseButton1Down:Connect(function()
+			pressed = true
+			setPressedSig(true)
+			update(ctx.palette())
+		end))
+		owner:Give(button.MouseButton1Up:Connect(function()
+			pressed = false
+			setPressedSig(false)
+			update(ctx.palette())
+		end))
+		UI.paint(scope, function(p)
+			local snap = lastPalette ~= nil and lastPalette ~= p
+			lastPalette = p
+			update(p, snap or (not hover and not pressed and not active))
+		end)
+		return item
+	end
+
+	local function add(options: Options): Tab
+		assert(not parent:IsDestroyed(), "Cannot add a tab to a destroyed window")
+		assert(string.find(options.Title, "%S"), "Tab requires a nonempty Title")
+		local owner = parent:Fork()
+		local ok, item = pcall(build, owner, options)
+		if not ok then
+			owner:Destroy()
+			error(item, 2)
+		end
+		table.insert(entries, item)
+		if not current() then
+			selectEntry(item)
+		end
+		return item.handle
+	end
+	local function selectTab(target: number | string | Tab): boolean
+		if parent:IsDestroyed() then
+			return false
+		end
+		if type(target) == "number" then
+			local entry = entries[target]
+			if not entry then
+				return false
+			end
+			selectEntry(entry)
+			return true
+		elseif type(target) == "string" then
+			for _, entry in entries do
+				if entry.handle.Content.Name == target then
+					selectEntry(entry)
+					return true
+				end
+			end
+			return false
+		end
+		for _, entry in entries do
+			if entry.handle == target then
+				selectEntry(entry)
+				return true
+			end
+		end
+		return false
+	end
+	local function getSelectedTab(): Tab?
+		local entry = current()
+		return if entry then entry.handle else nil
+	end
+	return add, selectTab, getSelectedTab
+end
+return table.freeze({ attach = attach })

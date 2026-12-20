@@ -1,0 +1,272 @@
+--!strict
+local Flux = require(script.Parent.Parent.Core.Flux)
+local Theme = require(script.Parent.Parent.Core.Theme)
+local UI = require(script.Parent.Parent.Core.UI)
+local input = game:GetService("UserInputService")
+export type Options = {
+	Title: string,
+	Icon: string?,
+	Description: string?,
+	Min: number,
+	Max: number,
+	Default: number?,
+	Rounding: number?,
+	Callback: ((number) -> ())?,
+}
+export type TrackExtra = {
+	inline: boolean?,
+	trackHeight: number?,
+	hideFill: boolean?,
+	gradient: ((ColorSequence) -> ())?,
+}
+local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?, extra: TrackExtra?)
+	local min, max = o.Min, o.Max
+	local digits = math.clamp(math.floor(o.Rounding or 0), 0, 6)
+	local scale = 10 ^ digits
+	local read: () -> number
+	local write: (number) -> ()
+	local function normalize(n: number): number
+		if n ~= n then
+			return min
+		elseif n <= min then
+			return min
+		elseif n >= max then
+			return max
+		end
+		local rounded = math.clamp(math.round(n * scale) / scale, min, max)
+		return if rounded == 0 then 0 else rounded
+	end
+	read, write = Flux.signal(normalize(o.Default or min))
+	local label = UI.label(s, host, o.Title, false)
+	label.Size = UDim2.new(1, -64, 0, 20)
+	local display = UI.label(s, host, "", true)
+	display.TextXAlignment = Enum.TextXAlignment.Right
+	display.Size = UDim2.fromOffset(60, 20)
+	display.Position = UDim2.new(1, -60, 0, 0)
+	local hit = UI.frame(s, host, "Drag", UDim2.new(1, 0, 0, 32))
+	hit.Position = UDim2.fromOffset(0, 20)
+	hit.Active = true
+	if inline then
+		label.Visible = false
+		display.Size = UDim2.fromOffset(44, 34)
+		display.Position = UDim2.new(1, -44, 0, 0)
+		display.TextSize = Theme.Typography.BodySize - 1
+		hit.Position = UDim2.fromOffset(0, 1)
+		hit.Size = UDim2.new(1, -48, 0, 32)
+	end
+	local barH = if extra and extra.trackHeight then extra.trackHeight else 4
+	local bar = UI.frame(s, hit, "Track", UDim2.new(1, -20, 0, barH))
+	bar.AnchorPoint = Vector2.new(0, 0.5)
+	bar.Position = UDim2.new(0, 10, 0.5, 0)
+	bar.BackgroundTransparency = 0
+	UI.round(s, bar, "Pill")
+	local fill = UI.frame(s, bar, "Fill", UDim2.fromScale(0, 1))
+	fill.BackgroundTransparency = if extra and extra.hideFill then 1 else 0
+	UI.round(s, fill, "Pill")
+	local thumb = UI.frame(s, bar, "Thumb", UDim2.fromOffset(20, 20))
+	thumb.AnchorPoint = Vector2.new(0.5, 0.5)
+	local thumbStroke = UI.surface(s, thumb, "Pill")
+	local dot = UI.frame(s, thumb, "Dot", UDim2.fromOffset(12, 12))
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.BackgroundTransparency = 0
+	UI.round(s, dot, "Pill")
+	local barGradient: UIGradient? = nil
+	local barStroke: UIStroke? = nil
+	local dotStroke: UIStroke? = nil
+	if extra and extra.gradient then
+		local grad = Flux.create(s.owner, "UIGradient", bar, function(g: UIGradient)
+			g.Name = "TrackGradient"
+		end)
+		barGradient = grad
+		barStroke = UI.hairline(s.owner, bar, s.ctx.scale)
+		dotStroke = UI.hairline(s.owner, dot, s.ctx.scale)
+		extra.gradient(ColorSequence.new(Color3.new(1, 1, 1)))
+	end
+	UI.paint(s, function(p)
+		bar.BackgroundColor3 = if barGradient then Color3.new(1, 1, 1) else p.SliderTrack
+		if barStroke then
+			barStroke.Color = p.StrokeDefault
+			barStroke.Transparency = if p.IsDark then 0.45 else 0.15
+		end
+		if dotStroke then
+			dotStroke.Color = p.StrokeDefault
+			dotStroke.Transparency = if p.IsDark then 0.55 else 0.30
+		end
+		fill.BackgroundColor3 = p.AccentFillDefault
+		dot.BackgroundColor3 = p.AccentFillDefault
+		thumb.BackgroundColor3 = p.ControlSolid
+		thumbStroke.Color = p.StrokeDefault
+		thumbStroke.Transparency = if p.IsDark then 0 else 0.45
+	end)
+	-- Keep the value attached to the thumb as the panel moves or scrolls.
+	local tip: TextLabel? = nil
+	local scroll = if inline then host:FindFirstAncestorWhichIsA("ScrollingFrame") else nil
+	if inline then
+		local bubble = UI.label(s, thumb, "", false, "SliderValue")
+		bubble.TextXAlignment = Enum.TextXAlignment.Center
+		bubble.TextSize = Theme.Typography.CaptionSize
+		bubble.AnchorPoint = Vector2.new(0.5, 1)
+		bubble.Position = UDim2.new(0.5, 0, 0, -6)
+		bubble.ZIndex = 4
+		bubble.Visible = false
+		local tipStroke = UI.surface(s, bubble, Theme.Radius.Control)
+		UI.tooltipShadow(s, bubble)
+		UI.paint(s, function(p)
+			UI.paintFlyout(p, bubble, tipStroke)
+		end)
+		tip = bubble
+	end
+	local zoom = UI.tween(s, dot)
+	local hover = false
+	local drag: InputObject? = nil
+	local function positionTip()
+		if not tip or not drag then
+			return
+		end
+		local f = s.ctx.scale()
+		local below = scroll and thumb.AbsolutePosition.Y - scroll.AbsolutePosition.Y < 36 * f
+		local shift = 0
+		if scroll and scroll.AbsoluteSize and scroll.AbsoluteSize.X > 0 then
+			local half = tip.Size.X.Offset * 0.5
+			local center = (thumb.AbsolutePosition.X + thumb.AbsoluteSize.X * 0.5 - scroll.AbsolutePosition.X) / f
+			local right = scroll.AbsoluteSize.X / f
+			if center - half < 4 then
+				shift = math.ceil(4 - (center - half))
+			elseif center + half > right - 4 then
+				shift = -math.ceil(center + half - (right - 4))
+			end
+		end
+		tip.AnchorPoint = Vector2.new(0.5, if below then 0 else 1)
+		tip.Position = if below then UDim2.new(0.5, shift, 1, 6) else UDim2.new(0.5, shift, 0, -6)
+	end
+	local function updateDot()
+		if tip then
+			tip.Visible = drag ~= nil
+			positionTip()
+		end
+		local target = if drag then 10 elseif hover then 14 else 12
+		zoom({ Size = UDim2.fromOffset(target, target) }, if drag then Theme.Motion.Press else Theme.Motion.Control)
+	end
+	s.owner:Give(hit.MouseEnter:Connect(function()
+		hover = true
+		updateDot()
+	end))
+	s.owner:Give(hit.MouseLeave:Connect(function()
+		hover = false
+		updateDot()
+	end))
+	Flux.effect(s.owner, function()
+		local value = read()
+		local span = max - min
+		local ratio = if span > 0 then (value - min) / span else 0
+		fill.Size = UDim2.fromScale(ratio, 1)
+		thumb.Position = UDim2.fromScale(ratio, 0.5)
+		display.Text = string.format("%." .. digits .. "f", value)
+		if tip then
+			tip.Text = display.Text
+			local bounds = game:GetService("TextService")
+				:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(1000, 28))
+			tip.Size = UDim2.fromOffset(math.max(36, math.ceil(bounds.X) + 18), 28)
+			positionTip()
+		end
+	end)
+	local function set(n: number, silent: boolean?)
+		if n ~= n then
+			return
+		end
+		local value = normalize(n)
+		if value == read() or s.owner:IsDestroyed() then
+			return
+		end
+		write(value)
+		if not silent and o.Callback then
+			o.Callback(value)
+		end
+	end
+	local function move(key: InputObject)
+		if bar.AbsoluteSize.X > 0 then
+			set(min + (max - min) * (key.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X)
+		end
+	end
+	s.owner:Give(hit.InputBegan:Connect(function(key)
+		if
+			not drag
+			and (key.UserInputType == Enum.UserInputType.Touch or key.UserInputType == Enum.UserInputType.MouseButton1)
+		then
+			drag = key
+			updateDot()
+			move(key)
+		end
+	end))
+	s.owner:Give(input.InputChanged:Connect(function(key)
+		local d = drag
+		if
+			d
+			and (
+				key == d
+				or (
+					d.UserInputType == Enum.UserInputType.MouseButton1
+					and key.UserInputType == Enum.UserInputType.MouseMovement
+				)
+			)
+		then
+			move(key)
+		end
+	end))
+	s.owner:Give(input.InputEnded:Connect(function(key)
+		local d = drag
+		if not d then
+			return
+		end
+		if
+			key == d
+			or (
+				d.UserInputType == Enum.UserInputType.MouseButton1
+				and key.UserInputType == Enum.UserInputType.MouseButton1
+			)
+		then
+			drag = nil
+			updateDot()
+		end
+	end))
+	s.owner:Give(input.WindowFocusReleased:Connect(function()
+		drag = nil
+		updateDot()
+	end))
+	return {
+		SetValue = function(_, v: number, silent: boolean?)
+			set(v, silent)
+		end,
+		GetValue = function(_self: unknown)
+			return read()
+		end,
+		SetGradient = function(_self: unknown, seq: ColorSequence)
+			if barGradient then
+				barGradient.Color = seq
+			end
+		end,
+		SetTrackTransparency = function(_self: unknown, seq: NumberSequence)
+			if barGradient then
+				barGradient.Transparency = seq
+			end
+		end,
+		GetTrack = function(_self: unknown): Frame
+			return bar
+		end,
+		SetDotColor = function(_self: unknown, color: Color3)
+			dot.BackgroundColor3 = color
+		end,
+		Destroy = function(_self: unknown)
+			s.owner:Destroy()
+		end,
+	}
+end
+local function new(parent: UI.Scope, o: Options)
+	assert(o.Max > o.Min, "Slider Max must exceed Min")
+	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
+	local host = UI.frame(s, s.host, "Slider", UDim2.fromOffset(0, 0))
+	UI.trailing(s, host)
+	return track(s, host, o, true)
+end
+return table.freeze({ new = new, track = track })

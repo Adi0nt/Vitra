@@ -1,0 +1,238 @@
+--!strict
+local Flux = require(script.Parent.Parent.Core.Flux)
+local Theme = require(script.Parent.Parent.Core.Theme)
+local UI = require(script.Parent.Parent.Core.UI)
+
+export type Item = {
+	Id: string?,
+	Title: string,
+	Description: string?,
+	Detail: string?,
+	Icon: string?,
+}
+export type Options = {
+	Title: string?,
+	Items: { Item },
+	Multi: boolean?,
+	Default: (string | { string })?,
+	Height: number?,
+	EmptyText: string?,
+	Callback: ((any) -> ())?,
+}
+
+local function new(parent: UI.Scope, o: Options)
+	local hasTitle = o.Title ~= nil and o.Title ~= ""
+	local s = UI.row(parent, o.Title or "ListView", 0)
+	local bounded = o.Height ~= nil and o.Height > 0
+	s.host.AutomaticSize = if bounded then Enum.AutomaticSize.None else Enum.AutomaticSize.Y
+	if bounded then
+		s.host.Size = UDim2.new(1, 0, 0, (o.Height :: number) + (if hasTitle then 34 else 12))
+	end
+	if hasTitle then
+		local heading = UI.label(s, s.host, o.Title :: string, false)
+		heading.FontFace = Theme.Typography.SemiBoldFace
+		heading.Position = UDim2.fromOffset(16, 10)
+		heading.Size = UDim2.new(1, -32, 0, 20)
+	end
+	local topPad = if hasTitle then 34 else 6
+	local container: GuiObject
+	if bounded then
+		local scroller = UI.scroll(s, s.host)
+		scroller.Name = "ListView"
+		scroller.Position = UDim2.fromOffset(8, topPad)
+		scroller.Size = UDim2.new(1, -16, 1, -topPad - 6)
+		container = scroller
+	else
+		local frame = UI.frame(s, s.host, "ListView", UDim2.new(1, -16, 0, 0))
+		frame.Position = UDim2.fromOffset(8, topPad)
+		frame.AutomaticSize = Enum.AutomaticSize.Y
+		UI.list(s, frame, 2)
+		Flux.create(s.owner, "UIPadding", frame, function(p: UIPadding)
+			p.PaddingBottom = UDim.new(0, 6)
+		end)
+		container = frame
+	end
+
+	local items = table.clone(o.Items)
+	local validIds: { [string]: boolean } = {}
+	local selectedSig, setSelected = Flux.signal({} :: { string })
+	local itemOwner = s.owner:Fork()
+	local rebuild: () -> ()
+
+	local function applySelection(raw: string | { string } | nil, silent: boolean?)
+		local nextList: { string } = {}
+		if raw ~= nil then
+			local list = if type(raw) == "string" then { raw } else raw
+			for _, id in list do
+				if validIds[id] and not table.find(nextList, id) then
+					table.insert(nextList, id)
+					if not o.Multi then
+						break
+					end
+				end
+			end
+		end
+		local cur = selectedSig()
+		local same = #cur == #nextList
+		if same then
+			for i, v in nextList do
+				if cur[i] ~= v then
+					same = false
+					break
+				end
+			end
+		end
+		if same then
+			return
+		end
+		setSelected(nextList)
+		if not silent and o.Callback then
+			if o.Multi then
+				o.Callback(table.clone(nextList))
+			else
+				o.Callback(nextList[1])
+			end
+		end
+	end
+
+	rebuild = function()
+		itemOwner:Destroy()
+		itemOwner = s.owner:Fork()
+		table.clear(validIds)
+		local sub: UI.Scope = { owner = itemOwner, ctx = s.ctx, host = container }
+		if #items == 0 then
+			local empty = UI.label(sub, container, o.EmptyText or "No items", true)
+			empty.TextXAlignment = Enum.TextXAlignment.Center
+			empty.Size = UDim2.new(1, 0, 0, 40)
+			return
+		end
+		for i, item in items do
+			local id = item.Id or item.Title
+			validIds[id] = true
+			local hasDesc = item.Description ~= nil and item.Description ~= ""
+			local rowH = if hasDesc then 52 else 38
+			local row = UI.ghostButton(sub, container, "Item_" .. id, UDim2.new(1, 0, 0, rowH))
+			row.LayoutOrder = i
+			local pill = UI.frame(
+				sub,
+				row,
+				if o.Multi then "CheckMark" else "Indicator",
+				if o.Multi then UDim2.fromOffset(18, 18) else UDim2.fromOffset(3, 16)
+			)
+			pill.AnchorPoint = Vector2.new(0, 0.5)
+			pill.Position = UDim2.new(0, if o.Multi then 10 else 0, 0.5, 0)
+			pill.BackgroundTransparency = 0
+			UI.round(sub, pill, if o.Multi then Theme.Radius.Control else "Pill")
+			local border: UIStroke? = nil
+			local check: GuiObject? = nil
+			if o.Multi then
+				border = UI.hairline(itemOwner, pill, s.ctx.scale)
+				check = UI.glyph(sub, pill, "check", 1, 1, function(p)
+					return p.TextOnAccent
+				end, 16)
+			end
+			local x = if o.Multi then 38 else 12
+			local icon = UI.icon(sub, row, item.Icon, x, math.round((rowH - 18) / 2), nil, 18)
+			if icon then
+				x += 26
+			end
+			local hasDetail = item.Detail ~= nil and item.Detail ~= ""
+			local rightReserve = if hasDetail then 92 else 12
+			local titleLbl = UI.label(sub, row, item.Title, false)
+			titleLbl.Position = UDim2.fromOffset(x, if hasDesc then 7 else math.round((rowH - 20) / 2))
+			titleLbl.Size = UDim2.new(1, -x - rightReserve, 0, 20)
+			if hasDesc then
+				local descLbl = UI.label(sub, row, item.Description :: string, true)
+				descLbl.Position = UDim2.fromOffset(x, 26)
+				descLbl.Size = UDim2.new(1, -x - rightReserve, 0, 18)
+			end
+			if hasDetail then
+				local detailLbl = UI.label(sub, row, item.Detail :: string, true)
+				detailLbl.TextXAlignment = Enum.TextXAlignment.Right
+				detailLbl.AnchorPoint = Vector2.new(1, 0.5)
+				detailLbl.Position = UDim2.new(1, -12, 0.5, 0)
+				detailLbl.Size = UDim2.fromOffset(76, 20)
+			end
+			local hover, down = false, false
+			local function paint()
+				local p = s.ctx.palette()
+				local isSel = table.find(selectedSig(), id) ~= nil
+				titleLbl.FontFace = if isSel then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
+				titleLbl.TextColor3 = if down then p.TextSecondary else p.TextPrimary
+				pill.BackgroundColor3 = if down then p.AccentFillPressed else p.AccentFillDefault
+				if border and check then
+					pill.BackgroundTransparency = if isSel then 0 else 1
+					border.Color = if isSel then pill.BackgroundColor3 else p.StrokeStrong
+					check.Visible = isSel
+				else
+					pill.Visible = isSel
+				end
+				if isSel and not hover and not down then
+					row.BackgroundColor3 = p.SubtleFillHover
+					row.BackgroundTransparency = p.SubtleFillHoverTransparency
+				elseif not hover and not down then
+					row.BackgroundTransparency = 1
+				end
+			end
+			Flux.effect(itemOwner, paint)
+			itemOwner:Give(row.MouseEnter:Connect(function()
+				hover = true
+				paint()
+			end))
+			itemOwner:Give(row.MouseLeave:Connect(function()
+				hover, down = false, false
+				paint()
+			end))
+			itemOwner:Give(row.MouseButton1Down:Connect(function()
+				down = true
+				paint()
+			end))
+			itemOwner:Give(row.MouseButton1Up:Connect(function()
+				down = false
+				paint()
+			end))
+			itemOwner:Give(row.Activated:Connect(function()
+				if o.Multi then
+					local nextList = table.clone(selectedSig())
+					local idx = table.find(nextList, id)
+					if idx then
+						table.remove(nextList, idx)
+					else
+						table.insert(nextList, id)
+					end
+					applySelection(nextList)
+				else
+					applySelection(id)
+				end
+			end))
+		end
+	end
+
+	rebuild()
+	if o.Default ~= nil then
+		applySelection(o.Default, true)
+	end
+	return {
+		GetSelected = function(_: unknown): any
+			return if o.Multi then table.clone(selectedSig()) else selectedSig()[1]
+		end,
+		SetSelected = function(_, v: string | { string } | nil)
+			if not s.owner:IsDestroyed() then
+				applySelection(v)
+			end
+		end,
+		SetItems = function(_, nextItems: { Item })
+			if s.owner:IsDestroyed() then
+				return
+			end
+			items = table.clone(nextItems)
+			rebuild()
+			applySelection(selectedSig(), true)
+		end,
+		Destroy = function(_: unknown)
+			s.owner:Destroy()
+		end,
+	}
+end
+
+return table.freeze({ new = new })

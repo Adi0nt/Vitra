@@ -1,0 +1,1546 @@
+--!strict
+local masks = require(script.Parent.IconMasks)
+local Layout = require(script.Parent.WindowLayout)
+local Maid = require(script.Parent.Maid)
+local Theme = require(script.Parent.Theme)
+local Flux = require(script.Parent.Flux)
+local create = Flux.create
+local textService = game:GetService("TextService")
+local input = game:GetService("UserInputService")
+local tweens = game:GetService("TweenService")
+type Palette = typeof(Theme.Dark)
+type Painter = (Palette) -> ()
+export type Context = {
+	view: Frame,
+	shell: Frame?,
+	palette: () -> Palette,
+	scale: () -> number,
+	popup: Maid.Maid?,
+	popupAnchor: GuiObject?,
+	capturedInput: InputObject?,
+	capture: (() -> ())?,
+	stack: Frame,
+	sequence: number,
+}
+export type DividerEntry = { row: Frame, line: Frame }
+export type RowVisibility = { setVisible: (boolean) -> (), isVisible: () -> boolean }
+export type Scope = {
+	owner: Maid.Maid,
+	ctx: Context,
+	host: GuiObject,
+	surface: ("Dialog" | "Flyout")?,
+	overlay: Frame?,
+	dividers: { DividerEntry }?,
+	lastRow: RowVisibility?,
+}
+export type Handle = { Destroy: (self: unknown) -> () }
+local UI = {}
+-- Test actual property writes once. An enum can exist before its property is usable.
+local function supports(className:string, configure:(any)->()):boolean
+	local ok, probe=pcall(Instance.new,className)
+	if not ok then return false end
+	local supported = typeof(probe)=="Instance" and pcall(configure,probe)
+	probe:Destroy()
+	return supported
+end
+local function shadowProperties(v:any,blur:number,offset:number)
+	v.BlurRadius=UDim.new(0,blur)
+	v.Offset=UDim2.fromOffset(0,offset)
+	v.Spread=UDim2.fromOffset(0,0)
+	v.ZIndex=-1
+	v.Enabled=true
+	v.ShowBehindParent=false
+end
+local hasNativeShadow=supports("UIShadow",function(v) shadowProperties(v,1,0) end)
+local innerStrokeOk=supports("UIStroke",function(v)
+	v.BorderStrokePosition=(Enum :: any).BorderStrokePosition.Inner
+end)
+local function configureConical(g:any)
+	g.Type=(Enum :: any).GradientType.Conical
+	g.TileMode=(Enum :: any).GradientTileMode.Clamp
+	g.Scale=1
+end
+UI.hasNativeShadow=hasNativeShadow
+UI.hasInnerStroke=innerStrokeOk
+UI.hasConicalGradient=supports("UIGradient",configureConical)
+UI.configureConical=configureConical
+function UI.isTouchOnly(): boolean
+	return input.TouchEnabled == true and input.MouseEnabled ~= true
+end
+-- Shared unparented WinUI 3 keyboard/gamepad focus visuals per window context and radius.
+type FocusCache = { owner: Maid.Maid, rings: { [number | "Pill"]: Frame } }
+local sharedFocusRings: { [Context]: FocusCache } = setmetatable({}, { __mode = "k" }) :: any
+local function focusVisual(ctx: Context, radius: number | "Pill"): Frame
+	local cache = sharedFocusRings[ctx]
+	if not cache then
+		local ringOwner = Maid.new()
+		cache = { owner = ringOwner, rings = {} }
+		ringOwner:Give(function()
+			if sharedFocusRings[ctx] == cache then
+				sharedFocusRings[ctx] = nil
+			end
+		end)
+		ringOwner:Give(ctx.view.Destroying:Connect(function()
+			ringOwner:Destroy()
+		end))
+		sharedFocusRings[ctx] = cache
+	end
+	local existing = cache.rings[radius]
+	if existing then
+		return existing
+	end
+	local ring = create(cache.owner, "Frame", nil, function(f: Frame)
+		f.Name = "FocusVisual"
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Size = UDim2.new(1, 4, 1, 4)
+		f.Position = UDim2.fromOffset(-2, -2)
+		f.ZIndex = 99
+	end)
+	UI.corner(cache.owner, ring, if radius == "Pill" then "Pill" else radius + 2)
+	local stroke = create(cache.owner, "UIStroke", ring, function(l: UIStroke)
+		l.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	end)
+	Flux.effect(cache.owner, function()
+		stroke.Color = ctx.palette().TextPrimary
+		stroke.Thickness = 2 / ctx.scale()
+	end)
+	cache.rings[radius] = ring
+	return ring
+end
+function UI.focusRing(s: Scope, target: GuiObject, radius: number | "Pill")
+	local ok = pcall(function()
+		local ring = focusVisual(s.ctx, radius)
+		target.Selectable = true
+		target.SelectionImageObject = ring
+	end)
+	if not ok then
+		target.Selectable = true
+	end
+end
+function UI.child(s: Scope, host: GuiObject?): Scope
+	return { owner = s.owner:Fork(), ctx = s.ctx, host = host or s.host, surface = s.surface }
+end
+function UI.paint(s: Scope, fn: Painter)
+	Flux.effect(s.owner, function()
+		fn(s.ctx.palette())
+	end)
+end
+function UI.tween(s: Scope, target: Instance)
+	local current: Tween? = nil
+	local function cancel()
+		if current then
+			current:Cancel()
+			current:Destroy()
+			current = nil
+		end
+	end
+	s.owner:Give(cancel)
+	return function(props: { [string]: any }, duration: number?)
+		if s.owner:IsDestroyed() then
+			return
+		end
+		cancel()
+		local t = tweens:Create(
+			target,
+			TweenInfo.new(duration or Theme.Motion.Hover, Theme.Motion.Style, Theme.Motion.Direction),
+			props
+		)
+		current = t
+		t:Play()
+	end,
+		cancel
+end
+-- A linear clock lets geometry and opacity share the same interruptible transition.
+function UI.transition(owner: Maid.Maid, initial: number, apply: (number) -> (), symmetric: boolean?)
+	local clock = create(owner, "NumberValue", nil, function(v: NumberValue)
+		v.Value = 1
+	end)
+	local current: Tween? = nil
+	local value, start, goal = initial, initial, initial
+	local function cancel()
+		if current then
+			current:Cancel()
+			current:Destroy()
+			current = nil
+		end
+	end
+	owner:Give(cancel)
+	owner:Give(clock.Changed:Connect(function()
+		local x = clock.Value
+		local t = if not symmetric and goal < start then 1 - Theme.Motion.Enter(1 - x) else Theme.Motion.Enter(x)
+		value = start + (goal - start) * t
+		apply(value)
+	end))
+	return function(target: number, duration: number, from: number?)
+		cancel()
+		start, goal = from or value, target
+		if duration <= 0 or start == goal then
+			start = goal
+			value = goal
+			apply(value)
+			return
+		end
+		value = start
+		clock.Value = 0
+		apply(start)
+		local tween = tweens:Create(clock, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Value = 1 })
+		current = tween
+		tween:Play()
+	end
+end
+
+function UI.frame(s: Scope, parent: Instance, name: string, size: UDim2): Frame
+	return create(s.owner, "Frame", parent, function(f: Frame)
+		f.Name = name
+		f.Size = size
+		f.BorderSizePixel = 0
+		f.BackgroundTransparency = 1
+	end)
+end
+-- Offsets inherit the canvas UIScale once. Pills follow the smaller axis,
+-- including during hover tweens and when a slider fill is shorter than its height.
+function UI.corner(owner: Maid.Maid, f: GuiObject, radius: number | "Pill"): UICorner
+	return create(owner, "UICorner", f, function(c: UICorner)
+		c.CornerRadius = if radius == "Pill" then UDim.new(0.5, 0) else UDim.new(0, radius)
+	end)
+end
+function UI.round(s: Scope, f: GuiObject, radius: number | "Pill")
+	UI.corner(s.owner, f, radius)
+end
+function UI.hairline(owner: Maid.Maid, f: GuiObject, scale: () -> number): UIStroke
+	local line = create(owner, "UIStroke", f, function(l: UIStroke)
+		l.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		if innerStrokeOk then
+			(l :: any).BorderStrokePosition = (Enum :: any).BorderStrokePosition.Inner
+		end
+	end)
+	Flux.effect(owner, function()
+		line.Thickness = Theme.StrokeWidth / scale()
+	end)
+	return line
+end
+function UI.surface(s: Scope, f: GuiObject, radius: number | "Pill"): UIStroke
+	UI.round(s, f, radius)
+	local line = create(s.owner, "UIStroke", f, function(l: UIStroke)
+		l.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		if innerStrokeOk then
+			(l :: any).BorderStrokePosition = (Enum :: any).BorderStrokePosition.Inner
+		end
+	end)
+	Flux.effect(s.owner, function()
+		line.Thickness = Theme.StrokeWidth / s.ctx.scale()
+		line.Color = s.ctx.palette().StrokeDefault
+	end)
+	f.BackgroundTransparency = 0
+	return line
+end
+-- Opaque fallback for the WinUI acrylic surface. Its stroke is a
+-- translucent overlay so it follows the fill rather than the content card.
+function UI.paintFlyout(p: Palette, panel: GuiObject, stroke: UIStroke)
+	panel.BackgroundColor3 = p.FlyoutFillDefault
+	stroke.Color = Color3.new()
+	stroke.Transparency = p.FlyoutStrokeTransparency
+end
+-- WinUI 3 elevation halo for floating surfaces (flyouts, dialogs, toasts).
+-- Prefers native UIShadow (full client release); falls back to sibling frames when unavailable.
+function UI.shadow(
+	s: Scope,
+	host: GuiObject,
+	panel: GuiObject,
+	radius: number,
+	baseZ: number?,
+	blur: number?,
+	offsetY: number?,
+	transparencyDark: number?,
+	transparencyLight: number?
+)
+	if hasNativeShadow then
+		local sh: any = create(s.owner, "UIShadow", panel, function(v: any)
+			v.Name = "ElevationShadow"
+			shadowProperties(v,blur or 14,offsetY or 4)
+		end)
+		UI.paint(s, function(p)
+			sh.Color = p.Shadow
+			sh.Transparency = if p.IsDark then (transparencyDark or 0.56) else (transparencyLight or 0.80)
+		end)
+		return
+	end
+	local z = baseZ or 1
+	local outer = create(s.owner, "Frame", host, function(f: Frame)
+		f.Name = "ElevationOuter"
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.ZIndex = z
+	end)
+	UI.round(s, outer, radius + 1)
+	local inner = create(s.owner, "Frame", host, function(f: Frame)
+		f.Name = "ElevationSoft"
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.ZIndex = z
+	end)
+	UI.round(s, inner, radius + 3)
+	local function sync()
+		local p = panel.Position or UDim2.new()
+		local sz = panel.Size or UDim2.new()
+		outer.Position = UDim2.new(p.X.Scale, p.X.Offset - 1, p.Y.Scale, p.Y.Offset + 1)
+		outer.Size = UDim2.new(sz.X.Scale, sz.X.Offset + 2, sz.Y.Scale, sz.Y.Offset + 2)
+		inner.Position = UDim2.new(p.X.Scale, p.X.Offset - 3, p.Y.Scale, p.Y.Offset + 3)
+		inner.Size = UDim2.new(sz.X.Scale, sz.X.Offset + 6, sz.Y.Scale, sz.Y.Offset + 6)
+	end
+	sync()
+	s.owner:Give(panel:GetPropertyChangedSignal("Position"):Connect(sync))
+	s.owner:Give(panel:GetPropertyChangedSignal("Size"):Connect(sync))
+	UI.paint(s, function(p)
+		outer.BackgroundColor3 = p.Shadow
+		outer.BackgroundTransparency = p.ShadowTransparency
+		inner.BackgroundColor3 = p.Shadow
+		inner.BackgroundTransparency = math.min(0.96, p.ShadowTransparency + 0.08)
+	end)
+end
+-- Tooltip visibility and motion are inherited from the label. Avoid sibling
+-- shadows here because hidden tooltips would otherwise leave a visible frame.
+function UI.tooltipShadow(s: Scope, tip: TextLabel)
+	if hasNativeShadow then
+		UI.shadow(s, s.ctx.view, tip, Theme.Radius.Control, 1, 8, 2, 0.68, 0.86)
+	end
+end
+
+-- A nine-slice keeps the blur radius constant as the window resizes when UIShadow is unavailable.
+local function shadowMask(): EditableImage?
+	local size = Vector2.new(64, 64)
+	local image = game:GetService("AssetService"):CreateEditableImage({ Size = size })
+	if not image then
+		return nil
+	end
+	local pixels = buffer.create(64 * 64 * 4)
+	for y = 0, 63 do
+		for x = 0, 63 do
+			local dx = math.max(0, math.abs(x - 31.5) - 6)
+			local dy = math.max(0, math.abs(y - 31.5) - 6)
+			local distance = math.max(0, math.sqrt(dx * dx + dy * dy) - Theme.Radius.Surface)
+			local alpha = math.exp(-distance * distance / 90)
+			buffer.writeu8(pixels, (y * 64 + x) * 4 + 3, math.round(255 * alpha))
+		end
+	end
+	image:WritePixelsBuffer(Vector2.zero, size, pixels)
+	return image
+end
+
+function UI.windowShadow(s: Scope, shell: Frame)
+	if hasNativeShadow then
+		UI.shadow(s, s.ctx.view, shell, Theme.Radius.Surface, 1, 28, 8, 0.48, 0.78)
+		return
+	end
+	local ok, image = pcall(shadowMask)
+	if not ok or not image then
+		UI.shadow(s, s.ctx.view, shell, Theme.Radius.Surface)
+		return
+	end
+	s.owner:Give(function()
+		image:Destroy()
+	end)
+	local shadow = create(s.owner, "ImageLabel", s.ctx.view, function(v: ImageLabel)
+		v.Name = "WindowShadow"
+		v.BackgroundTransparency = 1
+		v.ImageContent = Content.fromObject(image)
+		v.ScaleType = Enum.ScaleType.Slice
+		v.SliceCenter = Rect.new(31, 31, 33, 33)
+		v.ZIndex = 1
+	end)
+	local function sync()
+		shadow.Position = shell.Position + UDim2.fromOffset(-18, -13)
+		shadow.Size = shell.Size + UDim2.fromOffset(36, 36)
+	end
+	sync()
+	s.owner:Give(shell:GetPropertyChangedSignal("Position"):Connect(sync))
+	s.owner:Give(shell:GetPropertyChangedSignal("Size"):Connect(sync))
+	UI.paint(s, function(p)
+		shadow.ImageTransparency = p.ShadowTransparency
+	end)
+end
+
+function UI.list(s: Scope, parent: GuiObject, gap: number)
+	return create(s.owner, "UIListLayout", parent, function(l: UIListLayout)
+		l.SortOrder = Enum.SortOrder.LayoutOrder
+		l.Padding = UDim.new(0, gap)
+	end)
+end
+function UI.label(s: Scope, parent: GuiObject, value: string, muted: boolean, name: string?): TextLabel
+	local label = create(s.owner, "TextLabel", parent, function(l: TextLabel)
+		l.Name = name or "Label"
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.new(1, 0, 0, 20)
+		l.Text = value
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.Font = Theme.Typography.Body
+		l.FontFace = Theme.Typography.BodyFace
+		l.TextSize = if muted then Theme.Typography.CaptionSize else Theme.Typography.BodySize
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+	end)
+	UI.paint(s, function(p)
+		label.TextColor3 = if muted then p.TextSecondary else p.TextPrimary
+	end)
+	return label
+end
+function UI.wrap(l: TextLabel)
+	l.TextTruncate = Enum.TextTruncate.None
+	l.TextWrapped = true
+	l.AutomaticSize = Enum.AutomaticSize.Y
+end
+function UI.padText(s: Scope, object: GuiObject, left: number, right: number)
+	create(s.owner, "UIPadding", object, function(p: UIPadding)
+		p.PaddingLeft = UDim.new(0, left)
+		p.PaddingRight = UDim.new(0, right)
+	end)
+end
+-- WinUI elevation brushes transition over the first or last three pixels
+-- of a standard 34px control. Cache the sequences across all buttons.
+local function elevation(lightEdge: boolean, edgeAlpha: number, faceAlpha: number, accent: boolean)
+	local edge = if lightEdge then Color3.new(1, 1, 1) else Color3.new()
+	local face = if accent then Color3.new(1, 1, 1) else edge
+	local function opacity(alpha: number)
+		return 1 - alpha / 255
+	end
+	return {
+		color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, edge),
+			ColorSequenceKeypoint.new(1 / 34, edge),
+			ColorSequenceKeypoint.new(3 / 34, face),
+			ColorSequenceKeypoint.new(1, face),
+		}),
+		transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, opacity(edgeAlpha)),
+			NumberSequenceKeypoint.new(1 / 34, opacity(edgeAlpha)),
+			NumberSequenceKeypoint.new(3 / 34, opacity(faceAlpha)),
+			NumberSequenceKeypoint.new(1, opacity(faceAlpha)),
+		}),
+	}
+end
+local darkControl = elevation(true, 0x18, 0x12, false)
+local lightControl = elevation(false, 0x29, 0x0F, false)
+local darkAccent = elevation(false, 0x23, 0x14, true)
+local lightAccent = elevation(false, 0x66, 0x14, true)
+
+function UI.button(
+	s: Scope,
+	parent: GuiObject,
+	text: string,
+	accent: boolean,
+	padLeft: number?,
+	padRight: number?,
+	borderOverride: ((Palette) -> Color3?)?,
+	checked: (() -> boolean)?
+): TextButton
+	local b = create(s.owner, "TextButton", parent, function(v: TextButton)
+		v.Name = text
+		v.AutoButtonColor = false
+		v.Text = text
+		v.Font = Theme.Typography.Body
+		v.FontFace = Theme.Typography.BodyFace
+		v.TextSize = Theme.Typography.BodySize
+		v.Size = UDim2.new(1, 0, 0, 34)
+		v.BorderSizePixel = 0
+		v.TextTruncate = Enum.TextTruncate.AtEnd
+	end)
+	UI.padText(s, b, padLeft or 8, padRight or 8)
+	UI.round(s, b, Theme.Radius.Control)
+	UI.focusRing(s, b, Theme.Radius.Control)
+	local stroke = UI.hairline(s.owner, b, s.ctx.scale)
+	local edge = create(s.owner, "UIGradient", stroke, function(g: UIGradient)
+		g.Name = "ButtonEdge"
+	end)
+	local animate, cancelAnimate = UI.tween(s, b)
+	local hover, down = false, false
+	local lastPalette: Palette? = nil
+	local function update(p: Palette, snap: boolean?)
+		local highlighted = accent or (checked ~= nil and checked())
+		local color = if s.surface
+			then Theme.buttonFill(p, if s.surface == "Dialog" then p.LayerFillAlt else p.FlyoutFillDefault, highlighted, hover, down)
+			elseif highlighted then (if down then p.AccentFillPressed elseif hover then p.AccentFillHover else p.AccentFillDefault)
+			else (if down then p.ControlFillPressed elseif hover then p.ControlFillHover else p.ControlFillDefault)
+		b.TextColor3 = if highlighted then p.TextOnAccent elseif down then p.TextSecondary else p.TextPrimary
+		b.TextTransparency = 0
+		local customBorder = if borderOverride then borderOverride(p) else nil
+		edge.Enabled = not down and borderOverride == nil
+		if edge.Enabled then
+			local brush = if highlighted then (if p.IsDark then darkAccent else lightAccent)
+				else (if p.IsDark then darkControl else lightControl)
+			edge.Rotation = if p.IsDark and not highlighted then 90 else -90
+			edge.Color = brush.color
+			edge.Transparency = brush.transparency
+			stroke.Color = Color3.new(1, 1, 1)
+			stroke.Transparency = 0
+		else
+			stroke.Color = customBorder or p.StrokeDefault
+			stroke.Transparency = if highlighted then 1 else 0
+		end
+		if snap then
+			cancelAnimate()
+			b.BackgroundColor3 = color
+		else
+			animate({ BackgroundColor3 = color }, if down then Theme.Motion.Press else Theme.Motion.Hover)
+		end
+	end
+	UI.paint(s, function(p)
+		local snap = lastPalette ~= nil and lastPalette ~= p
+		lastPalette = p
+		update(p, snap or (not hover and not down))
+	end)
+	s.owner:Give(b.MouseEnter:Connect(function()
+		hover = true
+		update(s.ctx.palette())
+	end))
+	s.owner:Give(b.MouseLeave:Connect(function()
+		hover, down = false, false
+		update(s.ctx.palette())
+	end))
+	s.owner:Give(b.MouseButton1Down:Connect(function()
+		down = true
+		update(s.ctx.palette())
+	end))
+	s.owner:Give(b.MouseButton1Up:Connect(function()
+		down = false
+		update(s.ctx.palette())
+	end))
+	return b
+end
+-- Subtle ghost icon button (no border box), used for toast close & compact actions.
+function UI.ghostButton(s: Scope, parent: GuiObject, name: string, size: UDim2, destructive: boolean?): TextButton
+	local b = create(s.owner, "TextButton", parent, function(v: TextButton)
+		v.Name = name
+		v.AutoButtonColor = false
+		v.Text = ""
+		v.BackgroundTransparency = 1
+		v.Size = size
+		v.BorderSizePixel = 0
+	end)
+	UI.round(s, b, Theme.Radius.Control)
+	UI.focusRing(s, b, Theme.Radius.Control)
+	local animate, cancelAnimate = UI.tween(s, b)
+	local hover, down = false, false
+	local function update(p: Palette, snap: boolean?)
+		local goalColor = if destructive
+			then (if down then p.ClosePressed else p.CloseHover)
+			else (if down then p.SubtleFillPressed else p.SubtleFillHover)
+		local goalTrans = if hover or down
+			then (if destructive
+				then 0
+				elseif down then p.SubtleFillPressedTransparency
+				else p.SubtleFillHoverTransparency)
+			else 1
+		if snap then
+			cancelAnimate()
+			b.BackgroundColor3 = goalColor
+			b.BackgroundTransparency = goalTrans
+		else
+			animate(
+				{ BackgroundColor3 = goalColor, BackgroundTransparency = goalTrans },
+				if down then Theme.Motion.Press else Theme.Motion.Hover
+			)
+		end
+	end
+	UI.paint(s, function(p)
+		update(p, true)
+	end)
+	s.owner:Give(b.MouseEnter:Connect(function()
+		hover = true
+		update(s.ctx.palette())
+	end))
+	s.owner:Give(b.MouseLeave:Connect(function()
+		hover, down = false, false
+		update(s.ctx.palette())
+	end))
+	s.owner:Give(b.MouseButton1Down:Connect(function()
+		down = true
+		update(s.ctx.palette())
+	end))
+	s.owner:Give(b.MouseButton1Up:Connect(function()
+		down = false
+		update(s.ctx.palette())
+	end))
+	return b
+end
+-- WinUI 3 TextBox wrapped in an unpadded Frame so the bottom accent bar
+-- aligns crisply inside the 4px corner radius without UIPadding offset hacks.
+function UI.field(
+	s: Scope,
+	parent: GuiObject,
+	placeholder: string,
+	leftPad: number?,
+	clearable: boolean?
+): (TextBox, Frame)
+	local shell = UI.frame(s, parent, "Field", UDim2.new(1, 0, 0, 34))
+	UI.surface(s, shell, Theme.Radius.Control)
+	local box = create(s.owner, "TextBox", shell, function(b: TextBox)
+		b.Name = "Input"
+		b.BackgroundTransparency = 1
+		b.Text = ""
+		b.PlaceholderText = placeholder
+		b.ClearTextOnFocus = false
+		b.Font = Theme.Typography.Body
+		b.FontFace = Theme.Typography.BodyFace
+		b.TextSize = Theme.Typography.BodySize
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.Size = UDim2.fromScale(1, 1)
+		b.BorderSizePixel = 0
+		b.ClipsDescendants = true
+	end)
+	UI.padText(s, box, leftPad or 10, 10)
+	local line = UI.frame(s, shell, "Focus", UDim2.new(1, -6, 0, 1))
+	line.BackgroundTransparency = 0
+	line.AnchorPoint = Vector2.new(0.5, 1)
+	line.Position = UDim2.fromScale(0.5, 1)
+	UI.round(s, line, "Pill")
+	local animate, cancelAnimate = UI.tween(s, line)
+	local tint, cancelTint = UI.tween(s, shell)
+	local focused, hover = false, false
+	local clear: TextButton? = nil
+	local function showClear()
+		if clear then
+			local visible = box.Text ~= "" and (focused or hover or input.TouchEnabled == true)
+			clear.Visible = visible
+			box.Size = UDim2.new(1, if visible then -30 else 0, 1, 0)
+		end
+	end
+	if clearable then
+		local button = UI.ghostButton(s, shell, "ClearText", UDim2.fromOffset(28, 26))
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.new(1, -3, 0.5, 0)
+		button.ZIndex = 2
+		UI.glyph(s, button, "close", 6, 5, function(p)
+			return p.TextSecondary
+		end, 16)
+		UI.tooltip(s, button, "Clear")
+		clear = button
+		s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(showClear))
+		s.owner:Give(button.Activated:Connect(function()
+			box.Text = ""
+			box:CaptureFocus()
+		end))
+	end
+	local function paintFocus(p: Palette, snap: boolean?)
+		showClear()
+		local fill = if focused then p.ControlFillFocused elseif hover then p.ControlFillHover else p.ControlFillDefault
+		if snap then
+			cancelTint()
+			shell.BackgroundColor3 = fill
+		else
+			tint({ BackgroundColor3 = fill }, Theme.Motion.Hover)
+		end
+		local goalColor = if focused then p.AccentFillDefault else p.StrokeStrong
+		local goalSize = UDim2.new(1, -6, 0, if focused then 2 else 1)
+		if snap then
+			cancelAnimate()
+			line.BackgroundColor3 = goalColor
+			line.Size = goalSize
+		else
+			animate({ BackgroundColor3 = goalColor, Size = goalSize }, Theme.Motion.Control)
+		end
+	end
+	s.owner:Give(shell.MouseEnter:Connect(function()
+		hover = true
+		paintFocus(s.ctx.palette())
+	end))
+	s.owner:Give(shell.MouseLeave:Connect(function()
+		hover = false
+		paintFocus(s.ctx.palette())
+	end))
+	s.owner:Give(box.Focused:Connect(function()
+		focused = true
+		paintFocus(s.ctx.palette())
+	end))
+	s.owner:Give(box.FocusLost:Connect(function()
+		focused = false
+		paintFocus(s.ctx.palette())
+	end))
+	UI.paint(s, function(p)
+		box.TextColor3 = p.TextPrimary
+		box.PlaceholderColor3 = p.TextSecondary
+		paintFocus(p, true)
+	end)
+	return box, shell
+end
+-- One small alpha mask per live symbol, shared across windows and themes.
+local images: { [string]: { image: EditableImage, count: number } } = {}
+local editableUnavailable = false
+local function decode(mask: string): EditableImage?
+	local pixels = buffer.create(40 * 40 * 4)
+	buffer.fill(pixels, 0, 255)
+	local offset = 3
+	for i = 1, #mask, 2 do
+		local run = assert(tonumber(mask:sub(i, i + 1), 16))
+		for _ = 0, math.floor(run / 16) do
+			buffer.writeu8(pixels, offset, (run % 16) * 17)
+			offset += 4
+		end
+	end
+	local size = Vector2.new(40, 40)
+	local image = game:GetService("AssetService"):CreateEditableImage({ Size = size })
+	if image then
+		image:WritePixelsBuffer(Vector2.zero, size, pixels)
+	end
+	return image
+end
+
+local iconAliases: { [string]: string } = {
+	user = "person",
+	earth = "globe",
+	world = "globe",
+}
+local function resolveGlyphName(name: string): string
+	local key = name:match("^vitra:(.+)$") or name
+	return iconAliases[key] or key
+end
+
+function UI.isGlyphName(name: string): boolean
+	local key = resolveGlyphName(name)
+	return masks[key] ~= nil
+		or key == "infoMark"
+		or key == "star"
+		or key == "starFilled"
+		or key == "bug"
+		or key == "sword"
+		or key == "wind"
+end
+
+function UI.isImageIcon(icon: string): boolean
+	return icon:sub(1, 13) == "rbxassetid://"
+		or icon:sub(1, 11) == "rbxthumb://"
+		or icon:sub(1, 11) == "rbxasset://"
+		or icon:sub(1, 7) == "http://"
+		or icon:sub(1, 8) == "https://"
+end
+
+local function fluent(s: Scope, root: Frame, name: string, color: ((Palette) -> Color3)?): boolean
+	if editableUnavailable then
+		return false
+	end
+	local mask = masks[name]
+	if not mask then
+		return false
+	end
+	local entry = images[name]
+	if not entry then
+		local ok, image = pcall(decode, mask)
+		if not ok or not image then
+			editableUnavailable = true
+			return false
+		end
+		entry = { image = image, count = 0 }
+		images[name] = entry
+	end
+	entry.count += 1
+	s.owner:Give(function()
+		entry.count -= 1
+		if entry.count == 0 then
+			images[name] = nil
+			entry.image:Destroy()
+		end
+	end)
+	local icon = create(s.owner, "ImageLabel", root, function(label: ImageLabel)
+		label.Name = "FluentIcon"
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.ScaleType = Enum.ScaleType.Fit
+		label.ImageContent = Content.fromObject(entry.image)
+	end)
+	UI.paint(s, function(p)
+		icon.ImageColor3 = if color then color(p) else p.TextPrimary
+	end)
+	return true
+end
+
+-- Monochrome Fluent-style vector glyphs on a 20px grid. A single Flux effect
+-- repaints every stroke/fill inside each glyph to avoid per-segment scopes.
+-- Horizontal/vertical segments avoid half-pixel centering so lines never drop
+-- out on fractional scaling or mobile viewports.
+function UI.glyph(
+	s: Scope,
+	parent: GuiObject,
+	name: string,
+	x: number,
+	y: number,
+	colorOverride: ((Palette) -> Color3)?,
+	sizePx: number?
+): Frame
+	name = resolveGlyphName(name)
+	local dim = sizePx or 20
+	local k = dim / 20
+	local root = UI.frame(s, parent, "Glyph", UDim2.fromOffset(dim, dim))
+	root.Position = UDim2.fromOffset(x, y)
+	if fluent(s, root, name, colorOverride) then
+		return root
+	end
+	if name == "star" or name == "starFilled" then
+		local fallback = UI.label(s, root, utf8.char(if name == "star" then 0x2606 else 0x2605), false)
+		fallback.TextSize = dim
+		fallback.Size = UDim2.fromScale(1, 1)
+		fallback.TextXAlignment = Enum.TextXAlignment.Center
+		if colorOverride then
+			UI.paint(s, function(p)
+				fallback.TextColor3 = colorOverride(p)
+			end)
+		end
+		return root
+	end
+	local strokes: { UIStroke } = {}
+	local fills: { Frame } = {}
+	local strokeThickness = math.max(1.25, 1.35 * k)
+	local function box(px: number, py: number, w: number, h: number, r: number | "Pill")
+		local f = UI.frame(s, root, "Outline", UDim2.fromOffset(math.round(w * k), math.round(h * k)))
+		f.Position = UDim2.fromOffset(math.round(px * k), math.round(py * k))
+		UI.round(s, f, if r == "Pill" then "Pill" else math.max(1, math.round(r * k)))
+		local stroke = create(s.owner, "UIStroke", f, function(l: UIStroke)
+			l.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			l.Thickness = strokeThickness
+		end)
+		table.insert(strokes, stroke)
+		return f
+	end
+	local function solid(px: number, py: number, w: number, h: number, r: number | "Pill")
+		local f =
+			UI.frame(s, root, "Fill", UDim2.fromOffset(math.max(1, math.round(w * k)), math.max(1, math.round(h * k))))
+		f.Position = UDim2.fromOffset(math.round(px * k), math.round(py * k))
+		f.BackgroundTransparency = 0
+		UI.round(s, f, if r == "Pill" then "Pill" else r * k)
+		table.insert(fills, f)
+		return f
+	end
+	local function hline(x1: number, x2: number, py: number, t: number?)
+		local thickness = math.max(1.25, (t or 1.4) * k)
+		local f = UI.frame(s, root, "Path", UDim2.new((x2 - x1) / 20, 0, thickness / dim, 0))
+		f.Position = UDim2.fromScale(x1 / 20, py / 20)
+		f.BackgroundTransparency = 0
+		UI.round(s, f, "Pill")
+		table.insert(fills, f)
+		return f
+	end
+	local function vline(px: number, y1: number, y2: number, t: number?)
+		local thickness = math.max(1.25, (t or 1.4) * k)
+		local f = UI.frame(s, root, "Path", UDim2.new(thickness / dim, 0, (y2 - y1) / 20, 0))
+		f.Position = UDim2.fromScale(px / 20, y1 / 20)
+		f.BackgroundTransparency = 0
+		UI.round(s, f, "Pill")
+		table.insert(fills, f)
+		return f
+	end
+	local function line(x1: number, y1: number, x2: number, y2: number, t: number?)
+		local dx, dy = (x2 - x1) * k, (y2 - y1) * k
+		local thickness = math.max(1.25, (t or 1.4) * k)
+		local len = math.sqrt(dx * dx + dy * dy) + thickness * 0.4
+		local f = UI.frame(s, root, "Path", UDim2.fromScale(len / dim, thickness / dim))
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale((x1 + x2) * 0.5 / 20, (y1 + y2) * 0.5 / 20)
+		f.Rotation = math.deg(math.atan2(dy, dx))
+		f.BackgroundTransparency = 0
+		UI.round(s, f, "Pill")
+		table.insert(fills, f)
+		return f
+	end
+	if name == "calendar" then
+		box(2, 4, 16, 14, 2)
+		hline(2, 18, 8)
+		vline(6, 2, 6)
+		vline(14, 2, 6)
+	elseif name == "clock" then
+		box(2, 2, 16, 16, "Pill")
+		line(10, 5, 10, 10)
+		line(10, 10, 14, 12)
+	elseif name == "settings" then
+		box(4, 4, 12, 12, "Pill")
+		box(8, 8, 4, 4, "Pill")
+		for i = 0, 7 do
+			local angle = i * math.pi / 4
+			local dx, dy = math.cos(angle), math.sin(angle)
+			line(10 + dx * 6, 10 + dy * 6, 10 + dx * 8.5, 10 + dy * 8.5, 2.5)
+		end
+	elseif name == "person" then
+		box(6, 2, 8, 8, "Pill")
+		box(3, 12, 14, 7, 4)
+	elseif name == "edit" then
+		line(4, 14, 14, 4, 1.3)
+		line(14, 4, 17, 7, 1.3)
+		line(17, 7, 7, 17, 1.3)
+		line(7, 17, 3, 18, 1.3)
+		line(3, 18, 4, 14, 1.3)
+		line(12, 6, 15, 9, 1.2)
+	elseif name == "people" then
+		box(3, 2, 7, 7, "Pill")
+		box(1, 11, 11, 6, 3)
+		box(12, 4, 5, 5, "Pill")
+		box(13, 11, 5, 5, 2)
+	elseif name == "music" then
+		solid(1, 13, 6, 5, "Pill")
+		solid(12, 11, 6, 5, "Pill")
+		vline(5.5, 5, 15)
+		vline(16.5, 3, 13)
+		line(6, 5, 17, 3, 2)
+	elseif name == "volume" then
+		hline(2, 5, 7)
+		hline(2, 5, 12)
+		vline(2, 7, 13)
+		line(5, 7.5, 10, 3.5)
+		line(5, 12.5, 10, 16.5)
+		line(10, 3.5, 10, 16.5)
+		for _, radius in { 4, 7 } do
+			local wx, wy = 11 + radius * 0.8, 10 - radius * 0.6
+			for step = -1, 2 do
+				local angle = step * 0.322
+				local nx, ny = 11 + radius * math.cos(angle), 10 + radius * math.sin(angle)
+				line(wx, wy, nx, ny)
+				wx, wy = nx, ny
+			end
+		end
+	elseif name == "globe" then
+		box(2, 2, 16, 16, "Pill")
+		box(6.5, 2, 7, 16, "Pill")
+		hline(2, 18, 9.5, 1.3)
+	elseif name == "keyboard" then
+		box(1.5, 4, 17, 12, 2)
+		for row = 0, 1 do
+			for col = 0, 4 do
+				solid(3.5 + col * 3, 6 + row * 3, 1.5, 1.5, 0.5)
+			end
+		end
+		hline(6, 14, 12.5)
+	elseif name == "brush" then
+		line(7, 11, 15, 2)
+		line(15, 2, 18, 5)
+		line(18, 5, 9, 13)
+		line(7, 11, 9, 13)
+		line(11, 7, 13, 9)
+		line(7, 11, 4, 12)
+		line(4, 12, 2, 18)
+		line(2, 18, 8, 16)
+		line(8, 16, 9, 13)
+	elseif name == "bell" then
+		line(3, 14, 5, 11)
+		line(5, 11, 5, 7)
+		line(5, 7, 6.5, 4)
+		line(6.5, 4, 10, 2.5)
+		line(10, 2.5, 13.5, 4)
+		line(13.5, 4, 15, 7)
+		line(15, 7, 15, 11)
+		line(15, 11, 17, 14)
+		line(3, 14, 17, 14)
+		line(8, 17, 10, 18)
+		line(10, 18, 12, 17)
+	elseif name == "monitor" then
+		box(1.5, 3, 17, 11, 2)
+		vline(10 - (math.max(1.25, 1.5 * k) / k) * 0.5, 14, 17, 1.5)
+		hline(6, 14, 17, 1.5)
+	elseif name == "down" then
+		line(5, 8, 10, 13, 1.5)
+		line(10, 13, 15, 8, 1.5)
+	elseif name == "chevronRight" then
+		line(8, 5, 13, 10, 1.5)
+		line(13, 10, 8, 15, 1.5)
+	elseif name == "chevronLeft" then
+		line(12, 5, 7, 10, 1.5)
+		line(7, 10, 12, 15, 1.5)
+	elseif name == "more" then
+		solid(3, 8.5, 3, 3, "Pill")
+		solid(8.5, 8.5, 3, 3, "Pill")
+		solid(14, 8.5, 3, 3, "Pill")
+	elseif name == "lightbulb" then
+		box(5, 2, 10, 10, "Pill")
+		hline(7, 13, 14)
+		hline(8, 12, 17)
+	elseif name == "grid" then
+		box(3, 3, 6, 6, 1)
+		box(11, 3, 6, 6, 1)
+		box(3, 11, 6, 6, 1)
+		box(11, 11, 6, 6, 1)
+	elseif name == "list" then
+		solid(3, 4.5, 2.5, 2.5, "Pill")
+		solid(3, 9, 2.5, 2.5, "Pill")
+		solid(3, 13.5, 2.5, 2.5, "Pill")
+		hline(8, 17, 5)
+		hline(8, 17, 9.5)
+		hline(8, 17, 14)
+	elseif name == "eye" then
+		box(2, 6, 16, 8, "Pill")
+		solid(8, 8, 4, 4, "Pill")
+	elseif name == "eyeOff" then
+		box(2, 6, 16, 8, "Pill")
+		solid(8, 8, 4, 4, "Pill")
+		line(3, 17, 17, 3, 1.5)
+	elseif name == "search" then
+		box(3, 3, 11, 11, "Pill")
+		line(12.5, 12.5, 17.5, 17.5, 1.6)
+	elseif name == "check" then
+		line(4.5, 10.5, 8.5, 14.5, 1.9)
+		line(8.5, 14.5, 16, 6, 1.9)
+	elseif name == "close" then
+		line(5, 5, 15, 15, 1.4)
+		line(15, 5, 5, 15, 1.4)
+	elseif name == "minimize" then
+		hline(5, 15, 10, 1.4)
+	elseif name == "infoMark" then
+		local dot = UI.frame(s, root, "Fill", UDim2.fromScale(2.2 / 20, 2.2 / 20))
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.fromScale(0.5, 5.6 / 20)
+		dot.BackgroundTransparency = 0
+		UI.round(s, dot, "Pill")
+		table.insert(fills, dot)
+		local stem = UI.frame(s, root, "Path", UDim2.fromScale(math.max(1.25, 2 * k) / dim, 6.4 / 20))
+		stem.AnchorPoint = Vector2.new(0.5, 0)
+		stem.Position = UDim2.fromScale(0.5, 8.8 / 20)
+		stem.BackgroundTransparency = 0
+		UI.round(s, stem, "Pill")
+		table.insert(fills, stem)
+	elseif name == "warning" then
+		line(10, 2, 1.5, 17, 1.8)
+		line(1.5, 17, 18.5, 17, 1.8)
+		line(18.5, 17, 10, 2, 1.8)
+		solid(9, 7, 2, 5, "Pill")
+		solid(9, 13, 2, 2, "Pill")
+	elseif name == "menu" then
+		hline(3, 17, 4.5, 1.6)
+		hline(3, 17, 9.5, 1.6)
+		hline(3, 17, 14.5, 1.6)
+	elseif name == "bug" then
+		box(5.5, 6.5, 9, 10.5, "Pill")
+		box(7.5, 3, 5, 4, "Pill")
+		hline(2, 5.5, 9.5, 1.3)
+		hline(14.5, 18, 9.5, 1.3)
+		hline(2, 5.5, 13.5, 1.3)
+		hline(14.5, 18, 13.5, 1.3)
+		vline(9.3, 8.5, 16, 1.2)
+	elseif name == "sword" then
+		line(15.5, 3.5, 6.5, 12.5, 1.6)
+		line(13.5, 3.5, 16.5, 3.5, 1.5)
+		line(16.5, 3.5, 16.5, 6.5, 1.5)
+		line(5, 10.5, 9.5, 15, 1.6)
+		line(3.5, 16.5, 7, 13, 1.8)
+	elseif name == "wind" then
+		hline(2, 14, 6.5, 1.5)
+		box(12.5, 3.5, 4, 4, "Pill")
+		hline(2, 17, 10.5, 1.5)
+		hline(2, 12, 14.5, 1.5)
+		box(10.5, 13.5, 4, 4, "Pill")
+	else
+		box(2, 2, 16, 16, "Pill")
+		solid(9, 6, 2, 2, "Pill")
+		vline(9, 9.5, 14.5, 1.8)
+	end
+	UI.paint(s, function(p)
+		local color = if colorOverride then colorOverride(p) else p.TextPrimary
+		for _, st in strokes do
+			st.Color = color
+		end
+		for _, fl in fills do
+			fl.BackgroundColor3 = color
+		end
+	end)
+	return root
+end
+-- Unified icon helper supporting built-in Fluent names, "vitra:<name>", and image URLs.
+function UI.icon(
+	s: Scope,
+	parent: GuiObject,
+	icon: string?,
+	x: number,
+	y: number,
+	colorOverride: ((Palette) -> Color3)?,
+	sizePx: number?
+): GuiObject?
+	if not icon or icon == "" then
+		return nil
+	end
+	if icon:sub(1, 6) == "vitra:" then
+		return UI.glyph(s, parent, icon:sub(7), x, y, colorOverride, sizePx)
+	end
+	if UI.isImageIcon(icon) then
+		local dim = sizePx or 18
+		local image = create(s.owner, "ImageLabel", parent, function(i: ImageLabel)
+			i.Name = "Icon"
+			i.BackgroundTransparency = 1
+			i.Position = UDim2.fromOffset(x, y)
+			i.Size = UDim2.fromOffset(dim, dim)
+			i.ScaleType = Enum.ScaleType.Fit
+			i.Image = icon
+		end)
+		UI.paint(s, function(p)
+			image.ImageColor3 = if colorOverride then colorOverride(p) else p.TextPrimary
+		end)
+		return image
+	end
+	return UI.glyph(s, parent, icon, x, y, colorOverride, sizePx)
+end
+function UI.row(
+	parent: Scope,
+	title: string,
+	height: number,
+	icon: string?,
+	description: string?,
+	inlineControl: boolean?
+): Scope
+	local s = UI.child(parent)
+	local row = UI.frame(s, parent.host, title, UDim2.new(1, 0, 0, height))
+	row.Visible = true
+	local isInline = inlineControl == true or height == 56
+	-- Only the group paints its background. A row never overlaps the
+	-- outside corners or cuts a notch into the next row.
+	local dividers = parent.dividers
+	local function refreshDividers()
+		if not dividers then
+			return
+		end
+		local seen = false
+		for _, entry in dividers do
+			if entry.row.Visible ~= false then
+				if entry.line.Visible ~= seen then
+					entry.line.Visible = seen
+				end
+				seen = true
+			elseif entry.line.Visible then
+				entry.line.Visible = false
+			end
+		end
+	end
+	if dividers then
+		local divider = UI.frame(s, row, "Divider", UDim2.fromScale(1, 0))
+		divider.BackgroundTransparency = 0
+		local hasPrior = false
+		for i = #dividers, 1, -1 do
+			if dividers[i].row.Visible ~= false then
+				hasPrior = true
+				break
+			end
+		end
+		divider.Visible = hasPrior
+		local entry: DividerEntry = { row = row, line = divider }
+		table.insert(dividers, entry)
+		UI.paint(s, function(p)
+			divider.BackgroundColor3 = p.Divider
+		end)
+		local lastH = -1
+		local function thickness()
+			local h = row.AbsoluteSize.Y
+			if h > 0 and h ~= lastH then
+				lastH = h
+				divider.Size = UDim2.fromScale(1, Theme.StrokeWidth / h)
+			end
+		end
+		thickness()
+		s.owner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(thickness))
+		s.owner:Give(function()
+			if parent.owner:IsDestroyed() then
+				return
+			end
+			local i = table.find(dividers, entry)
+			if i then
+				table.remove(dividers, i)
+			end
+			refreshDividers()
+		end)
+		parent.lastRow = {
+			setVisible = function(visible: boolean)
+				if s.owner:IsDestroyed() or row.Visible == visible then
+					return
+				end
+				if not visible and s.ctx.popupAnchor and s.ctx.popupAnchor:IsDescendantOf(row) then
+					UI.dismiss(s.ctx)
+				end
+				row.Visible = visible
+				refreshDividers()
+			end,
+			isVisible = function(): boolean
+				return not s.owner:IsDestroyed() and row.Visible ~= false
+			end,
+		}
+	end
+	s.host = row
+	s.ctx.sequence += 1
+	row.LayoutOrder = s.ctx.sequence
+	if height > 0 then
+		local label = UI.label(s, row, title, false)
+		local detail = if description and description ~= "" then UI.label(s, row, description, true) else nil
+		local glyph = UI.icon(s, row, icon, 16, 20, nil, 18)
+		local lastW, lastScale, lastRowH = -1, -1, -1
+		local lastMeasureW, lastMeasureText, lastExtra = -1, "", 0
+		local function layout()
+			local sc = s.ctx.scale()
+			local w = row.AbsoluteSize.X / sc
+			local detailText = if detail then detail.Text else ""
+			if w == lastW and sc == lastScale and detailText == lastMeasureText then
+				return
+			end
+			lastW, lastScale = w, sc
+			local narrow = w < 350 and not isInline
+			local left = if glyph and w >= 235 then 50 else 16
+			local below = isInline and w < 350 and detail ~= nil
+			local trailingW = if isInline then 104 else math.min(220, math.floor(w * 0.45)) + 32
+			label.Size = UDim2.new(1, -left - (if narrow then 16 else trailingW), 0, 20)
+			local extra = 0
+			if detail then
+				local inset = if below then -32 else label.Size.X.Offset
+				local width = math.max(1, math.floor(w + inset) - 2)
+				if width ~= lastMeasureW or detailText ~= lastMeasureText then
+					local measured =
+						textService:GetTextSize(detailText, detail.TextSize, detail.Font, Vector2.new(width, 10000))
+					lastExtra = math.max(0, math.ceil(measured.Y) + 4 - 20)
+					lastMeasureW = width
+					lastMeasureText = detailText
+				end
+				extra = lastExtra
+				detail.Size = UDim2.new(1, inset, 0, 20 + extra)
+			else
+				lastMeasureText = detailText
+			end
+			local rowH = (
+				if narrow then (if detail then 98 else 78) elseif below then 76 else (if detail then 60 else 56)
+			) + extra + (if narrow and UI.isTouchOnly() then 6 else 0)
+			if glyph then
+				glyph.Visible = w >= 235
+				glyph.Position =
+					UDim2.fromOffset(16, if narrow then 11 elseif below then 20 else math.round((rowH - 18) / 2))
+			end
+			if narrow then
+				label.Position = UDim2.fromOffset(left, 10)
+				if detail then
+					detail.Position = UDim2.fromOffset(left, 30)
+				end
+			elseif below then
+				label.Position = UDim2.fromOffset(left, 19)
+				if detail then
+					detail.Position = UDim2.fromOffset(16, 46)
+				end
+			elseif detail then
+				local blockH = 40 + extra
+				local topY = math.max(10, math.round((rowH - blockH) / 2))
+				label.Position = UDim2.fromOffset(left, topY)
+				detail.Position = UDim2.fromOffset(left, topY + 20)
+			else
+				label.Position = UDim2.fromOffset(left, math.round((rowH - 20) / 2))
+			end
+			if rowH ~= lastRowH then
+				lastRowH = rowH
+				row.Size = UDim2.new(1, 0, 0, rowH)
+			end
+		end
+		if detail then
+			detail.TextWrapped = true
+			detail.TextTruncate = Enum.TextTruncate.None
+		end
+		Flux.effect(s.owner, layout)
+		s.owner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	end
+	return s
+end
+function UI.trailing(s: Scope, v: GuiObject, preferredWidth: ((number, boolean) -> number)?): () -> ()
+	local lastW, lastScale, lastRowH = -1, -1, -1
+	local function layout()
+		local sc = s.ctx.scale()
+		local w = s.host.AbsoluteSize.X / sc
+		local rowH = s.host.Size.Y.Offset
+		if w == lastW and sc == lastScale and rowH == lastRowH then
+			return
+		end
+		lastW, lastScale, lastRowH = w, sc, rowH
+		local narrow = w < 350
+		local maxW = if narrow then math.max(1, w - 32) else math.min(220, math.floor(w * 0.45))
+		local width = if preferredWidth
+			then math.clamp(preferredWidth(maxW, narrow), math.min(48, maxW), maxW)
+			else maxW
+		local controlH = 34 + (if UI.isTouchOnly() then 6 else 0)
+		v.Size = UDim2.fromOffset(width, controlH)
+		v.Position =
+			UDim2.new(1, -width - 16, 0, if narrow then math.max(10, rowH - (controlH + 10)) else math.round((rowH - controlH) / 2))
+	end
+	Flux.effect(s.owner, layout)
+	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	s.owner:Give(s.host:GetPropertyChangedSignal("Size"):Connect(layout))
+	return layout
+end
+function UI.scroll(s: Scope, parent: GuiObject): ScrollingFrame
+	local scroll = create(s.owner, "ScrollingFrame", parent, function(f: ScrollingFrame)
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Size = UDim2.fromScale(1, 1)
+		f.ScrollBarThickness = 3
+		f.CanvasSize = UDim2.fromOffset(0, 0)
+		f.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		f.ScrollingDirection = Enum.ScrollingDirection.Y
+		f.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	end)
+	UI.paint(s, function(p)
+		scroll.ScrollBarImageColor3 = p.StrokeStrong
+	end)
+	UI.list(s, scroll, 4)
+	return scroll
+end
+function UI.dismiss(ctx: Context)
+	if ctx.popup then
+		ctx.popup:Destroy()
+	end
+	if ctx.capture then
+		ctx.capture()
+	end
+end
+function UI.popup(
+	parent: Scope,
+	anchor: GuiObject?,
+	width: number,
+	height: number,
+	options: { pad: number?, modal: boolean?, alignLeft: boolean?, lightDismiss: boolean? }?
+): Scope
+	local ctx = parent.ctx
+	local isSameAnchor = anchor ~= nil and ctx.popupAnchor == anchor
+	UI.dismiss(ctx)
+	local s = UI.child(parent)
+	if isSameAnchor then
+		s.owner:Destroy()
+		return s
+	end
+	ctx.popup = s.owner
+	ctx.popupAnchor = anchor
+
+	s.owner:Give(function()
+		if ctx.popup == s.owner then
+			ctx.popup = nil
+			ctx.popupAnchor = nil
+		end
+	end)
+	local modalHost: Frame = if options and options.modal and ctx.shell then ctx.shell else ctx.view
+	-- Host blocker and panel as siblings so clicks/drags on non-button children
+	-- (such as ColorPicker sliders) never bubble Activated to the Backdrop button.
+	local overlay = UI.frame(s, modalHost, "PopupOverlay", UDim2.fromScale(1, 1))
+	overlay.ZIndex = 100
+	s.overlay = overlay
+	s.surface = if options and options.modal then "Dialog" else "Flyout"
+	local blocker = create(s.owner, "TextButton", overlay, function(b: TextButton)
+		b.Name = "Backdrop"
+		b.Text = ""
+		b.Size = UDim2.fromScale(1, 1)
+		b.ZIndex = 1
+		b.AutoButtonColor = false
+		b.Selectable = false
+		b.BorderSizePixel = 0
+	end)
+	if options and options.modal then
+		pcall(function()
+			local behavior = (Enum :: any).SelectionBehavior.Stop
+			local oAny: any = overlay
+			oAny.SelectionGroup = true
+			oAny.SelectionBehaviorUp = behavior
+			oAny.SelectionBehaviorDown = behavior
+			oAny.SelectionBehaviorLeft = behavior
+			oAny.SelectionBehaviorRight = behavior
+		end)
+	end
+	if options and options.modal and ctx.shell then
+		UI.round(s, blocker, Theme.Radius.Surface)
+	end
+	local lightDismiss = anchor ~= nil or (options ~= nil and options.lightDismiss == true)
+	UI.paint(s, function(p)
+		blocker.BackgroundColor3 = p.Scrim
+		blocker.BackgroundTransparency = if lightDismiss then 1 else p.ScrimTransparency
+	end)
+	if lightDismiss then
+		s.owner:Give(blocker.Activated:Connect(function()
+			s.owner:Destroy()
+		end))
+	end
+	-- Use a silent TextButton (not Frame) because Frame.Active does not stop
+	-- Roblox from firing Activated on the Backdrop TextButton behind the panel.
+	local panel = create(s.owner, "TextButton", overlay, function(v: TextButton)
+		v.Name = "Flyout"
+		v.Text = ""
+		v.AutoButtonColor = false
+		v.BorderSizePixel = 0
+		v.BackgroundTransparency = 0
+		v.Size = UDim2.fromOffset(width, height)
+		v.Active = true
+		v.Selectable = false
+		v.ZIndex = 3
+	end)
+	if options and options.modal then
+		UI.shadow(s, overlay, panel, Theme.Radius.Surface, 2, 28, 8, 0.48, 0.76)
+	else
+		UI.shadow(s, overlay, panel, Theme.Radius.Surface, 2)
+	end
+	local stroke = UI.surface(s, panel, Theme.Radius.Surface)
+	UI.paint(s, function(p)
+		if options and options.modal then
+			panel.BackgroundColor3 = p.DialogFill
+			stroke.Color = p.DialogStroke
+			stroke.Transparency = p.DialogStrokeTransparency
+		else
+			UI.paintFlyout(p, panel, stroke)
+		end
+	end)
+	local pad = if options and options.pad ~= nil then options.pad else 12
+	local animate, cancelAnimate = UI.tween(s, panel)
+	local entering = true
+	local function place()
+		local size = modalHost.AbsoluteSize / ctx.scale()
+		local margin = if options and options.modal and ctx.shell then 12 else 8
+		local w = math.min(width, math.max(0, size.X - 2 * margin))
+		local h = math.min(height, math.max(0, size.Y - 2 * margin))
+		local travel = 16
+		local x, y = (size.X - w) / 2, (size.Y - h) / 2
+		if anchor then
+			travel = -8
+			local pos = (anchor.AbsolutePosition - modalHost.AbsolutePosition) / ctx.scale()
+			x = if options and options.alignLeft then pos.X else pos.X + anchor.AbsoluteSize.X / ctx.scale() - w
+			y = pos.Y + anchor.AbsoluteSize.Y / ctx.scale() + 4
+			if y + h > size.Y - margin then
+				local above = pos.Y - h - 4
+				if above >= margin then
+					y = above
+					travel = 8
+				end
+			end
+		end
+		local position = Vector2.new(
+			math.clamp(x, margin, math.max(margin, size.X - w - margin)),
+			math.clamp(y, margin, math.max(margin, size.Y - h - margin))
+		)
+		panel.Size = Layout.pixels(Vector2.new(w, h), modalHost.AbsoluteSize, ctx.scale())
+		local goal = Layout.pixels(position, modalHost.AbsoluteSize, ctx.scale())
+		if entering then
+			entering = false
+			panel.Position = Layout.pixels(position + Vector2.new(0, travel), modalHost.AbsoluteSize, ctx.scale())
+			animate({ Position = goal }, if anchor then Theme.Motion.Control else Theme.Motion.Slide)
+		else
+			cancelAnimate()
+			panel.Position = goal
+		end
+	end
+	Flux.effect(s.owner, place)
+	s.owner:Give(modalHost:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+	if anchor then
+		s.owner:Give(anchor:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
+	end
+	s.owner:Give(input.InputBegan:Connect(function(key)
+		if key.KeyCode == Enum.KeyCode.Escape then
+			s.owner:Destroy()
+		end
+	end))
+	s.host = UI.frame(s, panel, "Inner", UDim2.new(1, -2 * pad, 1, -2 * pad))
+	s.host.Position = UDim2.fromOffset(pad, pad)
+	s.host.ZIndex = 2
+	return s
+end
+
+-- Single shared hover tooltip per window context mounted on ctx.view so it never
+-- clips inside cards/title bars and avoids allocating dozens of hidden labels.
+type SharedTip = { label: TextLabel, stroke: UIStroke, timer: thread?, owner: any }
+local sharedTips: { [Context]: SharedTip } = setmetatable({}, { __mode = "k" }) :: any
+local function ensureTooltip(s: Scope): SharedTip
+	local existing = sharedTips[s.ctx]
+	if existing then
+		return existing
+	end
+	local tipOwner = Maid.new()
+	local tip = create(tipOwner, "TextLabel", s.ctx.view, function(l: TextLabel)
+		l.Name = "HoverTooltip"
+		l.Visible = false
+		l.Active = false
+		l.ZIndex = 96
+		l.BackgroundTransparency = 0
+		l.BorderSizePixel = 0
+		l.Font = Theme.Typography.Body
+		l.FontFace = Theme.Typography.BodyFace
+		l.TextSize = Theme.Typography.CaptionSize
+		l.TextXAlignment = Enum.TextXAlignment.Center
+		l.Size = UDim2.fromOffset(64, 26)
+	end)
+	local tipScope: Scope = { owner = tipOwner, ctx = s.ctx, host = s.ctx.view }
+	UI.round(tipScope, tip, Theme.Radius.Control)
+	UI.tooltipShadow(tipScope, tip)
+	local stroke = UI.hairline(tipOwner, tip, s.ctx.scale)
+	UI.paint(tipScope, function(p)
+		UI.paintFlyout(p, tip, stroke)
+		tip.TextColor3 = p.TextPrimary
+	end)
+	local state: SharedTip = { label = tip, stroke = stroke, timer = nil, owner = nil }
+	tipOwner:Give(function()
+		if state.timer then
+			task.cancel(state.timer)
+			state.timer = nil
+		end
+		if sharedTips[s.ctx] == state then
+			sharedTips[s.ctx] = nil
+		end
+	end)
+	tipOwner:Give(s.ctx.view.Destroying:Connect(function()
+		tipOwner:Destroy()
+	end))
+	sharedTips[s.ctx] = state
+	return state
+end
+function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string)
+	if UI.isTouchOnly() then
+		return
+	end
+	local state = ensureTooltip(s)
+	local token = {}
+	local function cancel()
+		if state.owner ~= token then
+			return
+		end
+		if state.timer then
+			task.cancel(state.timer)
+			state.timer = nil
+		end
+		state.owner = nil
+		state.label.Visible = false
+	end
+	s.owner:Give(cancel)
+	s.owner:Give(target.MouseEnter:Connect(function()
+		if UI.isTouchOnly() then
+			return
+		end
+		if state.timer then
+			task.cancel(state.timer)
+			state.timer = nil
+		end
+		state.owner = token
+		state.label.Visible = false
+		state.timer = task.delay(0.45, function()
+			state.timer = nil
+			if state.owner ~= token or s.owner:IsDestroyed() or target.Visible == false then
+				return
+			end
+			local labelText = if type(textOrFn) == "function" then textOrFn() else textOrFn
+			if labelText == "" then
+				return
+			end
+			local tip = state.label
+			tip.Text = labelText
+			local f = s.ctx.scale()
+			local bounds = textService:GetTextSize(labelText, tip.TextSize, tip.Font, Vector2.new(320, 26))
+			local w = math.max(40, math.ceil(bounds.X) + 16)
+			local viewSize = s.ctx.view.AbsoluteSize / f
+			local pos = (target.AbsolutePosition - s.ctx.view.AbsolutePosition) / f
+			local tw, th = target.AbsoluteSize.X / f, target.AbsoluteSize.Y / f
+			local x = pos.X + (tw - w) * 0.5
+			local y = pos.Y + th + 6
+			if y + 26 > viewSize.Y - 4 and pos.Y - 32 >= 4 then
+				y = pos.Y - 32
+			end
+			tip.Size = UDim2.fromOffset(w, 26)
+			tip.Position = Layout.pixels(
+				Vector2.new(
+					math.clamp(x, 4, math.max(4, viewSize.X - w - 4)),
+					math.clamp(y, 4, math.max(4, viewSize.Y - 30))
+				),
+				s.ctx.view.AbsoluteSize,
+				f
+			)
+			tip.Visible = true
+		end)
+	end))
+	s.owner:Give(target.MouseLeave:Connect(cancel))
+	s.owner:Give(target.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			cancel()
+		end
+	end))
+end
+return table.freeze(UI)

@@ -1,0 +1,874 @@
+--!strict
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local Vitra = require(Storage:WaitForChild("Vitra"))
+local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local accountName = "John Doe"
+local accountImage: string? = nil
+local window = Vitra:CreateWindow({
+	Parent = playerGui,
+	Title = "Vitra",
+	Icon = "vitra:settings",
+	Profile = {
+		Name = accountName,
+		Detail = "Local account",
+		Image = accountImage,
+	},
+	Subtitle = "Workspace settings",
+	Theme = "Dark",
+	Size = Vector2.new(850, 540),
+	Resizable = true,
+})
+script.Destroying:Connect(function()
+	window:Destroy()
+end)
+
+local tab = window:AddTab({ Title = "General", Icon = "vitra:monitor" })
+local profile = tab:AddSection({ Title = "Profile" })
+local summary = profile:AddPersonPicture({
+	Title = accountName,
+	Image = accountImage,
+	Description = "Ready to play",
+	Badge = "dot",
+	BadgeKind = "Success",
+})
+profile:AddInput({
+	Title = "Display name",
+	Icon = "edit",
+	Placeholder = "Guest",
+	Finished = true,
+	Callback = function(name: string)
+		summary:SetTitle(if name == "" then accountName else name)
+		summary:SetImage(if name == "" then accountImage else nil)
+	end,
+})
+profile:AddInput({
+	Title = "Player limit",
+	Description = "Maximum players per session",
+	Icon = "people",
+	Default = "12",
+	Numeric = true,
+	Finished = false,
+	Callback = function(text: string)
+		summary:SetDesc("Player limit: " .. text)
+	end,
+})
+local controls = window:AddTab({ Title = "Shortcuts", Icon = "vitra:keyboard" })
+local keys = controls:AddSection({ Title = "Keyboard and mouse" })
+local options = tab:AddSection({ Title = "Preferences" })
+local music = options:AddToggle({
+	Title = "Music",
+	Description = "Play background music",
+	Icon = "music",
+	Default = true,
+	Callback = function(on: boolean)
+		summary:SetDesc(if on then "Music on" else "Music off")
+	end,
+})
+options:AddSlider({
+	Title = "Volume",
+	Icon = "volume",
+	Min = 0,
+	Max = 100,
+	Default = 65,
+	Rounding = 1,
+	Callback = function(value: number)
+		summary:SetDesc(string.format("Volume: %.1f%%", value))
+	end,
+})
+options:AddDropdown({
+	Title = "Region",
+	Icon = "globe",
+	Values = { "Automatic", "Americas", "Europe", "Asia" },
+	Default = "Automatic",
+	Search = true,
+	Multi = false,
+	Callback = function(value: string)
+		summary:SetDesc("Region: " .. value)
+	end,
+})
+local alertCount = profile:AddInfoBadge({ Title = "Active alert categories", Icon = "bell", Value = 1 })
+local alerts: Vitra.MultiDropdownOptions = {
+	Title = "Alerts",
+	Icon = "bell",
+	Values = { "Friends", "Party", "Events" },
+	Multi = true,
+	Default = { "Party" },
+	Callback = function(values: { string })
+		alertCount:SetValue(#values)
+		summary:SetDesc(if #values == 0 then "Alerts off" else "Alerts: " .. table.concat(values, ", "))
+	end,
+}
+options:AddDropdown(alerts)
+keys:AddKeybind({
+	Title = "Mute music",
+	Description = "Press to toggle",
+	Icon = "keyboard",
+	Default = Enum.KeyCode.M,
+	Mode = "Toggle",
+	Callback = function(muted: boolean)
+		music:SetValue(not muted)
+	end,
+})
+keys:AddKeybind({
+	Title = "Push to talk",
+	Description = "Hold to speak",
+	Icon = "keyboard",
+	Default = Enum.UserInputType.MouseButton2,
+	Mode = "Hold",
+	Callback = function(active: boolean)
+		summary:SetDesc(if active then "Talking" else "Ready to play")
+	end,
+})
+options:AddColorPicker({
+	Title = "Marker",
+	Icon = "brush",
+	Default = Color3.fromRGB(111, 210, 255),
+	Transparency = 0,
+	Callback = function(color: Color3, transparency: number)
+		summary:SetDesc(string.format("#%s / %.0f%% opacity", color:ToHex(), (1 - transparency) * 100))
+	end,
+})
+local actions = tab:AddSection({})
+actions:AddButton({
+	Title = "Disable music",
+	Label = "Audio",
+	Icon = "music",
+	Style = "Standard",
+	Callback = function()
+		music:SetValue(false)
+	end,
+})
+actions:AddButton({
+	Title = "Apply",
+	Label = "Session preferences",
+	Icon = "monitor",
+	Style = "Accent",
+	Callback = function()
+		window:Dialog({
+			Title = "Apply preferences?",
+			Content = "Use these settings for this session?",
+			Primary = {
+				Title = "Apply",
+				Callback = function()
+					window:Notify({
+						Title = "Preferences applied",
+						Content = "Your preview is ready.",
+						SubContent = "This session only",
+						Duration = 4,
+						Type = "Success",
+					})
+				end,
+			},
+			Secondary = {
+				Title = "Cancel",
+				Callback = function()
+					summary:SetDesc("Cancelled")
+				end,
+			},
+		})
+	end,
+})
+
+local appearance = window:AddTab({ Title = "Appearance", Icon = "vitra:brush" })
+local display = appearance:AddSection({ Title = "Display" })
+local chooseTheme: (boolean) -> ()
+local navigation: (boolean) -> ()
+local applyAccent: (Color3) -> ()
+-- Snapshot from Windows UISettings.GetColorValue. No client OS access needed.
+local steelBlue: Vitra.AccentRamp = {
+	AccentDark3 = Color3.fromRGB(9, 29, 78),
+	AccentDark2 = Color3.fromRGB(25, 66, 118),
+	AccentDark1 = Color3.fromRGB(38, 98, 153),
+	Accent = Color3.fromRGB(49, 124, 181),
+	AccentLight1 = Color3.fromRGB(63, 147, 203),
+	AccentLight2 = Color3.fromRGB(136, 200, 224),
+	AccentLight3 = Color3.fromRGB(172, 231, 242),
+}
+local colors = {
+	{ Name = "Marigold", Color = Color3.fromRGB(255, 185, 0) },
+	{ Name = "Orange", Color = Color3.fromRGB(247, 99, 12) },
+	{ Name = "Red", Color = Color3.fromRGB(232, 17, 35) },
+	{ Name = "Rose", Color = Color3.fromRGB(227, 0, 140) },
+	{ Name = "Orchid", Color = Color3.fromRGB(177, 102, 232) },
+	{ Name = "Violet", Color = Color3.fromRGB(107, 105, 214) },
+	{ Name = "Ocean blue", Color = Color3.fromRGB(0, 120, 212) },
+	{ Name = "Sky", Color = Color3.fromRGB(0, 183, 195) },
+	{ Name = "Sea green", Color = Color3.fromRGB(0, 168, 128) },
+	{ Name = "Forest", Color = Color3.fromRGB(16, 124, 16) },
+	{ Name = "Steel blue", Color = steelBlue.Accent },
+	{ Name = "Graphite", Color = Color3.fromRGB(105, 121, 126) },
+}
+local accentActions = {}
+for _, index in { 7, 11, 5, 9 } do
+	local entry = colors[index]
+	table.insert(accentActions, { Title = entry.Name, Swatch = entry.Color, Callback = function() applyAccent(entry.Color) end })
+end
+display:AddMenuBar({
+	Menus = {
+		{ Title = "Theme", Items = {
+			{ Title = "Light", Callback = function() chooseTheme(true) end },
+			{ Title = "Dark", Callback = function() chooseTheme(false) end },
+		} },
+		{ Title = "Accent", Items = accentActions },
+		{ Title = "View", Items = {
+			{ Title = "Icons only", Icon = "menu", Callback = function() navigation(true) end },
+			{ Title = "Icons and labels", Icon = "list", Callback = function() navigation(false) end },
+		} },
+	},
+})
+local status = display:AddInfoBar({
+	Title = "Session preferences",
+	Content = "Changes apply to this window until you leave.",
+	Closable = false,
+})
+local demoPaint: { () -> () } = {}
+local themeToggle = display:AddToggle({
+	Title = "Light theme",
+	Description = "Use light colors throughout Vitra",
+	Icon = "brush",
+	Default = false,
+	Callback = function(on: boolean)
+		window:SetTheme(if on then "Light" else "Dark")
+		for _, paintFn in demoPaint do
+			paintFn()
+		end
+		status:SetContent(if on then "Light theme is active." else "Dark theme is active.")
+	end,
+})
+chooseTheme = function(light: boolean)
+	themeToggle:SetValue(light)
+end
+local customColor = colors[7].Color
+local swatches = display:AddColorPalette({
+	Title = "Windows colors",
+	ShowAccent = true,
+	Colors = colors,
+	Callback = function(color) applyAccent(color) end,
+})
+local function activateAccent(enabled: boolean)
+	window:SetAccent(if not enabled then nil elseif customColor == steelBlue.Accent then steelBlue else customColor)
+	swatches:SetValue(if enabled then customColor else nil, true)
+	status:SetContent(if enabled then "Custom color #" .. string.upper(customColor:ToHex()) .. " adapts to the active theme." else "Using the default theme accent.")
+end
+display:AddToggle({
+	Title = "Accent title bar and window borders",
+	Icon = "monitor",
+	Default = window:GetAccentTitleBar(),
+	Callback = function(enabled)
+		window:SetAccentTitleBar(enabled)
+	end,
+})
+local custom = display:AddToggleSplitButton({
+	Label = "Custom accent",
+	Title = "Use custom color",
+	Icon = "color",
+	Items = accentActions,
+	Callback = activateAccent,
+})
+local accentPicker = display:AddColorPicker({
+	Title = "Accent color",
+	Description = "Choose a color or use a preset above",
+	Icon = "brush",
+	Default = customColor,
+	Callback = function(color: Color3)
+		customColor = color
+		if custom:GetValue() then activateAccent(true) else custom:SetValue(true) end
+	end,
+})
+applyAccent = function(color: Color3)
+	accentPicker:SetValue(color)
+	custom:SetValue(true)
+end
+display:AddButton({
+	Label = "Default accent",
+	Title = "Reset accent",
+	Callback = function()
+		custom:SetValue(false)
+		status:SetContent("Restored the default Windows accent color.")
+	end,
+})
+navigation = function(collapsed: boolean)
+	window:SetSidebarCollapsed(collapsed)
+	status:SetContent(
+		if collapsed then "Navigation is showing icons only." else "Navigation is showing icons and labels."
+	)
+end
+display:AddSplitButton({
+	Label = "Window layout",
+	Icon = "monitor",
+	Title = "Collapse navigation",
+	Callback = function()
+		navigation(true)
+	end,
+	Items = {
+		{
+			Title = "Expand navigation",
+			Icon = "menu",
+			Callback = function()
+				navigation(false)
+			end,
+		},
+		{
+			Title = "Minimize window",
+			Icon = "minimize",
+			Callback = function()
+				window:SetMinimized(true)
+			end,
+		},
+	},
+})
+local notices = appearance:AddSection({ Title = "Notifications" })
+local pin = notices:AddToggleButton({
+	Label = "Keep previews open",
+	Icon = "bell",
+	Title = "Pin previews",
+	Callback = function(on: boolean)
+		status:SetContent(
+			if on then "New previews stay open until dismissed." else "New previews close after five seconds."
+		)
+	end,
+})
+local tint = notices:AddToggle({
+	Title = "Tint notification backgrounds",
+	Description = "Use the status color behind each message",
+	Default = false,
+})
+local previews = notices:AddExpander({ Title = "Preview notifications", Icon = "info" })
+local palette = previews.Content
+local function preview(kind: "Info" | "Success" | "Warning" | "Error", message: string)
+	palette:AddButton({
+		Title = kind,
+		Label = kind .. " notification",
+		Icon = "bell",
+		Callback = function()
+			window:Notify({
+				Title = kind,
+				Content = message,
+				SubContent = "Vitra preview",
+				Tinted = tint:GetValue(),
+				Duration = if pin:GetValue() then 0 else 5,
+				Type = kind,
+			})
+		end,
+	})
+end
+preview("Info", "Your settings are stored for this session.")
+preview("Success", "The theme has been applied.")
+preview("Warning", "You have unsaved changes.")
+preview("Error", "The example could not connect.")
+notices:AddHyperlinkButton({
+	Title = "Back to General",
+	Callback = function()
+		tab:Select()
+	end,
+})
+
+local practice = window:AddTab({ Title = "Practice", Icon = "vitra:star", Badge = 5 })
+local session = practice:AddSection({ Title = "Practice session" })
+local completed = 0
+local target = 5
+local meter = session:AddProgressBar({ Title = "Round progress", Icon = "monitor" })
+local ring =
+	session:AddProgressRing({ Title = "Completion ring", Description = "Mirrors finished rounds", Default = 0 })
+local function refresh()
+	local pct = 100 * completed / target
+	meter:SetValue(pct)
+	ring:SetValue(pct)
+	local remaining = target - completed
+	practice:SetBadge(if remaining > 0 then remaining else nil)
+end
+session:AddNumberBox({
+	Title = "Rounds",
+	Integer = true,
+	Min = 1,
+	Max = 20,
+	Default = target,
+	Callback = function(value: number)
+		target = value
+		completed = math.min(completed, target)
+		refresh()
+	end,
+})
+local celebrate = session:AddCheckBox({ Title = "Notify me when the session ends", Default = true })
+session:AddButton({
+	Label = "Practice",
+	Title = "Finish round",
+	Style = "Accent",
+	Callback = function()
+		if completed >= target then
+			return
+		end
+		completed = math.min(target, completed + 1)
+		refresh()
+		if completed == target and celebrate:GetValue() then
+			window:Notify({ Title = "Session complete", Content = "You finished all your rounds.", Type = "Success" })
+		end
+	end,
+})
+session:AddButton({
+	Label = "Start over",
+	Title = "Reset",
+	Callback = function()
+		completed = 0
+		refresh()
+	end,
+})
+local review = practice:AddSection({ Title = "Session feedback" })
+local difficulty =
+	review:AddRadioButtons({ Title = "Difficulty", Values = { "Easy", "Normal", "Hard" }, Default = "Normal" })
+local stars = review:AddRatingControl({ Title = "Session rating" })
+review:AddButton({
+	Label = "Feedback",
+	Title = "Preview",
+	Callback = function()
+		local score = stars:GetValue()
+		window:Notify({
+			Title = difficulty:GetValue() .. " practice",
+			Content = if score == 0 then "No rating yet" else tostring(score) .. " out of 5 stars",
+		})
+	end,
+})
+
+local schedule = window:AddTab({ Title = "Schedule", Icon = "vitra:calendar" })
+local plan = schedule:AddSection({ Title = "Practice plan" })
+local kind = plan:AddSelectorBar({ Title = "Session type", Values = { "Solo", "Team", "Review" } })
+local dateViews: { { SetValue: (any, string) -> () } } = {}
+local function syncDate(value: string)
+	for _, view in dateViews do
+		view:SetValue(value)
+	end
+end
+local day = plan:AddDatePicker({ Title = "Session date", Callback = syncDate })
+local start = plan:AddTimePicker({ Title = "Start time", Default = "09:00" })
+local dates = schedule:AddSection({ Title = "Calendar" })
+local monthView = dates:AddCalendarView({ Title = "Choose a day", Default = day:GetValue(), Callback = syncDate })
+local quickDate = dates:AddCalendarDatePicker({ Title = "Quick selection", Default = day:GetValue(), Callback = syncDate })
+dateViews = { day, monthView, quickDate }
+local saved = schedule:AddSection({ Title = "Saved session" })
+local description = saved:AddParagraph({
+	Title = "No saved session",
+	Icon = "calendar",
+	Description = "Save a plan to keep it until this window closes.",
+})
+local snapshot: { kind: string, day: string, time: string }? = nil
+local function savePlan()
+	local record = { kind = kind:GetValue(), day = day:GetValue(), time = start:GetValue() }
+	snapshot = record
+	description:SetTitle(record.kind .. " practice")
+	description:SetDesc(record.day .. " at " .. record.time)
+end
+saved:AddDropDownButton({
+	Label = "Session actions",
+	Title = "Manage plan",
+	Style = "Accent",
+	Items = {
+		{ Title = "Save current plan", Icon = "save", Callback = savePlan },
+		{
+			Title = "Restore saved plan",
+			Icon = "refresh",
+			Callback = function()
+				local record = snapshot
+				if not record then
+					window:Notify({
+						Title = "No saved session",
+						Content = "Choose Save current plan first.",
+						Type = "Info",
+					})
+					return
+				end
+				kind:SetValue(record.kind)
+				day:SetValue(record.day)
+				start:SetValue(record.time)
+			end,
+		},
+		{
+			Title = "Clear saved plan",
+			Icon = "delete",
+			Callback = function()
+				snapshot = nil
+				description:SetTitle("No saved session")
+				description:SetDesc("Save a plan to keep it until this window closes.")
+			end,
+		},
+	},
+})
+
+local explore = window:AddTab({ Title = "Explore", Icon = "vitra:search", Badge = "dot", BadgeKind = "Success" })
+local navSection = explore:AddSection({ Title = "Workspace path" })
+local path = { "Vitra", "Settings", "General" }
+local crumbs: typeof(navSection:AddBreadcrumbBar({ Items = {} }))
+crumbs = navSection:AddBreadcrumbBar({
+	Items = path,
+	Callback = function(_item: string, index: number)
+		local nextPath = {}
+		for i = 1, index do
+			table.insert(nextPath, path[i])
+		end
+		path = nextPath
+		crumbs:SetItems(path)
+	end,
+})
+local layoutMode = navSection:AddSegmented({
+	Title = "View mode",
+	Values = {
+		{ Title = "List", Icon = "list" },
+		{ Title = "Grid", Icon = "grid" },
+	},
+	Default = "List",
+})
+local pager = navSection:AddPipsPager({ Title = "Preview page", Count = 4, Default = 1 })
+local tipAnchor: typeof(window:TeachingTip({ Title = "", Content = "" }))? = nil
+navSection:AddCommandBar({
+	Title = "Quick commands",
+	Primary = {
+		{
+			Title = "Reset path",
+			Icon = "refresh",
+			Callback = function()
+				path = { "Vitra", "Settings", "General" }
+				crumbs:SetItems(path)
+			end,
+		},
+		{
+			Title = "Show tip",
+			Icon = "lightbulb",
+			Callback = function()
+				if tipAnchor then
+					tipAnchor:Destroy()
+				end
+				tipAnchor = window:TeachingTip({
+					Title = "Quick navigation",
+					Content = "View: " .. layoutMode:GetValue() .. " · Page " .. pager:GetValue() .. " of 4",
+					Icon = "lightbulb",
+					Primary = {
+						Title = "Next page",
+						Callback = function()
+							pager:SetValue(pager:GetValue() % 4 + 1)
+						end,
+					},
+					Secondary = { Title = "Dismiss" },
+				})
+			end,
+		},
+	},
+	Secondary = {
+		{
+			Title = "Clear badge",
+			Icon = "check",
+			Callback = function()
+				explore:SetBadge(nil)
+			end,
+		},
+		{
+			Title = "Copy summary",
+			Icon = "copy",
+			Callback = function()
+				window:Notify({
+					Title = "Summary ready",
+					Content = table.concat(path, " / "),
+					Type = "Info",
+				})
+			end,
+		},
+	},
+})
+navSection:AddAutoSuggestBox({
+	Title = "Jump to area",
+	Description = "Filter settings sections",
+	Placeholder = "Search sections...",
+	Suggestions = { "General", "Shortcuts", "Appearance", "Practice", "Schedule", "Notifications", "Audio" },
+	QuerySubmitted = function(query: string)
+		if query ~= "" then
+			path = { "Vitra", "Settings", query }
+			crumbs:SetItems(path)
+		end
+	end,
+})
+local security = explore:AddSection({ Title = "Session status" })
+security:AddPasswordBox({
+	Title = "Session code",
+	Description = "Masked display only",
+	Icon = "lock",
+	Default = "vitra-demo",
+})
+local activity = security:AddProgressRing({
+	Title = "Sync status",
+	Description = "Indeterminate loading indicator",
+	Indeterminate = true,
+})
+security:AddToggle({
+	Title = "Syncing",
+	Default = true,
+	Callback = function(on: boolean)
+		activity:SetIndeterminate(on)
+		if not on then
+			activity:SetValue(100)
+		end
+	end,
+})
+local advanced = explore:AddSection({ Title = "Filters and structure" })
+advanced:AddRangeSlider({
+	Title = "Level range",
+	Description = "Filter sessions by level",
+	Icon = "settings",
+	Min = 1,
+	Max = 100,
+	DefaultLow = 20,
+	DefaultHigh = 80,
+})
+advanced:AddTagBox({
+	Title = "Session tags",
+	Description = "Up to 6 custom labels",
+	Placeholder = "Add a tag...",
+	Default = { "Ranked", "Voice", "Casual" },
+	MaxTags = 6,
+})
+advanced:AddTreeView({
+	Title = "Workspace tree",
+	Default = "Theme",
+	Nodes = {
+		{
+			Id = "Core",
+			Title = "Core",
+			Icon = "folder",
+			Expanded = true,
+			Children = {
+				{ Id = "Theme", Title = "Theme.luau", Icon = "color" },
+				{ Id = "UI", Title = "UI.luau", Icon = "settings" },
+			},
+		},
+		{
+			Id = "Components",
+			Title = "Components",
+			Icon = "folder",
+			Expanded = false,
+			Children = {
+				{ Id = "Window", Title = "Window.luau", Icon = "monitor" },
+				{ Id = "TreeView", Title = "TreeView.luau", Icon = "list" },
+			},
+		},
+	},
+	Callback = function(id: string)
+		path = { "Vitra", "src", id }
+		crumbs:SetItems(path)
+	end,
+})
+
+local libTab = window:AddTab({ Title = "Library", Icon = "vitra:folder" })
+local gallery = libTab:AddSection({ Title = "Workspace gallery" })
+local presets = {
+	{ Id = "focus", Title = "Focus", Icon = "monitor", Description = "A quiet workspace for individual sessions." },
+	{ Id = "practice", Title = "Practice", Icon = "star", Description = "Track rounds and rate your progress." },
+	{ Id = "plan", Title = "Planning", Icon = "calendar", Description = "Organize sessions by date and time." },
+	{ Id = "design", Title = "Design", Icon = "color", Description = "Explore themes and accent colors." },
+}
+local preview: typeof(gallery:AddFlipView({ Title = "", Items = presets }))
+local grid = gallery:AddGridView({
+	Title = "Session templates",
+	Items = presets,
+	Callback = function(id) preview:SetValue(id) end,
+})
+preview = gallery:AddFlipView({
+	Title = "Preview",
+	Items = presets,
+	Callback = function(id) grid:SetValue(id) end,
+})
+local docs = libTab:AddSection({ Title = "Document tabs" })
+local noteCount = 0
+local tabView: typeof(docs:AddTabView({ Tabs = {} }))
+tabView = docs:AddTabView({
+	Tabs = {
+		{
+			Id = "Overview",
+			Title = "Overview",
+			Icon = "home",
+			Body = "Use TabView for multi-document settings, inspectors, or logs inside a card.",
+		},
+		{
+			Id = "Details",
+			Title = "Details",
+			Icon = "info",
+			Closable = true,
+			Body = "Closable tabs select the neighboring tab automatically when dismissed.",
+		},
+	},
+	OnAdd = function()
+		noteCount += 1
+		local added = tabView:AddTab({
+			Id = "Note" .. noteCount,
+			Title = "Note " .. noteCount,
+			Icon = "edit",
+			Closable = true,
+			Body = "Temporary workspace note #" .. noteCount .. ".",
+		})
+		added:Select()
+	end,
+})
+local listSec = libTab:AddSection({ Title = "Regions and notes" })
+listSec:AddListView({
+	Title = "Available regions",
+	Default = "auto",
+	Items = {
+		{ Id = "auto", Title = "Automatic", Description = "Choose lowest latency", Detail = "Best", Icon = "globe" },
+		{ Id = "na", Title = "Americas", Description = "US East & West", Detail = "28 ms", Icon = "monitor" },
+		{ Id = "eu", Title = "Europe", Description = "Frankfurt & London", Detail = "92 ms", Icon = "monitor" },
+	},
+})
+listSec:AddTextArea({
+	Title = "Session notes",
+	Description = "Saved in memory while this window stays open",
+	Placeholder = "Write notes for this session...",
+	Default = "Testing WinUI 3 controls in Vitra.",
+	MaxLength = 160,
+})
+local layoutSec = libTab:AddSection({ Title = "Inspector, repeater, and flyouts" })
+local inspector = layoutSec:AddSplitView({
+	Title = "Inline SplitView",
+	PaneTitle = "Inspector",
+	PaneWidth = 176,
+	Height = 112,
+	DefaultOpen = true,
+})
+local inspectorInfo = Instance.new("TextLabel")
+inspectorInfo.Name = "InspectorSummary"
+inspectorInfo.BackgroundTransparency = 1
+inspectorInfo.Size = UDim2.fromScale(1, 1)
+inspectorInfo.TextWrapped = true
+inspectorInfo.TextXAlignment = Enum.TextXAlignment.Left
+inspectorInfo.TextYAlignment = Enum.TextYAlignment.Top
+inspectorInfo.TextSize = Vitra.Theme.Typography.CaptionSize + 1
+inspectorInfo.Font = Vitra.Theme.Typography.Body
+inspectorInfo.Text = "Pane stays inline on wide cards and overlays below 380 px."
+inspectorInfo.TextColor3 = Vitra.Theme.Dark.TextSecondary
+inspectorInfo.Parent = inspector.Pane
+local contentInfo = Instance.new("TextLabel")
+contentInfo.Name = "SplitMainText"
+contentInfo.BackgroundTransparency = 1
+contentInfo.Size = UDim2.fromScale(1, 1)
+contentInfo.TextWrapped = true
+contentInfo.TextXAlignment = Enum.TextXAlignment.Left
+contentInfo.TextYAlignment = Enum.TextYAlignment.Top
+contentInfo.TextSize = Vitra.Theme.Typography.BodySize - 1
+contentInfo.Font = Vitra.Theme.Typography.Body
+contentInfo.Text = "Toggle the navigation icon to collapse or expand the inspector pane."
+contentInfo.Parent = inspector.Content
+local function activePalette()
+	return if window:GetTheme() == "Light" then Vitra.Theme.Light else Vitra.Theme.Dark
+end
+local function paintInspector()
+	local p = activePalette()
+	inspectorInfo.TextColor3 = p.TextSecondary
+	contentInfo.TextColor3 = p.TextPrimary
+end
+table.insert(demoPaint, paintInspector)
+paintInspector()
+layoutSec:AddItemsRepeater({
+	Title = "Quick status chips",
+	Layout = "Wrap",
+	Gap = 6,
+	Items = { "Strict Luau", "WinUI 3", "Offline tests", "Light & Dark" },
+	ItemBuilder = function(scope, label: string)
+		local chip = Instance.new("TextLabel")
+		chip.Name = "Chip_" .. label
+		chip.BackgroundTransparency = 0
+		chip.BorderSizePixel = 0
+		chip.Text = label
+		chip.TextSize = Vitra.Theme.Typography.CaptionSize
+		chip.Font = Vitra.Theme.Typography.Body
+		chip.Size = UDim2.fromOffset(math.max(76, #label * 7 + 20), 28)
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = chip
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Thickness = 1
+		stroke.Parent = chip
+		local function paintChip()
+			local p = activePalette()
+			chip.BackgroundColor3 = p.ControlFillDefault
+			chip.TextColor3 = p.TextPrimary
+			stroke.Color = p.StrokeDefault
+		end
+		table.insert(demoPaint, paintChip)
+		scope.owner:Give(function()
+			local idx = table.find(demoPaint, paintChip)
+			if idx then
+				table.remove(demoPaint, idx)
+			end
+			chip:Destroy()
+		end)
+		paintChip()
+		chip.Parent = scope.host
+		return chip
+	end,
+})
+layoutSec:AddDivider({ Title = "Flyout triggers" })
+layoutSec:AddButton({
+	Label = "Context menu",
+	Title = "Show MenuFlyout",
+	Callback = function()
+		window:MenuFlyout({
+			Items = {
+				{
+					Title = "Pin workspace",
+					Icon = "star",
+					Checked = true,
+					Callback = function()
+						window:Notify({ Title = "MenuFlyout", Content = "Selected Pin workspace.", Type = "Info" })
+					end,
+				},
+				{
+					Title = "Duplicate",
+					Icon = "copy",
+					Callback = function()
+						window:Notify({ Title = "MenuFlyout", Content = "Duplicated item.", Type = "Info" })
+					end,
+				},
+				{ Separator = true },
+				{ Title = "Archive (unavailable)", Icon = "delete", Disabled = true },
+			},
+		})
+	end,
+})
+layoutSec:AddButton({
+	Label = "Selection toolbar",
+	Title = "Show CommandBarFlyout",
+	Callback = function()
+		window:CommandBarFlyout({
+			Primary = {
+				{
+					Title = "Copy",
+					Icon = "copy",
+					Callback = function()
+						window:Notify({ Title = "CommandBarFlyout", Content = "Copied selection.", Type = "Info" })
+					end,
+				},
+				{
+					Title = "Edit",
+					Icon = "edit",
+					Callback = function()
+						window:Notify({ Title = "CommandBarFlyout", Content = "Editing selection.", Type = "Info" })
+					end,
+				},
+				{
+					Title = "Refresh",
+					Icon = "refresh",
+					Callback = function()
+						window:Notify({ Title = "CommandBarFlyout", Content = "Refreshed selection.", Type = "Info" })
+					end,
+				},
+			},
+			Secondary = {
+				{
+					Title = "Save snapshot",
+					Icon = "save",
+					Callback = function()
+						window:Notify({ Title = "CommandBarFlyout", Content = "Saved snapshot.", Type = "Success" })
+					end,
+				},
+			},
+		})
+	end,
+})

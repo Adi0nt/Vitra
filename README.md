@@ -1,0 +1,503 @@
+# Vitra
+
+A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark and Light themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 55 components.
+
+**Version:** `0.1.0` · **License:** [MIT](LICENSE)
+
+---
+
+## Preview
+
+| Dark Theme | Light Theme |
+| :---: | :---: |
+| ![Vitra dark theme on General page](docs/screenshots/01-general.jpg) | ![Vitra light theme on Library page](docs/screenshots/08-library-p2-light.jpg) |
+| **Accent Title Bar & Swatches** | **MenuFlyout Overlay** |
+| ![Vitra appearance page with accent title bar](docs/screenshots/02-appearance-accentbar-dark.jpg) | ![Vitra MenuFlyout overlay in dark mode](docs/screenshots/09-menuflyout-dark.jpg) |
+
+More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus rings, accent presets, and responsive phone/narrow layouts) are available in [`docs/screenshots/`](docs/screenshots/).
+
+## Highlights
+
+- **55 components** — 47 section controls plus `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, and `CommandBarFlyout`.
+- **WinUI 3 theming & accents** — Frozen Dark and Light palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
+- **Zero-upload Fluent icons** — 42 embedded Microsoft Fluent System Icons masks (41 distinct symbols, including regular and filled stars) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
+- **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings (`UIBlur` is excluded while in Studio beta).
+- **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), collapsible navigation pane (`< 560 px`), touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
+- **Reactive, lightweight core** — Uses the Flux 0.6.0 reactive graph for effects while `Maid` owns UI instances, connections, and timers directly.
+- **Optional persistence** — Explicit `Vitra.Config` JSON save/load API with pluggable storage; Vitra never persists settings automatically.
+- **Strict Luau & offline tests** — Tested with Lune 0.11.1 (`Foundation`, `WindowLayout`, and full simulated `Window` + demo runs).
+
+## Contents
+
+- [Installation & Quick Start](#installation--quick-start)
+- [Window](#window)
+- [Tabs](#tabs)
+- [Sections & Controls](#sections--controls)
+- [Overlays](#overlays)
+- [Theming & Accent Colors](#theming--accent-colors)
+- [Settings Persistence (`Vitra.Config`)](#settings-persistence-vitraconfig)
+- [Icons, Motion & Engine Features](#icons-motion--engine-features)
+- [Flux, Sizing & Core Conventions](#flux-sizing--core-conventions)
+- [Development, Building & Testing](#development-building--testing)
+- [Demo Place](#demo-place)
+- [Project Layout](#project-layout)
+- [Third-Party Notices](#third-party-notices)
+- [License](#license)
+
+## Installation & Quick Start
+
+Pick **one** standalone artifact and place it in `ReplicatedStorage` as a single `ModuleScript` named `Vitra`:
+
+- **`dist/Vitra.rbxm`** — Insert directly into `ReplicatedStorage`.
+- **`dist/Vitra.luau`** — Paste into a single `ModuleScript` named `Vitra` in `ReplicatedStorage`.
+
+Both contain the complete library with no child scripts. Keep your `LocalScript` separate in `StarterPlayerScripts`.
+
+```luau
+local Vitra = require(game:GetService("ReplicatedStorage"):WaitForChild("Vitra"))
+
+local window = Vitra:CreateWindow({
+    Title = "Vitra",
+    Subtitle = "Workspace settings",
+    Theme = "Dark",
+    Size = Vector2.new(760, 540),
+    Resizable = true,
+})
+
+local tab = window:AddTab({ Title = "General", Icon = "settings" })
+local section = tab:AddSection({ Title = "Audio" })
+local status = section:AddParagraph({ Title = "Music", Description = "Enabled" })
+
+local music = section:AddToggle({
+    Title = "Play music",
+    Default = true,
+    Callback = function(on: boolean)
+        status:SetDesc(if on then "Enabled" else "Muted")
+    end,
+})
+
+section:AddButton({
+    Title = "Mute",
+    Style = "Standard",
+    Callback = function()
+        music:SetValue(false)
+    end,
+})
+```
+
+For Rojo-managed projects, `default.project.json` builds the modular library from `src/`.
+
+## Window
+
+```luau
+local window = Vitra:CreateWindow({
+    Title = "Vitra",
+    Subtitle = "Workspace settings",
+    Theme = "Dark",
+    Size = Vector2.new(760, 540),
+    Resizable = true,
+})
+```
+
+Only `Title` is required. Key options:
+
+- `Subtitle`, `Icon` (image URL or built-in icon such as `vitra:settings`), `Theme` (`"Dark" | "Light"`), `Accent` (`Color3 | Vitra.AccentRamp`), `AccentTitleBar` (`boolean`, default `false`).
+- `Size` (`Vector2`, logical pixels), `Scale` (`0.65`–`2`, or automatic from safe area), `Resizable`, `SidebarCollapsed`.
+- `Profile` (`{ Name, Detail, Image }` for the expanded navigation pane).
+- `Parent` (defaults to local `PlayerGui`), `DisplayOrder` (defaults to `1` so mobile movement controls stay behind the window; set `0` to share the default layer).
+- `ToggleKey` (`Enum.KeyCode?` — ignores key presses while typing in a `TextBox`, capturing a keybind, or when the event is already game-processed).
+
+### Window behavior & methods
+
+- Drag the title bar to move, double-click the title bar to toggle maximize (when resizable), drag the bottom-right grip to resize, and use caption controls to toggle navigation, minimize, restore, or close.
+- The navigation pane collapses automatically below `560 px` and expands when crossing back. Hovering a collapsed tab shows a tooltip.
+- The window fits inside the safe area with a preferred minimum of `320 × 240 px`.
+- **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
+- **Methods:** `AddTab`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Destroy`.
+- **Mount frames:** `window.Content` and `window.Navigation`. Closing destroys the window and its descendants.
+- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
+
+## Tabs
+
+```luau
+local appearance = window:AddTab({ Title = "Appearance", Icon = "brush" })
+local palette = window:AddTab({ Title = "Palette", Badge = 3, BadgeKind = "Accent" })
+palette:Select()
+print(palette:IsSelected())
+palette:Destroy()
+```
+
+- The first tab opens automatically.
+- `Icon` accepts a built-in name, `vitra:<name>`, or a Roblox image string; omitting it shows the title's initial.
+- Supports WinUI-style InfoBadges via `Badge` (`number | "dot"`) and `BadgeKind` (`"Accent" | "Info" | "Success" | "Warning" | "Error"`), or `tab:SetBadge(value, kind)` / `tab:GetBadge()`. Badges sit on the right when expanded and overlay the icon when collapsed.
+- `tab.Content` is a vertical `ScrollingFrame` sorted by `LayoutOrder` that preserves scroll position across selections.
+- Removing the selected tab automatically selects the next entry (or the previous one at the end).
+
+## Sections & Controls
+
+Use `tab:AddSection({ Title = "Section" })` or `tab:AddSection()` for a card without a header. Page titles stay visible while scrolling. Section headers and cards are centered and capped at `1000 px` logical width on maximized/ultrawide windows while keeping the scrollbar at the window edge.
+
+- Settings rows accept optional `Description` and `Icon`. Use `Label` on button rows to show a separate setting name with a trailing action.
+- Controls reflow below their labels when a card is narrower than `350 px`.
+- Every component handle exposes `:Destroy()`, `:SetVisible(visible)`, and `:IsVisible()` (hiding a row automatically reflows adjacent card dividers).
+- Value controls expose `:GetValue()` and `:SetValue()`.
+- Paragraphs support `:SetTitle()`, `:SetDesc()`, `RichText`, and `Alignment`.
+
+### Built-in icons
+
+Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names, `vitra:<name>`, or Roblox image strings (`rbxassetid://`, `rbxthumb://`, `rbxasset://`, `http://`, `https://`). Empty strings render no icon.
+
+- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock` (plus filled star).
+- **Vector glyphs:** `bug`, `sword`, `wind`.
+- **Aliases:** `user` → `person`, `earth` / `world` → `globe`.
+
+### Section control reference
+
+#### Selection & Input
+
+| Method | Options (in addition to `Title`) | Callback / Notes |
+| --- | --- | --- |
+| `AddToggle` | `Default` | `boolean` |
+| `AddCheckBox` | `Default` | `boolean` |
+| `AddRadioButtons` | `Values` (unique strings), `Default` (first item if omitted) | Selected string |
+| `AddToggleButton` | `Label`, `Default`, `Icon`, `Description` | `boolean` |
+| `AddSlider` | `Min`, `Max`, `Default`, `Rounding` (0–6 decimal places) | `number` |
+| `AddRangeSlider` | `Min`, `Max`, `DefaultLow`, `DefaultHigh`, `Rounding`, `Icon`, `Description` | `low, high` numbers |
+| `AddNumberBox` | `Min`, `Max`, `Step` (default `1`), `Default`, `Integer` | `number` |
+| `AddRatingControl` | `Default` (0–5) | Whole number (`0` clears) |
+| `AddDropdown` | `Values`, `Default`, `Multi`, `Search` | String or list of strings. Supports `:SetValues(values, preserveSelection?)` and `:GetValues()`. |
+| `AddInput` | `Default`, `Placeholder`, `Numeric`, `Finished` | String (including numeric input) |
+| `AddPasswordBox` | `Default`, `Placeholder`, `Finished` | String (visual masking only; `:SetRevealed()` / `:IsRevealed()`) |
+| `AddTextArea` | `Default`, `Placeholder`, `MaxLength`, `Height`, `Finished`, `Description` | String |
+| `AddAutoSuggestBox` | `Placeholder`, `Default`, `Suggestions` | Live text (`Callback`) and selection/Enter (`QuerySubmitted`) |
+| `AddTagBox` | `Default` (`{ string }`), `Placeholder`, `MaxTags`, `Description` | Updated list of tag strings |
+| `AddKeybind` | `Default` (`KeyCode` or `MouseButton1–3`), `Mode` (`"Toggle" \| "Hold"`) | Active `boolean` |
+| `AddColorPalette` | `Colors` (`{ { Name, Color } }`), optional `Default`, `ShowAccent` | `Color3` (`SetValue(color, true)` updates silently; `nil` clears check mark) |
+| `AddColorPicker` | `Default` (`Color3`), optional `Transparency` (`0`–`1`) | `Color3, transparency` |
+
+#### Date & Time
+
+| Method | Options (in addition to `Title`) | Callback / Notes |
+| --- | --- | --- |
+| `AddCalendarView` | `Default` (`YYYY-MM-DD`, 1900–2100) | ISO date string. Browsing months preserves selection; Today selects local date. |
+| `AddDatePicker` | `Default` (`YYYY-MM-DD`, 1900–2100), `Icon`, `Description` | ISO date string. Month/year changes clamp the day; **Set date** commits. |
+| `AddCalendarDatePicker` | `Default` (`YYYY-MM-DD`, 1900–2100), `Icon`, `Description` | ISO date string |
+| `AddTimePicker` | `Default` (`HH:MM`, 24-hour), `Icon`, `Description` | 24-hour time string |
+
+#### Actions, Menus & Layout
+
+| Method | Options (in addition to `Title`) | Callback / Notes |
+| --- | --- | --- |
+| `AddButton` | `Style` (`"Standard" \| "Accent"`) | No arguments |
+| `AddHyperlinkButton` | `Callback` for an in-app action | No arguments |
+| `AddDropDownButton` | `Label`, `Items`, `Icon`, `Description`, `Style` | Each item has its own `Callback` |
+| `AddSplitButton` | `Label`, `Items`, `Icon`, `Description`, `Style` | Primary action + per-item `Callback` |
+| `AddToggleSplitButton` | `Label`, `Title`, `Items`, `Icon`, `Description`, `Default` | `boolean` via `GetValue`, `SetValue`, and `Callback`. Menu actions run independently. |
+| `AddMenuBar` | `Menus` (each has `Title` and nonempty `Items` with `Title`, optional `Icon`, `Callback`) | Each action runs after its menu closes |
+| `AddCommandBar` | Optional `Title`, `Primary`, `Secondary` | Each command item has its own `Callback` |
+| `AddExpander` | `Icon`, `Default` (expanded when `true`) | `boolean`. Exposes `Content` for nested section controls (excluding nested expanders). |
+| `AddSplitView` | Optional `Title`, `PaneTitle`, `PaneWidth`, `Height`, `DefaultOpen`, `DisplayMode` (`"Inline" \| "Overlay"`) | Pane open `boolean`. Auto-overlays and collapses below `380 px`. Exposes `Pane`, `Content`, `:IsOpen()`, `:SetOpen()`. |
+| `AddParagraph` | `Icon`, `Description`, `RichText`, `Alignment` (`"Left" \| "Center" \| "Right"`) | Display only (`:SetTitle()`, `:SetDesc()`) |
+| `AddDivider` | Optional `Title`, `RichText`, `Alignment` | Recessed card band when untitled; compact muted subheader when titled (`:SetTitle()`). |
+
+#### Navigation, Collections & Status
+
+| Method | Options (in addition to `Title`) | Callback / Notes |
+| --- | --- | --- |
+| `AddSelectorBar` | `Values` (unique strings), `Default` (first item if omitted) | Selected string |
+| `AddSegmented` | `Values` (strings or `{ Title, Icon }`), `Default`, `Icon`, `Description` | Selected label string |
+| `AddBreadcrumbBar` | Optional `Title`, `Items` | Clicked item string and 1-based index |
+| `AddPipsPager` | `Count`, `Default`, `Wrap`, `Icon`, `Description` | 1-based page index |
+| `AddTabView` | Optional `Title`, `Tabs` (`{ Id, Title, Icon, Body, Closable }`), `Default`, `Height`, `OnAdd` | Selected tab id string |
+| `AddListView` | Optional `Title`, `Items` (`{ Id, Title, Description, Detail, Icon }`), `Multi`, `Default`, `Height`, `EmptyText` | Selected id string or list of ids (`:GetSelected()`, `:SetSelected()`, `:SetItems()`) |
+| `AddTreeView` | Optional `Title`, `Nodes` (`{ Id, Title, Icon, Expanded, Children }`), `Default` | Selected node id/title and node table (`:GetSelected()`, `:SetSelected()`, `:SetNodes()`) |
+| `AddGridView` / `AddFlipView` | `Title`, nonempty `Items` (`{ Id, Title, Icon?, Description? }`), `Default` (first ID if omitted; IDs unique) | Selected ID via `GetValue`, `SetValue`, and `Callback` |
+| `AddItemsRepeater` | Optional `Title`, `Items`, `Layout` (`"Stack" \| "Wrap"`), `Gap`, `EmptyText`, `ItemBuilder` (`(scope, item, index) -> GuiObject?`) | Managed per item via forked `Maid` (`:GetItems()`, `:SetItems()`) |
+| `AddPersonPicture` | `Title`, `Description`, `Image`, `Badge`, `BadgeKind` | Shows initials while loading or a person icon when blank. `:SetTitle`, `:SetDesc`, `:SetImage`, `:SetBadge`, `:GetBadge`. |
+| `AddInfoBadge` | `Title`, `Icon`, `Value` (`number \| "dot" \| nil`), `Kind` | Counts above 99 display as `99+`. `:SetValue(value, kind?)`, `:GetValue()`. |
+| `AddInfoBar` | `Content`, `Type`, `Closable`, `Closed` | `Closed` fires once on dismissal. `:SetContent(message)`, `:Close()`, `:Destroy()`. |
+| `AddProgressBar` | `Default` (0–100), `Indeterminate` | Display only (`:SetIndeterminate()` / `:IsIndeterminate()`) |
+| `AddProgressRing` | `Default` (0–100), `Indeterminate` | Display only (`:SetIndeterminate()`) |
+
+### Actions & expander example
+
+```luau
+local settings = tab:AddSection({ Title = "Window" })
+local bar = settings:AddInfoBar({ Title = "Layout", Content = "Navigation is expanded", Type = "Info" })
+
+local function collapse(value: boolean)
+    window:SetSidebarCollapsed(value)
+    bar:SetContent(if value then "Navigation is collapsed" else "Navigation is expanded")
+end
+
+settings:AddSplitButton({
+    Label = "Navigation",
+    Title = "Collapse",
+    Callback = function() collapse(true) end,
+    Items = {
+        { Title = "Expand", Icon = "menu", Callback = function() collapse(false) end },
+    },
+})
+
+local more = settings:AddExpander({ Title = "More options", Icon = "settings" })
+more.Content:AddToggleButton({ Label = "Preview", Title = "Pinned", Default = false })
+settings:AddHyperlinkButton({ Title = "Show options", Callback = function() more:SetValue(true) end })
+```
+
+Collapsing an expander preserves child values; destroying it disposes its children. `InfoBar` supports `Info`, `Success`, `Warning`, and `Error`; `:Close()` removes the bar and invokes `Closed`, while `:Destroy()` disposes silently.
+
+### Input behavior notes
+
+- **NumberBox:** Commits typed values on focus loss, clamps to limits, and restores the previous value on invalid input. Use inline arrows or Up/Down keys to step. With `Integer = true`, limits and step must be whole numbers and typed input rounds to the nearest integer.
+- **RatingControl:** Clicking the current star again clears the rating. Hover previews without changing the value.
+- **Pickers:** Calendar pickers use a fixed 6×7 Gregorian grid with muted adjacent-month days, an outlined today ring, and an accent circle for selection. Time pickers stage edits until **Set time**; **Cancel**, Escape, or clicking outside discards staged edits. Both fill the row width below `350 px`.
+- **SelectorBar:** Scrolls horizontally when items overflow and animates the active indicator.
+- **ColorPicker:** Provides a live 2D saturation/value spectrum alongside HSV/RGB sliders, hex input, and optional transparency.
+- **PasswordBox:** Visual bullet masking with a reveal toggle for UI convenience (not cryptographic secret storage).
+- **Inputs & Dropdowns:** Text fields and dropdown search include a clear button that returns focus. Set `Finished = true` to commit on focus loss. Numeric fields allow signed decimals and empty text. Single-select dropdowns use an accent indicator; multi-select dropdowns use checkboxes and stay open while toggling items. Use the exported `Vitra.MultiDropdownOptions` type to preserve literal `true` when type checking.
+- **Keybind:** Click to record a keyboard key or mouse button (`MouseButton1–3`). Escape cancels and Backspace clears. Hold bindings end on release or focus loss.
+- **Slider:** Shows the current value while dragging.
+
+## Overlays
+
+```luau
+window:Dialog({
+    Title = "Confirm",
+    Content = "Continue?",
+    Primary = { Title = "OK", Callback = fn },
+    Secondary = { Title = "Cancel" },
+})
+
+window:Notify({
+    Title = "Ready",
+    Content = "Loaded",
+    Type = "Success", -- Info | Success | Warning | Error
+    Duration = 4,     -- <= 0 stays open until dismissed
+    Tinted = false,   -- true uses severity-colored InfoBar backgrounds
+})
+
+window:TeachingTip({
+    Title = "Tip",
+    Content = "Details",
+    Icon = "lightbulb",
+    Anchor = guiObject,
+    Primary = { Title = "OK" },
+    Secondary = { Title = "Dismiss" },
+})
+
+window:MenuFlyout({
+    Anchor = guiObject,
+    Position = screenPos, -- InputObject.Position
+    Width = 212,
+    Items = {
+        { Title = "Action", Icon = "copy", Checked = true, Disabled = false, Callback = fn },
+        { Separator = true },
+    },
+})
+
+window:CommandBarFlyout({
+    Anchor = guiObject,
+    Primary = { { Title = "Copy", Icon = "copy", Callback = fn } },
+    Secondary = { { Title = "Save", Icon = "save", Callback = fn } },
+})
+```
+
+- `Dialog` and `Notify` return destroyable handles. `Secondary` and `SubContent` are optional.
+- `TeachingTip` is non-blocking (no modal scrim); Escape or the close button dismisses without invoking either action.
+- `MenuFlyout` and `CommandBarFlyout` support light-dismiss on outside click and Escape.
+
+## Theming & Accent Colors
+
+Vitra follows [Windows color guidance](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/color) with an HSL approximation of the WinUI accent ramp calibrated against 10 captured Windows 11 palettes. Neutral surfaces use alpha values from [WinUI theme resources](https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml) composited over their intended backgrounds.
+
+- Controls use lighter shades in dark mode and darker shades in light mode, with separate foreground shades for links/accent labels.
+- Custom accent hover and press states use 90% and 80% fill opacity with light-mode contrast adjustment.
+- Semantic status colors (success, warning, error) stay independent of the accent.
+- Pass `nil` to `window:SetAccent(nil)` to restore the default blue. Custom colors persist across theme changes.
+
+### Accent title bar and window borders
+
+Pass `AccentTitleBar = true` to `CreateWindow`, toggle it in the demo's **Appearance** tab, or call `window:SetAccentTitleBar(true)` / `window:GetAccentTitleBar()` (default `false`). The title bar uses the original accent color while controls use the active theme shade; caption text and glyphs automatically switch between black and white for contrast.
+
+### Exact Windows accent palette
+
+Pass a full `Vitra.AccentRamp` to use exact Windows colors without approximation. On Windows, capture your current palette with:
+
+```powershell
+powershell.exe -NoProfile -File tools/Export-WindowsAccent.ps1
+```
+
+Paste the output into a `ModuleScript` (e.g. `WindowsAccent`) next to your `LocalScript`:
+
+```luau
+local ramp = require(script.Parent.WindowsAccent)
+window:SetAccent(ramp)
+```
+
+The seven keys match [Windows UIColorType](https://learn.microsoft.com/en-us/uwp/api/windows.ui.viewmanagement.uicolortype). Dark mode uses `AccentLight2` for controls and `AccentLight3` for links; light mode uses `AccentDark1` for controls, `AccentDark2` for links, and `AccentDark3` for hovered links. Vitra copies supplied colors when applied. Roblox cannot read OS accent settings at runtime, so verify contrast for manually authored ramps.
+
+## Settings Persistence (`Vitra.Config`)
+
+Vitra does not persist settings automatically, and the demo stays strictly in memory. For explicit save/load profiles, construct a `Vitra.Config` instance, register controls, and optionally pass a pluggable `StorageAdapter` (`Read`, `Write`, optional `Delete`/`List`) backed by `DataStoreService` or custom storage:
+
+```luau
+local config = Vitra.Config.new({ Prefix = "MyApp:" })
+config:Register("music", musicToggle)
+config:Register("marker", markerPicker) -- Color3 + transparency
+config:Register("muteKey", muteKeybind)   -- EnumItem
+config:Register("range", levelRange)      -- low, high pair
+config:Save("profile1")
+config:Load("profile1")
+```
+
+`Vitra.Config` uses `HttpService` JSON encoding and keeps profiles in memory when no `StorageAdapter` is supplied. Additional methods: `:Unregister(id)`, `:Serialize()` / `:Deserialize(json)`, `:Snapshot()` / `:Apply(table)`, `:Ignore(id, true)` / `:IsIgnored(id)`, `:Delete(name)`, and `:List()`.
+
+## Icons, Motion & Engine Features
+
+### Fluent icons
+
+Each live symbol shares a single 40×40 `EditableImage` across controls; the last control releases it. No asset uploads or runtime HTTP requests are needed. If image creation is denied or hits memory limits, controls fall back to built-in frame drawings (and additional symbols show a generic info glyph).
+
+To regenerate `src/Core/IconMasks.luau`, install `@fluentui/svg-icons@1.1.348` and `@resvg/resvg-js@2.6.2` via Node, then run:
+
+```bash
+node tools/icons.cjs
+```
+
+### Motion
+
+Transitions follow [WinUI timing](https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing) using the WinUI entrance curve for page, navigation indicator, pane, and window transitions (and the reverse curve when closing the pane or minimizing). Other control tweens use Roblox cubic easing:
+
+- **Press / hover feedback:** `83 ms`
+- **Control state changes:** `167 ms`
+- **Page & toast entrances:** `250 ms`
+
+### Engine feature detection
+
+At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/4636263), [inner strokes](https://devforum.roblox.com/t/3958036), and [conical gradients](https://devforum.roblox.com/t/4846594) by writing properties on a temporary instance and destroying it. Each check degrades independently. [UIBlur](https://devforum.roblox.com/t/5025072) is excluded while it remains in Studio beta.
+
+- **`UIShadow`** — Native window, flyout, dialog, toast, tooltip/teaching-tip, and active-segment elevation shadows (with frame/`EditableImage` fallback for older engines and offline tests).
+- **`UIStroke.BorderStrokePosition = Inner`** — Flush inner borders on cards, buttons, inputs, tabs, and progress rings.
+- **`UIGradient.Type = Conical`** — Single-stroke `ProgressRing` updated via `Scale` (with dual-half clip fallback).
+- **`UIListLayout.Wraps`** and per-corner **`UICorner`** radii — Wrapping pills in `TagBox`/`ItemsRepeater` and attached window/`TabView` geometry.
+
+## Flux, Sizing & Core Conventions
+
+- **Flux & Maid:** Vitra embeds the reactive graph from [Flux 0.6.0](https://github.com/kohltastrophe/flux/releases/tag/v0.6.0). Flux scopes own reactive effects while `Maid` directly owns UI instances, disposal, input connections, and timers. `TweenService` drives transitions, and `Vitra.Creator` remains available for callers.
+- **Logical scaling:** Automatic sizing uses a 1920×1080 reference inspired by [Fluent Renewed](https://github.com/ActualMasterOogway/Fluent-Renewed/blob/main/src/init.luau). The smaller safe-area width/height ratio sets a uniform scale, snapping `0.94`–`1.04` (e.g. `1920×1022` Play mode and `2560×1080` ultrawide) to exact `1.0x`. Desktop scale stays within `0.9`–`1.5`, with native sizing on phones. Set `Scale = 1` for fixed logical pixels or pass `0.65`–`2`.
+- **Strict Luau:** All modules under `src/` use `--!strict`. The generated `src/Core/FluxRuntime.luau` and compact standalone `dist/Vitra.luau` disable type checking because the embedded Flux runtime strips internal types.
+
+```luau
+local owner = Vitra.Maid.new()
+local surface = Vitra.Creator.new(owner, function()
+    return Instance.new("Frame")
+end, screenGui, function(frame: Frame)
+    frame.BackgroundColor3 = Vitra.Theme.Dark.LayerFillDefault
+    frame.BorderSizePixel = 0
+end)
+
+owner:Give(surface.InputBegan:Connect(function(input)
+    print(input.UserInputType)
+end))
+
+owner:Destroy()
+```
+
+Use the frozen `Theme.Dark` or `Theme.Light` palette per window. `owner:Fork()` creates an independently disposable child maid. `Destroy` runs tasks in reverse order and immediately cleans tasks added after destruction. Cleanup callbacks should be synchronous, and `Creator` factories must return a fresh unparented instance.
+
+## Development, Building & Testing
+
+Tool versions are pinned in [`rokit.toml`](rokit.toml) (`lune 0.11.1`, `darklua 0.19.0`, `stylua 2.6.0`).
+
+```bash
+rokit install                               # Install pinned tools (once)
+lune run tests/Foundation.luau              # Themes, contrast (729 colors/theme), icons, Config, Maid
+lune run tests/WindowLayout.luau            # Window sizing, scaling, and pixel snapping
+lune run tests/Window.luau                  # Simulated input, controls, theme switch, cleanup, full demo
+lune run tools/bundle.luau                  # Rebuild dist/Vitra.luau and dist/Vitra.rbxm
+rojo build default.project.json -o Vitra.rbxm
+rojo build demo.project.json -o VitraDemo.rbxl
+```
+
+- Always edit `src/`, never `dist/`. `tools/bundle.luau` uses the pinned Darklua config to preserve Luau type exports, compiles the generated output, and verifies `dist/Vitra.rbxm` contains a single childless `ModuleScript` with identical source.
+- To regenerate `src/Core/FluxRuntime.luau` (hash-verified against upstream), run `python tools/vendor-flux.py`, then rerun `lune run tools/bundle.luau`.
+- Offline tests simulate synchronous signals and instant tweens; verify rendering, animation timing, and real device input in Roblox Studio.
+
+## Demo Place
+
+Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and press **Play**. It exercises all 55 components without persisting settings or changing game audio:
+
+- **General:** `PersonPicture` (switches to initials for custom display names), `InfoBadge` alert counter, preferences, and Apply dialog.
+- **Shortcuts:** Keyboard and mouse keybinds.
+- **Appearance:** Theme/Accent/View menus, toggle split button remembering a custom accent, split button window actions, 12 color swatches, custom picker, inline status updates, and expandable/pinnable notification previews.
+- **Practice:** Progress bar, progress ring, navigation badge, difficulty selection, and star ratings.
+- **Schedule:** Synchronized `DatePicker`, inline `CalendarView`, and `CalendarDatePicker` flyout with `SelectorBar`, `TimePicker`, and dropdown button for in-memory session planning.
+- **Explore:** `BreadcrumbBar`, `Segmented`, `PipsPager`, `CommandBar` with overflow menu and `TeachingTip`, live `AutoSuggestBox`, masked `PasswordBox`, indeterminate `ProgressRing`, `RangeSlider`, `TagBox`, and `TreeView`.
+- **Library:** Responsive `GridView` linked to `FlipView`, closable/addable `TabView`, selectable `ListView` with detail text, multiline `TextArea` with counter, inline `SplitView` inspector, wrapping `ItemsRepeater` chip strip, and `MenuFlyout` / `CommandBarFlyout` triggers.
+
+## Project Layout
+
+```text
+Vitra/
+  LICENSE                       MIT license
+  README.md
+  rokit.toml                    Pinned Lune, Darklua, and StyLua versions
+  default.project.json          Rojo library model
+  demo.project.json             Rojo demo place
+  dist/
+    Vitra.luau                  Standalone single-file ModuleScript
+    Vitra.rbxm                  Standalone Roblox model
+    VitraDemo.rbxl              Built demo place
+  docs/
+    screenshots/
+  examples/
+    Demo.client.luau
+  tests/
+    Foundation.luau
+    WindowLayout.luau
+    Window.luau
+  tools/
+    bundle.luau
+    bundle.json
+    compact.json
+    Export-WindowsAccent.ps1
+    FluentIcons.LICENSE
+    icons.cjs
+    vendor-flux.py
+  src/
+    init.luau                   ModuleScript entry point & exported types
+    Core/
+      Config.luau
+      Creator.luau
+      Flux.luau
+      FluxRuntime.luau          Generated Flux 0.6.0 subset (MIT)
+      IconMasks.luau            Generated Fluent icon masks (MIT)
+      Maid.luau
+      Theme.luau
+      UI.luau
+      WindowLayout.luau
+    Components/
+      Actions.luau              AutoSuggest.luau          BreadcrumbBar.luau
+      Button.luau               Choice.luau               ColorPicker.luau
+      CommandBar.luau           Dialog.luau               Dropdown.luau
+      Feedback.luau             Gallery.luau              Identity.luau
+      InfoBar.luau              Input.luau                ItemsRepeater.luau
+      Keybind.luau              ListView.luau             NavigationExtras.luau
+      Notification.luau         NumberBox.luau            Paragraph.luau
+      Pickers.luau              RangeSlider.luau          Section.luau
+      SelectorBar.luau          Slider.luau               SplitView.luau
+      Tab.luau                  TabView.luau              TagBox.luau
+      TeachingTip.luau          Toggle.luau               TreeView.luau
+      Window.luau
+```
+
+## Third-Party Notices
+
+- **[Microsoft Fluent System Icons](https://github.com/microsoft/fluentui-system-icons)** — MIT License ([`tools/FluentIcons.LICENSE`](tools/FluentIcons.LICENSE)).
+- **[Flux 0.6.0](https://github.com/kohltastrophe/flux/releases/tag/v0.6.0)** — MIT License (notice embedded in [`src/Core/FluxRuntime.luau`](src/Core/FluxRuntime.luau)).
+- Window reference scaling is inspired by [Fluent Renewed](https://github.com/ActualMasterOogway/Fluent-Renewed/blob/main/src/init.luau).
+- Color, neutral alpha, and motion values follow Microsoft's WinUI 3 guidance ([color](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/color), [theme resources](https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml), [timing & easing](https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing)).
+
+## License
+
+Vitra is released under the [MIT License](LICENSE).

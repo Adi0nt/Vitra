@@ -1,0 +1,321 @@
+--!strict
+local Identity = require(script.Parent.Identity)
+local Flux = require(script.Parent.Parent.Core.Flux)
+local Theme = require(script.Parent.Parent.Core.Theme)
+local UI = require(script.Parent.Parent.Core.UI)
+local Gallery = require(script.Parent.Gallery)
+local SelectorBar = require(script.Parent.SelectorBar)
+local Pickers = require(script.Parent.Pickers)
+local AutoSuggest = require(script.Parent.AutoSuggest)
+local BreadcrumbBar = require(script.Parent.BreadcrumbBar)
+local CommandBar = require(script.Parent.CommandBar)
+local NavigationExtras = require(script.Parent.NavigationExtras)
+local RangeSlider = require(script.Parent.RangeSlider)
+local TreeView = require(script.Parent.TreeView)
+local TagBox = require(script.Parent.TagBox)
+local ListView = require(script.Parent.ListView)
+local TabView = require(script.Parent.TabView)
+local SplitView = require(script.Parent.SplitView)
+local ItemsRepeater = require(script.Parent.ItemsRepeater)
+local Actions = require(script.Parent.Actions)
+local InfoBar = require(script.Parent.InfoBar)
+local Choice = require(script.Parent.Choice)
+local Feedback = require(script.Parent.Feedback)
+local NumberBox = require(script.Parent.NumberBox)
+local Paragraph = require(script.Parent.Paragraph)
+local Button = require(script.Parent.Button)
+local Toggle = require(script.Parent.Toggle)
+local Slider = require(script.Parent.Slider)
+local Dropdown = require(script.Parent.Dropdown)
+local Input = require(script.Parent.Input)
+local Keybind = require(script.Parent.Keybind)
+local ColorPicker = require(script.Parent.ColorPicker)
+export type Options = { Title: string? }
+export type ExpanderOptions = { Title: string, Icon: string?, Default: boolean?, Callback: ((boolean) -> ())? }
+local function withVisibility<T>(s: UI.Scope, handle: T): T
+	local row = s.lastRow
+	s.lastRow = nil
+	if row and type(handle) == "table" then
+		local h: any = handle
+		if h.SetVisible == nil then
+			h.SetVisible = function(_: unknown, visible: boolean)
+				row.setVisible(visible)
+			end
+		end
+		if h.IsVisible == nil then
+			h.IsVisible = function(_: unknown): boolean
+				return row.isVisible()
+			end
+		end
+	end
+	return handle
+end
+local function controls(s: UI.Scope)
+	local result = {
+		AddPersonPicture = function(_, o: Identity.PersonOptions)
+			return Identity.person(s, o)
+		end,
+		AddInfoBadge = function(_, o: Identity.BadgeOptions)
+			return Identity.info(s, o)
+		end,
+		AddGridView = function(_, o: Gallery.Options)
+			return Gallery.new(s, o, false)
+		end,
+		AddFlipView = function(_, o: Gallery.Options)
+			return Gallery.new(s, o, true)
+		end,
+		AddCalendarView = function(_, o: Pickers.Options)
+			return Pickers.inline(s, o)
+		end,
+		AddDatePicker = function(_, o: Pickers.Options)
+			return Pickers.new(s, o, true, true)
+		end,
+		AddCalendarDatePicker = function(_, o: Pickers.Options)
+			return Pickers.new(s, o, true)
+		end,
+		AddTimePicker = function(_, o: Pickers.Options)
+			return Pickers.new(s, o, false)
+		end,
+		AddSelectorBar = function(_, o: SelectorBar.Options)
+			return SelectorBar.new(s, o)
+		end,
+		AddDropDownButton = function(_, o: Actions.MenuOptions)
+			return Actions.dropdown(s, o)
+		end,
+		AddToggleButton = function(_, options: Actions.ToggleOptions)
+			return Actions.toggle(s, options)
+		end,
+		AddMenuBar = function(_, options: Actions.BarOptions)
+			return Actions.bar(s, options)
+		end,
+		AddToggleSplitButton = function(_, options: Actions.ToggleSplitOptions)
+			return Actions.toggleSplit(s, options)
+		end,
+		AddSplitButton = function(_, options: Actions.SplitOptions)
+			return Actions.split(s, options)
+		end,
+		AddHyperlinkButton = function(_, options: Actions.LinkOptions)
+			return Actions.link(s, options)
+		end,
+		AddInfoBar = function(_, options: InfoBar.Options)
+			return InfoBar.new(s, options)
+		end,
+		AddCheckBox = function(_, options: Choice.CheckOptions)
+			return Choice.check(s, options)
+		end,
+		AddRadioButtons = function(_, options: Choice.RadioOptions)
+			return Choice.radio(s, options)
+		end,
+		AddNumberBox = function(_, options: NumberBox.Options)
+			return NumberBox.new(s, options)
+		end,
+		AddRatingControl = function(_, options: Feedback.RatingOptions)
+			return Feedback.rating(s, options)
+		end,
+		AddProgressBar = function(_, options: Feedback.ProgressOptions)
+			return Feedback.progress(s, options)
+		end,
+		AddProgressRing = function(_, options: Feedback.RingOptions)
+			return Feedback.progressRing(s, options)
+		end,
+		AddPasswordBox = function(_, options: Input.PasswordOptions)
+			return Input.password(s, options)
+		end,
+		AddTextArea = function(_, options: Input.TextAreaOptions)
+			return Input.textArea(s, options)
+		end,
+		AddListView = function(_, options: ListView.Options)
+			return ListView.new(s, options)
+		end,
+		AddTabView = function(_, options: TabView.Options)
+			return TabView.new(s, options)
+		end,
+		AddSplitView = function(_, options: SplitView.Options)
+			return SplitView.new(s, options)
+		end,
+		AddItemsRepeater = function(_, options: ItemsRepeater.Options<any>)
+			return ItemsRepeater.new(s, options)
+		end,
+		AddAutoSuggestBox = function(_, options: AutoSuggest.Options)
+			return AutoSuggest.new(s, options)
+		end,
+		AddBreadcrumbBar = function(_, options: BreadcrumbBar.Options)
+			return BreadcrumbBar.new(s, options)
+		end,
+		AddCommandBar = function(_, options: CommandBar.Options)
+			return CommandBar.new(s, options)
+		end,
+		AddPipsPager = function(_, options: NavigationExtras.PipsOptions)
+			return NavigationExtras.pipsPager(s, options)
+		end,
+		AddSegmented = function(_, options: NavigationExtras.SegmentedOptions)
+			return NavigationExtras.segmented(s, options)
+		end,
+		AddRangeSlider = function(_, options: RangeSlider.Options)
+			return RangeSlider.new(s, options)
+		end,
+		AddTreeView = function(_, options: TreeView.Options)
+			return TreeView.new(s, options)
+		end,
+		AddTagBox = function(_, options: TagBox.Options)
+			return TagBox.new(s, options)
+		end,
+		AddParagraph = function(_, options: Paragraph.Options)
+			return Paragraph.new(s, options)
+		end,
+		AddDivider = function(_, options: Paragraph.DividerOptions?)
+			return Paragraph.divider(s, options)
+		end,
+		AddButton = function(_, options: Button.Options)
+			return Button.new(s, options)
+		end,
+		AddToggle = function(_, options: Toggle.Options)
+			return Toggle.new(s, options)
+		end,
+		AddSlider = function(_, options: Slider.Options)
+			return Slider.new(s, options)
+		end,
+		AddDropdown = function(_self: unknown, options: Dropdown.Options)
+			return Dropdown.new(s, options)
+		end,
+		AddInput = function(_, options: Input.Options)
+			return Input.new(s, options)
+		end,
+		AddKeybind = function(_, options: Keybind.Options)
+			return Keybind.new(s, options)
+		end,
+		AddColorPalette = function(_, options: ColorPicker.PaletteOptions)
+			return ColorPicker.palette(s, options)
+		end,
+		AddColorPicker = function(_, options: ColorPicker.Options)
+			return ColorPicker.new(s, options)
+		end,
+		Destroy = function(_self: unknown)
+			s.owner:Destroy()
+		end,
+	}
+	local raw: any = result
+	for key, fn in raw do
+		if type(key) == "string" and key:sub(1, 3) == "Add" then
+			raw[key] = function(self: unknown, ...: any)
+				s.lastRow = nil
+				return withVisibility(s, fn(self, ...))
+			end
+		end
+	end
+	return result
+end
+
+local function expander(parent: UI.Scope, o: ExpanderOptions)
+	local s = UI.row(parent, o.Title, 0)
+	local header = UI.ghostButton(s, s.host, "Expand_" .. o.Title, UDim2.new(1, -8, 0, 48))
+	header.Position = UDim2.fromOffset(4, 4)
+	local icon = UI.icon(s, header, o.Icon, 12, 15, nil, 18)
+	local inset = if icon then 46 else 12
+	local title = UI.label(s, header, o.Title, false)
+	title.Position = UDim2.fromOffset(inset, 0)
+	title.Size = UDim2.new(1, -inset - 42, 1, 0)
+	title.FontFace = Theme.Typography.MediumFace
+	local arrow = UI.glyph(s, header, "down", 0, 0, nil, 18)
+	arrow.Position = UDim2.new(1, -34, 0, 15)
+	local clip = UI.frame(s, s.host, "ExpanderClip", UDim2.new(1, 0, 0, 0))
+	clip.Position = UDim2.fromOffset(0, 56)
+	clip.ClipsDescendants = true
+	local line = UI.frame(s, clip, "ExpanderRule", UDim2.new(1, 0, 0, 1))
+	line.BackgroundTransparency = 0
+	line.ZIndex = 2
+	clip.BackgroundTransparency = 0.48
+	UI.paint(s, function(p)
+		clip.BackgroundColor3 = p.LayerFillDefault
+		line.BackgroundColor3 = p.Divider
+	end)
+	local body = UI.frame(s, clip, "ExpandedContent", UDim2.new(1, 0, 0, 0))
+	body.AutomaticSize = Enum.AutomaticSize.Y
+	local list = UI.list(s, body, 0)
+	local child: UI.Scope = { host = body, owner = s.owner, ctx = s.ctx, dividers = {} }
+	local opened = o.Default == true
+	local amount = if opened then 1 else 0
+	local function layout()
+		local height = math.round((list.AbsoluteContentSize or Vector2.zero).Y / s.ctx.scale() * amount)
+		clip.Size = UDim2.new(1, 0, 0, height)
+		clip.Visible = amount > 0
+		s.host.Size = UDim2.new(1, 0, 0, 56 + height)
+		arrow.Rotation = 180 * amount
+	end
+	s.owner:Give(list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(layout))
+	Flux.effect(s.owner, layout)
+	local move = UI.transition(s.owner, amount, function(t)
+		amount = t
+		layout()
+	end)
+	local function set(v: boolean)
+		if opened == v or s.owner:IsDestroyed() then
+			return
+		end
+		local anchor = s.ctx.popupAnchor
+		if not v and anchor and anchor:IsDescendantOf(body) then
+			UI.dismiss(s.ctx)
+		end
+		opened = v
+		move(if v then 1 else 0, if v then Theme.Motion.Slide else Theme.Motion.Control)
+		if o.Callback then
+			o.Callback(v)
+		end
+	end
+	s.owner:Give(header.Activated:Connect(function()
+		set(not opened)
+	end))
+	return {
+		Content = controls(child),
+		GetValue = function(_: unknown)
+			return opened
+		end,
+		SetValue = function(_, v: boolean)
+			set(v)
+		end,
+		Destroy = function(_: unknown)
+			s.owner:Destroy()
+		end,
+	}
+end
+local function new(parent: UI.Scope, o: Options?)
+	local s = UI.child(parent)
+	s.ctx.sequence += 1
+	local group = UI.frame(s, parent.host, "Section", UDim2.new(1, 0, 0, 0))
+	group.AutomaticSize = Enum.AutomaticSize.Y
+	group.LayoutOrder = s.ctx.sequence
+	Flux.create(s.owner, "UISizeConstraint", group, function(c: UISizeConstraint)
+		c.MaxSize = Vector2.new(1000, 100000)
+	end)
+	UI.list(s, group, 8)
+	if o and o.Title and o.Title ~= "" then
+		local header = UI.label(s, group, o.Title, false)
+		header.FontFace = Theme.Typography.SemiBoldFace
+		header.TextSize = Theme.Typography.SectionSize
+		UI.wrap(header)
+	end
+	local card = UI.frame(s, group, "Card", UDim2.new(1, 0, 0, 0))
+	card.LayoutOrder = 1
+	card.AutomaticSize = Enum.AutomaticSize.Y
+	UI.round(s, card, Theme.Radius.Surface)
+	local stroke = UI.hairline(s.owner, card, s.ctx.scale)
+	card.BackgroundTransparency = 0
+	UI.list(s, card, 0)
+	s.dividers = {}
+	UI.paint(s, function(p)
+		card.BackgroundColor3 = p.CardFillDefault
+		stroke.Color = p.CardStroke
+	end)
+	s.host = card
+	local result = controls(s)
+	return setmetatable(result, {
+		__index = {
+			AddExpander = function(_, options: ExpanderOptions)
+				s.lastRow = nil
+				return withVisibility(s, expander(s, options))
+			end,
+		},
+	})
+end
+export type Section = typeof(new(nil :: any, nil))
+return table.freeze({ new = new })
