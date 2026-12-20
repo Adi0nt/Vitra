@@ -366,20 +366,23 @@ local function palette(parent: UI.Scope, o: PaletteOptions)
 	local title = UI.label(s, s.host, o.Title, false)
 	title.Position = UDim2.fromOffset(16, 10)
 	title.Size = UDim2.new(1, -32, 0, 20)
+	local sample: Frame? = nil
+	local hex: TextLabel? = nil
 	if o.ShowAccent then
 		title.Size = UDim2.new(1, -134, 0, 20)
-		local sample = UI.frame(s, s.host, "ResolvedAccent", UDim2.fromOffset(16, 16))
-		sample.Position = UDim2.new(1, -109, 0, 12)
-		UI.surface(s, sample, Theme.Radius.Control)
-		local hex = UI.label(s, s.host, "", true, "ResolvedHex")
-		hex.Position = UDim2.new(1, -88, 0, 10)
-		hex.Size = UDim2.fromOffset(72, 20)
-		hex.TextXAlignment = Enum.TextXAlignment.Right
+		local sp = UI.frame(s, s.host, "ResolvedAccent", UDim2.fromOffset(16, 16))
+		sp.Position = UDim2.new(1, -109, 0, 12)
+		UI.surface(s, sp, Theme.Radius.Control)
+		local hx = UI.label(s, s.host, "", true, "ResolvedHex")
+		hx.Position = UDim2.new(1, -88, 0, 10)
+		hx.Size = UDim2.fromOffset(72, 20)
+		hx.TextXAlignment = Enum.TextXAlignment.Right
 		UI.paint(s, function(p)
-			sample.BackgroundColor3 = p.AccentFillDefault
-			hex.Text = "#" .. string.upper(p.AccentFillDefault:ToHex())
+			sp.BackgroundColor3 = p.AccentFillDefault
+			hx.Text = "#" .. string.upper(p.AccentFillDefault:ToHex())
 		end)
-		UI.tooltip(s, sample, "Accent used by this theme")
+		UI.tooltip(s, sp, "Accent used by this theme")
+		sample, hex = sp, hx
 	end
 	local read, write = Flux.signal(o.Default)
 	local tiles: { TextButton } = {}
@@ -450,12 +453,28 @@ local function palette(parent: UI.Scope, o: PaletteOptions)
 		UI.tooltip(s, tile, entry.Name)
 	end
 	local function layout()
-		local width = s.host.AbsoluteSize.X / s.ctx.scale() - 32
+		local rawW = s.host.AbsoluteSize.X / s.ctx.scale()
+		local width = rawW - 32
+		local compactHeader = sample ~= nil and rawW > 0 and rawW < 230
+		if sample and hex then
+			if compactHeader then
+				title.Size = UDim2.new(1, -32, 0, 20)
+				sample.Position = UDim2.fromOffset(16, 34)
+				hex.Position = UDim2.fromOffset(38, 32)
+				hex.TextXAlignment = Enum.TextXAlignment.Left
+			else
+				title.Size = UDim2.new(1, -134, 0, 20)
+				sample.Position = UDim2.new(1, -109, 0, 12)
+				hex.Position = UDim2.new(1, -88, 0, 10)
+				hex.TextXAlignment = Enum.TextXAlignment.Right
+			end
+		end
+		local topY = if compactHeader then 58 else 36
 		local columns = math.clamp(math.floor((width + 6) / 42), 1, #tiles)
 		for i, tile in tiles do
-			tile.Position = UDim2.fromOffset(16 + (i - 1) % columns * 42, 36 + math.floor((i - 1) / columns) * 42)
+			tile.Position = UDim2.fromOffset(16 + (i - 1) % columns * 42, topY + math.floor((i - 1) / columns) * 42)
 		end
-		s.host.Size = UDim2.new(1, 0, 0, 44 + math.ceil(#tiles / columns) * 42)
+		s.host.Size = UDim2.new(1, 0, 0, topY + 8 + math.ceil(#tiles / columns) * 42)
 	end
 	layout()
 	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))

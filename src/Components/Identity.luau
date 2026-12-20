@@ -216,6 +216,15 @@ local function info(parent: UI.Scope, o: BadgeOptions)
 	local title = UI.label(s, s.host, o.Title, false, "BadgeTitle")
 	title.Position = UDim2.fromOffset(left, 14)
 	title.Size = UDim2.new(1, -left - 56, 0, 20)
+	title.TextWrapped = true
+	title.AutomaticSize = Enum.AutomaticSize.Y
+	s.host.AutomaticSize = Enum.AutomaticSize.Y
+	Flux.create(s.owner, "UISizeConstraint", s.host, function(c: UISizeConstraint)
+		c.MinSize = Vector2.new(0, 48)
+	end)
+	Flux.create(s.owner, "UIPadding", s.host, function(p: UIPadding)
+		p.PaddingBottom = UDim.new(0, 12)
+	end)
 	local set, get = status(s, s.host, o.Value, o.Kind, false)
 	return {
 		SetValue = set,

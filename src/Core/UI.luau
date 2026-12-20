@@ -465,15 +465,21 @@ function UI.button(
 	local hover, down = false, false
 	local lastPalette: Palette? = nil
 	local function update(p: Palette, snap: boolean?)
-		local highlighted = accent or (checked ~= nil and checked())
-		local color = if s.surface
-			then Theme.buttonFill(p, if s.surface == "Dialog" then p.LayerFillAlt else p.FlyoutFillDefault, highlighted, hover, down)
+		local disabled = b.Interactable == false
+		local highlighted = not disabled and (accent or (checked ~= nil and checked()))
+		local color = if disabled
+			then p.ControlFillDisabled
+			elseif s.surface then Theme.buttonFill(p, if s.surface == "Dialog" then p.LayerFillAlt else p.FlyoutFillDefault, highlighted, hover, down)
 			elseif highlighted then (if down then p.AccentFillPressed elseif hover then p.AccentFillHover else p.AccentFillDefault)
 			else (if down then p.ControlFillPressed elseif hover then p.ControlFillHover else p.ControlFillDefault)
-		b.TextColor3 = if highlighted then p.TextOnAccent elseif down then p.TextSecondary else p.TextPrimary
+		b.TextColor3 = if disabled
+			then p.TextDisabled
+			elseif highlighted then p.TextOnAccent
+			elseif down then p.TextSecondary
+			else p.TextPrimary
 		b.TextTransparency = 0
 		local customBorder = if borderOverride then borderOverride(p) else nil
-		edge.Enabled = not down and borderOverride == nil
+		edge.Enabled = not disabled and not down and borderOverride == nil
 		if edge.Enabled then
 			local brush = if highlighted then (if p.IsDark then darkAccent else lightAccent)
 				else (if p.IsDark then darkControl else lightControl)
@@ -498,19 +504,29 @@ function UI.button(
 		lastPalette = p
 		update(p, snap or (not hover and not down))
 	end)
+	s.owner:Give(b:GetPropertyChangedSignal("Interactable"):Connect(function()
+		if b.Interactable == false then
+			hover, down = false, false
+		end
+		update(s.ctx.palette(), true)
+	end))
 	s.owner:Give(b.MouseEnter:Connect(function()
+		if b.Interactable == false then return end
 		hover = true
 		update(s.ctx.palette())
 	end))
 	s.owner:Give(b.MouseLeave:Connect(function()
+		if b.Interactable == false then return end
 		hover, down = false, false
 		update(s.ctx.palette())
 	end))
 	s.owner:Give(b.MouseButton1Down:Connect(function()
+		if b.Interactable == false then return end
 		down = true
 		update(s.ctx.palette())
 	end))
 	s.owner:Give(b.MouseButton1Up:Connect(function()
+		if b.Interactable == false then return end
 		down = false
 		update(s.ctx.palette())
 	end))
@@ -579,12 +595,13 @@ function UI.field(
 	parent: GuiObject,
 	placeholder: string,
 	leftPad: number?,
-	clearable: boolean?
+	clearable: boolean?,
+	numberName: string?
 ): (TextBox, Frame)
 	local shell = UI.frame(s, parent, "Field", UDim2.new(1, 0, 0, 34))
-	UI.surface(s, shell, Theme.Radius.Control)
+	local stroke = UI.surface(s, shell, Theme.Radius.Control)
 	local box = create(s.owner, "TextBox", shell, function(b: TextBox)
-		b.Name = "Input"
+		b.Name = numberName or "Input"
 		b.BackgroundTransparency = 1
 		b.Text = ""
 		b.PlaceholderText = placeholder
@@ -597,7 +614,7 @@ function UI.field(
 		b.BorderSizePixel = 0
 		b.ClipsDescendants = true
 	end)
-	UI.padText(s, box, leftPad or 10, 10)
+	UI.padText(s, box, leftPad or 10, if numberName then 3 else 10)
 	local line = UI.frame(s, shell, "Focus", UDim2.new(1, -6, 0, 1))
 	line.BackgroundTransparency = 0
 	line.AnchorPoint = Vector2.new(0.5, 1)
@@ -632,6 +649,13 @@ function UI.field(
 	end
 	local function paintFocus(p: Palette, snap: boolean?)
 		showClear()
+		if numberName then
+			local visible = focused or hover
+			shell.BackgroundTransparency = if visible then 0 else 1
+			line.Visible = visible
+			stroke.Enabled = visible
+			box.TextColor3 = if visible then p.TextPrimary else p.TextSecondary
+		end
 		local fill = if focused then p.ControlFillFocused elseif hover then p.ControlFillHover else p.ControlFillDefault
 		if snap then
 			cancelTint()
@@ -672,6 +696,39 @@ function UI.field(
 	end)
 	return box, shell
 end
+-- Typed values go through the same setter as a drag. Keep partial input
+-- local until focus leaves so a minus sign or decimal point can be entered.
+function UI.sliderNumber(s: Scope, host: GuiObject, name: string, digits: number, read: () -> number, commit: (number) -> ()): Frame
+	local box, shell = UI.field(s, host, "", 3, false, name)
+	box.TextXAlignment = Enum.TextXAlignment.Center
+	box.TextSize = Theme.Typography.CaptionSize
+	local fmt = "%." .. digits .. "f"
+	local function refresh()
+		box.Text = string.format(fmt, read())
+	end
+	Flux.effect(s.owner, refresh)
+	s.owner:Give(box.Focused:Connect(function()
+		box.CursorPosition = #box.Text + 1
+		box.SelectionStart = 1
+		-- On mouse click, Roblox resets SelectionStart after Focused fires.
+		task.defer(function()
+			if not s.owner:IsDestroyed() and box:IsFocused() then
+				box.CursorPosition = #box.Text + 1
+				box.SelectionStart = 1
+			end
+		end)
+	end))
+	s.owner:Give(box.FocusLost:Connect(function(_, key)
+		if s.owner:IsDestroyed() then return end
+		local n = tonumber(box.Text)
+		if n and math.abs(n) < math.huge and not (key and key.KeyCode == Enum.KeyCode.Escape) then
+			commit(n)
+		end
+		if not s.owner:IsDestroyed() then refresh() end
+	end))
+	return shell
+end
+
 -- One small alpha mask per live symbol, shared across windows and themes.
 local images: { [string]: { image: EditableImage, count: number } } = {}
 local editableUnavailable = false

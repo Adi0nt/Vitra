@@ -28,6 +28,7 @@ local Toggle = require(script.Parent.Toggle)
 local Slider = require(script.Parent.Slider)
 local Dropdown = require(script.Parent.Dropdown)
 local Input = require(script.Parent.Input)
+local JsonEditor = require(script.Parent.JsonEditor)
 local Keybind = require(script.Parent.Keybind)
 local ColorPicker = require(script.Parent.ColorPicker)
 export type Options = { Title: string?, Description: string? }
@@ -120,6 +121,9 @@ local function controls(s: UI.Scope)
 		end,
 		AddPasswordBox = function(_, options: Input.PasswordOptions)
 			return Input.password(s, options)
+		end,
+		AddJsonEditor = function(_, options: JsonEditor.Options)
+			return JsonEditor.new(s, options)
 		end,
 		AddTextArea = function(_, options: Input.TextAreaOptions)
 			return Input.textArea(s, options)
@@ -216,6 +220,7 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 	title.Position = UDim2.fromOffset(inset, 0)
 	title.Size = UDim2.new(1, -inset - 42, 1, 0)
 	title.FontFace = Theme.Typography.MediumFace
+	title.TextWrapped = true
 	local arrow = UI.glyph(s, header, "down", 0, 0, nil, 18)
 	arrow.Position = UDim2.new(1, -34, 0, 15)
 	local clip = UI.frame(s, s.host, "ExpanderClip", UDim2.new(1, 0, 0, 0))
@@ -276,6 +281,25 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 		end,
 	}
 end
+-- Cached WinUI 3 directional card elevation strokes (wraps smoothly around rounded corners).
+local darkCardEdgeColor = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+	ColorSequenceKeypoint.new(0.12, Color3.new(1, 1, 1)),
+	ColorSequenceKeypoint.new(0.30, Color3.new(0, 0, 0)),
+	ColorSequenceKeypoint.new(1, Color3.new(0, 0, 0)),
+})
+local darkCardEdgeTrans = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.88),
+	NumberSequenceKeypoint.new(0.12, 0.94),
+	NumberSequenceKeypoint.new(0.30, 0.84),
+	NumberSequenceKeypoint.new(1, 0.72),
+})
+local lightCardEdgeColor = ColorSequence.new(Color3.new(0, 0, 0))
+local lightCardEdgeTrans = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.93),
+	NumberSequenceKeypoint.new(0.84, 0.92),
+	NumberSequenceKeypoint.new(1, 0.83),
+})
 local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	local s = UI.child(parent)
 	s.ctx.sequence += 1
@@ -298,6 +322,10 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 		head.AutomaticSize = Enum.AutomaticSize.Y
 		head.LayoutOrder = 0
 		UI.list(s, head, 2)
+		Flux.create(s.owner, "UIPadding", head, function(p: UIPadding)
+			p.PaddingLeft = UDim.new(0, 2)
+			p.PaddingBottom = UDim.new(0, 2)
+		end)
 		if title and title ~= "" then
 			local header = UI.label(s, head, title, false)
 			header.FontFace = Theme.Typography.SemiBoldFace
@@ -323,10 +351,17 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	border.ZIndex = 2
 	UI.round(s, border, Theme.Radius.Surface)
 	local stroke = UI.hairline(s.owner, border, s.ctx.scale)
+	local edge = Flux.create(s.owner, "UIGradient", stroke, function(g: UIGradient)
+		g.Name = "CardEdge"
+		g.Rotation = 90
+	end)
 	s.dividers = {}
 	UI.paint(s, function(p)
 		card.BackgroundColor3 = p.CardFillDefault
-		stroke.Color = p.CardStroke
+		stroke.Color = Color3.new(1, 1, 1)
+		stroke.Transparency = 0
+		edge.Color = if p.IsDark then darkCardEdgeColor else lightCardEdgeColor
+		edge.Transparency = if p.IsDark then darkCardEdgeTrans else lightCardEdgeTrans
 	end)
 	s.host = rows
 	local result = controls(s)

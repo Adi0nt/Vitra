@@ -177,7 +177,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 	local function build(owner: Maid.Maid, options: Options): Entry
 		serial += 1
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
-		local page = list(owner, content, options.Title, 24, 18)
+		local page = list(owner, content, options.Title, 24, Theme.Space.Page)
 		local sectionHost: GuiObject = page
 		local secondHost: (() -> GuiObject)? = nil
 		local setWide: ((boolean) -> ())? = nil
@@ -190,7 +190,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 				local frame = UI.frame(scope, columns, "Column" .. order, UDim2.new(0.5, -8, 0, 0))
 				frame.LayoutOrder = order
 				frame.AutomaticSize = Enum.AutomaticSize.Y
-				UI.list(scope, frame, 18)
+				UI.list(scope, frame, Theme.Space.Page)
 				return frame
 			end
 			local left, right = stack(1), stack(2)

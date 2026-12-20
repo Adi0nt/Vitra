@@ -41,20 +41,31 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		local label = UI.label(s, host, o.Title, false)
 		label.Size = UDim2.new(1, -64, 0, 20)
 	end
-	local display = UI.label(s, host, "", true)
-	display.TextXAlignment = Enum.TextXAlignment.Right
-	display.Size = UDim2.fromOffset(60, 20)
-	display.Position = UDim2.new(1, -60, 0, 0)
-	local hit = UI.frame(s, host, "Drag", UDim2.new(1, 0, 0, 32))
-	hit.Position = UDim2.fromOffset(0, 20)
-	hit.Active = true
-	if inline then
-		display.Size = UDim2.fromOffset(44, 34)
-		display.Position = UDim2.new(1, -44, 0, 0)
-		display.TextSize = Theme.Typography.BodySize - 1
-		hit.Position = UDim2.fromOffset(0, 1)
-		hit.Size = UDim2.new(1, -48, 0, 32)
+	local function set(n: number, silent: boolean?)
+		if n ~= n then
+			return
+		end
+		local value = normalize(n)
+		if value == read() or s.owner:IsDestroyed() then
+			return
+		end
+		write(value)
+		if not silent and o.Callback then
+			o.Callback(value)
+		end
 	end
+	local display = UI.sliderNumber(s, host, "SliderNumber", digits, read, set)
+	local textService = game:GetService("TextService")
+	local fmt = "%." .. digits .. "f"
+	local function measure(n: number)
+		return textService:GetTextSize(string.format(fmt, n), Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(1000, 34)).X
+	end
+	local width = if inline then math.clamp(math.ceil(math.max(measure(min), measure(max))) + 12, 44, 104) else 60
+	display.Size = UDim2.fromOffset(width, if inline then 30 else 20)
+	display.Position = UDim2.new(1, -width, 0, if inline then 2 else 0)
+	local hit = UI.frame(s, host, "Drag", UDim2.new(1, if inline then -width - 4 else 0, 0, 32))
+	hit.Position = UDim2.fromOffset(0, if inline then 1 else 20)
+	hit.Active = true
 	local barH = if extra and extra.trackHeight then extra.trackHeight else 4
 	local bar = UI.frame(s, hit, "Track", UDim2.new(1, -20, 0, barH))
 	bar.AnchorPoint = Vector2.new(0, 0.5)
@@ -163,28 +174,14 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		local ratio = if span > 0 then (value - min) / span else 0
 		fill.Size = UDim2.fromScale(ratio, 1)
 		thumb.Position = UDim2.fromScale(ratio, 0.5)
-		display.Text = string.format("%." .. digits .. "f", value)
 		if tip then
-			tip.Text = display.Text
+			tip.Text = string.format(fmt, value)
 			local bounds = game:GetService("TextService")
 				:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(1000, 28))
 			tip.Size = UDim2.fromOffset(math.max(36, math.ceil(bounds.X) + 18), 28)
 			positionTip()
 		end
 	end)
-	local function set(n: number, silent: boolean?)
-		if n ~= n then
-			return
-		end
-		local value = normalize(n)
-		if value == read() or s.owner:IsDestroyed() then
-			return
-		end
-		write(value)
-		if not silent and o.Callback then
-			o.Callback(value)
-		end
-	end
 	local function move(key: InputObject)
 		if bar.AbsoluteSize.X > 0 then
 			set(min + (max - min) * (key.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X)

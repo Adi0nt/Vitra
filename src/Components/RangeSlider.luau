@@ -37,26 +37,60 @@ local function new(parent: UI.Scope, o: Options)
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
 	local host = UI.frame(s, s.host, "RangeSlider", UDim2.new())
 	UI.trailing(s, host)
-	local display = UI.label(s, host, "", true, "RangeValue")
-	display.TextXAlignment = Enum.TextXAlignment.Right
-	display.TextSize = Theme.Typography.CaptionSize
+	local activeThumb: ("low" | "high")? = nil
+	local function set(lo: number, hi: number, silent: boolean?)
+		if s.owner:IsDestroyed() then
+			return
+		end
+		local nextLo = normalize(lo)
+		local nextHi = normalize(hi)
+		if nextLo > nextHi then
+			if activeThumb == "low" then
+				nextLo = nextHi
+			else
+				nextHi = nextLo
+			end
+		end
+		if nextLo == lowSig() and nextHi == highSig() then
+			return
+		end
+		setLow(nextLo)
+		setHigh(nextHi)
+		if not silent and o.Callback then
+			o.Callback(nextLo, nextHi)
+		end
+	end
+	local display = UI.frame(s, host, "RangeValue", UDim2.new())
+	local lowBox = UI.sliderNumber(s, display, "RangeLow", digits, lowSig, function(n)
+		set(math.min(n, highSig()), highSig())
+	end)
+	local highBox = UI.sliderNumber(s, display, "RangeHigh", digits, highSig, function(n)
+		set(lowSig(), math.max(n, lowSig()))
+	end)
+	lowBox.Size = UDim2.new(0.5, -6, 1, 0)
+	highBox.Size = lowBox.Size
+	highBox.Position = UDim2.new(0.5, 6, 0, 0)
+	local dash = UI.label(s, display, "–", true, "RangeSeparator")
+	dash.TextXAlignment = Enum.TextXAlignment.Center
+	dash.Size = UDim2.new(0, 12, 1, 0)
+	dash.Position = UDim2.new(0.5, -6, 0, 0)
 	-- Reserve the widest endpoint pair once so dragging never moves the track.
 	local formatPair = "%." .. digits .. "f – %." .. digits .. "f"
 	local function pairWidth(value: number)
 		local text = string.format(formatPair, value, value)
-		return textService:GetTextSize(text, display.TextSize, display.Font, Vector2.new(10000, 34)).X
+		return textService:GetTextSize(text, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(10000, 34)).X
 	end
-	local valueWidth = math.max(48, math.ceil(math.max(pairWidth(min), pairWidth(max))) + 6)
+	local valueWidth = math.max(76, math.ceil(math.max(pairWidth(min), pairWidth(max))) + 20)
 	local hit = UI.frame(s, host, "RangeDrag", UDim2.new())
 	local function layoutRange()
 		if host.Size.X.Offset < valueWidth + 76 then
-			display.Size = UDim2.new(1, 0, 0, 16)
-			display.Position = UDim2.fromOffset(0, -1)
+			display.Size = UDim2.new(1, 0, 0, 20)
+			display.Position = UDim2.fromOffset(0, -4)
 			hit.Size = UDim2.new(1, 0, 0, 22)
 			hit.Position = UDim2.fromOffset(0, 14)
 		else
-			display.Size = UDim2.fromOffset(valueWidth, 34)
-			display.Position = UDim2.new(1, -valueWidth, 0, 0)
+			display.Size = UDim2.fromOffset(valueWidth, 30)
+			display.Position = UDim2.new(1, -valueWidth, 0, 2)
 			hit.Size = UDim2.new(1, -(valueWidth + 4), 0, 32)
 			hit.Position = UDim2.fromOffset(0, 1)
 		end
@@ -112,7 +146,6 @@ local function new(parent: UI.Scope, o: Options)
 	end)
 
 	local dragInput: InputObject? = nil
-	local activeThumb: ("low" | "high")? = nil
 	local hoverThumb: ("low" | "high")? = nil
 	local function updateTip()
 		local which = activeThumb
@@ -166,31 +199,8 @@ local function new(parent: UI.Scope, o: Options)
 		fill.Size = UDim2.fromScale(math.max(0, r2 - r1), 1)
 		lowThumb.Position = UDim2.fromScale(r1, 0.5)
 		highThumb.Position = UDim2.fromScale(r2, 0.5)
-		display.Text = string.format(formatPair, lo, hi)
 		updateTip()
 	end)
-	local function set(lo: number, hi: number, silent: boolean?)
-		if s.owner:IsDestroyed() then
-			return
-		end
-		local nextLo = normalize(lo)
-		local nextHi = normalize(hi)
-		if nextLo > nextHi then
-			if activeThumb == "low" then
-				nextLo = nextHi
-			else
-				nextHi = nextLo
-			end
-		end
-		if nextLo == lowSig() and nextHi == highSig() then
-			return
-		end
-		setLow(nextLo)
-		setHigh(nextHi)
-		if not silent and o.Callback then
-			o.Callback(nextLo, nextHi)
-		end
-	end
 	local function move(key: InputObject)
 		if bar.AbsoluteSize.X <= 0 or not activeThumb then
 			return

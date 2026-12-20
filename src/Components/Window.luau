@@ -221,19 +221,29 @@ local function build(owner: Maid.Maid, options: Options): Window
 		Flux.effect(owner, align)
 	end
 
-	local function control(name: string, position: UDim2, destructive: boolean?): (TextButton, () -> boolean)
+	local isTouch = UI.isTouchOnly()
+	local capW = 46
+	local capH = Layout.Header
+	local function control(name: string, position: UDim2, destructive: boolean?, floating: boolean?): (TextButton, () -> boolean)
 		local button = create(owner, "TextButton", header, function(b: TextButton)
 			b.Name = name
 			b.AutoButtonColor = false
 			b.BackgroundTransparency = 1
 			b.BorderSizePixel = 0
-			b.Size = UDim2.fromOffset(40, if UI.isTouchOnly() then 40 else 36)
+			b.Size = if floating then UDim2.fromOffset(40, if isTouch then 40 else 36) else UDim2.fromOffset(capW, capH)
 			b.Position = position
 			b.Font = Theme.Typography.Body
 			b.TextSize = 16
 			b.Text = ""
 		end)
-		UI.corner(owner, button, Theme.Radius.Control)
+		if floating then
+			UI.corner(owner, button, Theme.Radius.Control)
+		elseif destructive then
+			local c = UI.corner(owner, button, Theme.Radius.Surface)
+			c.TopLeftRadius = UDim.new(0, 0)
+			c.BottomLeftRadius = UDim.new(0, 0)
+			c.BottomRightRadius = UDim.new(0, 0)
+		end
 		local over, pressed = false, false
 		local lastPalette: typeof(Theme.Dark)? = nil
 		local function isHot()
@@ -293,15 +303,15 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end))
 		return button, isHot
 	end
-	local capY = if UI.isTouchOnly() then 4 else 6
-	local menu = control("ToggleNavigation", UDim2.fromOffset(4, capY))
-	local minimize = control("Minimize", UDim2.new(1, -88, 0, capY))
-	local maximize = control("Maximize", UDim2.new(1, -88, 0, capY))
+	local capY = if isTouch then 4 else 6
+	local menu = control("ToggleNavigation", UDim2.fromOffset(4, capY), false, true)
+	local minimize = control("Minimize", UDim2.new(1, -capW * 2, 0, 0))
+	local maximize = control("Maximize", UDim2.new(1, -capW * 2, 0, 0))
 	maximize.Visible = options.Resizable ~= false
 	if maximize.Visible then
-		minimize.Position = UDim2.new(1, -130, 0, capY)
+		minimize.Position = UDim2.new(1, -capW * 3, 0, 0)
 	end
-	local close, closeHot = control("Close", UDim2.new(1, -46, 0, capY), true)
+	local close, closeHot = control("Close", UDim2.new(1, -capW, 0, 0), true)
 	local clip = frame(shell, "Body")
 	clip.Position = UDim2.fromOffset(0, Layout.Header)
 	clip.Size = UDim2.new(1, 0, 1, -Layout.Header)
@@ -559,7 +569,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 	restoreBar.Visible = false
 	-- Four explicit solid edges guarantee maximize box never loses top/right borders like UIStroke.
 	local sqFrame = UI.frame(root, maximize, "Square", UDim2.fromOffset(10, 10))
-	sqFrame.Position = UDim2.fromOffset(15, 13)
+	sqFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	sqFrame.Position = UDim2.fromScale(0.5, 0.5)
 	local sqEdges: { Frame } = {}
 	local function makeEdge(container: Instance, x: number, y: number, w: number, h: number)
 		local e = create(owner, "Frame", container, function(f: Frame)
@@ -580,7 +591,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 	sqRight.AnchorPoint = Vector2.new(1, 0)
 	sqRight.Position = UDim2.fromScale(1, 0)
 	local back = UI.frame(root, maximize, "RestoreCorner", UDim2.fromOffset(9, 9))
-	back.Position = UDim2.fromOffset(17, 11)
+	back.AnchorPoint = Vector2.new(0.5, 0.5)
+	back.Position = UDim2.new(0.5, 1, 0.5, -1)
 	back.Visible = false
 	local backTop = makeEdge(back, 0, 0, 9, 1)
 	local backRight = makeEdge(back, 8, 0, 1, 9)
@@ -588,9 +600,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 	backRight.Position = UDim2.fromScale(1, 0)
 	local closeLines: { Frame } = {}
 	for _, angle in { 45, -45 } do
-		local bar = UI.frame(root, close, "Path", UDim2.fromScale(13 / 40, 1.35 / 36))
+		local bar = UI.frame(root, close, "Path", UDim2.fromScale(13 / capW, 1.35 / capH))
 		bar.AnchorPoint = Vector2.new(0.5, 0.5)
-		bar.Position = UDim2.fromOffset(20, 18)
+		bar.Position = UDim2.fromScale(0.5, 0.5)
 		bar.Rotation = angle
 		bar.BackgroundTransparency = 0
 		UI.round(root, bar, "Pill")
@@ -607,8 +619,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		local t = math.max(1, Theme.StrokeWidth / scale())
 		local ct = math.max(1.25, 1.2 / scale())
 		local sqDim = if maximized then 8 else 10
-		minBar.Size = UDim2.fromScale(10 / 40, t / 36)
-		restoreBar.Size = UDim2.fromScale(t / 40, 10 / 36)
+		minBar.Size = UDim2.fromScale(10 / capW, t / capH)
+		restoreBar.Size = UDim2.fromScale(t / capW, 10 / capH)
 		sqTop.Size = UDim2.new(1, 0, t / sqDim, 0)
 		sqBot.Size = UDim2.new(1, 0, t / sqDim, 0)
 		sqLeft.Size = UDim2.new(t / sqDim, 0, 1, 0)
@@ -616,7 +628,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		backTop.Size = UDim2.new(1, 0, t / 9, 0)
 		backRight.Size = UDim2.new(t / 9, 0, 1, 0)
 		for _, bar in closeLines do
-			bar.Size = UDim2.fromScale(13 / 40, ct / 36)
+			bar.Size = UDim2.fromScale(13 / capW, ct / capH)
 		end
 	end
 	owner:Give(close.MouseEnter:Connect(paintCloseGlyph))
@@ -641,7 +653,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		maximized = not maximized
 		back.Visible = maximized
 		sqFrame.Size = if maximized then UDim2.fromOffset(8, 8) else UDim2.fromOffset(10, 10)
-		sqFrame.Position = if maximized then UDim2.fromOffset(14, 15) else UDim2.fromOffset(15, 13)
+		sqFrame.Position = if maximized then UDim2.new(0.5, -1, 0.5, 1) else UDim2.fromScale(0.5, 0.5)
 		layoutCaptionStrokes()
 		layout()
 	end

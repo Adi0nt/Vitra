@@ -743,6 +743,19 @@ listSec:AddTextArea({
 	Default = "Testing WinUI 3 controls in Vitra.",
 	MaxLength = 160,
 })
+local editor = libTab:AddSection({ Title = "JSON editor" })
+editor:AddJsonEditor({
+	Title = "Session settings",
+	Description = "Edit the sample and apply it to this session.",
+	Default = [[{
+  "notifications": true,
+  "volume": 75,
+  "tags": ["Practice", "Solo"]
+}]],
+	Callback = function(text)
+		window:Notify({ Title = "JSON applied", Content = tostring(#text) .. " bytes saved in memory." })
+	end,
+})
 local layoutSec = libTab:AddSection({ Title = "Inspector, repeater, and flyouts" })
 local inspector = layoutSec:AddSplitView({
 	Title = "Inline SplitView",

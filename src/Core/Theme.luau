@@ -404,7 +404,7 @@ return table.freeze({
 		SemiBoldFace = Font.new(fontFamily, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal),
 		CaptionSize = 13,
 		BodySize = 15,
-		SectionSize = 15,
+		SectionSize = 16,
 		HeadingSize = 20,
 		TitleSize = 28,
 	}),

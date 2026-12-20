@@ -141,18 +141,36 @@ local function new(parent: UI.Scope, o: Options)
 			local titleLbl = UI.label(sub, row, item.Title, false)
 			titleLbl.Position = UDim2.fromOffset(x, if hasDesc then 7 else math.round((rowH - 20) / 2))
 			titleLbl.Size = UDim2.new(1, -x - rightReserve, 0, 20)
+			local descLbl: TextLabel? = nil
 			if hasDesc then
-				local descLbl = UI.label(sub, row, item.Description :: string, true)
-				descLbl.Position = UDim2.fromOffset(x, 26)
-				descLbl.Size = UDim2.new(1, -x - rightReserve, 0, 18)
+				local dl = UI.label(sub, row, item.Description :: string, true)
+				dl.Position = UDim2.fromOffset(x, 26)
+				dl.Size = UDim2.new(1, -x - rightReserve, 0, 18)
+				descLbl = dl
 			end
+			local detailLbl: TextLabel? = nil
 			if hasDetail then
-				local detailLbl = UI.label(sub, row, item.Detail :: string, true)
-				detailLbl.TextXAlignment = Enum.TextXAlignment.Right
-				detailLbl.AnchorPoint = Vector2.new(1, 0.5)
-				detailLbl.Position = UDim2.new(1, -12, 0.5, 0)
-				detailLbl.Size = UDim2.fromOffset(76, 20)
+				local dt = UI.label(sub, row, item.Detail :: string, true)
+				dt.TextXAlignment = Enum.TextXAlignment.Right
+				dt.AnchorPoint = Vector2.new(1, 0.5)
+				dt.Position = UDim2.new(1, -12, 0.5, 0)
+				dt.Size = UDim2.fromOffset(76, 20)
+				detailLbl = dt
 			end
+			local function layoutRow()
+				local rawW = if row.AbsoluteSize then row.AbsoluteSize.X / s.ctx.scale() else 0
+				local showDetail = hasDetail and (rawW <= 0 or rawW >= 220)
+				local reserve = if showDetail then 92 else 12
+				titleLbl.Size = UDim2.new(1, -x - reserve, 0, 20)
+				if descLbl then
+					descLbl.Size = UDim2.new(1, -x - reserve, 0, 18)
+				end
+				if detailLbl then
+					detailLbl.Visible = showDetail
+				end
+			end
+			layoutRow()
+			itemOwner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutRow))
 			local hover, down = false, false
 			local function paint()
 				local p = s.ctx.palette()

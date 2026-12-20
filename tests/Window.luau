@@ -90,7 +90,8 @@ end
 local services: any = {
 	TextService = {
 		GetTextSize = function(_, text)
-			return rb.Vector2.new(80, if text == "Two lines" then 28 else 14)
+			local _, nl = text:gsub("\n", "")
+			return rb.Vector2.new(80, if text == "Two lines" then 28 elseif nl > 0 then (nl + 1) * 16 else 14)
 		end,
 	},
 	UserInputService = input,
@@ -130,6 +131,7 @@ env.task = {
 		timers[token] = true
 		return token
 	end,
+	defer = function() end,
 	cancel = function(token)
 		timers[token] = nil
 	end,
@@ -176,6 +178,7 @@ core.Flux.create = function(...)
 end
 core.IconMasks = loadModule("src/Core/IconMasks.luau", env)
 core.UI = loadModule("src/Core/UI.luau", env)
+core.JsonText = loadModule("src/Core/JsonText.luau", env)
 -- A partially rolled-out property must only disable its own feature.
 do
 	local probeEnv = table.clone(runtimeEnv)
@@ -211,6 +214,7 @@ for _, name in
 		"Toggle",
 		"Slider",
 		"Input",
+		"JsonEditor",
 		"Keybind",
 		"Dropdown",
 		"ColorPicker",
@@ -1453,9 +1457,12 @@ assert(cardBorder.Size == rb.UDim2.fromScale(1, 1) and cardBorder.ZIndex > 1)
 assert(not cardBorder.Active and cardBorder.BackgroundTransparency == 1)
 assert(cardBorder.UICorner.CornerRadius.Offset == 8 and not objects.Card.UIStroke)
 dynamic:SetTheme("Light")
-assert(cardBorder.UIStroke.Color == core.Theme.Light.CardStroke and divider.BackgroundColor3 == core.Theme.Light.Divider)
+local cardEdge = objects.CardEdge
+assert(cardEdge ~= nil and cardEdge.Parent == cardBorder.UIStroke and cardEdge.Rotation == 90)
+local lightEdgeColor = cardEdge.Color
+assert(cardBorder.UIStroke.Color == rb.Color3.new(1, 1, 1) and divider.BackgroundColor3 == core.Theme.Light.Divider)
 dynamic:SetTheme("Dark")
-assert(cardBorder.UIStroke.Color == core.Theme.Dark.CardStroke and divider.BackgroundColor3 == core.Theme.Dark.Divider)
+assert(cardEdge.Color ~= lightEdgeColor and divider.BackgroundColor3 == core.Theme.Dark.Divider)
 assert(objects.Switch.UICorner.CornerRadius.Scale == 0.5 and objects.Thumb.UICorner.CornerRadius.Scale == 0.5)
 assert(dynamic.Content.UICorner.TopRightRadius.Offset == 0 and dynamic.Content.UICorner.BottomLeftRadius.Offset == 0)
 for _, size in
@@ -1679,7 +1686,7 @@ do
 	input.TouchEnabled, input.MouseEnabled = true, false
 	assert(core.UI.isTouchOnly())
 	local touchWin = Window.new({ Parent = {}, Title = "TouchWin", Scale = 1 })
-	assert(objects.Minimize.Size.Y.Offset == 40 and objects.Close.Size.Y.Offset == 40)
+	assert(objects.Minimize.Size.Y.Offset >= 40 and objects.Close.Size.Y.Offset >= 40)
 	local touchSec = touchWin:AddTab({ Title = "TouchTab" }):AddSection()
 	local prevTip = objects.HoverTooltip
 	objects.HoverTooltip = nil
@@ -1767,7 +1774,7 @@ do
 	local charge = descSec:AddRangeSlider({
 		Title = "Charge", Min = 0, Max = 1000, DefaultLow = 1000, DefaultHigh = 1000, Rounding = 1,
 	})
-	assert(objects.RangeValue.Text == "1000.0 – 1000.0")
+	assert(objects.RangeLow.Text == "1000.0" and objects.RangeHigh.Text == "1000.0")
 	local dragWidth = objects.RangeDrag.Size.X.Offset
 	charge:SetValue(0, 1)
 	assert(objects.RangeDrag.Size.X.Offset == dragWidth)
@@ -1775,6 +1782,83 @@ do
 	objects.RangeSlider.Size = rb.UDim2.fromOffset(150, 34)
 	objects.RangeSlider.Changed.fire()
 	assert(objects.RangeValue.Size.X.Scale == 1 and objects.RangeDrag.Position.Y.Offset == 14)
+	objects.RangeHigh.Text = "5.68"
+	objects.RangeHigh.FocusLost.fire(true)
+	assert(objects.RangeHigh.Text == "5.7")
+	objects.RangeLow.Text = "12"
+	objects.RangeLow.FocusLost.fire()
+	local lo, hi = charge:GetValue()
+	assert(lo == 5.7 and hi == 5.7)
+	objects.RangeHigh.Text = "-3"
+	objects.RangeHigh.FocusLost.fire()
+	assert(objects.RangeHigh.Text == "5.7")
+
+	do
+		local calls = 0
+		local gain = descSec:AddSlider({
+			Title = "Typed gain", Min = -5, Max = 5, Rounding = 2,
+			Callback = function() calls += 1 end,
+		})
+		local box = objects.SliderNumber
+		box.Focused.fire()
+		assert(box.SelectionStart == 1 and box.CursorPosition == #box.Text + 1)
+		box.Text = "-2.346"
+		box.FocusLost.fire(true)
+		assert(gain:GetValue() == -2.35 and box.Text == "-2.35" and calls == 1)
+		for _, bad in { "", "-", "foo", "1e999" } do
+			box.Text = bad
+			box.FocusLost.fire()
+			assert(box.Text == "-2.35" and calls == 1)
+		end
+		box.Text = "3"
+		box.FocusLost.fire(false, { KeyCode = rb.Enum.KeyCode.Escape })
+		assert(box.Text == "-2.35" and calls == 1)
+		box.Text = "999"
+		box.FocusLost.fire()
+		assert(box.Text == "5.00" and calls == 2)
+	end
+	do
+		local calls = 0
+		local editor = descSec:AddJsonEditor({ Title = "JSON", Callback = function() calls += 1 end })
+		local raw = [[{"z":[null,{},[],false,9.1e-2],"a":"\"\\\u1234","id":9007199254740993}]]
+		objects.JsonApply.Changed.fire()
+		assert(objects.JsonApply.BackgroundColor3 == core.Theme.Light.ControlFillDisabled)
+		assert(objects.JsonApply.TextColor3 == core.Theme.Light.TextDisabled)
+		editor:SetDraft(raw)
+		objects.JsonApply.Changed.fire()
+		assert(editor:Validate() and editor:GetValue() == "{}")
+		assert(objects.JsonApply.BackgroundColor3 == core.Theme.Light.AccentFillDefault)
+		objects.JsonFormat.Activated.fire()
+		local formatted = editor:GetDraft()
+		assert(formatted:find("\n") and formatted:gsub("%s", "") == raw)
+		objects.JsonApply.Activated.fire()
+		assert(editor:GetValue() == formatted and calls == 1)
+		for _, bad in { "", "[1,]", "01", "1.", "1e", '{"x":}', '"\\q"', "true false", "{x:1}", "[[", "NaN" } do
+			editor:SetDraft(bad)
+			assert(not editor:Validate() and not editor:Format() and not editor:Apply())
+			assert(not editor:SetValue(bad) and editor:GetValue() == formatted and calls == 1)
+		end
+		editor:SetDraft("{\n  bad}")
+		assert(objects.JsonStatus.Text:find("Line 2, column 3"))
+		objects.JsonRevert.Activated.fire()
+		assert(editor:GetDraft() == formatted and calls == 1)
+		assert(editor:SetValue("null") and calls == 2)
+		-- Long multiline JSON expands CanvasSize explicitly and scrolls to keep the caret visible.
+		objects.JsonScroll.AbsoluteSize = rb.Vector2.new(400, 154)
+		local many = {}
+		for i = 1, 30 do
+			table.insert(many, string.format('  "k%d": %d', i, i))
+		end
+		local longJson = "{\n" .. table.concat(many, ",\n") .. "\n}"
+		editor:SetDraft(longJson)
+		assert(objects.JsonScroll.CanvasSize.Y.Offset > 154 and objects.JsonScroll.CanvasPosition.Y == 0)
+		objects.Input.Focused.fire()
+		objects.Input.CursorPosition = #longJson + 1
+		objects.Input.Changed.fire()
+		assert(objects.JsonScroll.CanvasPosition.Y > 0)
+		objects.Input.FocusLost.fire()
+		editor:Destroy()
+	end
 
 	-- Multi-select Dropdown falls back to "<N> selected" when text overflows button width.
 	local narrowDd = descSec:AddDropdown({

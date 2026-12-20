@@ -1,6 +1,6 @@
 # Vitra
 
-A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark and Light themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 55 components.
+A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark and Light themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 56 components.
 
 **Version:** `0.1.0` · **License:** [MIT](LICENSE)
 
@@ -18,7 +18,7 @@ More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus r
 
 ## Highlights
 
-- **55 components** — 47 section controls plus `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, and `CommandBarFlyout`.
+- **56 components** — 48 section controls plus `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, and `CommandBarFlyout`.
 - **WinUI 3 theming & accents** — Frozen Dark and Light palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
 - **Zero-upload Fluent icons** — 42 embedded Microsoft Fluent System Icons masks (41 distinct symbols, including regular and filled stars) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
 - **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings (`UIBlur` is excluded while in Studio beta).
@@ -172,6 +172,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddInput` | `Default`, `Placeholder`, `Numeric`, `Finished` | String (including numeric input) |
 | `AddPasswordBox` | `Default`, `Placeholder`, `Finished` | String (visual masking only; `:SetRevealed()` / `:IsRevealed()`) |
 | `AddTextArea` | `Default`, `Placeholder`, `MaxLength`, `Height`, `Finished`, `Description` | String |
+| `AddJsonEditor` | `Description`, `Default` (JSON string, default `"{}"`), `Height` | Validated JSON string with Format / Revert / Apply, line & column errors, and explicit multiline scrolling (`:GetDraft()`, `:SetDraft()`, `:Validate()`, `:Format()`, `:Apply()`, `:Revert()`) |
 | `AddAutoSuggestBox` | `Placeholder`, `Default`, `Suggestions` | Live text (`Callback`) and selection/Enter (`QuerySubmitted`) |
 | `AddTagBox` | `Default` (`{ string }`), `Placeholder`, `MaxTags`, `Description` | Updated list of tag strings |
 | `AddKeybind` | `Default` (`KeyCode` or `MouseButton1–3`), `Mode` (`"Toggle" \| "Hold"`) | Active `boolean` |
@@ -259,7 +260,7 @@ Collapsing an expander preserves child values; destroying it disposes its childr
 - **PasswordBox:** Visual bullet masking with a reveal toggle for UI convenience (not cryptographic secret storage).
 - **Inputs & Dropdowns:** Text fields and dropdown search include a clear button that returns focus. Set `Finished = true` to commit on focus loss. Numeric fields allow signed decimals and empty text. Single-select dropdowns use an accent indicator; multi-select dropdowns use checkboxes and stay open while toggling items. Use the exported `Vitra.MultiDropdownOptions` type to preserve literal `true` when type checking.
 - **Keybind:** Click to record a keyboard key or mouse button (`MouseButton1–3`). Escape cancels and Backspace clears. Hold bindings end on release or focus loss.
-- **Slider:** Shows the current value while dragging.
+- **Slider & RangeSlider:** Show the current value while dragging, and allow clicking/focusing the readout numbers to type exact values with the same clamping, rounding, and Escape-to-cancel behavior.
 
 ## Overlays
 
@@ -436,7 +437,7 @@ rojo build demo.project.json -o VitraDemo.rbxl
 
 ## Demo Place
 
-Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and press **Play**. It exercises all 55 components without persisting settings or changing game audio:
+Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and press **Play**. It exercises all 56 components without persisting settings or changing game audio:
 
 - **General:** `PersonPicture` (switches to initials for custom display names), `InfoBadge` alert counter, preferences, and Apply dialog.
 - **Shortcuts:** Keyboard and mouse keybinds.
@@ -444,7 +445,7 @@ Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and pres
 - **Practice:** Progress bar, progress ring, navigation badge, difficulty selection, and star ratings.
 - **Schedule:** Synchronized `DatePicker`, inline `CalendarView`, and `CalendarDatePicker` flyout with `SelectorBar`, `TimePicker`, and dropdown button for in-memory session planning.
 - **Explore:** `BreadcrumbBar`, `Segmented`, `PipsPager`, `CommandBar` with overflow menu and `TeachingTip`, live `AutoSuggestBox`, masked `PasswordBox`, indeterminate `ProgressRing`, `RangeSlider`, `TagBox`, and `TreeView`.
-- **Library:** Responsive `GridView` linked to `FlipView`, closable/addable `TabView`, selectable `ListView` with detail text, multiline `TextArea` with counter, inline `SplitView` inspector, wrapping `ItemsRepeater` chip strip, and `MenuFlyout` / `CommandBarFlyout` triggers.
+- **Library:** Responsive `GridView` linked to `FlipView`, closable/addable `TabView`, selectable `ListView` with detail text, multiline `TextArea` with counter, `JsonEditor` with Format/Revert/Apply, inline `SplitView` inspector, wrapping `ItemsRepeater` chip strip, and `MenuFlyout` / `CommandBarFlyout` triggers.
 
 ## Project Layout
 
@@ -483,6 +484,7 @@ Vitra/
       Flux.luau
       FluxRuntime.luau          Generated Flux 0.6.0 subset (MIT)
       IconMasks.luau            Generated Fluent icon masks (MIT)
+      JsonText.luau
       Maid.luau
       Theme.luau
       UI.luau
@@ -493,13 +495,13 @@ Vitra/
       CommandBar.luau           Dialog.luau               Dropdown.luau
       Feedback.luau             Gallery.luau              Identity.luau
       InfoBar.luau              Input.luau                ItemsRepeater.luau
-      Keybind.luau              ListView.luau             NavigationExtras.luau
-      Notification.luau         NumberBox.luau            Paragraph.luau
-      Pickers.luau              RangeSlider.luau          Section.luau
-      SelectorBar.luau          Slider.luau               SplitView.luau
-      Tab.luau                  TabView.luau              TagBox.luau
-      TeachingTip.luau          Toggle.luau               TreeView.luau
-      Window.luau
+      JsonEditor.luau           Keybind.luau              ListView.luau
+      NavigationExtras.luau     Notification.luau         NumberBox.luau
+      Paragraph.luau            Pickers.luau              RangeSlider.luau
+      Section.luau              SelectorBar.luau          Slider.luau
+      SplitView.luau            Tab.luau                  TabView.luau
+      TagBox.luau               TeachingTip.luau          Toggle.luau
+      TreeView.luau             Window.luau
 ```
 
 ## Third-Party Notices

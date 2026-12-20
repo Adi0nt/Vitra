@@ -39,11 +39,26 @@ local function new(parent: UI.Scope, o: Options)
 	end, 18)
 	UI.tooltip(s, moreBtn, "More commands")
 
-	local itemOwner = s.owner:Fork()
 	local overflow: { Command } = {}
 	local widths: { number } = {}
+	local buttons: { TextButton } = {}
 	for i, cmd in primary do
-		widths[i] = commandWidth(cmd)
+		local w = commandWidth(cmd)
+		widths[i] = w
+		local btn = UI.ghostButton(s, bar, "Cmd_" .. cmd.Title, UDim2.fromOffset(w, 36))
+		local hasIcon = cmd.Icon ~= nil and cmd.Icon ~= ""
+		if hasIcon then
+			UI.icon(s, btn, cmd.Icon, 8, 9, nil, 18)
+		end
+		local lbl = UI.label(s, btn, cmd.Title, false)
+		lbl.TextSize = Theme.Typography.BodySize - 1
+		lbl.Position = UDim2.fromOffset(if hasIcon then 30 else 10, 0)
+		lbl.Size = UDim2.new(1, if hasIcon then -38 else -20, 1, 0)
+		s.owner:Give(btn.Activated:Connect(function()
+			UI.dismiss(s.ctx)
+			cmd.Callback()
+		end))
+		buttons[i] = btn
 	end
 	local lastFit = -1
 	local function rebuild()
@@ -63,12 +78,7 @@ local function new(parent: UI.Scope, o: Options)
 				break
 			end
 		end
-		if fit == #primary and reserveMore == 0 then
-			-- All primary fit without needing an overflow button.
-			moreBtn.Visible = false
-		else
-			moreBtn.Visible = true
-		end
+		moreBtn.Visible = fit < #primary or reserveMore > 0
 		if fit == lastFit then
 			return
 		end
@@ -83,28 +93,14 @@ local function new(parent: UI.Scope, o: Options)
 		for _, cmd in secondary do
 			table.insert(overflow, cmd)
 		end
-		itemOwner:Destroy()
-		itemOwner = s.owner:Fork()
-		local sub: UI.Scope = { owner = itemOwner, ctx = s.ctx, host = bar }
 		local x = 0
-		for i = 1, fit do
-			local cmd = primary[i]
-			local w = widths[i]
-			local btn = UI.ghostButton(sub, bar, "Cmd_" .. cmd.Title, UDim2.fromOffset(w, 36))
-			btn.Position = UDim2.fromOffset(x, 0)
-			local hasIcon = cmd.Icon ~= nil and cmd.Icon ~= ""
-			if hasIcon then
-				UI.icon(sub, btn, cmd.Icon, 8, 9, nil, 18)
+		for i, btn in buttons do
+			local shown = i <= fit
+			btn.Visible = shown
+			if shown then
+				btn.Position = UDim2.fromOffset(x, 0)
+				x += widths[i] + 4
 			end
-			local lbl = UI.label(sub, btn, cmd.Title, false)
-			lbl.TextSize = Theme.Typography.BodySize - 1
-			lbl.Position = UDim2.fromOffset(if hasIcon then 30 else 10, 0)
-			lbl.Size = UDim2.new(1, if hasIcon then -38 else -20, 1, 0)
-			itemOwner:Give(btn.Activated:Connect(function()
-				UI.dismiss(s.ctx)
-				cmd.Callback()
-			end))
-			x += w + 4
 		end
 	end
 	s.owner:Give(moreBtn.Activated:Connect(function()

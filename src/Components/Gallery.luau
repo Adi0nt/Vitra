@@ -67,10 +67,15 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			local title = UI.label(s, page, item.Title, false, "ItemTitle")
 			title.FontFace = Theme.Typography.SemiBoldFace
 			title.TextXAlignment = Enum.TextXAlignment.Center
-			title.Position = UDim2.fromOffset(0, 51)
+			title.Position = UDim2.fromOffset(8, 51)
+			title.Size = UDim2.new(1, -16, 0, 20)
 			local detail = UI.label(s, page, item.Description or "", true, "ItemDescription")
 			detail.TextXAlignment = Enum.TextXAlignment.Center
-			detail.Position = UDim2.fromOffset(0, 73)
+			detail.Position = UDim2.fromOffset(8, 72)
+			detail.Size = UDim2.new(1, -16, 0, 34)
+			detail.TextWrapped = true
+			detail.TextTruncate = Enum.TextTruncate.AtEnd
+			detail.TextYAlignment = Enum.TextYAlignment.Top
 		end
 		local previous = index()
 		UI.paint(s, function()
