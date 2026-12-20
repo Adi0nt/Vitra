@@ -289,6 +289,26 @@ display:AddButton({
 		status:SetContent("Restored the default Windows accent color.")
 	end,
 })
+display:AddDropdown({
+	Title = "Interface scale",
+	Values = { "Automatic", "75%", "85%", "90%", "100%", "110%", "125%" },
+	Default = "Automatic",
+	Callback = function(choice)
+		local percent = tonumber(string.match(choice, "%d+") or "")
+		window:SetScale(if percent then percent / 100 else nil)
+	end,
+})
+display:AddDropdown({
+	Title = "Motion",
+	Description = "Reduced keeps color fades and skips movement.",
+	Values = { "Full", "Reduced", "Off" },
+	Default = window:GetMotion(),
+	Callback = function(choice)
+		if choice == "Full" or choice == "Reduced" or choice == "Off" then
+			window:SetMotion(choice)
+		end
+	end,
+})
 navigation = function(collapsed: boolean)
 	window:SetSidebarCollapsed(collapsed)
 	status:SetContent(

@@ -145,7 +145,7 @@ local function new(parent: UI.Scope, o: Options)
 	animate = UI.transition(s.owner, amount, function(t)
 		amount = t
 		layout()
-	end)
+	end, false, s.ctx.motion)
 	local function setOpen(v: boolean)
 		if s.owner:IsDestroyed() or isOpen == v then
 			return

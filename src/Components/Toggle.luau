@@ -33,7 +33,7 @@ local function new(parent: UI.Scope, o: Options)
 	local move, cancelMove = UI.tween(s, thumb)
 	local travel = UI.transition(s.owner, if read() then 1 else 0, function(t)
 		thumb.Position = UDim2.new(0, 10 + math.round(20 * t), 0.5, 0)
-	end, true)
+	end, true, s.ctx.motion)
 	local tint, cancelTint = UI.tween(s, track)
 	local hover, down = false, false
 	local state = UI.label(s, b, "", false)

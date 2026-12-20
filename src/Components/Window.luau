@@ -26,6 +26,7 @@ export type Options = {
 	AccentTitleBar: boolean?,
 	Size: Vector2?,
 	Scale: number?,
+	Motion: UI.MotionMode?,
 	DisplayOrder: number?,
 	ToggleKey: Enum.KeyCode?,
 	Resizable: boolean?,
@@ -43,6 +44,10 @@ export type Window = {
 	AddTab: (self: Window, options: Tab.Options) -> Tab.Tab,
 	SelectTab: (self: Window, target: number | string | Tab.Tab) -> boolean,
 	GetSelectedTab: (self: Window) -> Tab.Tab?,
+	SetMotion: (self: Window, mode: UI.MotionMode) -> (),
+	GetMotion: (self: Window) -> UI.MotionMode,
+	SetScale: (self: Window, factor: number?) -> (),
+	GetScale: (self: Window) -> number,
 	SetTheme: (self: Window, name: Theme.Name) -> (),
 	GetTheme: (self: Window) -> Theme.Name,
 	SetAccent: (self: Window, color: Theme.Accent?) -> (),
@@ -72,6 +77,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 			paint(palette())
 		end)
 	end
+	local mode: UI.MotionMode = options.Motion or "Full"
+	local continuousMotion, setContinuousMotion = Flux.signal(mode == "Full")
+	local function getMotion(): UI.MotionMode
+		return mode
+	end
 	local running: { [Instance]: Tween } = {}
 	owner:Give(function()
 		for _, tween in running do
@@ -85,6 +95,13 @@ local function build(owner: Maid.Maid, options: Options): Window
 		if previous then
 			previous:Cancel()
 			previous:Destroy()
+		end
+		if mode == "Off" then
+			running[target] = nil
+			for key, value in goal do
+				(target :: any)[key] = value
+			end
+			return
 		end
 		local tween = Tweens:Create(target, TweenInfo.new(duration, motion.Style, motion.Direction), goal)
 		running[target] = tween
@@ -113,9 +130,10 @@ local function build(owner: Maid.Maid, options: Options): Window
 		v.Scale = 1
 	end)
 	local viewport, setViewport = Flux.signal(safe.AbsoluteSize)
+	local scaleOverride, setScaleOverride = Flux.signal(options.Scale)
 	local touchOnly = UI.isTouchOnly()
 	local function scale(): number
-		return Layout.scale(viewport(), options.Scale, touchOnly)
+		return Layout.scale(viewport(), scaleOverride(), touchOnly)
 	end
 	Flux.effect(owner, function()
 		local factor = scale()
@@ -353,11 +371,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local moveWindow = UI.transition(owner, 1, function(value)
 		open = value
 		layout()
-	end)
+	end, false, getMotion)
 	local movePane = UI.transition(owner, 1, function(value)
 		expanded = value
 		layout()
-	end)
+	end, false, getMotion)
 	local requested = options.Size or Vector2.new(760, 540)
 	local origin: Vector2? = nil
 	local position, full = Vector2.zero, requested
@@ -497,6 +515,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		shell = shell,
 		palette = palette,
 		scale = scale,
+		motion = getMotion,
+		continuousMotion = continuousMotion,
 
 		sequence = 0,
 		stack = Notification.stack(owner, view),
@@ -700,6 +720,26 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end,
 		Content = content,
 		Navigation = navigation,
+		GetMotion = getMotion,
+		SetMotion = function(_self: Window, nextMode: UI.MotionMode)
+			assert(nextMode == "Full" or nextMode == "Reduced" or nextMode == "Off", "Invalid motion mode")
+			mode = nextMode
+			setContinuousMotion(mode == "Full")
+		end,
+		GetScale = scale,
+		SetScale = function(_self: Window, factor: number?)
+			if owner:IsDestroyed() or factor ~= factor then
+				return
+			end
+			gesture = nil
+			UI.dismiss(ctx)
+			-- Keep a dragged window centered on the same screen point as it zooms.
+			if origin and not maximized then
+				local nextScale = Layout.scale(viewport(), factor, touchOnly)
+				origin = (position + full / 2) * (scale() / nextScale) - full / 2
+			end
+			setScaleOverride(factor)
+		end,
 		SetTheme = function(_self: Window, name: Theme.Name)
 			if owner:IsDestroyed() then
 				return

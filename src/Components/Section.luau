@@ -247,7 +247,7 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 	local move = UI.transition(s.owner, amount, function(t)
 		amount = t
 		layout()
-	end)
+	end, false, s.ctx.motion)
 	local function set(v: boolean)
 		if opened == v or s.owner:IsDestroyed() then
 			return

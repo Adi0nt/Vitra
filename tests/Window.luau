@@ -35,6 +35,7 @@ local input = {
 	WindowFocusReleased = signal(),
 }
 local objects: any = {}
+local tweenCount = 0
 local function instance(class: string): any
 	local object: any = {
 		Destroy = function(self)
@@ -95,6 +96,7 @@ local services: any = {
 	UserInputService = input,
 	TweenService = {
 		Create = function(_, target, _, goals)
+			tweenCount += 1
 			return {
 				Cancel = function() end,
 				Destroy = function() end,
@@ -248,6 +250,12 @@ end
 local kinds = rb.Enum.UserInputType
 assert(objects.Vitra.DisplayOrder == 1)
 local shell = objects.Window
+assert(w:GetScale() == 1 and w:GetMotion() == "Full")
+w:SetScale(0.85)
+assert(w:GetScale() == 0.85 and objects.UIScale.Scale == 0.85)
+w:SetScale(nil)
+assert(w:GetScale() == 0.9)
+w:SetScale(1)
 local border = objects.WindowBorder
 assert(not w:GetAccentTitleBar() and border.UIStroke.Color == core.Theme.Dark.StrokeDefault)
 assert(border.Parent == shell and border.Size == rb.UDim2.fromScale(1, 1) and border.ZIndex > 1)
@@ -318,14 +326,23 @@ assert(label.Visible)
 a.Content.CanvasPosition = rb.Vector2.new(0, 120)
 a.Content.Changed.fire()
 assert(generalRule.Visible and generalRule.BackgroundTransparency == 0)
+w:SetMotion("Reduced")
+assert(w:GetMotion() == "Reduced")
 second.Activated.fire()
 assert(aboutHeading.Visible and not generalHeading.Visible and not generalRule.Visible)
 assert(b:IsSelected() and not a.Content.Visible and pill.Size.Y.Offset == 0)
+w:SetMotion("Off")
+assert(w:GetMotion() == "Off")
+local beforeSelection = tweenCount
+a:Select()
+b:Select()
+assert(tweenCount == beforeSelection and not generalFade.Visible and b:IsSelected())
 w:SetTheme("Dark")
 assert(objects.Indicator.BackgroundColor3 == core.Theme.Dark.AccentFillDefault)
 a:Select()
 assert(a.Content.CanvasPosition.Y == 120 and not b.Content.Visible and generalRule.Visible and not generalFade.Visible)
 objects.TabList.AbsoluteSize = rb.Vector2.new(48, 48)
+w:SetMotion("Full")
 local c = w:AddTab({ Title = "More" })
 c:Select()
 assert(objects.TabList.CanvasPosition.Y == 74)

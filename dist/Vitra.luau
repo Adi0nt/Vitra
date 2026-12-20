@@ -1482,129 +1482,131 @@ Scope__DARKLUA_TYPE_k)->()}type RuntimeApi__DARKLUA_TYPE_l={createSignal:<T>(T
 T),createEffect:(()->())->(),flush:()->(),new:(string)->({[string]:any})->any}
 type Palette__DARKLUA_TYPE_m=typeof(table.freeze((nil::any)::
 Palette__DARKLUA_TYPE_c))type Painter__DARKLUA_TYPE_n=(Palette__DARKLUA_TYPE_m
-)->()type Context__DARKLUA_TYPE_o={view:Frame,shell:Frame?,palette:()->
+)->()type MotionMode__DARKLUA_TYPE_o='Full'|'Reduced'|'Off'type
+Context__DARKLUA_TYPE_p={motion:(()->MotionMode__DARKLUA_TYPE_o)?,
+continuousMotion:(()->boolean)?,view:Frame,shell:Frame?,palette:()->
 Palette__DARKLUA_TYPE_m,scale:()->number,popup:Maid__DARKLUA_TYPE_j?,popupAnchor
 :GuiObject?,capturedInput:InputObject?,capture:(()->())?,stack:Frame,sequence:
-number}type DividerEntry__DARKLUA_TYPE_p={row:Frame,line:Frame}type
-RowVisibility__DARKLUA_TYPE_q={setVisible:(boolean)->(),isVisible:()->boolean}
-type Scope__DARKLUA_TYPE_r={owner:Maid__DARKLUA_TYPE_j,ctx:
-Context__DARKLUA_TYPE_o,host:GuiObject,surface:('Dialog'|'Flyout')?,overlay:
-Frame?,dividers:{DividerEntry__DARKLUA_TYPE_p}?,lastRow:
-RowVisibility__DARKLUA_TYPE_q?}type Handle__DARKLUA_TYPE_s={Destroy:(self:
-unknown)->()}type FocusCache__DARKLUA_TYPE_t={owner:Maid__DARKLUA_TYPE_j,rings:{
-[(number|'Pill')]:Frame}}type SharedTip__DARKLUA_TYPE_u={label:TextLabel,stroke:
-UIStroke,timer:thread?,owner:any}type BadgeKind__DARKLUA_TYPE_v='Accent'|'Info'|
-'Success'|'Warning'|'Error'type BadgeValue__DARKLUA_TYPE_w=number|'dot'|nil type
-BadgeOptions__DARKLUA_TYPE_x={Title:string,Icon:string?,Value:
-BadgeValue__DARKLUA_TYPE_w,Kind:BadgeKind__DARKLUA_TYPE_v?}type
-PersonOptions__DARKLUA_TYPE_y={Title:string,Description:string?,Image:string?,
-Badge:BadgeValue__DARKLUA_TYPE_w,BadgeKind:BadgeKind__DARKLUA_TYPE_v?}type
-Item__DARKLUA_TYPE_z={Id:string,Title:string,Icon:string?,Description:string?}
-type Options__DARKLUA_TYPE_A={Title:string,Items:{Item__DARKLUA_TYPE_z},Default:
-string?,Callback:((string)->())?}type Options__DARKLUA_TYPE_B={Title:string,
+number}type DividerEntry__DARKLUA_TYPE_q={row:Frame,line:Frame}type
+RowVisibility__DARKLUA_TYPE_r={setVisible:(boolean)->(),isVisible:()->boolean}
+type Scope__DARKLUA_TYPE_s={owner:Maid__DARKLUA_TYPE_j,ctx:
+Context__DARKLUA_TYPE_p,host:GuiObject,surface:('Dialog'|'Flyout')?,overlay:
+Frame?,dividers:{DividerEntry__DARKLUA_TYPE_q}?,lastRow:
+RowVisibility__DARKLUA_TYPE_r?}type Handle__DARKLUA_TYPE_t={Destroy:(self:
+unknown)->()}type FocusCache__DARKLUA_TYPE_u={owner:Maid__DARKLUA_TYPE_j,rings:{
+[(number|'Pill')]:Frame}}type SharedTip__DARKLUA_TYPE_v={label:TextLabel,stroke:
+UIStroke,timer:thread?,owner:any}type BadgeKind__DARKLUA_TYPE_w='Accent'|'Info'|
+'Success'|'Warning'|'Error'type BadgeValue__DARKLUA_TYPE_x=number|'dot'|nil type
+BadgeOptions__DARKLUA_TYPE_y={Title:string,Icon:string?,Value:
+BadgeValue__DARKLUA_TYPE_x,Kind:BadgeKind__DARKLUA_TYPE_w?}type
+PersonOptions__DARKLUA_TYPE_z={Title:string,Description:string?,Image:string?,
+Badge:BadgeValue__DARKLUA_TYPE_x,BadgeKind:BadgeKind__DARKLUA_TYPE_w?}type
+Item__DARKLUA_TYPE_A={Id:string,Title:string,Icon:string?,Description:string?}
+type Options__DARKLUA_TYPE_B={Title:string,Items:{Item__DARKLUA_TYPE_A},Default:
+string?,Callback:((string)->())?}type Options__DARKLUA_TYPE_C={Title:string,
 Values:{string},Default:string?,Callback:((string)->())?}type
-Cell__DARKLUA_TYPE_D={button:TextButton,stroke:UIStroke,iso:string,inMonth:
-boolean}type Options__DARKLUA_TYPE_C={Title:string,Description:string?,Icon:
-string?,Default:string?,Callback:((string)->())?}type Options__DARKLUA_TYPE_E={
+Cell__DARKLUA_TYPE_E={button:TextButton,stroke:UIStroke,iso:string,inMonth:
+boolean}type Options__DARKLUA_TYPE_D={Title:string,Description:string?,Icon:
+string?,Default:string?,Callback:((string)->())?}type Options__DARKLUA_TYPE_F={
 Title:string,Icon:string?,Description:string?,Placeholder:string?,Default:string
 ?,Suggestions:{string},Callback:((string)->())?,QuerySubmitted:((string)->())?}
-type Options__DARKLUA_TYPE_F={Title:string?,Items:{string},Callback:((string,
-number)->())?}type ToggleOptions__DARKLUA_TYPE_G={Title:string,Label:string,
+type Options__DARKLUA_TYPE_G={Title:string?,Items:{string},Callback:((string,
+number)->())?}type ToggleOptions__DARKLUA_TYPE_H={Title:string,Label:string,
 Description:string?,Icon:string?,Default:boolean?,Callback:((boolean)->())?}type
-LinkOptions__DARKLUA_TYPE_H={Title:string,Callback:()->()}type
-Action__DARKLUA_TYPE_I={Title:string,Icon:string?,Swatch:Color3?,Callback:()->()
-}type MenuItem__DARKLUA_TYPE_J={Title:string?,Icon:string?,Swatch:Color3?,
+LinkOptions__DARKLUA_TYPE_I={Title:string,Callback:()->()}type
+Action__DARKLUA_TYPE_J={Title:string,Icon:string?,Swatch:Color3?,Callback:()->()
+}type MenuItem__DARKLUA_TYPE_K={Title:string?,Icon:string?,Swatch:Color3?,
 Separator:boolean?,Checked:boolean?,Disabled:boolean?,Callback:(()->())?}type
-MenuFlyoutOptions__DARKLUA_TYPE_K={Anchor:GuiObject?,Position:Vector2?,Width:
-number?,AlignLeft:boolean?,Items:{MenuItem__DARKLUA_TYPE_J}}type
-SplitOptions__DARKLUA_TYPE_L={Title:string,Label:string,Description:string?,Icon
-:string?,Callback:()->(),Items:{Action__DARKLUA_TYPE_I},Style:('Standard'|
-'Accent')?}type BarOptions__DARKLUA_TYPE_M={Menus:{{Title:string,Items:{
-Action__DARKLUA_TYPE_I}}}}type MenuOptions__DARKLUA_TYPE_N={Title:string,Label:
-string,Description:string?,Icon:string?,Items:{Action__DARKLUA_TYPE_I},Style:(
-'Standard'|'Accent')?}type ToggleSplitOptions__DARKLUA_TYPE_O=
-ToggleOptions__DARKLUA_TYPE_G&{Items:{Action__DARKLUA_TYPE_I}}type
-Command__DARKLUA_TYPE_P={Title:string,Icon:string?,Callback:()->()}type
-Options__DARKLUA_TYPE_Q={Title:string?,Primary:{Command__DARKLUA_TYPE_P},
-Secondary:{Command__DARKLUA_TYPE_P}?}type FlyoutOptions__DARKLUA_TYPE_R={Anchor:
-GuiObject?,Primary:{Command__DARKLUA_TYPE_P},Secondary:{Command__DARKLUA_TYPE_P}
-?}type PipsOptions__DARKLUA_TYPE_S={Title:string,Description:string?,Icon:string
+MenuFlyoutOptions__DARKLUA_TYPE_L={Anchor:GuiObject?,Position:Vector2?,Width:
+number?,AlignLeft:boolean?,Items:{MenuItem__DARKLUA_TYPE_K}}type
+SplitOptions__DARKLUA_TYPE_M={Title:string,Label:string,Description:string?,Icon
+:string?,Callback:()->(),Items:{Action__DARKLUA_TYPE_J},Style:('Standard'|
+'Accent')?}type BarOptions__DARKLUA_TYPE_N={Menus:{{Title:string,Items:{
+Action__DARKLUA_TYPE_J}}}}type MenuOptions__DARKLUA_TYPE_O={Title:string,Label:
+string,Description:string?,Icon:string?,Items:{Action__DARKLUA_TYPE_J},Style:(
+'Standard'|'Accent')?}type ToggleSplitOptions__DARKLUA_TYPE_P=
+ToggleOptions__DARKLUA_TYPE_H&{Items:{Action__DARKLUA_TYPE_J}}type
+Command__DARKLUA_TYPE_Q={Title:string,Icon:string?,Callback:()->()}type
+Options__DARKLUA_TYPE_R={Title:string?,Primary:{Command__DARKLUA_TYPE_Q},
+Secondary:{Command__DARKLUA_TYPE_Q}?}type FlyoutOptions__DARKLUA_TYPE_S={Anchor:
+GuiObject?,Primary:{Command__DARKLUA_TYPE_Q},Secondary:{Command__DARKLUA_TYPE_Q}
+?}type PipsOptions__DARKLUA_TYPE_T={Title:string,Description:string?,Icon:string
 ?,Count:number,Default:number?,Wrap:boolean?,Callback:((number)->())?}type
-SegmentedItem__DARKLUA_TYPE_T=string|{Title:string,Icon:string?}type
-SegmentedOptions__DARKLUA_TYPE_U={Title:string,Description:string?,Icon:string?,
-Values:{SegmentedItem__DARKLUA_TYPE_T},Default:string?,Callback:((string)->())?}
-type Options__DARKLUA_TYPE_V={Title:string,Icon:string?,Description:string?,Min:
+SegmentedItem__DARKLUA_TYPE_U=string|{Title:string,Icon:string?}type
+SegmentedOptions__DARKLUA_TYPE_V={Title:string,Description:string?,Icon:string?,
+Values:{SegmentedItem__DARKLUA_TYPE_U},Default:string?,Callback:((string)->())?}
+type Options__DARKLUA_TYPE_W={Title:string,Icon:string?,Description:string?,Min:
 number,Max:number,DefaultLow:number?,DefaultHigh:number?,Rounding:number?,
-Callback:((number,number)->())?}type Node__DARKLUA_TYPE_W={Id:string?,Title:
-string,Icon:string?,Expanded:boolean?,Children:{Node__DARKLUA_TYPE_W}?}type
-Options__DARKLUA_TYPE_X={Title:string?,Nodes:{Node__DARKLUA_TYPE_W},Default:
-string?,Callback:((string,Node__DARKLUA_TYPE_W)->())?}type
-Options__DARKLUA_TYPE_Y={Title:string,Icon:string?,Description:string?,
+Callback:((number,number)->())?}type Node__DARKLUA_TYPE_X={Id:string?,Title:
+string,Icon:string?,Expanded:boolean?,Children:{Node__DARKLUA_TYPE_X}?}type
+Options__DARKLUA_TYPE_Y={Title:string?,Nodes:{Node__DARKLUA_TYPE_X},Default:
+string?,Callback:((string,Node__DARKLUA_TYPE_X)->())?}type
+Options__DARKLUA_TYPE_Z={Title:string,Icon:string?,Description:string?,
 Placeholder:string?,Default:{string}?,MaxTags:number?,Callback:(({string})->())?
-}type Item__DARKLUA_TYPE_Z={Id:string?,Title:string,Description:string?,Detail:
-string?,Icon:string?}type Options__DARKLUA_TYPE__={Title:string?,Items:{
-Item__DARKLUA_TYPE_Z},Multi:boolean?,Default:(string|{string})?,Height:number?,
-EmptyText:string?,Callback:((any)->())?}type Entry__DARKLUA_TYPE_3={id:string,
-button:TextButton,content:Frame,owner:any,handle:TabItemHandle__DARKLUA_TYPE_1}
-type TabItemOptions__DARKLUA_TYPE_0={Id:string?,Title:string,Icon:string?,Body:
-string?,Closable:boolean?}type TabItemHandle__DARKLUA_TYPE_1={Id:string,Content:
-Frame,Select:(self:TabItemHandle__DARKLUA_TYPE_1)->(),Destroy:(self:
-TabItemHandle__DARKLUA_TYPE_1)->()}type Options__DARKLUA_TYPE_2={Title:string?,
-Tabs:{TabItemOptions__DARKLUA_TYPE_0},Default:string?,Height:number?,OnAdd:((
-self:any)->())?,Callback:((string)->())?}type DisplayMode__DARKLUA_TYPE_4=
-'Inline'|'Overlay'type Options__DARKLUA_TYPE_5={Title:string?,PaneTitle:string?,
+}type Item__DARKLUA_TYPE__={Id:string?,Title:string,Description:string?,Detail:
+string?,Icon:string?}type Options__DARKLUA_TYPE_0={Title:string?,Items:{
+Item__DARKLUA_TYPE__},Multi:boolean?,Default:(string|{string})?,Height:number?,
+EmptyText:string?,Callback:((any)->())?}type Entry__DARKLUA_TYPE_4={id:string,
+button:TextButton,content:Frame,owner:any,handle:TabItemHandle__DARKLUA_TYPE_2}
+type TabItemOptions__DARKLUA_TYPE_1={Id:string?,Title:string,Icon:string?,Body:
+string?,Closable:boolean?}type TabItemHandle__DARKLUA_TYPE_2={Id:string,Content:
+Frame,Select:(self:TabItemHandle__DARKLUA_TYPE_2)->(),Destroy:(self:
+TabItemHandle__DARKLUA_TYPE_2)->()}type Options__DARKLUA_TYPE_3={Title:string?,
+Tabs:{TabItemOptions__DARKLUA_TYPE_1},Default:string?,Height:number?,OnAdd:((
+self:any)->())?,Callback:((string)->())?}type DisplayMode__DARKLUA_TYPE_5=
+'Inline'|'Overlay'type Options__DARKLUA_TYPE_6={Title:string?,PaneTitle:string?,
 PaneWidth:number?,Height:number?,DefaultOpen:boolean?,DisplayMode:
-DisplayMode__DARKLUA_TYPE_4?,Callback:((boolean)->())?}type
-LayoutMode__DARKLUA_TYPE_6='Stack'|'Wrap'type Options__DARKLUA_TYPE_7<T=any> ={
-Title:string?,Items:{T},Layout:LayoutMode__DARKLUA_TYPE_6?,Gap:number?,EmptyText
-:string?,ItemBuilder:(scope:Scope__DARKLUA_TYPE_r,item:T,index:number)->
-GuiObject?}type Options__DARKLUA_TYPE_8={Title:string,Content:string,SubContent:
+DisplayMode__DARKLUA_TYPE_5?,Callback:((boolean)->())?}type
+LayoutMode__DARKLUA_TYPE_7='Stack'|'Wrap'type Options__DARKLUA_TYPE_8<T=any> ={
+Title:string?,Items:{T},Layout:LayoutMode__DARKLUA_TYPE_7?,Gap:number?,EmptyText
+:string?,ItemBuilder:(scope:Scope__DARKLUA_TYPE_s,item:T,index:number)->
+GuiObject?}type Options__DARKLUA_TYPE_9={Title:string,Content:string,SubContent:
 string?,Tinted:boolean?,Duration:number?,Type:('Info'|'Success'|'Warning'|
-'Error')?}type Options__DARKLUA_TYPE_9={Title:string,Content:string,Type:('Info'
-|'Success'|'Warning'|'Error')?,Closable:boolean?,Closed:(()->())?}type
-CheckOptions__DARKLUA_TYPE_aa={Title:string,Default:boolean?,Callback:((boolean
-)->())?}type RadioOptions__DARKLUA_TYPE_ab={Title:string,Values:{string},Default
-:string?,Callback:((string)->())?}type ProgressOptions__DARKLUA_TYPE_ac={Title:
+'Error')?}type Options__DARKLUA_TYPE_aa={Title:string,Content:string,Type:(
+'Info'|'Success'|'Warning'|'Error')?,Closable:boolean?,Closed:(()->())?}type
+CheckOptions__DARKLUA_TYPE_ab={Title:string,Default:boolean?,Callback:((boolean
+)->())?}type RadioOptions__DARKLUA_TYPE_ac={Title:string,Values:{string},Default
+:string?,Callback:((string)->())?}type ProgressOptions__DARKLUA_TYPE_ad={Title:
 string,Icon:string?,Description:string?,Default:number?,Indeterminate:boolean?}
-type RingOptions__DARKLUA_TYPE_ad={Title:string,Icon:string?,Description:string?
-,Default:number?,Indeterminate:boolean?}type RatingOptions__DARKLUA_TYPE_ae={
+type RingOptions__DARKLUA_TYPE_ae={Title:string,Icon:string?,Description:string?
+,Default:number?,Indeterminate:boolean?}type RatingOptions__DARKLUA_TYPE_af={
 Title:string,Icon:string?,Description:string?,Default:number?,Callback:((number
-)->())?}type Options__DARKLUA_TYPE_af={Title:string,Description:string?,Icon:
+)->())?}type Options__DARKLUA_TYPE_ag={Title:string,Description:string?,Icon:
 string?,Min:number,Max:number,Step:number?,Integer:boolean?,Default:number?,
-Callback:((number)->())?}type Alignment__DARKLUA_TYPE_ag='Left'|'Center'|'Right'
-type Options__DARKLUA_TYPE_ah={Title:string,Icon:string?,Description:string?,
-RichText:boolean?,Alignment:Alignment__DARKLUA_TYPE_ag?}type
-DividerOptions__DARKLUA_TYPE_ai={Title:string?,RichText:boolean?,Alignment:
-Alignment__DARKLUA_TYPE_ag?}type Options__DARKLUA_TYPE_aj={Title:string,Label:
+Callback:((number)->())?}type Alignment__DARKLUA_TYPE_ah='Left'|'Center'|'Right'
+type Options__DARKLUA_TYPE_ai={Title:string,Icon:string?,Description:string?,
+RichText:boolean?,Alignment:Alignment__DARKLUA_TYPE_ah?}type
+DividerOptions__DARKLUA_TYPE_aj={Title:string?,RichText:boolean?,Alignment:
+Alignment__DARKLUA_TYPE_ah?}type Options__DARKLUA_TYPE_ak={Title:string,Label:
 string?,Icon:string?,Description:string?,Style:('Standard'|'Accent')?,Callback:(
-()->())?}type Options__DARKLUA_TYPE_ak={Title:string,Icon:string?,Description:
-string?,Default:boolean?,Callback:((boolean)->())?}type Options__DARKLUA_TYPE_al
+()->())?}type Options__DARKLUA_TYPE_al={Title:string,Icon:string?,Description:
+string?,Default:boolean?,Callback:((boolean)->())?}type Options__DARKLUA_TYPE_am
 ={Title:string,Icon:string?,Description:string?,Min:number,Max:number,Default:
 number?,Rounding:number?,Callback:((number)->())?}type
-TrackExtra__DARKLUA_TYPE_am={inline:boolean?,trackHeight:number?,hideFill:
-boolean?,gradient:((ColorSequence)->())?}type RowState__DARKLUA_TYPE_aq={button:
+TrackExtra__DARKLUA_TYPE_an={inline:boolean?,trackHeight:number?,hideFill:
+boolean?,gradient:((ColorSequence)->())?}type RowState__DARKLUA_TYPE_ar={button:
 TextButton,pill:Frame,check:Frame?,border:UIStroke?,label:TextLabel,selected:
-boolean,hover:boolean,down:boolean}type Single__DARKLUA_TYPE_an={Title:string,
+boolean,hover:boolean,down:boolean}type Single__DARKLUA_TYPE_ao={Title:string,
 Icon:string?,Description:string?,Values:{string},Default:string?,Multi:false?,
-Search:boolean?,Callback:((string)->())?}type Multi__DARKLUA_TYPE_ao={Title:
+Search:boolean?,Callback:((string)->())?}type Multi__DARKLUA_TYPE_ap={Title:
 string,Icon:string?,Description:string?,Values:{string},Default:{string}?,Multi:
-true,Search:boolean?,Callback:(({string})->())?}type Options__DARKLUA_TYPE_ap=
-Multi__DARKLUA_TYPE_ao|Single__DARKLUA_TYPE_an type Options__DARKLUA_TYPE_ar={
+true,Search:boolean?,Callback:(({string})->())?}type Options__DARKLUA_TYPE_aq=
+Multi__DARKLUA_TYPE_ap|Single__DARKLUA_TYPE_ao type Options__DARKLUA_TYPE_as={
 Title:string,Icon:string?,Description:string?,Default:string?,Placeholder:string
 ?,Numeric:boolean?,Finished:boolean?,Callback:((string)->())?}type
-PasswordOptions__DARKLUA_TYPE_as={Title:string,Icon:string?,Description:string?,
+PasswordOptions__DARKLUA_TYPE_at={Title:string,Icon:string?,Description:string?,
 Default:string?,Placeholder:string?,Finished:boolean?,Callback:((string)->())?}
-type TextAreaOptions__DARKLUA_TYPE_at={Title:string,Description:string?,Default:
+type TextAreaOptions__DARKLUA_TYPE_au={Title:string,Description:string?,Default:
 string?,Placeholder:string?,MaxLength:number?,Height:number?,Finished:boolean?,
-Callback:((string)->())?}type Key__DARKLUA_TYPE_au=Enum.KeyCode|Enum.
-UserInputType type Options__DARKLUA_TYPE_av={Title:string,Icon:string?,
-Description:string?,Default:Key__DARKLUA_TYPE_au?,Mode:('Toggle'|'Hold')?,
-Callback:((boolean)->())?}type Options__DARKLUA_TYPE_aw={Title:string,Icon:
+Callback:((string)->())?}type Key__DARKLUA_TYPE_av=Enum.KeyCode|Enum.
+UserInputType type Options__DARKLUA_TYPE_aw={Title:string,Icon:string?,
+Description:string?,Default:Key__DARKLUA_TYPE_av?,Mode:('Toggle'|'Hold')?,
+Callback:((boolean)->())?}type Options__DARKLUA_TYPE_ax={Title:string,Icon:
 string?,Description:string?,Default:Color3?,Transparency:number?,Callback:((
-Color3,number)->())?}type PaletteOptions__DARKLUA_TYPE_ax={Title:string,Colors:{
+Color3,number)->())?}type PaletteOptions__DARKLUA_TYPE_ay={Title:string,Colors:{
 {Name:string,Color:Color3}},ShowAccent:boolean?,Default:Color3?,Callback:((
-Color3)->())?}type Options__DARKLUA_TYPE_ay={Title:string?,Description:string?}
-type ExpanderOptions__DARKLUA_TYPE_az={Title:string,Icon:string?,Default:boolean
+Color3)->())?}type Options__DARKLUA_TYPE_az={Title:string?,Description:string?}
+type ExpanderOptions__DARKLUA_TYPE_aA={Title:string,Icon:string?,Default:boolean
 ?,Callback:((boolean)->())?}local __DARKLUA_BUNDLE_MODULES={cache={}::any}do do
 local function __modImpl()local rgb=Color3.fromRGB local white,black=rgb(255,255
 ,255),rgb(0,0,0)local function over(bg:Color3,fg:Color3,alpha:number):Color3
@@ -1974,8 +1976,8 @@ Clamp g.Scale=1 end UI.hasNativeShadow=hasNativeShadow UI.hasInnerStroke=
 innerStrokeOk UI.hasConicalGradient=supports('UIGradient',configureConical)UI.
 configureConical=configureConical function UI.isTouchOnly():boolean return input
 .TouchEnabled==true and input.MouseEnabled~=true end local sharedFocusRings:{[
-Context__DARKLUA_TYPE_o]:FocusCache__DARKLUA_TYPE_t}=setmetatable({},{__mode='k'
-})::any local function focusVisual(ctx:Context__DARKLUA_TYPE_o,radius:number|
+Context__DARKLUA_TYPE_p]:FocusCache__DARKLUA_TYPE_u}=setmetatable({},{__mode='k'
+})::any local function focusVisual(ctx:Context__DARKLUA_TYPE_p,radius:number|
 'Pill'):Frame local cache=sharedFocusRings[ctx]if not cache then local ringOwner
 =Maid.new()cache={owner=ringOwner,rings={}}ringOwner:Give(function()if
 sharedFocusRings[ctx]==cache then sharedFocusRings[ctx]=nil end end)ringOwner:
@@ -1988,53 +1990,57 @@ cache.owner,ring,if radius=='Pill'then'Pill'else radius+2)local stroke=create(
 cache.owner,'UIStroke',ring,function(l:UIStroke)l.ApplyStrokeMode=Enum.
 ApplyStrokeMode.Border end)Flux.effect(cache.owner,function()stroke.Color=ctx.
 palette().TextPrimary stroke.Thickness=2/ctx.scale()end)cache.rings[radius]=ring
-return ring end function UI.focusRing(s:Scope__DARKLUA_TYPE_r,target:GuiObject,
+return ring end function UI.focusRing(s:Scope__DARKLUA_TYPE_s,target:GuiObject,
 radius:number|'Pill')local ok=pcall(function()local ring=focusVisual(s.ctx,
 radius)target.Selectable=true target.SelectionImageObject=ring end)if not ok
-then target.Selectable=true end end function UI.child(s:Scope__DARKLUA_TYPE_r,
-host:GuiObject?):Scope__DARKLUA_TYPE_r return{owner=s.owner:Fork(),ctx=s.ctx,
+then target.Selectable=true end end function UI.child(s:Scope__DARKLUA_TYPE_s,
+host:GuiObject?):Scope__DARKLUA_TYPE_s return{owner=s.owner:Fork(),ctx=s.ctx,
 host=host or s.host,surface=s.surface}end function UI.paint(s:
-Scope__DARKLUA_TYPE_r,fn:Painter__DARKLUA_TYPE_n)Flux.effect(s.owner,function()
-fn(s.ctx.palette())end)end function UI.tween(s:Scope__DARKLUA_TYPE_r,target:
+Scope__DARKLUA_TYPE_s,fn:Painter__DARKLUA_TYPE_n)Flux.effect(s.owner,function()
+fn(s.ctx.palette())end)end function UI.tween(s:Scope__DARKLUA_TYPE_s,target:
 Instance)local current:Tween?=nil local function cancel()if current then current
 :Cancel()current:Destroy()current=nil end end s.owner:Give(cancel)return
 function(props:{[string]:any},duration:number?)if s.owner:IsDestroyed()then
-return end cancel()local t=tweens:Create(target,TweenInfo.new(duration or Theme.
-Motion.Hover,Theme.Motion.Style,Theme.Motion.Direction),props)current=t t:Play()
-end,cancel end function UI.transition(owner:Maid__DARKLUA_TYPE_j,initial:number,
-apply:(number)->(),symmetric:boolean?)local clock=create(owner,'NumberValue',nil
-,function(v:NumberValue)v.Value=1 end)local current:Tween?=nil local value,start
-,goal=initial,initial,initial local function cancel()if current then current:
-Cancel()current:Destroy()current=nil end end owner:Give(cancel)owner:Give(clock.
-Changed:Connect(function()local x=clock.Value local t=if not symmetric and goal<
-start then 1-Theme.Motion.Enter(1-x)else Theme.Motion.Enter(x)value=start+(goal-
-start)*t apply(value)end))return function(target:number,duration:number,from:
-number?)cancel()start,goal=from or value,target if duration<=0 or start==goal
-then start=goal value=goal apply(value)return end value=start clock.Value=0
-apply(start)local tween=tweens:Create(clock,TweenInfo.new(duration,Enum.
-EasingStyle.Linear),{Value=1})current=tween tween:Play()end end function UI.
-frame(s:Scope__DARKLUA_TYPE_r,parent:Instance,name:string,size:UDim2):Frame
-return create(s.owner,'Frame',parent,function(f:Frame)f.Name=name f.Size=size f.
-BorderSizePixel=0 f.BackgroundTransparency=1 end)end function UI.corner(owner:
-Maid__DARKLUA_TYPE_j,f:GuiObject,radius:number|'Pill'):UICorner return create(
-owner,'UICorner',f,function(c:UICorner)c.CornerRadius=if radius=='Pill'then UDim
-.new(0.5,0)else UDim.new(0,radius)end)end function UI.round(s:
-Scope__DARKLUA_TYPE_r,f:GuiObject,radius:number|'Pill')UI.corner(s.owner,f,
-radius)end function UI.hairline(owner:Maid__DARKLUA_TYPE_j,f:GuiObject,scale:(
-)->number):UIStroke local line=create(owner,'UIStroke',f,function(l:UIStroke)l.
+return end cancel()local mode=if s.ctx.motion then s.ctx.motion()else'Full'if
+mode=='Off'or(mode=='Reduced'and(props.Position or props.Size or props.Rotation)
+)then for key,value in props do(target::any)[key]=value end return end local t=
+tweens:Create(target,TweenInfo.new(duration or Theme.Motion.Hover,Theme.Motion.
+Style,Theme.Motion.Direction),props)current=t t:Play()end,cancel end function UI
+.transition(owner:Maid__DARKLUA_TYPE_j,initial:number,apply:(number)->(),
+symmetric:boolean?,motion:(()->MotionMode__DARKLUA_TYPE_o)?)local clock=create(
+owner,'NumberValue',nil,function(v:NumberValue)v.Value=1 end)local current:Tween
+?=nil local value,start,goal=initial,initial,initial local function cancel()if
+current then current:Cancel()current:Destroy()current=nil end end owner:Give(
+cancel)owner:Give(clock.Changed:Connect(function()local x=clock.Value local t=if
+not symmetric and goal<start then 1-Theme.Motion.Enter(1-x)else Theme.Motion.
+Enter(x)value=start+(goal-start)*t apply(value)end))return function(target:
+number,duration:number,from:number?)cancel()start,goal=from or value,target if
+duration<=0 or start==goal or(motion and motion()~='Full')then start=goal value=
+goal apply(value)return end value=start clock.Value=0 apply(start)local tween=
+tweens:Create(clock,TweenInfo.new(duration,Enum.EasingStyle.Linear),{Value=1})
+current=tween tween:Play()end end function UI.frame(s:Scope__DARKLUA_TYPE_s,
+parent:Instance,name:string,size:UDim2):Frame return create(s.owner,'Frame',
+parent,function(f:Frame)f.Name=name f.Size=size f.BorderSizePixel=0 f.
+BackgroundTransparency=1 end)end function UI.corner(owner:Maid__DARKLUA_TYPE_j,f
+:GuiObject,radius:number|'Pill'):UICorner return create(owner,'UICorner',f,
+function(c:UICorner)c.CornerRadius=if radius=='Pill'then UDim.new(0.5,0)else
+UDim.new(0,radius)end)end function UI.round(s:Scope__DARKLUA_TYPE_s,f:GuiObject,
+radius:number|'Pill')UI.corner(s.owner,f,radius)end function UI.hairline(owner:
+Maid__DARKLUA_TYPE_j,f:GuiObject,scale:()->number):UIStroke local line=create(
+owner,'UIStroke',f,function(l:UIStroke)l.ApplyStrokeMode=Enum.ApplyStrokeMode.
+Border if innerStrokeOk then(l::any).BorderStrokePosition=(Enum::any).
+BorderStrokePosition.Inner end end)Flux.effect(owner,function()line.Thickness=
+Theme.StrokeWidth/scale()end)return line end function UI.surface(s:
+Scope__DARKLUA_TYPE_s,f:GuiObject,radius:number|'Pill'):UIStroke UI.round(s,f,
+radius)local line=create(s.owner,'UIStroke',f,function(l:UIStroke)l.
 ApplyStrokeMode=Enum.ApplyStrokeMode.Border if innerStrokeOk then(l::any).
 BorderStrokePosition=(Enum::any).BorderStrokePosition.Inner end end)Flux.effect(
-owner,function()line.Thickness=Theme.StrokeWidth/scale()end)return line end
-function UI.surface(s:Scope__DARKLUA_TYPE_r,f:GuiObject,radius:number|'Pill'):
-UIStroke UI.round(s,f,radius)local line=create(s.owner,'UIStroke',f,function(l:
-UIStroke)l.ApplyStrokeMode=Enum.ApplyStrokeMode.Border if innerStrokeOk then(l::
-any).BorderStrokePosition=(Enum::any).BorderStrokePosition.Inner end end)Flux.
-effect(s.owner,function()line.Thickness=Theme.StrokeWidth/s.ctx.scale()line.
-Color=s.ctx.palette().StrokeDefault end)f.BackgroundTransparency=0 return line
-end function UI.paintFlyout(p:Palette__DARKLUA_TYPE_m,panel:GuiObject,stroke:
-UIStroke)panel.BackgroundColor3=p.FlyoutFillDefault stroke.Color=Color3.new()
-stroke.Transparency=p.FlyoutStrokeTransparency end function UI.shadow(s:
-Scope__DARKLUA_TYPE_r,host:GuiObject,panel:GuiObject,radius:number,baseZ:number?
+s.owner,function()line.Thickness=Theme.StrokeWidth/s.ctx.scale()line.Color=s.ctx
+.palette().StrokeDefault end)f.BackgroundTransparency=0 return line end function
+UI.paintFlyout(p:Palette__DARKLUA_TYPE_m,panel:GuiObject,stroke:UIStroke)panel.
+BackgroundColor3=p.FlyoutFillDefault stroke.Color=Color3.new()stroke.
+Transparency=p.FlyoutStrokeTransparency end function UI.shadow(s:
+Scope__DARKLUA_TYPE_s,host:GuiObject,panel:GuiObject,radius:number,baseZ:number?
 ,blur:number?,offsetY:number?,transparencyDark:number?,transparencyLight:number?
 )if hasNativeShadow then local sh:any=create(s.owner,'UIShadow',panel,function(v
 :any)v.Name='ElevationShadow'shadowProperties(v,blur or 14,offsetY or 4)end)UI.
@@ -2054,7 +2060,7 @@ Connect(sync))s.owner:Give(panel:GetPropertyChangedSignal('Size'):Connect(sync))
 UI.paint(s,function(p)outer.BackgroundColor3=p.Shadow outer.
 BackgroundTransparency=p.ShadowTransparency inner.BackgroundColor3=p.Shadow
 inner.BackgroundTransparency=math.min(0.96,p.ShadowTransparency+0.08)end)end
-function UI.tooltipShadow(s:Scope__DARKLUA_TYPE_r,tip:TextLabel)if
+function UI.tooltipShadow(s:Scope__DARKLUA_TYPE_s,tip:TextLabel)if
 hasNativeShadow then UI.shadow(s,s.ctx.view,tip,Theme.Radius.Control,1,8,2,0.68,
 0.86)end end local function shadowMask():EditableImage?local size=Vector2.new(64
 ,64)local image=game:GetService('AssetService'):CreateEditableImage({Size=size})
@@ -2063,7 +2069,7 @@ do for x=0,63 do local dx=math.max(0,math.abs(x-31.5)-6)local dy=math.max(0,math
 .abs(y-31.5)-6)local distance=math.max(0,math.sqrt(dx*dx+dy*dy)-Theme.Radius.
 Surface)local alpha=math.exp(-distance*distance/90)buffer.writeu8(pixels,(y*64+x
 )*4+3,math.round(255*alpha))end end image:WritePixelsBuffer(Vector2.zero,size,
-pixels)return image end function UI.windowShadow(s:Scope__DARKLUA_TYPE_r,shell:
+pixels)return image end function UI.windowShadow(s:Scope__DARKLUA_TYPE_s,shell:
 Frame)if hasNativeShadow then UI.shadow(s,s.ctx.view,shell,Theme.Radius.Surface,
 1,28,8,0.48,0.78)return end local ok,image=pcall(shadowMask)if not ok or not
 image then UI.shadow(s,s.ctx.view,shell,Theme.Radius.Surface)return end s.owner:
@@ -2075,10 +2081,10 @@ Position=shell.Position+UDim2.fromOffset(-18,-13)shadow.Size=shell.Size+UDim2.
 fromOffset(36,36)end sync()s.owner:Give(shell:GetPropertyChangedSignal(
 'Position'):Connect(sync))s.owner:Give(shell:GetPropertyChangedSignal('Size'):
 Connect(sync))UI.paint(s,function(p)shadow.ImageTransparency=p.
-ShadowTransparency end)end function UI.list(s:Scope__DARKLUA_TYPE_r,parent:
+ShadowTransparency end)end function UI.list(s:Scope__DARKLUA_TYPE_s,parent:
 GuiObject,gap:number)return create(s.owner,'UIListLayout',parent,function(l:
 UIListLayout)l.SortOrder=Enum.SortOrder.LayoutOrder l.Padding=UDim.new(0,gap)end
-)end function UI.label(s:Scope__DARKLUA_TYPE_r,parent:GuiObject,value:string,
+)end function UI.label(s:Scope__DARKLUA_TYPE_s,parent:GuiObject,value:string,
 muted:boolean,name:string?):TextLabel local label=create(s.owner,'TextLabel',
 parent,function(l:TextLabel)l.Name=name or'Label'l.BackgroundTransparency=1 l.
 Size=UDim2.new(1,0,0,20)l.Text=value l.TextXAlignment=Enum.TextXAlignment.Left l
@@ -2088,7 +2094,7 @@ TextTruncate=Enum.TextTruncate.AtEnd end)UI.paint(s,function(p)label.TextColor3=
 if muted then p.TextSecondary else p.TextPrimary end)return label end function
 UI.wrap(l:TextLabel)l.TextTruncate=Enum.TextTruncate.None l.TextWrapped=true l.
 AutomaticSize=Enum.AutomaticSize.Y end function UI.padText(s:
-Scope__DARKLUA_TYPE_r,object:GuiObject,left:number,right:number)create(s.owner,
+Scope__DARKLUA_TYPE_s,object:GuiObject,left:number,right:number)create(s.owner,
 'UIPadding',object,function(p:UIPadding)p.PaddingLeft=UDim.new(0,left)p.
 PaddingRight=UDim.new(0,right)end)end local function elevation(lightEdge:boolean
 ,edgeAlpha:number,faceAlpha:number,accent:boolean)local edge=if lightEdge then
@@ -2102,7 +2108,7 @@ NumberSequenceKeypoint.new(3/34,opacity(faceAlpha)),NumberSequenceKeypoint.new(1
 ,opacity(faceAlpha))})}end local darkControl=elevation(true,0x18,0x12,false)
 local lightControl=elevation(false,0x29,0xf,false)local darkAccent=elevation(
 false,0x23,0x14,true)local lightAccent=elevation(false,0x66,0x14,true)function
-UI.button(s:Scope__DARKLUA_TYPE_r,parent:GuiObject,text:string,accent:boolean,
+UI.button(s:Scope__DARKLUA_TYPE_s,parent:GuiObject,text:string,accent:boolean,
 padLeft:number?,padRight:number?,borderOverride:((Palette__DARKLUA_TYPE_m)->
 Color3?)?,checked:(()->boolean)?):TextButton local b=create(s.owner,'TextButton'
 ,parent,function(v:TextButton)v.Name=text v.AutoButtonColor=false v.Text=text v.
@@ -2137,7 +2143,7 @@ owner:Give(b.MouseEnter:Connect(function()hover=true update(s.ctx.palette())end)
 .palette())end))s.owner:Give(b.MouseButton1Down:Connect(function()down=true
 update(s.ctx.palette())end))s.owner:Give(b.MouseButton1Up:Connect(function()down
 =false update(s.ctx.palette())end))return b end function UI.ghostButton(s:
-Scope__DARKLUA_TYPE_r,parent:GuiObject,name:string,size:UDim2,destructive:
+Scope__DARKLUA_TYPE_s,parent:GuiObject,name:string,size:UDim2,destructive:
 boolean?):TextButton local b=create(s.owner,'TextButton',parent,function(v:
 TextButton)v.Name=name v.AutoButtonColor=false v.Text=''v.BackgroundTransparency
 =1 v.Size=size v.BorderSizePixel=0 end)UI.round(s,b,Theme.Radius.Control)UI.
@@ -2155,7 +2161,7 @@ paint(s,function(p)update(p,true)end)s.owner:Give(b.MouseEnter:Connect(function(
 function()hover,down=false,false update(s.ctx.palette())end))s.owner:Give(b.
 MouseButton1Down:Connect(function()down=true update(s.ctx.palette())end))s.owner
 :Give(b.MouseButton1Up:Connect(function()down=false update(s.ctx.palette())end))
-return b end function UI.field(s:Scope__DARKLUA_TYPE_r,parent:GuiObject,
+return b end function UI.field(s:Scope__DARKLUA_TYPE_s,parent:GuiObject,
 placeholder:string,leftPad:number?,clearable:boolean?):(TextBox,Frame)local
 shell=UI.frame(s,parent,'Field',UDim2.new(1,0,0,34))UI.surface(s,shell,Theme.
 Radius.Control)local box=create(s.owner,'TextBox',shell,function(b:TextBox)b.
@@ -2205,7 +2211,7 @@ name)return masks[key]~=nil or key=='infoMark'or key=='star'or key=='starFilled'
 or key=='bug'or key=='sword'or key=='wind'end function UI.isImageIcon(icon:
 string):boolean return icon:sub(1,13)=='rbxassetid://'or icon:sub(1,11)==
 'rbxthumb://'or icon:sub(1,11)=='rbxasset://'or icon:sub(1,7)=='http://'or icon:
-sub(1,8)=='https://'end local function fluent(s:Scope__DARKLUA_TYPE_r,root:Frame
+sub(1,8)=='https://'end local function fluent(s:Scope__DARKLUA_TYPE_s,root:Frame
 ,name:string,color:((Palette__DARKLUA_TYPE_m)->Color3)?):boolean if
 editableUnavailable then return false end local mask=masks[name]if not mask then
 return false end local entry=images[name]if not entry then local ok,image=pcall(
@@ -2217,7 +2223,7 @@ label:ImageLabel)label.Name='FluentIcon'label.Size=UDim2.fromScale(1,1)label.
 BackgroundTransparency=1 label.ScaleType=Enum.ScaleType.Fit label.ImageContent=
 Content.fromObject(entry.image)end)UI.paint(s,function(p)icon.ImageColor3=if
 color then color(p)else p.TextPrimary end)return true end function UI.glyph(s:
-Scope__DARKLUA_TYPE_r,parent:GuiObject,name:string,x:number,y:number,
+Scope__DARKLUA_TYPE_s,parent:GuiObject,name:string,x:number,y:number,
 colorOverride:((Palette__DARKLUA_TYPE_m)->Color3)?,sizePx:number?):Frame name=
 resolveGlyphName(name)local dim=sizePx or 20 local k=dim/20 local root=UI.frame(
 s,parent,'Glyph',UDim2.fromOffset(dim,dim))root.Position=UDim2.fromOffset(x,y)if
@@ -2305,7 +2311,7 @@ hline(14.5,18,13.5,1.3)vline(9.3,8.5,16,1.2)elseif name=='sword'then line(15.5,
 1.8)end UI.paint(s,function(p)local color=if colorOverride then colorOverride(p)
 else p.TextPrimary for _,st in strokes do st.Color=color end for _,fl in fills
 do fl.BackgroundColor3=color end end)return root end function UI.icon(s:
-Scope__DARKLUA_TYPE_r,parent:GuiObject,icon:string?,x:number,y:number,
+Scope__DARKLUA_TYPE_s,parent:GuiObject,icon:string?,x:number,y:number,
 colorOverride:((Palette__DARKLUA_TYPE_m)->Color3)?,sizePx:number?):GuiObject?if
 not icon or icon==''then return nil end if icon:sub(1,6)=='vitra:'then return UI
 .glyph(s,parent,icon:sub(7),x,y,colorOverride,sizePx)end if UI.isImageIcon(icon)
@@ -2314,9 +2320,9 @@ function(i:ImageLabel)i.Name='Icon'i.BackgroundTransparency=1 i.Position=UDim2.
 fromOffset(x,y)i.Size=UDim2.fromOffset(dim,dim)i.ScaleType=Enum.ScaleType.Fit i.
 Image=icon end)UI.paint(s,function(p)image.ImageColor3=if colorOverride then
 colorOverride(p)else p.TextPrimary end)return image end return UI.glyph(s,parent
-,icon,x,y,colorOverride,sizePx)end function UI.row(parent:Scope__DARKLUA_TYPE_r,
+,icon,x,y,colorOverride,sizePx)end function UI.row(parent:Scope__DARKLUA_TYPE_s,
 title:string,height:number,icon:string?,description:string?,inlineControl:
-boolean?):Scope__DARKLUA_TYPE_r local s=UI.child(parent)local row=UI.frame(s,
+boolean?):Scope__DARKLUA_TYPE_s local s=UI.child(parent)local row=UI.frame(s,
 parent.host,title,UDim2.new(1,0,0,height))row.Visible=true local isInline=
 inlineControl==true or height==56 local dividers=parent.dividers local function 
 refreshDividers()if not dividers then return end local seen=false for _,entry in
@@ -2326,7 +2332,7 @@ Visible=false end end end if dividers then local divider=UI.frame(s,row,
 'Divider',UDim2.fromScale(1,0))divider.BackgroundTransparency=0 local hasPrior=
 false for i=#dividers,1,-1 do if dividers[i].row.Visible~=false then hasPrior=
 true break end end divider.Visible=hasPrior local entry:
-DividerEntry__DARKLUA_TYPE_p={row=row,line=divider}table.insert(dividers,entry)
+DividerEntry__DARKLUA_TYPE_q={row=row,line=divider}table.insert(dividers,entry)
 UI.paint(s,function(p)divider.BackgroundColor3=p.Divider end)local lastH=-1
 local function thickness()local h=row.AbsoluteSize.Y if h>0 and h~=lastH then
 lastH=h divider.Size=UDim2.fromScale(1,Theme.StrokeWidth/h)end end thickness()s.
@@ -2378,7 +2384,7 @@ labelExtra))/2))end if rowH~=lastRowH then lastRowH=rowH row.Size=UDim2.new(1,0,
 0,rowH)end end if detail then detail.TextWrapped=true detail.TextTruncate=Enum.
 TextTruncate.None end Flux.effect(s.owner,layout)s.owner:Give(row:
 GetPropertyChangedSignal('AbsoluteSize'):Connect(layout))end return s end
-function UI.trailing(s:Scope__DARKLUA_TYPE_r,v:GuiObject,preferredWidth:((number
+function UI.trailing(s:Scope__DARKLUA_TYPE_s,v:GuiObject,preferredWidth:((number
 ,boolean)->number)?):()->()local lastW,lastScale,lastRowH=-1,-1,-1 local 
 function layout()local sc=s.ctx.scale()local w=s.host.AbsoluteSize.X/sc local
 rowH=s.host.Size.Y.Offset if w==lastW and sc==lastScale and rowH==lastRowH then
@@ -2390,18 +2396,18 @@ fromOffset(width,controlH)v.Position=UDim2.new(1,-width-16,0,if narrow then math
 .max(10,rowH-(controlH+10))else math.round((rowH-controlH)/2))end Flux.effect(s.
 owner,layout)s.owner:Give(s.host:GetPropertyChangedSignal('AbsoluteSize'):
 Connect(layout))s.owner:Give(s.host:GetPropertyChangedSignal('Size'):Connect(
-layout))return layout end function UI.scroll(s:Scope__DARKLUA_TYPE_r,parent:
+layout))return layout end function UI.scroll(s:Scope__DARKLUA_TYPE_s,parent:
 GuiObject):ScrollingFrame local scroll=create(s.owner,'ScrollingFrame',parent,
 function(f:ScrollingFrame)f.BackgroundTransparency=1 f.BorderSizePixel=0 f.Size=
 UDim2.fromScale(1,1)f.ScrollBarThickness=3 f.CanvasSize=UDim2.fromOffset(0,0)f.
 AutomaticCanvasSize=Enum.AutomaticSize.Y f.ScrollingDirection=Enum.
 ScrollingDirection.Y f.VerticalScrollBarInset=Enum.ScrollBarInset.ScrollBar end)
 UI.paint(s,function(p)scroll.ScrollBarImageColor3=p.StrokeStrong end)UI.list(s,
-scroll,4)return scroll end function UI.dismiss(ctx:Context__DARKLUA_TYPE_o)if
+scroll,4)return scroll end function UI.dismiss(ctx:Context__DARKLUA_TYPE_p)if
 ctx.popup then ctx.popup:Destroy()end if ctx.capture then ctx.capture()end end
-function UI.popup(parent:Scope__DARKLUA_TYPE_r,anchor:GuiObject?,width:number,
+function UI.popup(parent:Scope__DARKLUA_TYPE_s,anchor:GuiObject?,width:number,
 height:number,options:{pad:number?,modal:boolean?,alignLeft:boolean?,
-lightDismiss:boolean?}?):Scope__DARKLUA_TYPE_r local ctx=parent.ctx local
+lightDismiss:boolean?}?):Scope__DARKLUA_TYPE_s local ctx=parent.ctx local
 isSameAnchor=anchor~=nil and ctx.popupAnchor==anchor UI.dismiss(ctx)local s=UI.
 child(parent)if isSameAnchor then s.owner:Destroy()return s end ctx.popup=s.
 owner ctx.popupAnchor=anchor s.owner:Give(function()if ctx.popup==s.owner then
@@ -2419,57 +2425,59 @@ SelectionBehaviorRight=behavior end)end if options and options.modal and ctx.
 shell then UI.round(s,blocker,Theme.Radius.Surface)end local lightDismiss=anchor
 ~=nil or(options~=nil and options.lightDismiss==true)UI.paint(s,function(p)
 blocker.BackgroundColor3=p.Scrim blocker.BackgroundTransparency=if lightDismiss
-then 1 else p.ScrimTransparency end)if lightDismiss then s.owner:Give(blocker.
-Activated:Connect(function()s.owner:Destroy()end))end local panel=create(s.owner
-,'TextButton',overlay,function(v:TextButton)v.Name='Flyout'v.Text=''v.
-AutoButtonColor=false v.BorderSizePixel=0 v.BackgroundTransparency=0 v.Size=
-UDim2.fromOffset(width,height)v.Active=true v.Selectable=false v.ZIndex=3 end)if
-options and options.modal then UI.shadow(s,overlay,panel,Theme.Radius.Surface,2,
-28,8,0.48,0.76)else UI.shadow(s,overlay,panel,Theme.Radius.Surface,2)end local
-stroke=UI.surface(s,panel,Theme.Radius.Surface)UI.paint(s,function(p)if options
-and options.modal then panel.BackgroundColor3=p.DialogFill stroke.Color=p.
-DialogStroke stroke.Transparency=p.DialogStrokeTransparency else UI.paintFlyout(
-p,panel,stroke)end end)local pad=if options and options.pad~=nil then options.
-pad else 12 local animate,cancelAnimate=UI.tween(s,panel)local entering=true
-local function place()local size=modalHost.AbsoluteSize/ctx.scale()local margin=
-if options and options.modal and ctx.shell then 12 else 8 local w=math.min(width
-,math.max(0,size.X-2*margin))local h=math.min(height,math.max(0,size.Y-2*margin)
-)local travel=16 local x,y=(size.X-w)/2,(size.Y-h)/2 if anchor then travel=-8
-local pos=(anchor.AbsolutePosition-modalHost.AbsolutePosition)/ctx.scale()x=if
-options and options.alignLeft then pos.X else pos.X+anchor.AbsoluteSize.X/ctx.
-scale()-w y=pos.Y+anchor.AbsoluteSize.Y/ctx.scale()+4 if y+h>size.Y-margin then
-local above=pos.Y-h-4 if above>=margin then y=above travel=8 end end end local
-position=Vector2.new(math.clamp(x,margin,math.max(margin,size.X-w-margin)),math.
-clamp(y,margin,math.max(margin,size.Y-h-margin)))panel.Size=Layout.pixels(
-Vector2.new(w,h),modalHost.AbsoluteSize,ctx.scale())local goal=Layout.pixels(
-position,modalHost.AbsoluteSize,ctx.scale())if entering then entering=false
-panel.Position=Layout.pixels(position+Vector2.new(0,travel),modalHost.
-AbsoluteSize,ctx.scale())animate({Position=goal},if anchor then Theme.Motion.
-Control else Theme.Motion.Slide)else cancelAnimate()panel.Position=goal end end
-Flux.effect(s.owner,place)s.owner:Give(modalHost:GetPropertyChangedSignal(
-'AbsoluteSize'):Connect(place))if anchor then s.owner:Give(anchor:
-GetPropertyChangedSignal('AbsolutePosition'):Connect(place))end s.owner:Give(
-input.InputBegan:Connect(function(key)if key.KeyCode==Enum.KeyCode.Escape then s
-.owner:Destroy()end end))s.host=UI.frame(s,panel,'Inner',UDim2.new(1,-2*pad,1,-2
-*pad))s.host.Position=UDim2.fromOffset(pad,pad)s.host.ZIndex=2 return s end
-local sharedTips:{[Context__DARKLUA_TYPE_o]:SharedTip__DARKLUA_TYPE_u}=
-setmetatable({},{__mode='k'})::any local function ensureTooltip(s:
-Scope__DARKLUA_TYPE_r):SharedTip__DARKLUA_TYPE_u local existing=sharedTips[s.ctx
-]if existing then return existing end local tipOwner=Maid.new()local tip=create(
-tipOwner,'TextLabel',s.ctx.view,function(l:TextLabel)l.Name='HoverTooltip'l.
-Visible=false l.Active=false l.ZIndex=96 l.BackgroundTransparency=0 l.
-BorderSizePixel=0 l.Font=Theme.Typography.Body l.FontFace=Theme.Typography.
-BodyFace l.TextSize=Theme.Typography.CaptionSize l.TextXAlignment=Enum.
-TextXAlignment.Center l.Size=UDim2.fromOffset(64,26)end)local tipScope:
-Scope__DARKLUA_TYPE_r={owner=tipOwner,ctx=s.ctx,host=s.ctx.view}UI.round(
-tipScope,tip,Theme.Radius.Control)UI.tooltipShadow(tipScope,tip)local stroke=UI.
-hairline(tipOwner,tip,s.ctx.scale)UI.paint(tipScope,function(p)UI.paintFlyout(p,
-tip,stroke)tip.TextColor3=p.TextPrimary end)local state:
-SharedTip__DARKLUA_TYPE_u={label=tip,stroke=stroke,timer=nil,owner=nil}tipOwner:
+then 1 else p.ScrimTransparency end)if not lightDismiss then local dim=UI.tween(
+s,blocker)blocker.BackgroundTransparency=1 dim({BackgroundTransparency=ctx.
+palette().ScrimTransparency},Theme.Motion.Control)end if lightDismiss then s.
+owner:Give(blocker.Activated:Connect(function()s.owner:Destroy()end))end local
+panel=create(s.owner,'TextButton',overlay,function(v:TextButton)v.Name='Flyout'v
+.Text=''v.AutoButtonColor=false v.BorderSizePixel=0 v.BackgroundTransparency=0 v
+.Size=UDim2.fromOffset(width,height)v.Active=true v.Selectable=false v.ZIndex=3
+end)if options and options.modal then UI.shadow(s,overlay,panel,Theme.Radius.
+Surface,2,28,8,0.48,0.76)else UI.shadow(s,overlay,panel,Theme.Radius.Surface,2)
+end local stroke=UI.surface(s,panel,Theme.Radius.Surface)UI.paint(s,function(p)
+if options and options.modal then panel.BackgroundColor3=p.DialogFill stroke.
+Color=p.DialogStroke stroke.Transparency=p.DialogStrokeTransparency else UI.
+paintFlyout(p,panel,stroke)end end)local pad=if options and options.pad~=nil
+then options.pad else 12 local animate,cancelAnimate=UI.tween(s,panel)local
+entering=true local function place()local size=modalHost.AbsoluteSize/ctx.scale(
+)local margin=if options and options.modal and ctx.shell then 12 else 8 local w=
+math.min(width,math.max(0,size.X-2*margin))local h=math.min(height,math.max(0,
+size.Y-2*margin))local travel=16 local x,y=(size.X-w)/2,(size.Y-h)/2 if anchor
+then travel=-8 local pos=(anchor.AbsolutePosition-modalHost.AbsolutePosition)/
+ctx.scale()x=if options and options.alignLeft then pos.X else pos.X+anchor.
+AbsoluteSize.X/ctx.scale()-w y=pos.Y+anchor.AbsoluteSize.Y/ctx.scale()+4 if y+h>
+size.Y-margin then local above=pos.Y-h-4 if above>=margin then y=above travel=8
+end end end local position=Vector2.new(math.clamp(x,margin,math.max(margin,size.
+X-w-margin)),math.clamp(y,margin,math.max(margin,size.Y-h-margin)))panel.Size=
+Layout.pixels(Vector2.new(w,h),modalHost.AbsoluteSize,ctx.scale())local goal=
+Layout.pixels(position,modalHost.AbsoluteSize,ctx.scale())if entering then
+entering=false panel.Position=Layout.pixels(position+Vector2.new(0,travel),
+modalHost.AbsoluteSize,ctx.scale())animate({Position=goal},if anchor then Theme.
+Motion.Control else Theme.Motion.Slide)else cancelAnimate()panel.Position=goal
+end end Flux.effect(s.owner,place)s.owner:Give(modalHost:
+GetPropertyChangedSignal('AbsoluteSize'):Connect(place))if anchor then s.owner:
+Give(anchor:GetPropertyChangedSignal('AbsolutePosition'):Connect(place))end s.
+owner:Give(input.InputBegan:Connect(function(key)if key.KeyCode==Enum.KeyCode.
+Escape then s.owner:Destroy()end end))s.host=UI.frame(s,panel,'Inner',UDim2.new(
+1,-2*pad,1,-2*pad))s.host.Position=UDim2.fromOffset(pad,pad)s.host.ZIndex=2
+return s end local sharedTips:{[Context__DARKLUA_TYPE_p]:
+SharedTip__DARKLUA_TYPE_v}=setmetatable({},{__mode='k'})::any local function 
+ensureTooltip(s:Scope__DARKLUA_TYPE_s):SharedTip__DARKLUA_TYPE_v local existing=
+sharedTips[s.ctx]if existing then return existing end local tipOwner=Maid.new()
+local tip=create(tipOwner,'TextLabel',s.ctx.view,function(l:TextLabel)l.Name=
+'HoverTooltip'l.Visible=false l.Active=false l.ZIndex=96 l.
+BackgroundTransparency=0 l.BorderSizePixel=0 l.Font=Theme.Typography.Body l.
+FontFace=Theme.Typography.BodyFace l.TextSize=Theme.Typography.CaptionSize l.
+TextXAlignment=Enum.TextXAlignment.Center l.Size=UDim2.fromOffset(64,26)end)
+local tipScope:Scope__DARKLUA_TYPE_s={owner=tipOwner,ctx=s.ctx,host=s.ctx.view}
+UI.round(tipScope,tip,Theme.Radius.Control)UI.tooltipShadow(tipScope,tip)local
+stroke=UI.hairline(tipOwner,tip,s.ctx.scale)UI.paint(tipScope,function(p)UI.
+paintFlyout(p,tip,stroke)tip.TextColor3=p.TextPrimary end)local state:
+SharedTip__DARKLUA_TYPE_v={label=tip,stroke=stroke,timer=nil,owner=nil}tipOwner:
 Give(function()if state.timer then task.cancel(state.timer)state.timer=nil end
 if sharedTips[s.ctx]==state then sharedTips[s.ctx]=nil end end)tipOwner:Give(s.
 ctx.view.Destroying:Connect(function()tipOwner:Destroy()end))sharedTips[s.ctx]=
-state return state end function UI.tooltip(s:Scope__DARKLUA_TYPE_r,target:
+state return state end function UI.tooltip(s:Scope__DARKLUA_TYPE_s,target:
 GuiObject,textOrFn:string|(()->string))if UI.isTouchOnly()then return end local
 state=ensureTooltip(s)local token={}local function cancel()if state.owner~=token
 then return end if state.timer then task.cancel(state.timer)state.timer=nil end
@@ -2496,14 +2504,14 @@ __DARKLUA_BUNDLE_MODULES.cache.h if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.h=v end return v.c end end do local function 
 __modImpl()local UI=__DARKLUA_BUNDLE_MODULES.h()local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local 
-function badge(s:Scope__DARKLUA_TYPE_r,host:GuiObject)local pill=UI.frame(s,host
+function badge(s:Scope__DARKLUA_TYPE_s,host:GuiObject)local pill=UI.frame(s,host
 ,'InfoBadge',UDim2.fromOffset(8,8))pill.BackgroundTransparency=0 pill.ZIndex=3
 UI.round(s,pill,'Pill')local stroke=UI.hairline(s.owner,pill,s.ctx.scale)local
 label=Flux.create(s.owner,'TextLabel',pill,function(l:TextLabel)l.Name=
 'BadgeText'l.Size=UDim2.fromScale(1,1)l.BackgroundTransparency=1 l.FontFace=
 Theme.Typography.SemiBoldFace l.Text=''l.TextXAlignment=Enum.TextXAlignment.
-Center l.ZIndex=4 end)local function draw(value:BadgeValue__DARKLUA_TYPE_w,kind:
-BadgeKind__DARKLUA_TYPE_v,compact:boolean)local p=s.ctx.palette()pill.Visible=
+Center l.ZIndex=4 end)local function draw(value:BadgeValue__DARKLUA_TYPE_x,kind:
+BadgeKind__DARKLUA_TYPE_w,compact:boolean)local p=s.ctx.palette()pill.Visible=
 value~=nil if value==nil then return 0 end local dot=value=='dot'local text=if
 type(value)=='number'then(if value>99 then'99+'else tostring(math.max(0,math.
 floor(value))))else''local height=if dot then 8 elseif compact then 14 else 16
@@ -2518,7 +2526,7 @@ stroke.Color=p.LayerFillAlt stroke.Transparency=if compact then 0 else 1 return
 width end return pill,draw end local function initials(name:string)local first,
 last='',''for word in name:gmatch('%S+')do local letter=word:match(utf8.
 charpattern)or''if first==''then first=letter else last=letter end end return
-string.upper(first..last)end local function portrait(s:Scope__DARKLUA_TYPE_r,
+string.upper(first..last)end local function portrait(s:Scope__DARKLUA_TYPE_s,
 host:GuiObject,size:number,name:string,image:string?)local avatar=UI.frame(s,
 host,'Account',UDim2.fromOffset(size,size))UI.round(s,avatar,'Pill')avatar.
 BackgroundTransparency=0 local letters=UI.label(s,avatar,'',false,'Initials')
@@ -2542,16 +2550,16 @@ string?)stopChecking()photo.Image=v or''local function check(delaySeconds:number
 <=6.4 then pending=task.delay(delaySeconds,function()check(delaySeconds*2)end)
 end end check(0.05)end s.owner:Give(photo:GetPropertyChangedSignal('IsLoaded'):
 Connect(refresh))setName(name)setImage(image)return avatar,setName,setImage end
-local function status(s:Scope__DARKLUA_TYPE_r,host:GuiObject,value:
-BadgeValue__DARKLUA_TYPE_w,kind:BadgeKind__DARKLUA_TYPE_v?,overlay:boolean)local
-pill,draw=badge(s,host)local style:BadgeKind__DARKLUA_TYPE_v=kind or'Accent'pill
+local function status(s:Scope__DARKLUA_TYPE_s,host:GuiObject,value:
+BadgeValue__DARKLUA_TYPE_x,kind:BadgeKind__DARKLUA_TYPE_w?,overlay:boolean)local
+pill,draw=badge(s,host)local style:BadgeKind__DARKLUA_TYPE_w=kind or'Accent'pill
 .AnchorPoint=if overlay then Vector2.new(1,1)else Vector2.new(1,0.5)pill.
 Position=if overlay then UDim2.new(1,1,1,0)else UDim2.new(1,-16,0.5,0)local 
 function render()draw(value,style,overlay)end UI.paint(s,render)local function 
-set(_:unknown,v:BadgeValue__DARKLUA_TYPE_w,k:BadgeKind__DARKLUA_TYPE_v?)if s.
+set(_:unknown,v:BadgeValue__DARKLUA_TYPE_x,k:BadgeKind__DARKLUA_TYPE_w?)if s.
 owner:IsDestroyed()then return end value=v if k then style=k end render()end
 return set,function(_:unknown)return value,style end end local function person(
-parent:Scope__DARKLUA_TYPE_r,o:PersonOptions__DARKLUA_TYPE_y)local s=UI.row(
+parent:Scope__DARKLUA_TYPE_s,o:PersonOptions__DARKLUA_TYPE_z)local s=UI.row(
 parent,o.Title,0)s.host.Size=UDim2.new(1,0,0,80)local avatar,setName,setImage=
 portrait(s,s.host,48,o.Title,o.Image)avatar.Position=UDim2.fromOffset(16,16)
 local setBadge,getBadge=status(s,avatar,o.Badge,o.BadgeKind,true)local title=UI.
@@ -2564,7 +2572,7 @@ then 28 else 18)end describe(nil,o.Description or'')return{SetTitle=function(_:
 unknown,v:string)title.Text=v setName(v)end,SetDesc=describe,SetImage=function(_
 :unknown,v:string?)setImage(v)end,SetBadge=setBadge,GetBadge=getBadge,Destroy=
 function(_:unknown)s.owner:Destroy()end}end local function info(parent:
-Scope__DARKLUA_TYPE_r,o:BadgeOptions__DARKLUA_TYPE_x)local s=UI.row(parent,o.
+Scope__DARKLUA_TYPE_s,o:BadgeOptions__DARKLUA_TYPE_y)local s=UI.row(parent,o.
 Title,0)s.host.Size=UDim2.new(1,0,0,48)local icon=UI.icon(s,s.host,o.Icon,16,15,
 nil,18)local left=if icon then 48 else 16 local title=UI.label(s,s.host,o.Title,
 false,'BadgeTitle')title.Position=UDim2.fromOffset(left,14)title.Size=UDim2.new(
@@ -2576,7 +2584,7 @@ __DARKLUA_BUNDLE_MODULES.cache.i if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.i=v end return v.c end end do local function 
 __modImpl()local UI=__DARKLUA_BUNDLE_MODULES.h()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local Flux=__DARKLUA_BUNDLE_MODULES.g()local 
-function new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_A,flip:boolean
+function new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_B,flip:boolean
 )local items=table.clone(o.Items)local indices:{[string]:number}={}for i,item in
 items do assert(item.Id:find('%S')and not indices[item.Id],
 'Gallery requires unique item IDs')items[i]=table.clone(item)indices[item.Id]=i
@@ -2643,7 +2651,7 @@ __DARKLUA_BUNDLE_MODULES.cache.j if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.j=v end return v.c end end do local function 
 __modImpl()local UI=__DARKLUA_BUNDLE_MODULES.h()local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local 
-function new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_B)local items=
+function new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_C)local items=
 table.clone(o.Values)local indices:{[string]:number}={}for i,text in items do
 assert(text:find('%S')and not indices[text],'SelectorBar requires unique labels'
 )indices[text]=i end local initial=o.Default or items[1]assert(indices[initial],
@@ -2696,14 +2704,14 @@ number,delta:number):(number,number)local total=(year-1900)*12+month-1+delta
 return 1900+math.floor(total/12),total%12+1 end local function firstWeekday(year
 :number,month:number):number local y=year-1 local offset=year-1900+math.floor(y/
 4)-math.floor(y/100)+math.floor(y/400)-460+1 for i=1,month-1 do offset+=days(
-year,i)end return offset%7 end local function center(s:Scope__DARKLUA_TYPE_r,
+year,i)end return offset%7 end local function center(s:Scope__DARKLUA_TYPE_s,
 parent:GuiObject,text:string)local label=UI.label(s,parent,text,false)label.Size
 =UDim2.fromScale(1,1)label.TextXAlignment=Enum.TextXAlignment.Center return
-label end local function hairlineRule(s:Scope__DARKLUA_TYPE_r,parent:GuiObject,
+label end local function hairlineRule(s:Scope__DARKLUA_TYPE_s,parent:GuiObject,
 name:string,pos:UDim2,size:UDim2)local rule=UI.frame(s,parent,name,size)rule.
 Position=pos rule.BackgroundTransparency=0 UI.paint(s,function(p)rule.
 BackgroundColor3=p.CardStroke end)return rule end local function calendar(pop:
-Scope__DARKLUA_TYPE_r,current:string,commit:(string)->())local year=tonumber(
+Scope__DARKLUA_TYPE_s,current:string,commit:(string)->())local year=tonumber(
 current:sub(1,4))or 2000 local month=tonumber(current:sub(6,7))or 1 local
 heading=UI.label(pop,pop.host,'',false,'MonthTitle')heading.Size=UDim2.new(1,-74
 ,0,32)heading.Position=UDim2.fromOffset(6,0)heading.FontFace=Theme.Typography.
@@ -2718,7 +2726,7 @@ fromOffset(0,36),UDim2.new(1,0,0,1))for i,day in{'Su','Mo','Tu','We','Th','Fr',
 CaptionSize l.TextXAlignment=Enum.TextXAlignment.Center l.Position=UDim2.new((i-
 1)/7,0,0,41)l.Size=UDim2.new(1/7,0,0,22)end local grid=UI.frame(pop,pop.host,
 'CalendarGrid',UDim2.new(1,0,1,-65))grid.Position=UDim2.fromOffset(0,65)local
-cells:{Cell__DARKLUA_TYPE_D}={}local hovered:number?=nil local today=os.date(
+cells:{Cell__DARKLUA_TYPE_E}={}local hovered:number?=nil local today=os.date(
 '%Y-%m-%d')::string local function paintCell(index:number)local cell=cells[index
 ]if not cell or not cell.button.Visible then return end local p=pop.ctx.palette(
 )local chosen=cell.iso==current local isToday=cell.iso==today if chosen then
@@ -2753,7 +2761,7 @@ Position=UDim2.fromScale((slot%7+0.5)/7,(math.floor(slot/7)+0.5)/6)v.Size=UDim2.
 fromOffset(34,34)v.AutoButtonColor=false v.BorderSizePixel=0 v.Text=''v.TextSize
 =Theme.Typography.BodySize end)UI.round(pop,b,'Pill')UI.focusRing(pop,b,'Pill')
 local stroke=UI.hairline(pop.owner,b,pop.ctx.scale)stroke.Transparency=1 local
-cell:Cell__DARKLUA_TYPE_D={button=b,stroke=stroke,iso='',inMonth=true}cells[
+cell:Cell__DARKLUA_TYPE_E={button=b,stroke=stroke,iso='',inMonth=true}cells[
 index]=cell pop.owner:Give(b.MouseEnter:Connect(function()hovered=index
 paintCell(index)end))pop.owner:Give(b.MouseLeave:Connect(function()if hovered==
 index then hovered=nil end paintCell(index)end))pop.owner:Give(b.Activated:
@@ -2769,8 +2777,8 @@ resize()local diameter=math.clamp(math.floor(grid.AbsoluteSize.X/pop.ctx.scale()
 diameter)end end pop.owner:Give(grid:GetPropertyChangedSignal('AbsoluteSize'):
 Connect(resize))resize()return function(value:string)current=value year=
 tonumber(value:sub(1,4))::number month=tonumber(value:sub(6,7))::number render()
-end end local function inline(parent:Scope__DARKLUA_TYPE_r,o:
-Options__DARKLUA_TYPE_C)local current=o.Default or os.date('%Y-%m-%d')::string
+end end local function inline(parent:Scope__DARKLUA_TYPE_s,o:
+Options__DARKLUA_TYPE_D)local current=o.Default or os.date('%Y-%m-%d')::string
 assert(validDate(current),'Invalid calendar default')local s=UI.row(parent,o.
 Title,0)s.host.Size=UDim2.new(1,0,0,344)local title=UI.label(s,s.host,o.Title,
 false)title.FontFace=Theme.Typography.SemiBoldFace title.Position=UDim2.
@@ -2787,7 +2795,7 @@ IsDestroyed()or not validDate(v)then return end local changed=current~=v current
 child(s,body),current,set)s.owner:Give(today.Activated:Connect(function()set(os.
 date('%Y-%m-%d')::string)end))return{GetValue=function(_:unknown)return current
 end,SetValue=function(_:unknown,v:string)set(v)end,Destroy=function(_:unknown)s.
-owner:Destroy()end}end local function dateFields(pop:Scope__DARKLUA_TYPE_r,
+owner:Destroy()end}end local function dateFields(pop:Scope__DARKLUA_TYPE_s,
 current:string,commit:(string)->())local y=tonumber(current:sub(1,4))::number
 local m=tonumber(current:sub(6,7))::number local d=tonumber(current:sub(9,10))::
 number local rows:{()->()}={}local function refresh()d=math.min(d,days(y,m))for
@@ -2815,7 +2823,7 @@ button(pop,pop.host,'Set date',true)local cancel=UI.button(pop,pop.host,'Cancel'
 Position=UDim2.new(0,0,1,-34)cancel.Position=UDim2.new(0.5,4,1,-34)pop.owner:
 Give(confirm.Activated:Connect(function()commit(string.format('%04d-%02d-%02d',y
 ,m,d))end))pop.owner:Give(cancel.Activated:Connect(function()pop.owner:Destroy()
-end))end local function time(pop:Scope__DARKLUA_TYPE_r,current:string,commit:(
+end))end local function time(pop:Scope__DARKLUA_TYPE_s,current:string,commit:(
 string)->())local hour=tonumber(current:sub(1,2))or 0 local minute=tonumber(
 current:sub(4,5))or 0 local function column(hours:boolean)local value,write=Flux
 .signal(if hours then hour else minute)local title=UI.label(pop,pop.host,if
@@ -2846,7 +2854,7 @@ cancel=UI.button(pop,pop.host,'Cancel',false)confirm.Position=UDim2.new(0,0,1,-
 confirm.Size=cancel.Size pop.owner:Give(confirm.Activated:Connect(function()
 commit(string.format('%02d:%02d',hour,minute))end))pop.owner:Give(cancel.
 Activated:Connect(function()pop.owner:Destroy()end))end local function new(
-parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_C,isDate:boolean,fields:
+parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_D,isDate:boolean,fields:
 boolean?)local valid=if isDate then validDate else validTime local current=o.
 Default or(if isDate then os.date('%Y-%m-%d')::string else'09:00')assert(valid(
 current),'Invalid picker default')local s=UI.row(parent,o.Title,60,o.Icon,o.
@@ -2879,7 +2887,7 @@ __DARKLUA_BUNDLE_MODULES.cache.l=v end return v.c end end do local function
 __modImpl()local input=game:GetService('UserInputService')local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=
 __DARKLUA_BUNDLE_MODULES.h()local Layout=__DARKLUA_BUNDLE_MODULES.d()local 
-function new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_E)local s=UI.
+function new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_F)local s=UI.
 row(parent,o.Title,60,o.Icon,o.Description)local box,shell=UI.field(s,s.host,o.
 Placeholder or'Search...',30,true)UI.trailing(s,shell)local icon=UI.glyph(s,
 shell,'search',9,10,function(p)return p.TextSecondary end,14)icon.ZIndex=2 local
@@ -2912,7 +2920,7 @@ end local function computeMatches(query:string):{string}local needle=string.
 lower(query)local list:{string}={}for _,item in items do if needle==''or string.
 find(string.lower(item),needle,1,true)~=nil then table.insert(list,item)end end
 return list end local function rebuildRows(list:{string})rowOwner:Destroy()
-rowOwner=s.owner:Fork()local sub:Scope__DARKLUA_TYPE_r={owner=rowOwner,ctx=s.ctx
+rowOwner=s.owner:Fork()local sub:Scope__DARKLUA_TYPE_s={owner=rowOwner,ctx=s.ctx
 ,host=scroll}for i,item in list do local row=UI.ghostButton(sub,scroll,
 'Suggest_'..item,UDim2.new(1,0,0,34))row.LayoutOrder=i local lbl=UI.label(sub,
 row,item,false)lbl.Position=UDim2.fromOffset(10,0)lbl.Size=UDim2.new(1,-20,1,0)
@@ -2942,8 +2950,8 @@ local v=__DARKLUA_BUNDLE_MODULES.cache.m if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.m=v end return v.c end end do local function 
 __modImpl()local textService=game:GetService('TextService')local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=
-__DARKLUA_BUNDLE_MODULES.h()local function new(parent:Scope__DARKLUA_TYPE_r,o:
-Options__DARKLUA_TYPE_F)local items=table.clone(o.Items)local hasTitle=o.Title~=
+__DARKLUA_BUNDLE_MODULES.h()local function new(parent:Scope__DARKLUA_TYPE_s,o:
+Options__DARKLUA_TYPE_G)local items=table.clone(o.Items)local hasTitle=o.Title~=
 nil and o.Title~=''local s=UI.row(parent,o.Title or'Breadcrumb',0)s.host.Size=
 UDim2.new(1,0,0,if hasTitle then 74 else 48)if hasTitle then local title=UI.
 label(s,s.host,o.Title::string,false)title.FontFace=Theme.Typography.
@@ -2957,7 +2965,7 @@ ScrollBarThickness=2 f.Position=UDim2.fromOffset(12,if hasTitle then 34 else 8)f
 number)local width=rail.AbsoluteSize.X/s.ctx.scale()if width>0 and totalW>width
 then rail.CanvasPosition=Vector2.new(totalW-width,0)else rail.CanvasPosition=
 Vector2.zero end end local totalWidth=0 local function rebuild()itemOwner:
-Destroy()itemOwner=s.owner:Fork()local sub:Scope__DARKLUA_TYPE_r={owner=
+Destroy()itemOwner=s.owner:Fork()local sub:Scope__DARKLUA_TYPE_s={owner=
 itemOwner,ctx=s.ctx,host=rail}local x=0 for i,text in items do local last=i==#
 items local w=math.max(28,math.ceil(textService:GetTextSize(text,Theme.
 Typography.BodySize,if last then Theme.Typography.Heading else Theme.Typography.
@@ -2979,8 +2987,8 @@ __DARKLUA_BUNDLE_MODULES.n():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 .cache.n if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.n=v end
 return v.c end end do local function __modImpl()local UI=
 __DARKLUA_BUNDLE_MODULES.h()local Theme=__DARKLUA_BUNDLE_MODULES.a()local Flux=
-__DARKLUA_BUNDLE_MODULES.g()local function toggle(parent:Scope__DARKLUA_TYPE_r,o
-:ToggleOptions__DARKLUA_TYPE_G)local s=UI.row(parent,o.Label,60,o.Icon,o.
+__DARKLUA_BUNDLE_MODULES.g()local function toggle(parent:Scope__DARKLUA_TYPE_s,o
+:ToggleOptions__DARKLUA_TYPE_H)local s=UI.row(parent,o.Label,60,o.Icon,o.
 Description)local read,write=Flux.signal(o.Default==true)local button=UI.button(
 s,s.host,o.Title,false,nil,nil,nil,read)local width=game:GetService(
 'TextService'):GetTextSize(o.Title,button.TextSize,button.Font,Vector2.new(1000,
@@ -2990,7 +2998,7 @@ end write(v)if o.Callback then o.Callback(v)end end s.owner:Give(button.
 Activated:Connect(function()set(not read())end))return{GetValue=function(_:
 unknown)return read()end,SetValue=function(_,v:boolean)set(v)end,Destroy=
 function(_:unknown)s.owner:Destroy()end}end local function link(parent:
-Scope__DARKLUA_TYPE_r,o:LinkOptions__DARKLUA_TYPE_H)local s=UI.row(parent,o.
+Scope__DARKLUA_TYPE_s,o:LinkOptions__DARKLUA_TYPE_I)local s=UI.row(parent,o.
 Title,0)s.host.Size=UDim2.new(1,0,0,48)local width=game:GetService('TextService'
 ):GetTextSize(o.Title,Theme.Typography.BodySize,Theme.Typography.Body,Vector2.
 new(1000,34)).X local b=UI.ghostButton(s,s.host,o.Title,UDim2.new(1,-16,0,32))b.
@@ -3005,8 +3013,8 @@ MouseButton1Down:Connect(function()down=true paint()end))local function release(
 Give(b.MouseEnter:Connect(function()hover=true paint()end))s.owner:Give(b.
 MouseLeave:Connect(function()hover=false release()end))s.owner:Give(b.Activated:
 Connect(function()o.Callback()end))return{Destroy=function(_:unknown)s.owner:
-Destroy()end}end local function fillMenu(pop:Scope__DARKLUA_TYPE_r,items:{
-MenuItem__DARKLUA_TYPE_J})local list=UI.scroll(pop,pop.host)local layout=list:
+Destroy()end}end local function fillMenu(pop:Scope__DARKLUA_TYPE_s,items:{
+MenuItem__DARKLUA_TYPE_K})local list=UI.scroll(pop,pop.host)local layout=list:
 FindFirstChildOfClass('UIListLayout')if layout then layout.Padding=UDim.new(0,2)
 end for i,item in items do if item.Separator then local wrap=UI.frame(pop,list,
 'MenuSeparator',UDim2.new(1,0,0,9))wrap.LayoutOrder=i local rule=UI.frame(pop,
@@ -3027,11 +3035,11 @@ Position=UDim2.fromOffset(inset,0)label.Size=UDim2.new(1,-inset-8,1,0)if
 disabled then UI.paint(pop,function(p)label.TextColor3=p.TextDisabled end)end
 pop.owner:Give(row.Activated:Connect(function()if disabled then return end pop.
 owner:Destroy()if item.Callback then item.Callback()end end))end end local 
-function menuHeight(items:{MenuItem__DARKLUA_TYPE_J}):number local h=12 for i,
+function menuHeight(items:{MenuItem__DARKLUA_TYPE_K}):number local h=12 for i,
 item in items do h+=(if item.Separator then 9 else 34)+(if i<#items then 2 else
 0)end return math.min(264,h)end local function menuFlyout(parent:
-Scope__DARKLUA_TYPE_r,o:MenuFlyoutOptions__DARKLUA_TYPE_K):
-Handle__DARKLUA_TYPE_s assert(#o.Items>0,'MenuFlyout requires at least one item'
+Scope__DARKLUA_TYPE_s,o:MenuFlyoutOptions__DARKLUA_TYPE_L):
+Handle__DARKLUA_TYPE_t assert(#o.Items>0,'MenuFlyout requires at least one item'
 )local items=table.clone(o.Items)local tempOwner:any=nil local anchor=o.Anchor
 if not anchor and o.Position then local pos=o.Position local f=parent.ctx.scale(
 )local origin=parent.ctx.view.AbsolutePosition local fork=parent.owner:Fork()
@@ -3043,14 +3051,14 @@ anchor,o.Width or 212,menuHeight(items),{pad=6,alignLeft=o.AlignLeft,
 lightDismiss=true})if tempOwner then if pop.owner:IsDestroyed()then tempOwner:
 Destroy()else pop.owner:Give(function()tempOwner:Destroy()end)end end if not pop
 .owner:IsDestroyed()then fillMenu(pop,items)end return{Destroy=function(_self:
-unknown)pop.owner:Destroy()end}end local function menu(s:Scope__DARKLUA_TYPE_r,
-host:GuiObject,more:TextButton,arrow:Frame,items:{Action__DARKLUA_TYPE_I})local
+unknown)pop.owner:Destroy()end}end local function menu(s:Scope__DARKLUA_TYPE_s,
+host:GuiObject,more:TextButton,arrow:Frame,items:{Action__DARKLUA_TYPE_J})local
 turn=UI.tween(s,arrow)s.owner:Give(more.Activated:Connect(function()local pop=UI
 .popup(s,host,math.max(196,math.round(host.AbsoluteSize.X/s.ctx.scale())),math.
 min(248,38*#items+8),{pad=6})if pop.owner:IsDestroyed()then return end turn({
 Rotation=180},Theme.Motion.Control)pop.owner:Give(function()turn({Rotation=0},
 Theme.Motion.Control)end)fillMenu(pop,items)end))end local function bar(parent:
-Scope__DARKLUA_TYPE_r,o:BarOptions__DARKLUA_TYPE_M)assert(#o.Menus>0,
+Scope__DARKLUA_TYPE_s,o:BarOptions__DARKLUA_TYPE_N)assert(#o.Menus>0,
 'MenuBar requires menus')for _,m in o.Menus do assert(#m.Items>0,
 'MenuBar requires actions in each menu')end local s=UI.row(parent,'MenuBar',0)s.
 host.Size=UDim2.new(1,0,0,46)local rail=Flux.create(s.owner,'ScrollingFrame',s.
@@ -3085,7 +3093,7 @@ paint(s,function(p)button.TextColor3=p.TextPrimary rail.ScrollBarImageColor3=p.
 StrokeStrong end)s.owner:Give(button.Activated:Connect(function()open(i)end))x+=
 width+2 end rail.CanvasSize=UDim2.fromOffset(x,0)return{Destroy=function(_:
 unknown)s.owner:Destroy()end}end local function dropdown(parent:
-Scope__DARKLUA_TYPE_r,o:MenuOptions__DARKLUA_TYPE_N)assert(#o.Items>0,
+Scope__DARKLUA_TYPE_s,o:MenuOptions__DARKLUA_TYPE_O)assert(#o.Items>0,
 'DropDownButton requires menu actions')local s=UI.row(parent,o.Label,60,o.Icon,o
 .Description)local accent=o.Style=='Accent'local button=UI.button(s,s.host,o.
 Title,accent,10,32)button.TextXAlignment=Enum.TextXAlignment.Left UI.trailing(s,
@@ -3093,8 +3101,8 @@ button)local arrow=UI.glyph(s,button,'down',0,0,function(p)return if accent then
 p.TextOnAccent else p.TextSecondary end,16)arrow.AnchorPoint=Vector2.new(0,0.5)
 arrow.Position=UDim2.new(1,8,0.5,0)menu(s,button,button,arrow,table.clone(o.
 Items))return{Destroy=function(_:unknown)s.owner:Destroy()end}end local function 
-splitParts(parent:Scope__DARKLUA_TYPE_r,o:SplitOptions__DARKLUA_TYPE_L|
-ToggleSplitOptions__DARKLUA_TYPE_O,accent:boolean,checked:(()->boolean)?)assert(
+splitParts(parent:Scope__DARKLUA_TYPE_s,o:SplitOptions__DARKLUA_TYPE_M|
+ToggleSplitOptions__DARKLUA_TYPE_P,accent:boolean,checked:(()->boolean)?)assert(
 #o.Items>0,'SplitButton requires at least one menu action')local items=table.
 clone(o.Items)local s=UI.row(parent,o.Label,60,o.Icon,o.Description)local host=
 UI.frame(s,s.host,if checked then'ToggleSplitButton'else'SplitButton',UDim2.new(
@@ -3108,11 +3116,11 @@ BottomRightRadius=UDim.new(0,0)right.TopLeftRadius=UDim.new(0,0)right.
 BottomLeftRadius=UDim.new(0,0)end local arrow=UI.glyph(s,more,'down',10,9,
 function(p)return if accent or(checked and checked())then p.TextOnAccent else p.
 TextPrimary end,16)menu(s,host,more,arrow,items)return s,main end local function 
-split(parent:Scope__DARKLUA_TYPE_r,o:SplitOptions__DARKLUA_TYPE_L)local s,main=
+split(parent:Scope__DARKLUA_TYPE_s,o:SplitOptions__DARKLUA_TYPE_M)local s,main=
 splitParts(parent,o,o.Style=='Accent',nil)s.owner:Give(main.Activated:Connect(
 function()UI.dismiss(s.ctx)o.Callback()end))return{Destroy=function(_:unknown)s.
-owner:Destroy()end}end local function toggleSplit(parent:Scope__DARKLUA_TYPE_r,o
-:ToggleSplitOptions__DARKLUA_TYPE_O)local read,write=Flux.signal(o.Default==true
+owner:Destroy()end}end local function toggleSplit(parent:Scope__DARKLUA_TYPE_s,o
+:ToggleSplitOptions__DARKLUA_TYPE_P)local read,write=Flux.signal(o.Default==true
 )local s,main=splitParts(parent,o,false,read)local function set(v:boolean)if s.
 owner:IsDestroyed()or read()==v then return end write(v)if o.Callback then o.
 Callback(v)end end s.owner:Give(main.Activated:Connect(function()UI.dismiss(s.
@@ -3126,11 +3134,11 @@ __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.o=v end return v.c end end do local
 function __modImpl()local textService=game:GetService('TextService')local
 Actions=__DARKLUA_BUNDLE_MODULES.o()local Theme=__DARKLUA_BUNDLE_MODULES.a()
 local UI=__DARKLUA_BUNDLE_MODULES.h()local function commandWidth(cmd:
-Command__DARKLUA_TYPE_P):number local hasIcon=cmd.Icon~=nil and cmd.Icon~=''
+Command__DARKLUA_TYPE_Q):number local hasIcon=cmd.Icon~=nil and cmd.Icon~=''
 local textW=math.ceil(textService:GetTextSize(cmd.Title,Theme.Typography.
 BodySize-1,Theme.Typography.Body,Vector2.new(400,34)).X)return(if hasIcon then
-30 else 10)+textW+12 end local function new(parent:Scope__DARKLUA_TYPE_r,o:
-Options__DARKLUA_TYPE_Q)local primary=table.clone(o.Primary)local secondary=if o
+30 else 10)+textW+12 end local function new(parent:Scope__DARKLUA_TYPE_s,o:
+Options__DARKLUA_TYPE_R)local primary=table.clone(o.Primary)local secondary=if o
 .Secondary then table.clone(o.Secondary)else{}assert(#primary>0 or#secondary>0,
 'CommandBar requires at least one command')local hasTitle=o.Title~=nil and o.
 Title~=''local s=UI.row(parent,o.Title or'CommandBar',0)s.host.Size=UDim2.new(1,
@@ -3142,7 +3150,7 @@ hasTitle then 38 else 8)local moreBtn=UI.ghostButton(s,bar,'CommandMore',UDim2.
 fromOffset(36,36))moreBtn.AnchorPoint=Vector2.new(1,0)moreBtn.Position=UDim2.
 fromScale(1,0)UI.glyph(s,moreBtn,'more',9,9,function(p)return p.TextPrimary end,
 18)UI.tooltip(s,moreBtn,'More commands')local itemOwner=s.owner:Fork()local
-overflow:{Command__DARKLUA_TYPE_P}={}local widths:{number}={}for i,cmd in
+overflow:{Command__DARKLUA_TYPE_Q}={}local widths:{number}={}for i,cmd in
 primary do widths[i]=commandWidth(cmd)end local lastFit=-1 local function 
 rebuild()local rawW=bar.AbsoluteSize.X/s.ctx.scale()local avail=if rawW>0 then
 rawW else 600 local reserveMore=if#secondary>0 then 40 else 0 local fit=0 local
@@ -3153,7 +3161,7 @@ moreBtn.Visible=false else moreBtn.Visible=true end if fit==lastFit then return
 end lastFit=fit if s.ctx.popupAnchor==moreBtn then UI.dismiss(s.ctx)end table.
 clear(overflow)for i=fit+1,#primary do table.insert(overflow,primary[i])end for
 _,cmd in secondary do table.insert(overflow,cmd)end itemOwner:Destroy()itemOwner
-=s.owner:Fork()local sub:Scope__DARKLUA_TYPE_r={owner=itemOwner,ctx=s.ctx,host=
+=s.owner:Fork()local sub:Scope__DARKLUA_TYPE_s={owner=itemOwner,ctx=s.ctx,host=
 bar}local x=0 for i=1,fit do local cmd=primary[i]local w=widths[i]local btn=UI.
 ghostButton(sub,bar,'Cmd_'..cmd.Title,UDim2.fromOffset(w,36))btn.Position=UDim2.
 fromOffset(x,0)local hasIcon=cmd.Icon~=nil and cmd.Icon~=''if hasIcon then UI.
@@ -3172,8 +3180,8 @@ hasIcon then 38 else 12,0)lbl.Size=UDim2.new(1,if hasIcon then-46 else-20,1,0)
 pop.owner:Give(row.Activated:Connect(function()pop.owner:Destroy()cmd.Callback()
 end))end end))s.owner:Give(bar:GetPropertyChangedSignal('AbsoluteSize'):Connect(
 rebuild))rebuild()return{Destroy=function(_:unknown)s.owner:Destroy()end}end
-local function flyout(parent:Scope__DARKLUA_TYPE_r,o:
-FlyoutOptions__DARKLUA_TYPE_R):Handle__DARKLUA_TYPE_s local primary=table.clone(
+local function flyout(parent:Scope__DARKLUA_TYPE_s,o:
+FlyoutOptions__DARKLUA_TYPE_S):Handle__DARKLUA_TYPE_t local primary=table.clone(
 o.Primary)local secondary=if o.Secondary then table.clone(o.Secondary)else{}
 assert(#primary>0 or#secondary>0,
 'CommandBarFlyout requires at least one command')local hasSecondary=#secondary>0
@@ -3196,7 +3204,7 @@ BackgroundColor3=p.Divider end)x+=9 local moreBtn=UI.ghostButton(pop,pop.host,
 'FlyoutMore',UDim2.fromOffset(36,36))moreBtn.Position=UDim2.fromOffset(x,0)UI.
 glyph(pop,moreBtn,'more',9,9,function(p)return p.TextPrimary end,18)UI.tooltip(
 pop,moreBtn,'More commands')pop.owner:Give(moreBtn.Activated:Connect(function()
-local items:{MenuItem__DARKLUA_TYPE_J}={}for _,cmd in secondary do table.insert(
+local items:{MenuItem__DARKLUA_TYPE_K}={}for _,cmd in secondary do table.insert(
 items,{Title=cmd.Title,Icon=cmd.Icon,Callback=cmd.Callback})end local pos=
 Vector2.new(moreBtn.AbsolutePosition.X+moreBtn.AbsoluteSize.X-208*parent.ctx.
 scale(),moreBtn.AbsolutePosition.Y+moreBtn.AbsoluteSize.Y)Actions.menuFlyout(
@@ -3208,7 +3216,7 @@ __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.p=v end return v.c end end do local
 function __modImpl()local textService=game:GetService('TextService')local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=
 __DARKLUA_BUNDLE_MODULES.h()local function pipsPager(parent:
-Scope__DARKLUA_TYPE_r,o:PipsOptions__DARKLUA_TYPE_S)local count=math.max(1,math.
+Scope__DARKLUA_TYPE_s,o:PipsOptions__DARKLUA_TYPE_T)local count=math.max(1,math.
 floor(o.Count))local initial=math.clamp(math.floor(o.Default or 1),1,count)local
 s=UI.row(parent,o.Title,60,o.Icon,o.Description)local host=UI.frame(s,s.host,
 'PipsPager',UDim2.new())local read,write=Flux.signal(initial)local pipOwner=s.
@@ -3232,7 +3240,7 @@ return end local idx=math.clamp(math.floor(nextIndex),1,count)if idx==read()then
 return end write(idx)if o.Callback then o.Callback(idx)end end local function 
 step(delta:number)local target=read()+delta if o.Wrap then target=(target-1)%
 count+1 end set(target)end local function rebuildPips()pipOwner:Destroy()
-pipOwner=s.owner:Fork()local sub:Scope__DARKLUA_TYPE_r={owner=pipOwner,ctx=s.ctx
+pipOwner=s.owner:Fork()local sub:Scope__DARKLUA_TYPE_s={owner=pipOwner,ctx=s.ctx
 ,host=strip}for i=1,count do local btn=UI.ghostButton(sub,strip,'Pip_'..i,UDim2.
 fromOffset(16,20))btn.LayoutOrder=i local dot=UI.frame(sub,btn,'Dot',UDim2.
 fromOffset(6,6))dot.AnchorPoint=Vector2.new(0.5,0.5)dot.Position=UDim2.
@@ -3250,7 +3258,7 @@ return read()end,SetValue=function(_,v:number)set(v)end,SetCount=function(_,
 nextCount:number)if s.owner:IsDestroyed()then return end count=math.max(1,math.
 floor(nextCount))if read()>count then write(count)end rebuildPips()end,Destroy=
 function(_:unknown)s.owner:Destroy()end}end local function segmented(parent:
-Scope__DARKLUA_TYPE_r,o:SegmentedOptions__DARKLUA_TYPE_U)local names:{string}={}
+Scope__DARKLUA_TYPE_s,o:SegmentedOptions__DARKLUA_TYPE_V)local names:{string}={}
 local icons:{string?}={}local indices:{[string]:number}={}for i,entry in o.
 Values do local title=if type(entry)=='string'then entry else entry.Title local
 icon=if type(entry)=='string'then nil else entry.Icon assert(title:find('%S')and
@@ -3306,7 +3314,7 @@ __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.q=v end return v.c end end do local
 function __modImpl()local input=game:GetService('UserInputService')local
 textService=game:GetService('TextService')local Flux=__DARKLUA_BUNDLE_MODULES.g(
 )local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()
-local function new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_V)
+local function new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_W)
 assert(o.Max>o.Min,'RangeSlider Max must exceed Min')local min,max=o.Min,o.Max
 local digits=math.clamp(math.floor(o.Rounding or 0),0,6)local scaleFactor=10^
 digits local function normalize(n:number):number if n~=n then return min end
@@ -3411,7 +3419,7 @@ local v=__DARKLUA_BUNDLE_MODULES.cache.r if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.r=v end return v.c end end do local function 
 __modImpl()local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local function 
-new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_X)local hasTitle=o.
+new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_Y)local hasTitle=o.
 Title~=nil and o.Title~=''local s=UI.row(parent,o.Title or'TreeView',0)s.host.
 AutomaticSize=Enum.AutomaticSize.Y local wrap=UI.frame(s,s.host,'TreeView',UDim2
 .new(1,0,0,0))wrap.AutomaticSize=Enum.AutomaticSize.Y UI.list(s,wrap,2)Flux.
@@ -3422,13 +3430,13 @@ heading.FontFace=Theme.Typography.SemiBoldFace heading.LayoutOrder=0 Flux.
 create(s.owner,'UIPadding',heading,function(p:UIPadding)p.PaddingLeft=UDim.new(0
 ,8)p.PaddingBottom=UDim.new(0,2)end)end local treeOwner=s.owner:Fork()local
 nodes=table.clone(o.Nodes)local selectedSig,setSelectedSig=Flux.signal(o.Default
-)local byId:{[string]:Node__DARKLUA_TYPE_W}={}local order=0 local function 
-buildNode(node:Node__DARKLUA_TYPE_W,depth:number,visibleSignal:()->boolean)order
+)local byId:{[string]:Node__DARKLUA_TYPE_X}={}local order=0 local function 
+buildNode(node:Node__DARKLUA_TYPE_X,depth:number,visibleSignal:()->boolean)order
 +=1 local id=node.Id or node.Title byId[id]=node local hasChildren=node.Children
 ~=nil and#node.Children>0 local expandedSig,setExpanded=Flux.signal(node.
 Expanded==true)local row=UI.ghostButton({owner=treeOwner,ctx=s.ctx,host=wrap},
 wrap,'Tree_'..id,UDim2.new(1,0,0,32))row.LayoutOrder=order local sub:
-Scope__DARKLUA_TYPE_r={owner=treeOwner,ctx=s.ctx,host=row}local pill=UI.frame(
+Scope__DARKLUA_TYPE_s={owner=treeOwner,ctx=s.ctx,host=row}local pill=UI.frame(
 sub,row,'Indicator',UDim2.fromOffset(3,16))pill.AnchorPoint=Vector2.new(0,0.5)
 pill.Position=UDim2.new(0,0,0.5,0)pill.BackgroundTransparency=0 UI.round(sub,
 pill,'Pill')local indent=8+depth*18 if hasChildren then local chevron=UI.
@@ -3464,7 +3472,7 @@ rootVisible()return true end for _,node in nodes do buildNode(node,0,rootVisible
 )end end rebuild()return{GetSelected=function(_:unknown):string?return
 selectedSig()end,SetSelected=function(_,id:string?)if s.owner:IsDestroyed()then
 return end if id==nil or byId[id]then setSelectedSig(id)end end,SetNodes=
-function(_,nextNodes:{Node__DARKLUA_TYPE_W})if s.owner:IsDestroyed()then return
+function(_,nextNodes:{Node__DARKLUA_TYPE_X})if s.owner:IsDestroyed()then return
 end nodes=table.clone(nextNodes)rebuild()end,Destroy=function(_:unknown)s.owner:
 Destroy()end}end return table.freeze({new=new})end function
 __DARKLUA_BUNDLE_MODULES.s():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
@@ -3473,7 +3481,7 @@ return v.c end end do local function __modImpl()local textService=game:
 GetService('TextService')local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local function 
 trim(s:string):string return(s:gsub('^%s+',''):gsub('%s+$',''))end local 
-function new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_Y)local s=UI.
+function new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_Z)local s=UI.
 row(parent,o.Title,0)s.host.AutomaticSize=Enum.AutomaticSize.Y local body=UI.
 frame(s,s.host,'TagBox',UDim2.new(1,0,0,0))body.AutomaticSize=Enum.AutomaticSize
 .Y UI.list(s,body,8)Flux.create(s.owner,'UIPadding',body,function(p:UIPadding)p.
@@ -3498,7 +3506,7 @@ end table.insert(tags,cleaned)rebuild()emit()end local function removeTag(tag:
 string)if s.owner:IsDestroyed()then return end local idx=table.find(tags,tag)if
 not idx then return end table.remove(tags,idx)rebuild()emit()end rebuild=
 function()chipOwner:Destroy()chipOwner=s.owner:Fork()chipHost.Visible=#tags>0
-local sub:Scope__DARKLUA_TYPE_r={owner=chipOwner,ctx=s.ctx,host=chipHost}for i,
+local sub:Scope__DARKLUA_TYPE_s={owner=chipOwner,ctx=s.ctx,host=chipHost}for i,
 tag in tags do local textW=math.ceil(textService:GetTextSize(tag,Theme.
 Typography.CaptionSize,Theme.Typography.Body,Vector2.new(260,26)).X)+6 local
 slot=UI.frame(sub,chipHost,'Slot_'..tag,UDim2.fromOffset(textW+34,32))slot.
@@ -3529,7 +3537,7 @@ __modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.t if not v then v={c=
 __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.t=v end return v.c end end do local 
 function __modImpl()local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local function 
-new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE__)local hasTitle=o.
+new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_0)local hasTitle=o.
 Title~=nil and o.Title~=''local s=UI.row(parent,o.Title or'ListView',0)local
 bounded=o.Height~=nil and o.Height>0 s.host.AutomaticSize=if bounded then Enum.
 AutomaticSize.None else Enum.AutomaticSize.Y if bounded then s.host.Size=UDim2.
@@ -3554,7 +3562,7 @@ nextList if same then for i,v in nextList do if cur[i]~=v then same=false break
 end end end if same then return end setSelected(nextList)if not silent and o.
 Callback then if o.Multi then o.Callback(table.clone(nextList))else o.Callback(
 nextList[1])end end end rebuild=function()itemOwner:Destroy()itemOwner=s.owner:
-Fork()table.clear(validIds)local sub:Scope__DARKLUA_TYPE_r={owner=itemOwner,ctx=
+Fork()table.clear(validIds)local sub:Scope__DARKLUA_TYPE_s={owner=itemOwner,ctx=
 s.ctx,host=container}if#items==0 then local empty=UI.label(sub,container,o.
 EmptyText or'No items',true)empty.TextXAlignment=Enum.TextXAlignment.Center
 empty.Size=UDim2.new(1,0,0,40)return end for i,item in items do local id=item.Id
@@ -3600,7 +3608,7 @@ applySelection(id)end end))end end rebuild()if o.Default~=nil then
 applySelection(o.Default,true)end return{GetSelected=function(_:unknown):any
 return if o.Multi then table.clone(selectedSig())else selectedSig()[1]end,
 SetSelected=function(_,v:string|{string}|nil)if not s.owner:IsDestroyed()then
-applySelection(v)end end,SetItems=function(_,nextItems:{Item__DARKLUA_TYPE_Z})if
+applySelection(v)end end,SetItems=function(_,nextItems:{Item__DARKLUA_TYPE__})if
 s.owner:IsDestroyed()then return end items=table.clone(nextItems)rebuild()
 applySelection(selectedSig(),true)end,Destroy=function(_:unknown)s.owner:
 Destroy()end}end return table.freeze({new=new})end function
@@ -3609,7 +3617,7 @@ __DARKLUA_BUNDLE_MODULES.u():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 return v.c end end do local function __modImpl()local textService=game:
 GetService('TextService')local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local function 
-new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_2)local hasTitle=o.
+new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_3)local hasTitle=o.
 Title~=nil and o.Title~=''local s=UI.row(parent,o.Title or'TabView',0)s.host.
 AutomaticSize=Enum.AutomaticSize.Y local root=UI.frame(s,s.host,'TabView',UDim2.
 new(1,0,0,0))root.AutomaticSize=Enum.AutomaticSize.Y UI.list(s,root,0)Flux.
@@ -3633,22 +3641,22 @@ Control)local paneCorner=pane:FindFirstChildOfClass('UICorner')if paneCorner
 then paneCorner.TopLeftRadius=UDim.new(0,0)end UI.paint(s,function(p)rail.
 ScrollBarImageColor3=p.StrokeStrong pane.BackgroundColor3=if p.IsDark then p.
 LayerFillAlt else p.LayerFillDefault paneStroke.Color=p.StrokeDefault end)local
-entries:{Entry__DARKLUA_TYPE_3}={}local selectedSig,setSelected=Flux.signal(nil
-::Entry__DARKLUA_TYPE_3?)local serial=0 local function revealSelected()local
+entries:{Entry__DARKLUA_TYPE_4}={}local selectedSig,setSelected=Flux.signal(nil
+::Entry__DARKLUA_TYPE_4?)local serial=0 local function revealSelected()local
 entry=selectedSig()if not entry then return end local f=s.ctx.scale()local railW
 =rail.AbsoluteSize.X/f if railW<=0 or entry.button.AbsoluteSize.X<=0 then return
 end local left=(entry.button.AbsolutePosition.X-rail.AbsolutePosition.X)/f+rail.
 CanvasPosition.X local right=left+entry.button.AbsoluteSize.X/f local curX=rail.
 CanvasPosition.X if left<curX then rail.CanvasPosition=Vector2.new(math.max(0,
 left),0)elseif right>curX+railW then rail.CanvasPosition=Vector2.new(math.max(0,
-right-railW),0)end end local function selectEntry(entry:Entry__DARKLUA_TYPE_3?)
+right-railW),0)end end local function selectEntry(entry:Entry__DARKLUA_TYPE_4?)
 if selectedSig()==entry or s.owner:IsDestroyed()then return end setSelected(
 entry)revealSelected()if entry and o.Callback then o.Callback(entry.id)end end s
 .owner:Give(rail:GetPropertyChangedSignal('AbsoluteSize'):Connect(revealSelected
 ))s.owner:Give(rail:GetPropertyChangedSignal('AbsoluteCanvasSize'):Connect(
-revealSelected))local function addTab(cfg:TabItemOptions__DARKLUA_TYPE_0):
-TabItemHandle__DARKLUA_TYPE_1 serial+=1 local tabOwner=s.owner:Fork()local sub:
-Scope__DARKLUA_TYPE_r={owner=tabOwner,ctx=s.ctx,host=rail}local id=cfg.Id or cfg
+revealSelected))local function addTab(cfg:TabItemOptions__DARKLUA_TYPE_1):
+TabItemHandle__DARKLUA_TYPE_2 serial+=1 local tabOwner=s.owner:Fork()local sub:
+Scope__DARKLUA_TYPE_s={owner=tabOwner,ctx=s.ctx,host=rail}local id=cfg.Id or cfg
 .Title local hasIcon=cfg.Icon~=nil and cfg.Icon~=''local closable=cfg.Closable==
 true local textW=math.ceil(textService:GetTextSize(cfg.Title,Theme.Typography.
 CaptionSize+1,Theme.Typography.Heading,Vector2.new(200,32)).X)local width=math.
@@ -3662,7 +3670,7 @@ local stroke=UI.hairline(tabOwner,btn,s.ctx.scale)local indicator=UI.frame(sub,
 btn,'TabIndicator',UDim2.new(1,-12,0,2))indicator.AnchorPoint=Vector2.new(0.5,1)
 indicator.Position=UDim2.fromScale(0.5,1)indicator.BackgroundTransparency=0 UI.
 round(sub,indicator,'Pill')local x=10 if hasIcon then UI.icon(sub,btn,cfg.Icon,x
-,8,function(p)return if selectedSig()and(selectedSig()::Entry__DARKLUA_TYPE_3).
+,8,function(p)return if selectedSig()and(selectedSig()::Entry__DARKLUA_TYPE_4).
 id==id then p.TextPrimary else p.TextSecondary end,16)x+=22 end local label=UI.
 label(sub,btn,cfg.Title,false)label.TextSize=Theme.Typography.CaptionSize+1
 label.Position=UDim2.fromOffset(x,0)label.Size=UDim2.new(1,-x-(if closable then
@@ -3674,7 +3682,7 @@ Body~=''then local bodyText=UI.label({owner=tabOwner,ctx=s.ctx,host=bodyFrame},
 bodyFrame,cfg.Body,true)bodyText.Size=UDim2.fromScale(1,1)bodyText.
 TextYAlignment=Enum.TextYAlignment.Top bodyText.TextWrapped=true bodyText.
 TextTruncate=Enum.TextTruncate.None end local hover=false local entry:
-Entry__DARKLUA_TYPE_3 local function paint()local active=selectedSig()==entry
+Entry__DARKLUA_TYPE_4 local function paint()local active=selectedSig()==entry
 local p=s.ctx.palette()btn.BackgroundColor3=if active then(if p.IsDark then p.
 LayerFillAlt else p.LayerFillDefault)elseif hover then p.ControlFillHover else p
 .ControlFillDefault btn.BackgroundTransparency=if active or hover then 0 else 1
@@ -3683,9 +3691,9 @@ indicator.Visible=active indicator.BackgroundColor3=p.AccentFillDefault label.
 FontFace=if active then Theme.Typography.SemiBoldFace else Theme.Typography.
 BodyFace label.TextColor3=if active or hover then p.TextPrimary else p.
 TextSecondary bodyFrame.Visible=active end local handle:
-TabItemHandle__DARKLUA_TYPE_1={Id=id,Content=bodyFrame,Select=function(_:
-TabItemHandle__DARKLUA_TYPE_1)selectEntry(entry)end,Destroy=function(_:
-TabItemHandle__DARKLUA_TYPE_1)local idx=table.find(entries,entry)if not idx then
+TabItemHandle__DARKLUA_TYPE_2={Id=id,Content=bodyFrame,Select=function(_:
+TabItemHandle__DARKLUA_TYPE_2)selectEntry(entry)end,Destroy=function(_:
+TabItemHandle__DARKLUA_TYPE_2)local idx=table.find(entries,entry)if not idx then
 return end table.remove(entries,idx)local wasSel=selectedSig()==entry if wasSel
 then setSelected(nil)end tabOwner:Destroy()if wasSel and#entries>0 then
 selectEntry(entries[math.min(idx,#entries)])end end}entry={id=id,button=btn,
@@ -3706,7 +3714,7 @@ new(1,0,0.5,-1)UI.glyph(s,addBtn,'add',7,7,function(p)return p.TextPrimary end,
 )onAdd(selfHandle)end))end for _,cfg in o.Tabs do addTab(cfg)end if o.Default
 then for _,entry in entries do if entry.id==o.Default then selectEntry(entry)
 break end end end selfHandle={AddTab=function(_:unknown,cfg:
-TabItemOptions__DARKLUA_TYPE_0):TabItemHandle__DARKLUA_TYPE_1 return addTab(cfg)
+TabItemOptions__DARKLUA_TYPE_1):TabItemHandle__DARKLUA_TYPE_2 return addTab(cfg)
 end,Select=function(_:unknown,id:string)for _,entry in entries do if entry.id==
 id then selectEntry(entry)return end end end,GetSelected=function(_:unknown):
 string?local cur=selectedSig()return if cur then cur.id else nil end,Destroy=
@@ -3716,7 +3724,7 @@ local v=__DARKLUA_BUNDLE_MODULES.cache.v if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.v=v end return v.c end end do local function 
 __modImpl()local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local function 
-new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_5)local hasTitle=o.
+new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_6)local hasTitle=o.
 Title~=nil and o.Title~=''local s=UI.row(parent,o.Title or'SplitView',0)local
 bodyH=math.max(96,o.Height or 136)local paneW=math.clamp(o.PaneWidth or 176,120,
 320)s.host.Size=UDim2.new(1,0,0,bodyH+(if hasTitle then 54 else 24))local wrap=
@@ -3768,22 +3776,22 @@ BackgroundTransparency=1-(1-s.ctx.palette().ScrimTransparency)*amount if overlay
 then contentHost.Position=UDim2.fromOffset(0,0)contentHost.Size=UDim2.fromScale(
 1,1)else local offset=math.round(actualW*amount)contentHost.Position=UDim2.
 fromOffset(offset,0)contentHost.Size=UDim2.new(1,-offset,1,0)end end animate=UI.
-transition(s.owner,amount,function(t)amount=t layout()end)local function setOpen
-(v:boolean)if s.owner:IsDestroyed()or isOpen==v then return end isOpen=v
-autoClosed=false if animate then animate(if v then 1 else 0,if v then Theme.
-Motion.Slide else Theme.Motion.Control)end if o.Callback then o.Callback(v)end
-end s.owner:Give(toggleBtn.Activated:Connect(function()setOpen(not isOpen)end))s
-.owner:Give(scrim.Activated:Connect(function()setOpen(false)end))s.owner:Give(
-wrap:GetPropertyChangedSignal('AbsoluteSize'):Connect(layout))Flux.effect(s.
-owner,layout)return{Pane=paneContent,Content=contentHost,IsOpen=function(_:
-unknown):boolean return isOpen end,SetOpen=function(_,v:boolean)setOpen(v)end,
-Destroy=function(_:unknown)s.owner:Destroy()end}end return table.freeze({new=new
-})end function __DARKLUA_BUNDLE_MODULES.w():typeof(__modImpl())local v=
-__DARKLUA_BUNDLE_MODULES.cache.w if not v then v={c=__modImpl()}
+transition(s.owner,amount,function(t)amount=t layout()end,false,s.ctx.motion)
+local function setOpen(v:boolean)if s.owner:IsDestroyed()or isOpen==v then
+return end isOpen=v autoClosed=false if animate then animate(if v then 1 else 0,
+if v then Theme.Motion.Slide else Theme.Motion.Control)end if o.Callback then o.
+Callback(v)end end s.owner:Give(toggleBtn.Activated:Connect(function()setOpen(
+not isOpen)end))s.owner:Give(scrim.Activated:Connect(function()setOpen(false)end
+))s.owner:Give(wrap:GetPropertyChangedSignal('AbsoluteSize'):Connect(layout))
+Flux.effect(s.owner,layout)return{Pane=paneContent,Content=contentHost,IsOpen=
+function(_:unknown):boolean return isOpen end,SetOpen=function(_,v:boolean)
+setOpen(v)end,Destroy=function(_:unknown)s.owner:Destroy()end}end return table.
+freeze({new=new})end function __DARKLUA_BUNDLE_MODULES.w():typeof(__modImpl())
+local v=__DARKLUA_BUNDLE_MODULES.cache.w if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.w=v end return v.c end end do local function 
 __modImpl()local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local function 
-new<T>(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_7<T>)local hasTitle=
+new<T>(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_8<T>)local hasTitle=
 o.Title~=nil and o.Title~=''local s=UI.row(parent,o.Title or'ItemsRepeater',0)s.
 host.AutomaticSize=Enum.AutomaticSize.Y local wrap=UI.frame(s,s.host,
 'ItemsRepeater',UDim2.new(1,0,0,0))wrap.AutomaticSize=Enum.AutomaticSize.Y UI.
@@ -3799,10 +3807,10 @@ Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical l.SortOrder=Enum.
 SortOrder.LayoutOrder l.Wraps=isWrap l.Padding=UDim.new(0,gap)end)local items=
 table.clone(o.Items)local itemOwner=s.owner:Fork()local function rebuild()
 itemOwner:Destroy()itemOwner=s.owner:Fork()if#items==0 then local sub:
-Scope__DARKLUA_TYPE_r={owner=itemOwner,ctx=s.ctx,host=container}local empty=UI.
+Scope__DARKLUA_TYPE_s={owner=itemOwner,ctx=s.ctx,host=container}local empty=UI.
 label(sub,container,o.EmptyText or'No items',true)empty.TextXAlignment=Enum.
 TextXAlignment.Center empty.Size=UDim2.new(1,0,0,28)return end for i,item in
-items do local entryOwner=itemOwner:Fork()local sub:Scope__DARKLUA_TYPE_r={owner
+items do local entryOwner=itemOwner:Fork()local sub:Scope__DARKLUA_TYPE_s={owner
 =entryOwner,ctx=s.ctx,host=container}local built=o.ItemBuilder(sub,item,i)if
 built then built.LayoutOrder=i end end end rebuild()return{GetItems=function(_:
 unknown):{T}return table.clone(items)end,SetItems=function(_,nextItems:{T})if s.
@@ -3824,7 +3832,7 @@ PaddingRight=UDim.new(0,2)p.PaddingTop=UDim.new(0,2)p.PaddingBottom=UDim.new(0,2
 MaxSize=Vector2.new(368,10000)end)create(owner,'UIListLayout',holder,function(l:
 UIListLayout)l.SortOrder=Enum.SortOrder.LayoutOrder l.VerticalAlignment=Enum.
 VerticalAlignment.Bottom l.Padding=UDim.new(0,8)end)return holder end local 
-function status(s:Scope__DARKLUA_TYPE_r,card:GuiObject,stroke:UIStroke,kind:
+function status(s:Scope__DARKLUA_TYPE_s,card:GuiObject,stroke:UIStroke,kind:
 string,floating:boolean?)local function statusColor(p:typeof(Theme.Dark)):Color3
 return if kind=='Success'then p.StatusSuccess elseif kind=='Warning'then p.
 StatusWarning elseif kind=='Error'then p.StatusError else p.StatusInfo end local
@@ -3839,7 +3847,7 @@ then UI.paintFlyout(p,card,stroke)else card.BackgroundColor3=if kind=='Success'
 then p.StatusSuccessFill elseif kind=='Warning'then p.StatusWarningFill elseif
 kind=='Error'then p.StatusErrorFill else p.StatusInfoFill stroke.Color=p.
 CardStroke end badge.BackgroundColor3=statusColor(p)end)end local function new(
-parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_8)local s=UI.child(parent)
+parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_9)local s=UI.child(parent)
 local slot=UI.frame(s,s.ctx.stack,'ToastSlot',UDim2.new(1,0,0,0))s.ctx.sequence
 +=1 slot.LayoutOrder=s.ctx.sequence slot.AutomaticSize=Enum.AutomaticSize.Y
 local card=UI.frame(s,slot,'Toast',UDim2.new(1,0,0,0))card.LayoutOrder=slot.
@@ -3879,7 +3887,7 @@ __modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.y if not v then v={c=
 __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.y=v end return v.c end end do local 
 function __modImpl()local UI=__DARKLUA_BUNDLE_MODULES.h()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local Notification=__DARKLUA_BUNDLE_MODULES.y()local 
-function new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_9)local s=UI.
+function new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_aa)local s=UI.
 row(parent,o.Title,0)local card=s.host card.AutomaticSize=Enum.AutomaticSize.Y
 UI.round(s,card,Theme.Radius.Surface)card.BackgroundTransparency=0 local stroke=
 UI.hairline(s.owner,card,s.ctx.scale)Notification.status(s,card,stroke,o.Type or
@@ -3901,12 +3909,12 @@ __DARKLUA_BUNDLE_MODULES.z():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 .cache.z if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.z=v end
 return v.c end end do local function __modImpl()local UI=
 __DARKLUA_BUNDLE_MODULES.h()local Theme=__DARKLUA_BUNDLE_MODULES.a()local Flux=
-__DARKLUA_BUNDLE_MODULES.g()local function stack(s:Scope__DARKLUA_TYPE_r)s.host.
+__DARKLUA_BUNDLE_MODULES.g()local function stack(s:Scope__DARKLUA_TYPE_s)s.host.
 AutomaticSize=Enum.AutomaticSize.Y local body=UI.frame(s,s.host,'Choices',UDim2.
 new(1,-16,0,0))body.Position=UDim2.fromOffset(8,8)body.AutomaticSize=Enum.
 AutomaticSize.Y UI.list(s,body,0)local gap=UI.frame(s,body,'BottomInset',UDim2.
 fromOffset(1,8))gap.LayoutOrder=1000000 s.host=body end local function choice(s:
-Scope__DARKLUA_TYPE_r,text:string,order:number,radio:boolean,selected:()->
+Scope__DARKLUA_TYPE_s,text:string,order:number,radio:boolean,selected:()->
 boolean,selectValue:()->())local b=UI.ghostButton(s,s.host,if radio then'Radio_'
 ..text else'Check_'..text,UDim2.new(1,0,0,36))b.LayoutOrder=order b.
 AutomaticSize=Enum.AutomaticSize.Y local mark=UI.frame(s,b,if radio then
@@ -3933,14 +3941,14 @@ MouseLeave:Connect(function()hover,pressed=false,false paint()end))s.owner:Give(
 b.MouseButton1Down:Connect(function()pressed=true paint()end))s.owner:Give(b.
 MouseButton1Up:Connect(function()pressed=false paint()end))s.owner:Give(b.
 Activated:Connect(selectValue))end local function check(parent:
-Scope__DARKLUA_TYPE_r,o:CheckOptions__DARKLUA_TYPE_aa)local s=UI.row(parent,o.
+Scope__DARKLUA_TYPE_s,o:CheckOptions__DARKLUA_TYPE_ab)local s=UI.row(parent,o.
 Title,0)stack(s)local read,write=Flux.signal(o.Default==true)local function set(
 value:boolean)if s.owner:IsDestroyed()or value==read()then return end write(
 value)if o.Callback then o.Callback(value)end end choice(s,o.Title,1,false,read,
 function()set(not read())end)return{GetValue=function(_:unknown)return read()end
 ,SetValue=function(_,v:boolean)set(v)end,Destroy=function(_:unknown)s.owner:
-Destroy()end}end local function radio(parent:Scope__DARKLUA_TYPE_r,o:
-RadioOptions__DARKLUA_TYPE_ab)local items=table.clone(o.Values)local valid:{[
+Destroy()end}end local function radio(parent:Scope__DARKLUA_TYPE_s,o:
+RadioOptions__DARKLUA_TYPE_ac)local items=table.clone(o.Values)local valid:{[
 string]:boolean}={}for _,v in items do assert(v:find('%S')and not valid[v],
 'Radio buttons require unique, nonempty labels')valid[v]=true end local initial=
 o.Default or items[1]assert(valid[initial],
@@ -3959,8 +3967,12 @@ __DARKLUA_BUNDLE_MODULES.A():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 .cache.A if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.A=v end
 return v.c end end do local function __modImpl()local UI=
 __DARKLUA_BUNDLE_MODULES.h()local Theme=__DARKLUA_BUNDLE_MODULES.a()local Flux=
-__DARKLUA_BUNDLE_MODULES.g()local function progress(parent:Scope__DARKLUA_TYPE_r
-,o:ProgressOptions__DARKLUA_TYPE_ac)local s=UI.row(parent,o.Title,60,o.Icon,o.
+__DARKLUA_BUNDLE_MODULES.g()local function watchMotion(s:Scope__DARKLUA_TYPE_s,
+refresh:()->())local continuousMotion=s.ctx.continuousMotion if continuousMotion
+then local last=continuousMotion()Flux.effect(s.owner,function()local enabled=
+continuousMotion()if enabled~=last then last=enabled refresh()end end)end end
+local function progress(parent:Scope__DARKLUA_TYPE_s,o:
+ProgressOptions__DARKLUA_TYPE_ad)local s=UI.row(parent,o.Title,60,o.Icon,o.
 Description)local host=UI.frame(s,s.host,'ProgressBar',UDim2.new())UI.trailing(s
 ,host)local track=UI.frame(s,host,'ProgressTrack',UDim2.new(1,-52,0,2))track.
 Position=UDim2.fromOffset(0,16)track.BackgroundTransparency=0 track.
@@ -3974,25 +3986,27 @@ local value=0 local indeterminate=o.Indeterminate==true local slideTween:Tween?=
 nil local function stopSlide()if slideTween then slideTween:Cancel()slideTween:
 Destroy()slideTween=nil end end s.owner:Give(stopSlide)local move=UI.transition(
 s.owner,0,function(t)if not indeterminate then fill.Position=UDim2.fromOffset(0,
--1)fill.Size=UDim2.new(t,0,0,4)fill.Visible=t>0 end end,true)local function 
-applyMode(isIndeterminate:boolean)indeterminate=isIndeterminate label.Visible=
-not indeterminate track.Size=if indeterminate then UDim2.new(1,0,0,2)else UDim2.
-new(1,-52,0,2)stopSlide()if indeterminate then fill.Visible=true fill.Size=UDim2
-.new(0.35,0,0,4)fill.Position=UDim2.new(-0.35,0,0,-1)local tween=game:
-GetService('TweenService'):Create(fill,TweenInfo.new(1.1,Enum.EasingStyle.Cubic,
-Enum.EasingDirection.InOut,-1),{Position=UDim2.new(1,0,0,-1)})slideTween=tween
-tween:Play()else label.Text=tostring(math.round(value))..'%'move(value/100,0)end
-end local function set(v:number,snap:boolean)if v~=v or s.owner:IsDestroyed()
-then return end value=math.clamp(v,0,100)label.Text=tostring(math.round(value))
-..'%'if not indeterminate then move(value/100,if snap then 0 else Theme.Motion.
-Slide)end end if o.Default then value=math.clamp(if o.Default==o.Default then o.
-Default else 0,0,100)end applyMode(indeterminate)return{GetValue=function(_:
-unknown)return value end,SetValue=function(_,v:number)set(v,false)end,
-IsIndeterminate=function(_:unknown)return indeterminate end,SetIndeterminate=
+-1)fill.Size=UDim2.new(t,0,0,4)fill.Visible=t>0 end end,true,s.ctx.motion)local 
+function applyMode(isIndeterminate:boolean)indeterminate=isIndeterminate label.
+Visible=not indeterminate track.Size=if indeterminate then UDim2.new(1,0,0,2)
+else UDim2.new(1,-52,0,2)stopSlide()if indeterminate then fill.Visible=true fill
+.Size=UDim2.new(0.35,0,0,4)if s.ctx.motion and s.ctx.motion()~='Full'then fill.
+Position=UDim2.new(0.325,0,0,-1)return end fill.Position=UDim2.new(-0.35,0,0,-1)
+local tween=game:GetService('TweenService'):Create(fill,TweenInfo.new(1.1,Enum.
+EasingStyle.Cubic,Enum.EasingDirection.InOut,-1),{Position=UDim2.new(1,0,0,-1)})
+slideTween=tween tween:Play()else label.Text=tostring(math.round(value))..'%'
+move(value/100,0)end end local function set(v:number,snap:boolean)if v~=v or s.
+owner:IsDestroyed()then return end value=math.clamp(v,0,100)label.Text=tostring(
+math.round(value))..'%'if not indeterminate then move(value/100,if snap then 0
+else Theme.Motion.Slide)end end if o.Default then value=math.clamp(if o.Default
+==o.Default then o.Default else 0,0,100)end applyMode(indeterminate)watchMotion(
+s,function()if indeterminate then applyMode(true)end end)return{GetValue=
+function(_:unknown)return value end,SetValue=function(_,v:number)set(v,false)end
+,IsIndeterminate=function(_:unknown)return indeterminate end,SetIndeterminate=
 function(_,active:boolean)if not s.owner:IsDestroyed()and indeterminate~=active
 then applyMode(active)end end,Destroy=function(_:unknown)s.owner:Destroy()end}
-end local function rating(parent:Scope__DARKLUA_TYPE_r,o:
-RatingOptions__DARKLUA_TYPE_ae)local s=UI.row(parent,o.Title,60,o.Icon,o.
+end local function rating(parent:Scope__DARKLUA_TYPE_s,o:
+RatingOptions__DARKLUA_TYPE_af)local s=UI.row(parent,o.Title,60,o.Icon,o.
 Description)local host=UI.frame(s,s.host,'Rating',UDim2.new())UI.trailing(s,host
 ,function()return 150 end)local initial=o.Default or 0 local read,write=Flux.
 signal(if initial==initial then math.clamp(math.round(initial),0,5)else 0)local
@@ -4011,7 +4025,7 @@ preview()==i then point(0)end end))s.owner:Give(b.Activated:Connect(function()
 point(0)set(if read()==i then 0 else i)end))end return{GetValue=function(_:
 unknown)return read()end,SetValue=function(_,v:number)set(v)end,Destroy=function
 (_:unknown)s.owner:Destroy()end}end local function progressRing(parent:
-Scope__DARKLUA_TYPE_r,o:RingOptions__DARKLUA_TYPE_ad)local s=UI.row(parent,o.
+Scope__DARKLUA_TYPE_s,o:RingOptions__DARKLUA_TYPE_ae)local s=UI.row(parent,o.
 Title,60,o.Icon,o.Description,true)local host=UI.frame(s,s.host,'ProgressRing',
 UDim2.fromOffset(80,32))host.AnchorPoint=Vector2.new(1,0.5)host.Position=UDim2.
 new(1,-16,0.5,0)local label=UI.label(s,host,'',true,'RingPercent')label.Size=
@@ -4058,35 +4072,37 @@ if p.IsDark then 0.55 else 0.45 end)local value=0 local indeterminate=o.
 Indeterminate==true local spinTween:Tween?=nil local function stopSpin()if
 spinTween then spinTween:Cancel()spinTween:Destroy()spinTween=nil end end s.
 owner:Give(stopSpin)local move=UI.transition(s.owner,0,function(t)if not
-indeterminate then render(t)end end,true)local function applyMode(
+indeterminate then render(t)end end,true,s.ctx.motion)local function applyMode(
 isIndeterminate:boolean)indeterminate=isIndeterminate label.Visible=not
-indeterminate stopSpin()if indeterminate then spinner.Rotation=0 render(0.28)
-local tween=game:GetService('TweenService'):Create(spinner,TweenInfo.new(1.1,
-Enum.EasingStyle.Linear,Enum.EasingDirection.Out,-1),{Rotation=360})spinTween=
-tween tween:Play()else spinner.Rotation=0 label.Text=tostring(math.round(value))
-..'%'move(value/100,0)end end local function set(v:number,snap:boolean)if v~=v
-or s.owner:IsDestroyed()then return end value=math.clamp(v,0,100)label.Text=
-tostring(math.round(value))..'%'if not indeterminate then move(value/100,if snap
-then 0 else Theme.Motion.Slide)end end local hasDesc=o.Description~=nil and o.
-Description~=''local function alignInline()local w=s.host.AbsoluteSize.X/s.ctx.
-scale()host.Position=if hasDesc and w>0 and w<350 then UDim2.new(1,-16,0,29)else
-UDim2.new(1,-16,0.5,0)end alignInline()s.owner:Give(s.host:
-GetPropertyChangedSignal('AbsoluteSize'):Connect(alignInline))if o.Default then
-value=math.clamp(if o.Default==o.Default then o.Default else 0,0,100)end
-applyMode(indeterminate)return{GetValue=function(_:unknown)return value end,
-SetValue=function(_,v:number)set(v,false)end,IsIndeterminate=function(_:unknown)
-return indeterminate end,SetIndeterminate=function(_,active:boolean)if not s.
-owner:IsDestroyed()and indeterminate~=active then applyMode(active)end end,
-Destroy=function(_:unknown)s.owner:Destroy()end}end return table.freeze({
-progress=progress,rating=rating,progressRing=progressRing})end function
-__DARKLUA_BUNDLE_MODULES.B():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
-.cache.B if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.B=v end
-return v.c end end do local function __modImpl()local UI=
-__DARKLUA_BUNDLE_MODULES.h()local Theme=__DARKLUA_BUNDLE_MODULES.a()local Flux=
-__DARKLUA_BUNDLE_MODULES.g()local function finite(v:number):boolean return v==v
-and math.abs(v)<math.huge end local function new(parent:Scope__DARKLUA_TYPE_r,o:
-Options__DARKLUA_TYPE_af)local step=o.Step or 1 local lo,hi=o.Min,o.Max assert(
-finite(lo)and finite(hi)and lo<hi and finite(step)and step>0,
+indeterminate stopSpin()if indeterminate then spinner.Rotation=0 render(0.28)if
+s.ctx.motion and s.ctx.motion()~='Full'then return end local tween=game:
+GetService('TweenService'):Create(spinner,TweenInfo.new(1.1,Enum.EasingStyle.
+Linear,Enum.EasingDirection.Out,-1),{Rotation=360})spinTween=tween tween:Play()
+else spinner.Rotation=0 label.Text=tostring(math.round(value))..'%'move(value/
+100,0)end end local function set(v:number,snap:boolean)if v~=v or s.owner:
+IsDestroyed()then return end value=math.clamp(v,0,100)label.Text=tostring(math.
+round(value))..'%'if not indeterminate then move(value/100,if snap then 0 else
+Theme.Motion.Slide)end end local hasDesc=o.Description~=nil and o.Description~=
+''local function alignInline()local w=s.host.AbsoluteSize.X/s.ctx.scale()host.
+Position=if hasDesc and w>0 and w<350 then UDim2.new(1,-16,0,29)else UDim2.new(1
+,-16,0.5,0)end alignInline()s.owner:Give(s.host:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(alignInline))if o.Default then value=math.clamp(if o.
+Default==o.Default then o.Default else 0,0,100)end applyMode(indeterminate)
+watchMotion(s,function()if indeterminate then applyMode(true)end end)return{
+GetValue=function(_:unknown)return value end,SetValue=function(_,v:number)set(v,
+false)end,IsIndeterminate=function(_:unknown)return indeterminate end,
+SetIndeterminate=function(_,active:boolean)if not s.owner:IsDestroyed()and
+indeterminate~=active then applyMode(active)end end,Destroy=function(_:unknown)s
+.owner:Destroy()end}end return table.freeze({progress=progress,rating=rating,
+progressRing=progressRing})end function __DARKLUA_BUNDLE_MODULES.B():typeof(
+__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.B if not v then v={c=
+__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.B=v end return v.c end end do local 
+function __modImpl()local UI=__DARKLUA_BUNDLE_MODULES.h()local Theme=
+__DARKLUA_BUNDLE_MODULES.a()local Flux=__DARKLUA_BUNDLE_MODULES.g()local 
+function finite(v:number):boolean return v==v and math.abs(v)<math.huge end
+local function new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_ag)local
+step=o.Step or 1 local lo,hi=o.Min,o.Max assert(finite(lo)and finite(hi)and lo<
+hi and finite(step)and step>0,
 [[NumberBox requires finite ascending limits and a positive step]])if o.Integer
 then assert(lo%1==0 and hi%1==0 and step%1==0,
 'Integer mode requires whole limits and step')end local function normalize(v:
@@ -4120,10 +4136,10 @@ __DARKLUA_BUNDLE_MODULES.C():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 return v.c end end do local function __modImpl()local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=
 __DARKLUA_BUNDLE_MODULES.h()local function xAlign(mode:
-Alignment__DARKLUA_TYPE_ag?):Enum.TextXAlignment return if mode=='Center'then
+Alignment__DARKLUA_TYPE_ah?):Enum.TextXAlignment return if mode=='Center'then
 Enum.TextXAlignment.Center elseif mode=='Right'then Enum.TextXAlignment.Right
 else Enum.TextXAlignment.Left end local function new(parent:
-Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_ah)local s=UI.row(parent,o.Title,0
+Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_ai)local s=UI.row(parent,o.Title,0
 )s.host.AutomaticSize=Enum.AutomaticSize.Y local glyph=UI.icon(s,s.host,o.Icon,
 16,14,nil,18)local inner=UI.frame(s,s.host,'Text',UDim2.new(1,-66,0,0))inner.
 Position=UDim2.fromOffset(if glyph then 50 else 16,12)inner.AutomaticSize=Enum.
@@ -4142,8 +4158,8 @@ function()title.Text=readTitle()desc.Text=readDesc()desc.Visible=readDesc()~=''
 end)local pad=UI.frame(s,inner,'Gap',UDim2.fromOffset(1,10))pad.LayoutOrder=2
 return{SetTitle=function(_,value:string)writeTitle(value)end,SetDesc=function(_,
 value:string)writeDesc(value)end,Destroy=function(_self:unknown)s.owner:Destroy(
-)end}end local function divider(parent:Scope__DARKLUA_TYPE_r,o:
-DividerOptions__DARKLUA_TYPE_ai?)local cfg:DividerOptions__DARKLUA_TYPE_ai=o or{
+)end}end local function divider(parent:Scope__DARKLUA_TYPE_s,o:
+DividerOptions__DARKLUA_TYPE_aj?)local cfg:DividerOptions__DARKLUA_TYPE_aj=o or{
 }local hasTitle=cfg.Title~=nil and cfg.Title~=''local s=UI.row(parent,cfg.Title
 or'Rule',0)s.host.Size=UDim2.new(1,0,0,if hasTitle then 34 else 13)if hasTitle
 then local align=cfg.Alignment or'Left'local lbl=UI.label(s,s.host,cfg.Title::
@@ -4159,7 +4175,7 @@ divider=divider})end function __DARKLUA_BUNDLE_MODULES.D():typeof(__modImpl())
 local v=__DARKLUA_BUNDLE_MODULES.cache.D if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.D=v end return v.c end end do local function 
 __modImpl()local UI=__DARKLUA_BUNDLE_MODULES.h()local function new(parent:
-Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_aj)local s=UI.row(parent,o.Label
+Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_ak)local s=UI.row(parent,o.Label
 or o.Title,if o.Label then 60 else 0,o.Icon,o.Description)if not o.Label then s.
 host.Size=UDim2.new(1,0,0,54)end local b=UI.button(s,s.host,o.Title,o.Style==
 'Accent')b.Position=UDim2.fromOffset(12,10)b.Size=UDim2.new(1,-24,0,34)if o.
@@ -4173,7 +4189,7 @@ __DARKLUA_BUNDLE_MODULES.E():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 return v.c end end do local function __modImpl()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local create=Flux.create local function new(parent:
-Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_ak)local s=UI.row(parent,o.Title,
+Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_al)local s=UI.row(parent,o.Title,
 56,o.Icon,o.Description,true)local b=create(s.owner,'TextButton',s.host,function
 (v:TextButton)v.Name='Toggle'v.Text=''v.AutoButtonColor=false v.
 BackgroundTransparency=1 v.Size=UDim2.fromScale(1,1)end)UI.focusRing(s,b,Theme.
@@ -4184,29 +4200,29 @@ track,'Pill')local trackStroke=UI.hairline(s.owner,track,s.ctx.scale)local thumb
 thumb.AnchorPoint=Vector2.new(0.5,0.5)UI.round(s,thumb,'Pill')local read,
 setValue=Flux.signal(o.Default==true)local move,cancelMove=UI.tween(s,thumb)
 local travel=UI.transition(s.owner,if read()then 1 else 0,function(t)thumb.
-Position=UDim2.new(0,10+math.round(20*t),0.5,0)end,true)local tint,cancelTint=UI
-.tween(s,track)local hover,down=false,false local state=UI.label(s,b,'',false)
-state.TextXAlignment=Enum.TextXAlignment.Right state.Size=UDim2.fromOffset(36,20
-)state.AnchorPoint=Vector2.new(0,0.5)state.Position=UDim2.new(1,-104,0.5,0)local
-lastPalette:typeof(Theme.Dark)?=nil local function paint(snap:boolean?)local
-value=read()state.Text=if value then'On'else'Off'local p=s.ctx.palette()local
-thumbGoal={Size=if down then UDim2.fromOffset(17,14)elseif hover then UDim2.
-fromOffset(14,14)else UDim2.fromOffset(12,12),BackgroundColor3=if value then p.
-TextOnAccent elseif hover or down then p.TextPrimary else p.TextSecondary}local
-trackColor=if value then(if down then p.AccentFillPressed elseif hover then p.
-AccentFillHover else p.AccentFillDefault)else(if down then p.ControlAltPressed
-elseif hover then p.ControlAltHover else p.ControlAlt)local trackTrans=0
-trackStroke.Color=if value then p.AccentFillDefault else p.StrokeStrong
-trackStroke.Transparency=if value then 1 else 0 local goal=if value then(if down
-then 0.9 else 1)else(if down then 0.1 else 0)travel(goal,if snap then 0 elseif
-down then Theme.Motion.Press else Theme.Motion.Control)if snap then cancelMove()
-cancelTint()thumb.Size=thumbGoal.Size thumb.BackgroundColor3=thumbGoal.
-BackgroundColor3 track.BackgroundColor3=trackColor track.BackgroundTransparency=
-trackTrans else local duration=if down then Theme.Motion.Press else Theme.Motion
-.Control move(thumbGoal,duration)tint({BackgroundColor3=trackColor,
-BackgroundTransparency=trackTrans},duration)end end local hasDesc=o.Description
-~=nil and o.Description~=''local function alignInline()local w=s.host.
-AbsoluteSize.X/s.ctx.scale()if hasDesc and w>0 and w<350 then track.Position=
+Position=UDim2.new(0,10+math.round(20*t),0.5,0)end,true,s.ctx.motion)local tint,
+cancelTint=UI.tween(s,track)local hover,down=false,false local state=UI.label(s,
+b,'',false)state.TextXAlignment=Enum.TextXAlignment.Right state.Size=UDim2.
+fromOffset(36,20)state.AnchorPoint=Vector2.new(0,0.5)state.Position=UDim2.new(1,
+-104,0.5,0)local lastPalette:typeof(Theme.Dark)?=nil local function paint(snap:
+boolean?)local value=read()state.Text=if value then'On'else'Off'local p=s.ctx.
+palette()local thumbGoal={Size=if down then UDim2.fromOffset(17,14)elseif hover
+then UDim2.fromOffset(14,14)else UDim2.fromOffset(12,12),BackgroundColor3=if
+value then p.TextOnAccent elseif hover or down then p.TextPrimary else p.
+TextSecondary}local trackColor=if value then(if down then p.AccentFillPressed
+elseif hover then p.AccentFillHover else p.AccentFillDefault)else(if down then p
+.ControlAltPressed elseif hover then p.ControlAltHover else p.ControlAlt)local
+trackTrans=0 trackStroke.Color=if value then p.AccentFillDefault else p.
+StrokeStrong trackStroke.Transparency=if value then 1 else 0 local goal=if value
+then(if down then 0.9 else 1)else(if down then 0.1 else 0)travel(goal,if snap
+then 0 elseif down then Theme.Motion.Press else Theme.Motion.Control)if snap
+then cancelMove()cancelTint()thumb.Size=thumbGoal.Size thumb.BackgroundColor3=
+thumbGoal.BackgroundColor3 track.BackgroundColor3=trackColor track.
+BackgroundTransparency=trackTrans else local duration=if down then Theme.Motion.
+Press else Theme.Motion.Control move(thumbGoal,duration)tint({BackgroundColor3=
+trackColor,BackgroundTransparency=trackTrans},duration)end end local hasDesc=o.
+Description~=nil and o.Description~=''local function alignInline()local w=s.host
+.AbsoluteSize.X/s.ctx.scale()if hasDesc and w>0 and w<350 then track.Position=
 UDim2.new(1,-56,0,29)state.Position=UDim2.new(1,-104,0,29)else track.Position=
 UDim2.new(1,-56,0.5,0)state.Position=UDim2.new(1,-104,0.5,0)end end alignInline(
 )s.owner:Give(s.host:GetPropertyChangedSignal('AbsoluteSize'):Connect(
@@ -4225,9 +4241,9 @@ __DARKLUA_BUNDLE_MODULES.cache.F if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.F=v end return v.c end end do local function 
 __modImpl()local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local input=
-game:GetService('UserInputService')local function track(s:Scope__DARKLUA_TYPE_r,
-host:GuiObject,o:Options__DARKLUA_TYPE_al,inline:boolean?,extra:
-TrackExtra__DARKLUA_TYPE_am?)local min,max=o.Min,o.Max local digits=math.clamp(
+game:GetService('UserInputService')local function track(s:Scope__DARKLUA_TYPE_s,
+host:GuiObject,o:Options__DARKLUA_TYPE_am,inline:boolean?,extra:
+TrackExtra__DARKLUA_TYPE_an?)local min,max=o.Min,o.Max local digits=math.clamp(
 math.floor(o.Rounding or 0),0,6)local scale=10^digits local read:()->number
 local write:(number)->()local function normalize(n:number):number if n~=n then
 return min elseif n<=min then return min elseif n>=max then return max end local
@@ -4310,7 +4326,7 @@ SetTrackTransparency=function(_self:unknown,seq:NumberSequence)if barGradient
 then barGradient.Transparency=seq end end,GetTrack=function(_self:unknown):Frame
 return bar end,SetDotColor=function(_self:unknown,color:Color3)dot.
 BackgroundColor3=color end,Destroy=function(_self:unknown)s.owner:Destroy()end}
-end local function new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_al)
+end local function new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_am)
 assert(o.Max>o.Min,'Slider Max must exceed Min')local s=UI.row(parent,o.Title,60
 ,o.Icon,o.Description)local host=UI.frame(s,s.host,'Slider',UDim2.fromOffset(0,0
 ))UI.trailing(s,host)return track(s,host,o,true)end return table.freeze({new=new
@@ -4320,7 +4336,7 @@ __DARKLUA_BUNDLE_MODULES.cache.G=v end return v.c end end do local function
 __modImpl()local textService=game:GetService('TextService')local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=
 __DARKLUA_BUNDLE_MODULES.h()local create=Flux.create local function new(parent:
-Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_ap)local s=UI.row(parent,o.Title,
+Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_aq)local s=UI.row(parent,o.Title,
 60,o.Icon,o.Description)local b=UI.button(s,s.host,'Choose',false,10,30)UI.
 trailing(s,b)b.TextXAlignment=Enum.TextXAlignment.Left local arrow=UI.glyph(s,b,
 'down',0,0,function(p)return p.TextSecondary end,16)local turn=UI.tween(s,arrow)
@@ -4349,10 +4365,10 @@ ctx.scale()))local listHeight=math.clamp(#items*38+2,40,224)local pop=UI.popup(s
 end turn({Rotation=180},Theme.Motion.Control)pop.owner:Give(function()turn({
 Rotation=0},Theme.Motion.Control)end)local scroll=UI.scroll(pop,pop.host)scroll.
 Position=UDim2.fromOffset(0,offset)scroll.Size=UDim2.new(1,0,1,-offset)local
-rows:{RowState__DARKLUA_TYPE_aq}={}local filter,setFilter=Flux.signal('')local
+rows:{RowState__DARKLUA_TYPE_ar}={}local filter,setFilter=Flux.signal('')local
 empty=UI.label(pop,scroll,'No matches',true)empty.Size=UDim2.new(1,0,0,32)empty.
 TextXAlignment=Enum.TextXAlignment.Center local function paintRow(r:
-RowState__DARKLUA_TYPE_aq,p:typeof(Theme.Dark))local active=r.selected or r.
+RowState__DARKLUA_TYPE_ar,p:typeof(Theme.Dark))local active=r.selected or r.
 hover or r.down r.button.BackgroundColor3=if r.down then p.SubtleFillPressed
 else p.SubtleFillHover r.button.BackgroundTransparency=if active then(if r.down
 then p.SubtleFillPressedTransparency elseif r.selected and r.hover then math.
@@ -4381,7 +4397,7 @@ else 12 label.Position=UDim2.fromOffset(left,0)label.Size=UDim2.new(1,-left-10,1
 ,0)label.TextSize=Theme.Typography.BodySize local check,border=nil,nil if o.
 Multi then border=UI.hairline(pop.owner,pill,s.ctx.scale)check=UI.glyph(pop,pill
 ,'check',2,2,function(p)return p.TextOnAccent end,14)end local state:
-RowState__DARKLUA_TYPE_aq={button=row,pill=pill,check=check,border=border,label=
+RowState__DARKLUA_TYPE_ar={button=row,pill=pill,check=check,border=border,label=
 label,selected=false,hover=false,down=false}rows[i]=state pop.owner:Give(row.
 MouseEnter:Connect(function()state.hover=true paintRow(state,s.ctx.palette())end
 ))pop.owner:Give(row.MouseLeave:Connect(function()state.hover,state.down=false,
@@ -4414,7 +4430,7 @@ __DARKLUA_BUNDLE_MODULES.cache.H if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.H=v end return v.c end end do local function 
 __modImpl()local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local function 
-new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_ar)local s=UI.row(
+new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_as)local s=UI.row(
 parent,o.Title,60,o.Icon,o.Description)local box,shell=UI.field(s,s.host,o.
 Placeholder or'',nil,true)UI.trailing(s,shell)local function valid(text:string)
 return not o.Numeric or text==''or(string.match(text,'^%-?%d*%.?%d*$')~=nil and
@@ -4429,7 +4445,7 @@ commit(box.Text)else draft=value box.Text=value end end))return{SetValue=
 function(_,text:string)if valid(text)then draft=text box.Text=text commit(text)
 end end,GetValue=function(_self:unknown)return value end,Destroy=function(_self:
 unknown)s.owner:Destroy()end}end local function password(parent:
-Scope__DARKLUA_TYPE_r,o:PasswordOptions__DARKLUA_TYPE_as)local s=UI.row(parent,o
+Scope__DARKLUA_TYPE_s,o:PasswordOptions__DARKLUA_TYPE_at)local s=UI.row(parent,o
 .Title,60,o.Icon,o.Description)local box,shell=UI.field(s,s.host,o.Placeholder
 or'Enter password')UI.trailing(s,shell)box.Size=UDim2.new(1,-34,1,0)local
 maskLabel=UI.label(s,shell,'',false,'MaskLabel')maskLabel.Position=UDim2.
@@ -4456,8 +4472,8 @@ function(_,text:string)box.Text=text setTextSig(text)commit(text)end,GetValue=
 function(_self:unknown)return value end,SetRevealed=function(_,show:boolean)if
 not s.owner:IsDestroyed()then setRevealed(show)end end,IsRevealed=function(_:
 unknown)return revealed()end,Destroy=function(_self:unknown)s.owner:Destroy()end
-}end local function textArea(parent:Scope__DARKLUA_TYPE_r,o:
-TextAreaOptions__DARKLUA_TYPE_at)local s=UI.row(parent,o.Title,0)s.host.
+}end local function textArea(parent:Scope__DARKLUA_TYPE_s,o:
+TextAreaOptions__DARKLUA_TYPE_au)local s=UI.row(parent,o.Title,0)s.host.
 AutomaticSize=Enum.AutomaticSize.Y local body=UI.frame(s,s.host,'TextArea',UDim2
 .new(1,0,0,0))body.AutomaticSize=Enum.AutomaticSize.Y UI.list(s,body,6)Flux.
 create(s.owner,'UIPadding',body,function(p:UIPadding)p.PaddingLeft=UDim.new(0,16
@@ -4520,18 +4536,18 @@ __DARKLUA_BUNDLE_MODULES.I():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 return v.c end end do local function __modImpl()local textService=game:
 GetService('TextService')local input=game:GetService('UserInputService')local
 Flux=__DARKLUA_BUNDLE_MODULES.g()local UI=__DARKLUA_BUNDLE_MODULES.h()local 
-function identify(i:InputObject):Key__DARKLUA_TYPE_au?local kind=i.UserInputType
+function identify(i:InputObject):Key__DARKLUA_TYPE_av?local kind=i.UserInputType
 if kind==Enum.UserInputType.Keyboard and i.KeyCode.Name~='Unknown'then return i.
 KeyCode end if kind==Enum.UserInputType.MouseButton1 or kind==Enum.UserInputType
 .MouseButton2 or kind==Enum.UserInputType.MouseButton3 then return kind end
-return nil end local function new(parent:Scope__DARKLUA_TYPE_r,o:
-Options__DARKLUA_TYPE_av)local s=UI.row(parent,o.Title,60,o.Icon,o.Description)
-local keySig,setKey=Flux.signal(o.Default::Key__DARKLUA_TYPE_au?)local
+return nil end local function new(parent:Scope__DARKLUA_TYPE_s,o:
+Options__DARKLUA_TYPE_aw)local s=UI.row(parent,o.Title,60,o.Icon,o.Description)
+local keySig,setKey=Flux.signal(o.Default::Key__DARKLUA_TYPE_av?)local
 capturingSig,setCapturing=Flux.signal(false)local b=UI.button(s,s.host,'Bind',
 false,nil,nil,function(p)return if capturingSig()then p.AccentFillDefault else
 nil end)local active,down=false,false local function widthFor(maxW:number):
 number local label=if capturingSig()then'Press a key...'else(if keySig()then(
-keySig()::Key__DARKLUA_TYPE_au).Name else'Click to bind')local size=textService:
+keySig()::Key__DARKLUA_TYPE_av).Name else'Click to bind')local size=textService:
 GetTextSize(label,b.TextSize,b.Font,Vector2.new(1000,34))return math.clamp(math.
 ceil(size.X)+28,64,maxW)end local refresh=UI.trailing(s,b,widthFor)local stroke=
 b:FindFirstChildOfClass('UIStroke')Flux.effect(s.owner,function()local listening
@@ -4542,7 +4558,7 @@ StrokeDefault end refresh()end)local function change(value:boolean)if active==
 value then return end active=value if o.Callback then o.Callback(value)end end
 local function release()down=false if o.Mode=='Hold'then change(false)end end
 local function cancel()s.ctx.capture=nil setCapturing(false)end local function 
-set(v:Key__DARKLUA_TYPE_au?)down=false setKey(v)if s.ctx.capture==cancel then
+set(v:Key__DARKLUA_TYPE_av?)down=false setKey(v)if s.ctx.capture==cancel then
 cancel()end change(false)end s.owner:Give(b.Activated:Connect(function()UI.
 dismiss(s.ctx)release()s.ctx.capture=cancel setCapturing(true)end))s.owner:Give(
 input.InputBegan:Connect(function(i,processed)local k=identify(i)if s.ctx.
@@ -4555,7 +4571,7 @@ input.InputEnded:Connect(function(i)if down and identify(i)==keySig()then
 release()end end))s.owner:Give(input.WindowFocusReleased:Connect(function()if s.
 ctx.capture==cancel then cancel()end release()end))s.owner:Give(function()if s.
 ctx.capture==cancel then s.ctx.capture=nil end release()end)return{SetValue=
-function(_,v:Key__DARKLUA_TYPE_au?)set(v)end,GetValue=function(_self:unknown)
+function(_,v:Key__DARKLUA_TYPE_av?)set(v)end,GetValue=function(_self:unknown)
 return keySig()end,Destroy=function(_self:unknown)s.owner:Destroy()end}end
 return table.freeze({new=new})end function __DARKLUA_BUNDLE_MODULES.J():typeof(
 __modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.J if not v then v={c=
@@ -4563,7 +4579,7 @@ __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.J=v end return v.c end end do local
 function __modImpl()local input=game:GetService('UserInputService')local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=
 __DARKLUA_BUNDLE_MODULES.h()local Slider=__DARKLUA_BUNDLE_MODULES.G()local 
-function checkerboard(s:Scope__DARKLUA_TYPE_r,parent:GuiObject,cols:number,rows:
+function checkerboard(s:Scope__DARKLUA_TYPE_s,parent:GuiObject,cols:number,rows:
 number)local grid=UI.frame(s,parent,'Checker',UDim2.fromScale(1,1))grid.
 ClipsDescendants=true UI.round(s,grid,Theme.Radius.Control)local cells:{{frame:
 Frame,alt:boolean}}={}for r=0,rows-1 do for c=0,cols-1 do local tile=UI.frame(s,
@@ -4579,7 +4595,7 @@ ColorSequenceKeypoint.new(0,Color3.fromHSV(0,1,1)),ColorSequenceKeypoint.new(1/6
 ,ColorSequenceKeypoint.new(3/6,Color3.fromHSV(3/6,1,1)),ColorSequenceKeypoint.
 new(4/6,Color3.fromHSV(4/6,1,1)),ColorSequenceKeypoint.new(5/6,Color3.fromHSV(5/
 6,1,1)),ColorSequenceKeypoint.new(1,Color3.fromHSV(1,1,1))})end local function 
-new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_aw)local s=UI.row(
+new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_ax)local s=UI.row(
 parent,o.Title,60,o.Icon,o.Description)local b=UI.button(s,s.host,'Color',false,
 36,10)UI.trailing(s,b)b.TextXAlignment=Enum.TextXAlignment.Left local swatchBase
 =UI.frame(s,b,'SwatchWrap',UDim2.fromOffset(20,20))swatchBase.AnchorPoint=
@@ -4695,8 +4711,8 @@ Color3.new(c.R,c.G,1)))sliders[6]:SetDotColor(c)if sliders[7]then sliders[7]:
 SetGradient(ColorSequence.new(c,c))sliders[7]:SetDotColor(c)end end)end))return{
 SetValue=function(_,c:Color3,t:number?)update(c,t)end,GetValue=function(_self:
 unknown)return colorSig(),alphaSig()end,Destroy=function(_self:unknown)s.owner:
-Destroy()end}end local function palette(parent:Scope__DARKLUA_TYPE_r,o:
-PaletteOptions__DARKLUA_TYPE_ax)assert(#o.Colors>0,
+Destroy()end}end local function palette(parent:Scope__DARKLUA_TYPE_s,o:
+PaletteOptions__DARKLUA_TYPE_ay)assert(#o.Colors>0,
 'ColorPalette requires colors')local s=UI.row(parent,o.Title,0)local title=UI.
 label(s,s.host,o.Title,false)title.Position=UDim2.fromOffset(16,10)title.Size=
 UDim2.new(1,-32,0,20)if o.ShowAccent then title.Size=UDim2.new(1,-134,0,20)local
@@ -4759,75 +4775,75 @@ local Toggle=__DARKLUA_BUNDLE_MODULES.F()local Slider=__DARKLUA_BUNDLE_MODULES.
 G()local Dropdown=__DARKLUA_BUNDLE_MODULES.H()local Input=
 __DARKLUA_BUNDLE_MODULES.I()local Keybind=__DARKLUA_BUNDLE_MODULES.J()local
 ColorPicker=__DARKLUA_BUNDLE_MODULES.K()local function withVisibility<T>(s:
-Scope__DARKLUA_TYPE_r,handle:T):T local row=s.lastRow s.lastRow=nil if row and
+Scope__DARKLUA_TYPE_s,handle:T):T local row=s.lastRow s.lastRow=nil if row and
 type(handle)=='table'then local h:any=handle if h.SetVisible==nil then h.
 SetVisible=function(_:unknown,visible:boolean)row.setVisible(visible)end end if
 h.IsVisible==nil then h.IsVisible=function(_:unknown):boolean return row.
 isVisible()end end end return handle end local function controls(s:
-Scope__DARKLUA_TYPE_r)local result={AddPersonPicture=function(_,o:
-PersonOptions__DARKLUA_TYPE_y)return Identity.person(s,o)end,AddInfoBadge=
-function(_,o:BadgeOptions__DARKLUA_TYPE_x)return Identity.info(s,o)end,
-AddGridView=function(_,o:Options__DARKLUA_TYPE_A)return Gallery.new(s,o,false)
-end,AddFlipView=function(_,o:Options__DARKLUA_TYPE_A)return Gallery.new(s,o,true
-)end,AddCalendarView=function(_,o:Options__DARKLUA_TYPE_C)return Pickers.inline(
-s,o)end,AddDatePicker=function(_,o:Options__DARKLUA_TYPE_C)return Pickers.new(s,
-o,true,true)end,AddCalendarDatePicker=function(_,o:Options__DARKLUA_TYPE_C)
+Scope__DARKLUA_TYPE_s)local result={AddPersonPicture=function(_,o:
+PersonOptions__DARKLUA_TYPE_z)return Identity.person(s,o)end,AddInfoBadge=
+function(_,o:BadgeOptions__DARKLUA_TYPE_y)return Identity.info(s,o)end,
+AddGridView=function(_,o:Options__DARKLUA_TYPE_B)return Gallery.new(s,o,false)
+end,AddFlipView=function(_,o:Options__DARKLUA_TYPE_B)return Gallery.new(s,o,true
+)end,AddCalendarView=function(_,o:Options__DARKLUA_TYPE_D)return Pickers.inline(
+s,o)end,AddDatePicker=function(_,o:Options__DARKLUA_TYPE_D)return Pickers.new(s,
+o,true,true)end,AddCalendarDatePicker=function(_,o:Options__DARKLUA_TYPE_D)
 return Pickers.new(s,o,true)end,AddTimePicker=function(_,o:
-Options__DARKLUA_TYPE_C)return Pickers.new(s,o,false)end,AddSelectorBar=function
-(_,o:Options__DARKLUA_TYPE_B)return SelectorBar.new(s,o)end,AddDropDownButton=
-function(_,o:MenuOptions__DARKLUA_TYPE_N)return Actions.dropdown(s,o)end,
-AddToggleButton=function(_,options:ToggleOptions__DARKLUA_TYPE_G)return Actions.
-toggle(s,options)end,AddMenuBar=function(_,options:BarOptions__DARKLUA_TYPE_M)
+Options__DARKLUA_TYPE_D)return Pickers.new(s,o,false)end,AddSelectorBar=function
+(_,o:Options__DARKLUA_TYPE_C)return SelectorBar.new(s,o)end,AddDropDownButton=
+function(_,o:MenuOptions__DARKLUA_TYPE_O)return Actions.dropdown(s,o)end,
+AddToggleButton=function(_,options:ToggleOptions__DARKLUA_TYPE_H)return Actions.
+toggle(s,options)end,AddMenuBar=function(_,options:BarOptions__DARKLUA_TYPE_N)
 return Actions.bar(s,options)end,AddToggleSplitButton=function(_,options:
-ToggleSplitOptions__DARKLUA_TYPE_O)return Actions.toggleSplit(s,options)end,
-AddSplitButton=function(_,options:SplitOptions__DARKLUA_TYPE_L)return Actions.
+ToggleSplitOptions__DARKLUA_TYPE_P)return Actions.toggleSplit(s,options)end,
+AddSplitButton=function(_,options:SplitOptions__DARKLUA_TYPE_M)return Actions.
 split(s,options)end,AddHyperlinkButton=function(_,options:
-LinkOptions__DARKLUA_TYPE_H)return Actions.link(s,options)end,AddInfoBar=
-function(_,options:Options__DARKLUA_TYPE_9)return InfoBar.new(s,options)end,
-AddCheckBox=function(_,options:CheckOptions__DARKLUA_TYPE_aa)return Choice.
+LinkOptions__DARKLUA_TYPE_I)return Actions.link(s,options)end,AddInfoBar=
+function(_,options:Options__DARKLUA_TYPE_aa)return InfoBar.new(s,options)end,
+AddCheckBox=function(_,options:CheckOptions__DARKLUA_TYPE_ab)return Choice.
 check(s,options)end,AddRadioButtons=function(_,options:
-RadioOptions__DARKLUA_TYPE_ab)return Choice.radio(s,options)end,AddNumberBox=
-function(_,options:Options__DARKLUA_TYPE_af)return NumberBox.new(s,options)end,
-AddRatingControl=function(_,options:RatingOptions__DARKLUA_TYPE_ae)return
+RadioOptions__DARKLUA_TYPE_ac)return Choice.radio(s,options)end,AddNumberBox=
+function(_,options:Options__DARKLUA_TYPE_ag)return NumberBox.new(s,options)end,
+AddRatingControl=function(_,options:RatingOptions__DARKLUA_TYPE_af)return
 Feedback.rating(s,options)end,AddProgressBar=function(_,options:
-ProgressOptions__DARKLUA_TYPE_ac)return Feedback.progress(s,options)end,
-AddProgressRing=function(_,options:RingOptions__DARKLUA_TYPE_ad)return Feedback.
+ProgressOptions__DARKLUA_TYPE_ad)return Feedback.progress(s,options)end,
+AddProgressRing=function(_,options:RingOptions__DARKLUA_TYPE_ae)return Feedback.
 progressRing(s,options)end,AddPasswordBox=function(_,options:
-PasswordOptions__DARKLUA_TYPE_as)return Input.password(s,options)end,AddTextArea
-=function(_,options:TextAreaOptions__DARKLUA_TYPE_at)return Input.textArea(s,
-options)end,AddListView=function(_,options:Options__DARKLUA_TYPE__)return
-ListView.new(s,options)end,AddTabView=function(_,options:Options__DARKLUA_TYPE_2
+PasswordOptions__DARKLUA_TYPE_at)return Input.password(s,options)end,AddTextArea
+=function(_,options:TextAreaOptions__DARKLUA_TYPE_au)return Input.textArea(s,
+options)end,AddListView=function(_,options:Options__DARKLUA_TYPE_0)return
+ListView.new(s,options)end,AddTabView=function(_,options:Options__DARKLUA_TYPE_3
 )return TabView.new(s,options)end,AddSplitView=function(_,options:
-Options__DARKLUA_TYPE_5)return SplitView.new(s,options)end,AddItemsRepeater=
-function(_,options:Options__DARKLUA_TYPE_7<any>)return ItemsRepeater.new(s,
-options)end,AddAutoSuggestBox=function(_,options:Options__DARKLUA_TYPE_E)return
+Options__DARKLUA_TYPE_6)return SplitView.new(s,options)end,AddItemsRepeater=
+function(_,options:Options__DARKLUA_TYPE_8<any>)return ItemsRepeater.new(s,
+options)end,AddAutoSuggestBox=function(_,options:Options__DARKLUA_TYPE_F)return
 AutoSuggest.new(s,options)end,AddBreadcrumbBar=function(_,options:
-Options__DARKLUA_TYPE_F)return BreadcrumbBar.new(s,options)end,AddCommandBar=
-function(_,options:Options__DARKLUA_TYPE_Q)return CommandBar.new(s,options)end,
-AddPipsPager=function(_,options:PipsOptions__DARKLUA_TYPE_S)return
+Options__DARKLUA_TYPE_G)return BreadcrumbBar.new(s,options)end,AddCommandBar=
+function(_,options:Options__DARKLUA_TYPE_R)return CommandBar.new(s,options)end,
+AddPipsPager=function(_,options:PipsOptions__DARKLUA_TYPE_T)return
 NavigationExtras.pipsPager(s,options)end,AddSegmented=function(_,options:
-SegmentedOptions__DARKLUA_TYPE_U)return NavigationExtras.segmented(s,options)end
-,AddRangeSlider=function(_,options:Options__DARKLUA_TYPE_V)return RangeSlider.
-new(s,options)end,AddTreeView=function(_,options:Options__DARKLUA_TYPE_X)return
-TreeView.new(s,options)end,AddTagBox=function(_,options:Options__DARKLUA_TYPE_Y)
+SegmentedOptions__DARKLUA_TYPE_V)return NavigationExtras.segmented(s,options)end
+,AddRangeSlider=function(_,options:Options__DARKLUA_TYPE_W)return RangeSlider.
+new(s,options)end,AddTreeView=function(_,options:Options__DARKLUA_TYPE_Y)return
+TreeView.new(s,options)end,AddTagBox=function(_,options:Options__DARKLUA_TYPE_Z)
 return TagBox.new(s,options)end,AddParagraph=function(_,options:
-Options__DARKLUA_TYPE_ah)return Paragraph.new(s,options)end,AddDivider=function(
-_,options:DividerOptions__DARKLUA_TYPE_ai?)return Paragraph.divider(s,options)
-end,AddButton=function(_,options:Options__DARKLUA_TYPE_aj)return Button.new(s,
-options)end,AddToggle=function(_,options:Options__DARKLUA_TYPE_ak)return Toggle.
-new(s,options)end,AddSlider=function(_,options:Options__DARKLUA_TYPE_al)return
+Options__DARKLUA_TYPE_ai)return Paragraph.new(s,options)end,AddDivider=function(
+_,options:DividerOptions__DARKLUA_TYPE_aj?)return Paragraph.divider(s,options)
+end,AddButton=function(_,options:Options__DARKLUA_TYPE_ak)return Button.new(s,
+options)end,AddToggle=function(_,options:Options__DARKLUA_TYPE_al)return Toggle.
+new(s,options)end,AddSlider=function(_,options:Options__DARKLUA_TYPE_am)return
 Slider.new(s,options)end,AddDropdown=function(_self:unknown,options:
-Options__DARKLUA_TYPE_ap)return Dropdown.new(s,options)end,AddInput=function(_,
-options:Options__DARKLUA_TYPE_ar)return Input.new(s,options)end,AddKeybind=
-function(_,options:Options__DARKLUA_TYPE_av)return Keybind.new(s,options)end,
-AddColorPalette=function(_,options:PaletteOptions__DARKLUA_TYPE_ax)return
+Options__DARKLUA_TYPE_aq)return Dropdown.new(s,options)end,AddInput=function(_,
+options:Options__DARKLUA_TYPE_as)return Input.new(s,options)end,AddKeybind=
+function(_,options:Options__DARKLUA_TYPE_aw)return Keybind.new(s,options)end,
+AddColorPalette=function(_,options:PaletteOptions__DARKLUA_TYPE_ay)return
 ColorPicker.palette(s,options)end,AddColorPicker=function(_,options:
-Options__DARKLUA_TYPE_aw)return ColorPicker.new(s,options)end,Destroy=function(
+Options__DARKLUA_TYPE_ax)return ColorPicker.new(s,options)end,Destroy=function(
 _self:unknown)s.owner:Destroy()end}local raw:any=result for key,fn in raw do if
 type(key)=='string'and key:sub(1,3)=='Add'then raw[key]=function(self:unknown,
 ...:any)s.lastRow=nil return withVisibility(s,fn(self,...))end end end return
-result end local function expander(parent:Scope__DARKLUA_TYPE_r,o:
-ExpanderOptions__DARKLUA_TYPE_az)local s=UI.row(parent,o.Title,0)local header=UI
+result end local function expander(parent:Scope__DARKLUA_TYPE_s,o:
+ExpanderOptions__DARKLUA_TYPE_aA)local s=UI.row(parent,o.Title,0)local header=UI
 .ghostButton(s,s.host,'Expand_'..o.Title,UDim2.new(1,-8,0,48))header.Position=
 UDim2.fromOffset(4,4)local icon=UI.icon(s,header,o.Icon,12,15,nil,18)local inset
 =if icon then 46 else 12 local title=UI.label(s,header,o.Title,false)title.
@@ -4840,34 +4856,34 @@ ClipsDescendants=true local line=UI.frame(s,clip,'ExpanderRule',UDim2.new(1,0,0,
 UI.paint(s,function(p)clip.BackgroundColor3=p.LayerFillDefault line.
 BackgroundColor3=p.Divider end)local body=UI.frame(s,clip,'ExpandedContent',
 UDim2.new(1,0,0,0))body.AutomaticSize=Enum.AutomaticSize.Y local list=UI.list(s,
-body,0)local child:Scope__DARKLUA_TYPE_r={host=body,owner=s.owner,ctx=s.ctx,
+body,0)local child:Scope__DARKLUA_TYPE_s={host=body,owner=s.owner,ctx=s.ctx,
 dividers={}}local opened=o.Default==true local amount=if opened then 1 else 0
 local function layout()local height=math.round((list.AbsoluteContentSize or
 Vector2.zero).Y/s.ctx.scale()*amount)clip.Size=UDim2.new(1,0,0,height)clip.
 Visible=amount>0 s.host.Size=UDim2.new(1,0,0,56+height)arrow.Rotation=180*amount
 end s.owner:Give(list:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(
 layout))Flux.effect(s.owner,layout)local move=UI.transition(s.owner,amount,
-function(t)amount=t layout()end)local function set(v:boolean)if opened==v or s.
-owner:IsDestroyed()then return end local anchor=s.ctx.popupAnchor if not v and
-anchor and anchor:IsDescendantOf(body)then UI.dismiss(s.ctx)end opened=v move(if
-v then 1 else 0,if v then Theme.Motion.Slide else Theme.Motion.Control)if o.
-Callback then o.Callback(v)end end s.owner:Give(header.Activated:Connect(
-function()set(not opened)end))return{Content=controls(child),GetValue=function(_
-:unknown)return opened end,SetValue=function(_,v:boolean)set(v)end,Destroy=
-function(_:unknown)s.owner:Destroy()end}end local function new(parent:
-Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_ay?,column:(()->GuiObject)?)local
-s=UI.child(parent)s.ctx.sequence+=1 local group=UI.frame(s,parent.host,'Section'
-,UDim2.new(1,0,0,0))if column then Flux.effect(s.owner,function()group.Parent=
-column()end)end group.AutomaticSize=Enum.AutomaticSize.Y group.LayoutOrder=s.ctx
-.sequence Flux.create(s.owner,'UISizeConstraint',group,function(c:
-UISizeConstraint)c.MaxSize=Vector2.new(1000,100000)end)UI.list(s,group,8)local
-title=if o then o.Title else nil local description=if o then o.Description else
-nil if(title and title~='')or(description and description~='')then local head=UI
-.frame(s,group,'Header',UDim2.new(1,0,0,0))head.AutomaticSize=Enum.AutomaticSize
-.Y head.LayoutOrder=0 UI.list(s,head,2)if title and title~=''then local header=
-UI.label(s,head,title,false)header.FontFace=Theme.Typography.SemiBoldFace header
-.TextSize=Theme.Typography.SectionSize UI.wrap(header)end if description and
-description~=''then local desc=UI.label(s,head,description,true,
+function(t)amount=t layout()end,false,s.ctx.motion)local function set(v:boolean)
+if opened==v or s.owner:IsDestroyed()then return end local anchor=s.ctx.
+popupAnchor if not v and anchor and anchor:IsDescendantOf(body)then UI.dismiss(s
+.ctx)end opened=v move(if v then 1 else 0,if v then Theme.Motion.Slide else
+Theme.Motion.Control)if o.Callback then o.Callback(v)end end s.owner:Give(header
+.Activated:Connect(function()set(not opened)end))return{Content=controls(child),
+GetValue=function(_:unknown)return opened end,SetValue=function(_,v:boolean)set(
+v)end,Destroy=function(_:unknown)s.owner:Destroy()end}end local function new(
+parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_az?,column:(()->GuiObject)?
+)local s=UI.child(parent)s.ctx.sequence+=1 local group=UI.frame(s,parent.host,
+'Section',UDim2.new(1,0,0,0))if column then Flux.effect(s.owner,function()group.
+Parent=column()end)end group.AutomaticSize=Enum.AutomaticSize.Y group.
+LayoutOrder=s.ctx.sequence Flux.create(s.owner,'UISizeConstraint',group,function
+(c:UISizeConstraint)c.MaxSize=Vector2.new(1000,100000)end)UI.list(s,group,8)
+local title=if o then o.Title else nil local description=if o then o.Description
+else nil if(title and title~='')or(description and description~='')then local
+head=UI.frame(s,group,'Header',UDim2.new(1,0,0,0))head.AutomaticSize=Enum.
+AutomaticSize.Y head.LayoutOrder=0 UI.list(s,head,2)if title and title~=''then
+local header=UI.label(s,head,title,false)header.FontFace=Theme.Typography.
+SemiBoldFace header.TextSize=Theme.Typography.SectionSize UI.wrap(header)end if
+description and description~=''then local desc=UI.label(s,head,description,true,
 'SectionDescription')desc.LayoutOrder=1 UI.wrap(desc)end end local card=UI.
 frame(s,group,'Card',UDim2.new(1,0,0,0))card.LayoutOrder=1 card.AutomaticSize=
 Enum.AutomaticSize.Y UI.round(s,card,Theme.Radius.Surface)local stroke=UI.
@@ -4875,65 +4891,69 @@ hairline(s.owner,card,s.ctx.scale)card.BackgroundTransparency=0 UI.list(s,card,0
 )s.dividers={}UI.paint(s,function(p)card.BackgroundColor3=p.CardFillDefault
 stroke.Color=p.CardStroke end)s.host=card local result=controls(s)return
 setmetatable(result,{__index={AddExpander=function(_,options:
-ExpanderOptions__DARKLUA_TYPE_az)s.lastRow=nil return withVisibility(s,expander(
+ExpanderOptions__DARKLUA_TYPE_aA)s.lastRow=nil return withVisibility(s,expander(
 s,options))end}})end return table.freeze({new=new})end function
 __DARKLUA_BUNDLE_MODULES.L():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 .cache.L if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.L=v end
-return v.c end end end type Section__DARKLUA_TYPE_aA=typeof(
-__DARKLUA_BUNDLE_MODULES.L().new(nil::any,nil))type Palette__DARKLUA_TYPE_aB=
+return v.c end end end type Section__DARKLUA_TYPE_aB=typeof(
+__DARKLUA_BUNDLE_MODULES.L().new(nil::any,nil))type Palette__DARKLUA_TYPE_aC=
 typeof(table.freeze((nil::any)::Palette__DARKLUA_TYPE_c))type
-BadgeKind__DARKLUA_TYPE_aC=BadgeKind__DARKLUA_TYPE_v type
-BadgeValue__DARKLUA_TYPE_aD=BadgeValue__DARKLUA_TYPE_w type
-Options__DARKLUA_TYPE_aE={Title:string,Icon:string?,Badge:
-BadgeValue__DARKLUA_TYPE_aD?,BadgeKind:BadgeKind__DARKLUA_TYPE_aC?,Columns:
-number?}type Tab__DARKLUA_TYPE_aF={Content:ScrollingFrame,AddSection:(self:
-Tab__DARKLUA_TYPE_aF,options:Options__DARKLUA_TYPE_ay?)->
-Section__DARKLUA_TYPE_aA,SetBadge:(self:Tab__DARKLUA_TYPE_aF,value:
-BadgeValue__DARKLUA_TYPE_aD,kind:BadgeKind__DARKLUA_TYPE_aC?)->(),GetBadge:(self
-:Tab__DARKLUA_TYPE_aF)->(BadgeValue__DARKLUA_TYPE_aD,BadgeKind__DARKLUA_TYPE_aC)
-,Select:(self:Tab__DARKLUA_TYPE_aF)->(),IsSelected:(self:Tab__DARKLUA_TYPE_aF)->
-boolean,Destroy:(self:Tab__DARKLUA_TYPE_aF)->()}type Entry__DARKLUA_TYPE_aG={
-order:number,handle:Tab__DARKLUA_TYPE_aF,owner:Maid__DARKLUA_TYPE_j}type
-Action__DARKLUA_TYPE_aH={Title:string,Callback:(()->())?}type
-Options__DARKLUA_TYPE_aI={Title:string,Content:string,Primary:
-Action__DARKLUA_TYPE_aH,Secondary:Action__DARKLUA_TYPE_aH?}type
-Action__DARKLUA_TYPE_aJ={Title:string,Callback:(()->())?}type
-Options__DARKLUA_TYPE_aK={Title:string,Content:string,Icon:string?,Anchor:
-GuiObject?,Primary:Action__DARKLUA_TYPE_aJ?,Secondary:Action__DARKLUA_TYPE_aJ?}
-type Gesture__DARKLUA_TYPE_aN={input:InputObject,resize:boolean,start:Vector2,
-pos:Vector2,size:Vector2}type Options__DARKLUA_TYPE_aL={Parent:Instance?,Title:
+BadgeKind__DARKLUA_TYPE_aD=BadgeKind__DARKLUA_TYPE_w type
+BadgeValue__DARKLUA_TYPE_aE=BadgeValue__DARKLUA_TYPE_x type
+Options__DARKLUA_TYPE_aF={Title:string,Icon:string?,Badge:
+BadgeValue__DARKLUA_TYPE_aE?,BadgeKind:BadgeKind__DARKLUA_TYPE_aD?,Columns:
+number?}type Tab__DARKLUA_TYPE_aG={Content:ScrollingFrame,AddSection:(self:
+Tab__DARKLUA_TYPE_aG,options:Options__DARKLUA_TYPE_az?)->
+Section__DARKLUA_TYPE_aB,SetBadge:(self:Tab__DARKLUA_TYPE_aG,value:
+BadgeValue__DARKLUA_TYPE_aE,kind:BadgeKind__DARKLUA_TYPE_aD?)->(),GetBadge:(self
+:Tab__DARKLUA_TYPE_aG)->(BadgeValue__DARKLUA_TYPE_aE,BadgeKind__DARKLUA_TYPE_aD)
+,Select:(self:Tab__DARKLUA_TYPE_aG)->(),IsSelected:(self:Tab__DARKLUA_TYPE_aG)->
+boolean,Destroy:(self:Tab__DARKLUA_TYPE_aG)->()}type Entry__DARKLUA_TYPE_aH={
+pill:Frame,handle:Tab__DARKLUA_TYPE_aG,owner:Maid__DARKLUA_TYPE_j}type
+Action__DARKLUA_TYPE_aI={Title:string,Callback:(()->())?}type
+Options__DARKLUA_TYPE_aJ={Title:string,Content:string,Primary:
+Action__DARKLUA_TYPE_aI,Secondary:Action__DARKLUA_TYPE_aI?}type
+Action__DARKLUA_TYPE_aK={Title:string,Callback:(()->())?}type
+Options__DARKLUA_TYPE_aL={Title:string,Content:string,Icon:string?,Anchor:
+GuiObject?,Primary:Action__DARKLUA_TYPE_aK?,Secondary:Action__DARKLUA_TYPE_aK?}
+type Gesture__DARKLUA_TYPE_aO={input:InputObject,resize:boolean,start:Vector2,
+pos:Vector2,size:Vector2}type Options__DARKLUA_TYPE_aM={Parent:Instance?,Title:
 string,Subtitle:string?,Icon:string?,Theme:Name__DARKLUA_TYPE_d?,Accent:
 Accent__DARKLUA_TYPE_b?,AccentTitleBar:boolean?,Size:Vector2?,Scale:number?,
-DisplayOrder:number?,ToggleKey:Enum.KeyCode?,Resizable:boolean?,SidebarCollapsed
-:boolean?,Profile:{Name:string,Detail:string,Image:string?}?}type
-Window__DARKLUA_TYPE_aM={Content:Frame,Notify:(self:Window__DARKLUA_TYPE_aM,
-config:Options__DARKLUA_TYPE_8)->Handle__DARKLUA_TYPE_s,Dialog:(self:
-Window__DARKLUA_TYPE_aM,config:Options__DARKLUA_TYPE_aI)->Handle__DARKLUA_TYPE_s
-,TeachingTip:(self:Window__DARKLUA_TYPE_aM,config:Options__DARKLUA_TYPE_aK)->
-Handle__DARKLUA_TYPE_s,MenuFlyout:(self:Window__DARKLUA_TYPE_aM,config:
-MenuFlyoutOptions__DARKLUA_TYPE_K)->Handle__DARKLUA_TYPE_s,CommandBarFlyout:(
-self:Window__DARKLUA_TYPE_aM,config:FlyoutOptions__DARKLUA_TYPE_R)->
-Handle__DARKLUA_TYPE_s,Navigation:Frame,AddTab:(self:Window__DARKLUA_TYPE_aM,
-options:Options__DARKLUA_TYPE_aE)->Tab__DARKLUA_TYPE_aF,SelectTab:(self:
-Window__DARKLUA_TYPE_aM,target:number|string|Tab__DARKLUA_TYPE_aF)->boolean,
-GetSelectedTab:(self:Window__DARKLUA_TYPE_aM)->Tab__DARKLUA_TYPE_aF?,SetTheme:(
-self:Window__DARKLUA_TYPE_aM,name:Name__DARKLUA_TYPE_d)->(),GetTheme:(self:
-Window__DARKLUA_TYPE_aM)->Name__DARKLUA_TYPE_d,SetAccent:(self:
-Window__DARKLUA_TYPE_aM,color:Accent__DARKLUA_TYPE_b?)->(),GetAccent:(self:
-Window__DARKLUA_TYPE_aM)->Color3,GetResolvedAccent:(self:Window__DARKLUA_TYPE_aM
-)->Color3,SetAccentTitleBar:(self:Window__DARKLUA_TYPE_aM,enabled:boolean)->(),
-GetAccentTitleBar:(self:Window__DARKLUA_TYPE_aM)->boolean,SetTitle:(self:
-Window__DARKLUA_TYPE_aM,title:string)->(),SetVisible:(self:
-Window__DARKLUA_TYPE_aM,value:boolean)->(),IsVisible:(self:
-Window__DARKLUA_TYPE_aM)->boolean,SetMinimized:(self:Window__DARKLUA_TYPE_aM,
-value:boolean)->(),SetSidebarCollapsed:(self:Window__DARKLUA_TYPE_aM,value:
-boolean)->(),Destroy:(self:Window__DARKLUA_TYPE_aM)->()}do do local function 
-__modImpl()local Identity=__DARKLUA_BUNDLE_MODULES.i()local Section=
-__DARKLUA_BUNDLE_MODULES.L()local UI=__DARKLUA_BUNDLE_MODULES.h()local _Maid=
-__DARKLUA_BUNDLE_MODULES.e()local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
-__DARKLUA_BUNDLE_MODULES.a()local Layout=__DARKLUA_BUNDLE_MODULES.d()local
-create=Flux.create local motion=Theme.Motion local ITEM_HEIGHT=38 local ITEM_GAP
-=4 local ITEM_STRIDE=ITEM_HEIGHT+ITEM_GAP local function list(owner:
+Motion:MotionMode__DARKLUA_TYPE_o?,DisplayOrder:number?,ToggleKey:Enum.KeyCode?,
+Resizable:boolean?,SidebarCollapsed:boolean?,Profile:{Name:string,Detail:string,
+Image:string?}?}type Window__DARKLUA_TYPE_aN={Content:Frame,Notify:(self:
+Window__DARKLUA_TYPE_aN,config:Options__DARKLUA_TYPE_9)->Handle__DARKLUA_TYPE_t,
+Dialog:(self:Window__DARKLUA_TYPE_aN,config:Options__DARKLUA_TYPE_aJ)->
+Handle__DARKLUA_TYPE_t,TeachingTip:(self:Window__DARKLUA_TYPE_aN,config:
+Options__DARKLUA_TYPE_aL)->Handle__DARKLUA_TYPE_t,MenuFlyout:(self:
+Window__DARKLUA_TYPE_aN,config:MenuFlyoutOptions__DARKLUA_TYPE_L)->
+Handle__DARKLUA_TYPE_t,CommandBarFlyout:(self:Window__DARKLUA_TYPE_aN,config:
+FlyoutOptions__DARKLUA_TYPE_S)->Handle__DARKLUA_TYPE_t,Navigation:Frame,AddTab:(
+self:Window__DARKLUA_TYPE_aN,options:Options__DARKLUA_TYPE_aF)->
+Tab__DARKLUA_TYPE_aG,SelectTab:(self:Window__DARKLUA_TYPE_aN,target:number|
+string|Tab__DARKLUA_TYPE_aG)->boolean,GetSelectedTab:(self:
+Window__DARKLUA_TYPE_aN)->Tab__DARKLUA_TYPE_aG?,SetMotion:(self:
+Window__DARKLUA_TYPE_aN,mode:MotionMode__DARKLUA_TYPE_o)->(),GetMotion:(self:
+Window__DARKLUA_TYPE_aN)->MotionMode__DARKLUA_TYPE_o,SetScale:(self:
+Window__DARKLUA_TYPE_aN,factor:number?)->(),GetScale:(self:
+Window__DARKLUA_TYPE_aN)->number,SetTheme:(self:Window__DARKLUA_TYPE_aN,name:
+Name__DARKLUA_TYPE_d)->(),GetTheme:(self:Window__DARKLUA_TYPE_aN)->
+Name__DARKLUA_TYPE_d,SetAccent:(self:Window__DARKLUA_TYPE_aN,color:
+Accent__DARKLUA_TYPE_b?)->(),GetAccent:(self:Window__DARKLUA_TYPE_aN)->Color3,
+GetResolvedAccent:(self:Window__DARKLUA_TYPE_aN)->Color3,SetAccentTitleBar:(self
+:Window__DARKLUA_TYPE_aN,enabled:boolean)->(),GetAccentTitleBar:(self:
+Window__DARKLUA_TYPE_aN)->boolean,SetTitle:(self:Window__DARKLUA_TYPE_aN,title:
+string)->(),SetVisible:(self:Window__DARKLUA_TYPE_aN,value:boolean)->(),
+IsVisible:(self:Window__DARKLUA_TYPE_aN)->boolean,SetMinimized:(self:
+Window__DARKLUA_TYPE_aN,value:boolean)->(),SetSidebarCollapsed:(self:
+Window__DARKLUA_TYPE_aN,value:boolean)->(),Destroy:(self:Window__DARKLUA_TYPE_aN
+)->()}do do local function __modImpl()local Identity=__DARKLUA_BUNDLE_MODULES.i(
+)local Section=__DARKLUA_BUNDLE_MODULES.L()local UI=__DARKLUA_BUNDLE_MODULES.h()
+local _Maid=__DARKLUA_BUNDLE_MODULES.e()local Flux=__DARKLUA_BUNDLE_MODULES.g()
+local Theme=__DARKLUA_BUNDLE_MODULES.a()local Layout=__DARKLUA_BUNDLE_MODULES.d(
+)local create=Flux.create local motion=Theme.Motion local ITEM_HEIGHT=38 local
+ITEM_GAP=4 local ITEM_STRIDE=ITEM_HEIGHT+ITEM_GAP local function list(owner:
 Maid__DARKLUA_TYPE_j,parent:Frame,name:string,inset:number,gap:number):
 ScrollingFrame local scroll=create(owner,'ScrollingFrame',parent,function(s:
 ScrollingFrame)s.Name=name s.BackgroundTransparency=1 s.BorderSizePixel=0 s.
@@ -4944,7 +4964,7 @@ ScrollBarImageTransparency=0.35 s.VerticalScrollBarInset=Enum.ScrollBarInset.
 ScrollBar s.Visible=false end)create(owner,'UIListLayout',scroll,function(layout
 :UIListLayout)layout.SortOrder=Enum.SortOrder.LayoutOrder layout.Padding=UDim.
 new(0,gap)end)return scroll end local function attach(parent:
-Maid__DARKLUA_TYPE_j,navigation:Frame,content:Frame,ctx:Context__DARKLUA_TYPE_o,
+Maid__DARKLUA_TYPE_j,navigation:Frame,content:Frame,ctx:Context__DARKLUA_TYPE_p,
 profile:boolean)local rail=list(parent,navigation,'TabList',4,ITEM_GAP)local
 tooltip=create(parent,'TextLabel',ctx.view,function(l:TextLabel)l.Name=
 'NavTooltip'l.Visible=false l.Active=false l.ZIndex=90 l.BackgroundTransparency=
@@ -4953,10 +4973,10 @@ BodyFace l.TextSize=Theme.Typography.CaptionSize l.TextXAlignment=Enum.
 TextXAlignment.Center l.Size=UDim2.fromOffset(64,28)end)UI.corner(parent,tooltip
 ,Theme.Radius.Control)UI.tooltipShadow({owner=parent,ctx=ctx,host=navigation},
 tooltip)local tooltipStroke=UI.hairline(parent,tooltip,ctx.scale)local
-tooltipOwner:Entry__DARKLUA_TYPE_aG?=nil local function hideTooltip(ownerEntry:
-Entry__DARKLUA_TYPE_aG?)if ownerEntry==nil or tooltipOwner==ownerEntry then
+tooltipOwner:Entry__DARKLUA_TYPE_aH?=nil local function hideTooltip(ownerEntry:
+Entry__DARKLUA_TYPE_aH?)if ownerEntry==nil or tooltipOwner==ownerEntry then
 tooltipOwner=nil tooltip.Visible=false end end local function showTooltip(
-ownerEntry:Entry__DARKLUA_TYPE_aG,button:TextButton,labelText:string)local
+ownerEntry:Entry__DARKLUA_TYPE_aH,button:TextButton,labelText:string)local
 factor=ctx.scale()if navigation.AbsoluteSize.X/factor>=140 then hideTooltip(
 ownerEntry)return end tooltipOwner=ownerEntry tooltip.Text=labelText local
 textService=game:GetService('TextService')local bounds=textService:GetTextSize(
@@ -4974,9 +4994,9 @@ width-Layout.Rail)/(176-Layout.Rail),0,1)local top=if profile then 8+math.round(
 fromOffset(edge,top)rail.Size=UDim2.new(1,-edge*2,1,-top-8)if not collapsed then
 hideTooltip(nil)end end positionRail()parent:Give(navigation:
 GetPropertyChangedSignal('AbsoluteSize'):Connect(positionRail))rail.Visible=true
-rail.ScrollBarThickness=2 local entries:{Entry__DARKLUA_TYPE_aG}={}local current
-,choose=Flux.signal(nil::Entry__DARKLUA_TYPE_aG?)local serial=0 local
-travelDirection=0 Flux.effect(parent,function()local p=ctx.palette()rail.
+rail.ScrollBarThickness=2 local entries:{Entry__DARKLUA_TYPE_aH}={}local current
+,choose=Flux.signal(nil::Entry__DARKLUA_TYPE_aH?)local serial=0 local
+travelOffset=0 Flux.effect(parent,function()local p=ctx.palette()rail.
 ScrollBarImageColor3=p.StrokeStrong UI.paintFlyout(p,tooltip,tooltipStroke)
 tooltip.TextColor3=p.TextPrimary end)local function reveal()local selected=
 current()if not selected then return end local index=table.find(entries,selected
@@ -4984,15 +5004,17 @@ current()if not selected then return end local index=table.find(entries,selected
 return end local top=(index-1)*ITEM_STRIDE local y=rail.CanvasPosition.Y if top<
 y or top+ITEM_HEIGHT>y+height then rail.CanvasPosition=Vector2.new(0,if top<y
 then top else top+ITEM_HEIGHT-height)end end local function selectEntry(item:
-Entry__DARKLUA_TYPE_aG)if current()==item or parent:IsDestroyed()or item.owner:
+Entry__DARKLUA_TYPE_aH)if current()==item or parent:IsDestroyed()or item.owner:
 IsDestroyed()then return end if current()then UI.dismiss(ctx)end local previous=
-current()travelDirection=if not previous then 0 elseif item.order>previous.order
-then 1 else-1 choose(item)reveal()end parent:Give(rail:GetPropertyChangedSignal(
+current()local from=if previous then table.find(entries,previous)else nil local
+to=table.find(entries,item)travelOffset=if from and to then(from-to)*ITEM_STRIDE
+else 0 if previous and from then travelOffset+=previous.pill.Position.Y.Offset
+end choose(item)reveal()end parent:Give(rail:GetPropertyChangedSignal(
 'AbsoluteSize'):Connect(reveal))parent:Give(rail:GetPropertyChangedSignal(
 'AbsoluteCanvasSize'):Connect(reveal))parent:Give(function()choose(nil)table.
 clear(entries)end)local function build(owner:Maid__DARKLUA_TYPE_j,options:
-Options__DARKLUA_TYPE_aE):Entry__DARKLUA_TYPE_aG serial+=1 local scope:
-Scope__DARKLUA_TYPE_r={owner=owner,ctx=ctx,host=content}local page=list(owner,
+Options__DARKLUA_TYPE_aF):Entry__DARKLUA_TYPE_aH serial+=1 local scope:
+Scope__DARKLUA_TYPE_s={owner=owner,ctx=ctx,host=content}local page=list(owner,
 content,options.Title,24,18)local sectionHost:GuiObject=page local secondHost:((
 )->GuiObject)?=nil local setWide:((boolean)->())?=nil local sectionCount=0 if
 options.Columns==2 then local columns=UI.frame(scope,page,'Columns',UDim2.new(1,
@@ -5019,20 +5041,20 @@ BackgroundTransparency=1-amount end owner:Give(page:GetPropertyChangedSignal(
 'CanvasPosition'):Connect(scrollState))local progress=1 local function place(
 progressValue:number)progress=progressValue local shift=math.round((1-progress)*
 (if topY<50 then 12 else 28))heading.Position=UDim2.fromOffset(padLeft+2,titleY+
-shift)page.Position=UDim2.fromOffset(padLeft,topY+shift)fade.
+math.round(shift*0.4))page.Position=UDim2.fromOffset(padLeft,topY+shift)fade.
 BackgroundTransparency=progress fade.Visible=active and progress<1 end local
-enter=UI.transition(owner,1,place)local function layoutPage()local cw=content.
-AbsoluteSize.X/ctx.scale()local compact=cw>0 and cw<420 local short=content.
-AbsoluteSize.Y/ctx.scale()<340 local margin=math.max(if compact then 14 else 24,
-math.floor((cw-1000)/2))if setWide then setWide(cw-2*margin>=816)end local top=
-if short then 6 elseif compact then 12 else 18 local titleHeight=if short then
-28 else 36 heading.TextSize=if short then Theme.Typography.HeadingSize else
-Theme.Typography.TitleSize titleY=top heading.Size=UDim2.new(1,-2*margin,0,
-titleHeight)padLeft=margin-2 topY=top+titleHeight+(if short then 6 else 14)
-pagePad.PaddingRight=UDim.new(0,margin-7)pagePad.PaddingBottom=UDim.new(0,if
-compact then 16 else 20)rule.Position=UDim2.fromOffset(margin,topY-2)rule.Size=
-UDim2.new(1,-2*margin,0,1)place(progress)page.Size=UDim2.new(1,-padLeft-4,1,-
-topY-6)end layoutPage()owner:Give(content:GetPropertyChangedSignal(
+enter=UI.transition(owner,1,place,false,ctx.motion)local function layoutPage()
+local cw=content.AbsoluteSize.X/ctx.scale()local compact=cw>0 and cw<420 local
+short=content.AbsoluteSize.Y/ctx.scale()<340 local margin=math.max(if compact
+then 14 else 24,math.floor((cw-1000)/2))if setWide then setWide(cw-2*margin>=816
+)end local top=if short then 6 elseif compact then 12 else 18 local titleHeight=
+if short then 28 else 36 heading.TextSize=if short then Theme.Typography.
+HeadingSize else Theme.Typography.TitleSize titleY=top heading.Size=UDim2.new(1,
+-2*margin,0,titleHeight)padLeft=margin-2 topY=top+titleHeight+(if short then 6
+else 14)pagePad.PaddingRight=UDim.new(0,margin-7)pagePad.PaddingBottom=UDim.new(
+0,if compact then 16 else 20)rule.Position=UDim2.fromOffset(margin,topY-2)rule.
+Size=UDim2.new(1,-2*margin,0,1)place(progress)page.Size=UDim2.new(1,-padLeft-4,1
+,-topY-6)end layoutPage()owner:Give(content:GetPropertyChangedSignal(
 'AbsoluteSize'):Connect(layoutPage))local button=create(owner,'TextButton',rail,
 function(b:TextButton)b.Name=options.Title b.Size=UDim2.new(1,0,0,ITEM_HEIGHT)b.
 LayoutOrder=serial b.AutoButtonColor=false b.BorderSizePixel=0 b.
@@ -5040,41 +5062,41 @@ BackgroundTransparency=1 b.Text=''b.ClipsDescendants=true end)UI.corner(owner,
 button,Theme.Radius.Control)UI.focusRing(scope,button,Theme.Radius.Control)local
 pill=create(owner,'Frame',button,function(f:Frame)f.Name='Indicator'f.
 AnchorPoint=Vector2.new(0,0.5)f.Position=UDim2.fromScale(0,0.5)f.Size=UDim2.
-fromOffset(3,0)f.BackgroundTransparency=1 f.BorderSizePixel=0 end)UI.corner(
-owner,pill,'Pill')local function text(value:string,icon:boolean)return create(
-owner,'TextLabel',button,function(l:TextLabel)l.Name=if icon then'Initial'else
-'Label'l.BackgroundTransparency=1 l.Position=UDim2.fromOffset(if icon then 0
-else 40,0)l.Size=if icon then UDim2.fromOffset(40,ITEM_HEIGHT)else UDim2.new(1,-
-48,1,0)l.Font=if icon then Theme.Typography.Heading else Theme.Typography.Body l
-.FontFace=if icon then Theme.Typography.SemiBoldFace else Theme.Typography.
-BodyFace l.TextSize=Theme.Typography.BodySize-1 l.TextXAlignment=if icon then
-Enum.TextXAlignment.Center else Enum.TextXAlignment.Left l.TextTruncate=Enum.
-TextTruncate.AtEnd l.Text=value end)end local title=text(options.Title,false)
-local badgeValue:BadgeValue__DARKLUA_TYPE_aD=options.Badge local badgeKind:
-BadgeKind__DARKLUA_TYPE_aC=options.BadgeKind or'Accent'local badge,drawBadge=
-Identity.badge(scope,button)local function paintBadge()local collapsed=
-navigation.AbsoluteSize.X/ctx.scale()<=Layout.Rail+48 local width=drawBadge(
-badgeValue,badgeKind,collapsed)if badgeValue==nil then title.Size=UDim2.new(1,-
-48,1,0)elseif badgeValue=='dot'then badge.AnchorPoint=if collapsed then Vector2.
-new(0.5,0.5)else Vector2.new(1,0.5)badge.Position=if collapsed then UDim2.
-fromOffset(29,10)else UDim2.new(1,-12,0.5,0)title.Size=UDim2.new(1,-68,1,0)else
-badge.AnchorPoint=if collapsed then Vector2.new(1,0)else Vector2.new(1,0.5)badge
-.Position=if collapsed then UDim2.new(1,-2,0,4)else UDim2.new(1,-8,0.5,0)title.
-Size=UDim2.new(1,-(56+width),1,0)end end local function resize()local width=
-navigation.AbsoluteSize.X/ctx.scale()title.Visible=width>Layout.Rail+48 title.
-TextTransparency=1-math.clamp((width-96)/64,0,1)paintBadge()end resize()owner:
-Give(navigation:GetPropertyChangedSignal('AbsoluteSize'):Connect(resize))local
-image:ImageLabel?=nil local initialLabel:TextLabel?=nil local icon=options.Icon
-if icon and icon~=''and(icon:sub(1,6)=='vitra:'or UI.isGlyphName(icon))then UI.
-glyph(scope,button,icon,11,10,function(p)return if pressedSig()then p.
+fromOffset(3,0)f.BackgroundTransparency=1 f.BorderSizePixel=0 f.ZIndex=3 end)UI.
+corner(owner,pill,'Pill')local function text(value:string,icon:boolean)return
+create(owner,'TextLabel',button,function(l:TextLabel)l.Name=if icon then
+'Initial'else'Label'l.BackgroundTransparency=1 l.Position=UDim2.fromOffset(if
+icon then 0 else 40,0)l.Size=if icon then UDim2.fromOffset(40,ITEM_HEIGHT)else
+UDim2.new(1,-48,1,0)l.Font=if icon then Theme.Typography.Heading else Theme.
+Typography.Body l.FontFace=if icon then Theme.Typography.SemiBoldFace else Theme
+.Typography.BodyFace l.TextSize=Theme.Typography.BodySize-1 l.TextXAlignment=if
+icon then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left l.
+TextTruncate=Enum.TextTruncate.AtEnd l.Text=value end)end local title=text(
+options.Title,false)local badgeValue:BadgeValue__DARKLUA_TYPE_aE=options.Badge
+local badgeKind:BadgeKind__DARKLUA_TYPE_aD=options.BadgeKind or'Accent'local
+badge,drawBadge=Identity.badge(scope,button)local function paintBadge()local
+collapsed=navigation.AbsoluteSize.X/ctx.scale()<=Layout.Rail+48 local width=
+drawBadge(badgeValue,badgeKind,collapsed)if badgeValue==nil then title.Size=
+UDim2.new(1,-48,1,0)elseif badgeValue=='dot'then badge.AnchorPoint=if collapsed
+then Vector2.new(0.5,0.5)else Vector2.new(1,0.5)badge.Position=if collapsed then
+UDim2.fromOffset(29,10)else UDim2.new(1,-12,0.5,0)title.Size=UDim2.new(1,-68,1,0
+)else badge.AnchorPoint=if collapsed then Vector2.new(1,0)else Vector2.new(1,0.5
+)badge.Position=if collapsed then UDim2.new(1,-2,0,4)else UDim2.new(1,-8,0.5,0)
+title.Size=UDim2.new(1,-(56+width),1,0)end end local function resize()local
+width=navigation.AbsoluteSize.X/ctx.scale()title.Visible=width>Layout.Rail+48
+title.TextTransparency=1-math.clamp((width-96)/64,0,1)paintBadge()end resize()
+owner:Give(navigation:GetPropertyChangedSignal('AbsoluteSize'):Connect(resize))
+local image:ImageLabel?=nil local initialLabel:TextLabel?=nil local icon=options
+.Icon if icon and icon~=''and(icon:sub(1,6)=='vitra:'or UI.isGlyphName(icon))
+then UI.glyph(scope,button,icon,11,10,function(p)return if pressedSig()then p.
 TextSecondary else p.TextPrimary end,18)elseif icon and icon~=''then image=
 create(owner,'ImageLabel',button,function(i:ImageLabel)i.Name='Icon'i.
 BackgroundTransparency=1 i.Position=UDim2.fromOffset(11,10)i.Size=UDim2.
 fromOffset(18,18)i.ScaleType=Enum.ScaleType.Fit i.Image=icon end)else local
 first=utf8.codepoint(options.Title,1)initialLabel=text(string.upper(utf8.char(
-first)),true)end local lastPalette:Palette__DARKLUA_TYPE_aB?=nil local tint,
+first)),true)end local lastPalette:Palette__DARKLUA_TYPE_aC?=nil local tint,
 cancelTint=UI.tween(scope,button)local function update(p:
-Palette__DARKLUA_TYPE_aB,snap:boolean?)fade.BackgroundColor3=p.LayerFillDefault
+Palette__DARKLUA_TYPE_aC,snap:boolean?)fade.BackgroundColor3=p.LayerFillDefault
 rule.BackgroundColor3=p.CardStroke local color=if pressed then p.TextSecondary
 else p.TextPrimary title.TextColor3=color title.FontFace=if active then Theme.
 Typography.SemiBoldFace else Theme.Typography.BodyFace if image then image.
@@ -5087,60 +5109,60 @@ SubtleFillHoverTransparency-0.035 else p.SubtleFillHoverTransparency)else 1 if
 snap then cancelTint()button.BackgroundColor3=goalColor button.
 BackgroundTransparency=goalTrans else tint({BackgroundColor3=goalColor,
 BackgroundTransparency=goalTrans},if pressed then motion.Press else motion.Hover
-)end end local direction=0 local indicator=UI.transition(owner,1,function(t)
-local stretch=if active then 4*t*(1-t)else 0 pill.Size=UDim2.fromOffset(3,math.
-round(16*t+12*stretch))pill.Position=UDim2.new(0,0,0.5,math.round(-direction*14*
-(1-t)))pill.BackgroundTransparency=1-t end)local function activate(value:boolean
-)direction=if value then travelDirection else-travelDirection active=value page.
-Visible=value heading.Visible=value indicator(if value then 1 else 0,if value
-then motion.Slide else motion.Press,if value then 0 else nil)scrollState()enter(
-1,if value then motion.Slide else 0,0)update(ctx.palette())end local item:
-Entry__DARKLUA_TYPE_aG local handle:Tab__DARKLUA_TYPE_aF={Content=page,
-AddSection=function(_self:Tab__DARKLUA_TYPE_aF,config:Options__DARKLUA_TYPE_ay?)
+)end end local offset=0 local indicator=UI.transition(owner,1,function(t)local
+stretch=math.min(math.abs(offset)*0.55,28)*4*t*(1-t)pill.Size=UDim2.fromOffset(3
+,if active then 16+math.round(stretch)else 0)pill.Position=UDim2.new(0,0,0.5,
+math.round(offset*(1-t)))pill.BackgroundTransparency=if active then 0 else 1 end
+,false,ctx.motion)local function activate(value:boolean)offset=if value then
+travelOffset else 0 active=value page.Visible=value heading.Visible=value
+indicator(1,if offset~=0 then motion.Slide else 0,0)scrollState()enter(1,if
+value then motion.Slide else 0,0)update(ctx.palette())end local item:
+Entry__DARKLUA_TYPE_aH local handle:Tab__DARKLUA_TYPE_aG={Content=page,
+AddSection=function(_self:Tab__DARKLUA_TYPE_aG,config:Options__DARKLUA_TYPE_az?)
 sectionCount+=1 local column=if sectionCount%2==0 then secondHost else nil
 return Section.new({owner=owner,host=sectionHost,ctx=ctx},config,column)end,
-SetBadge=function(_self:Tab__DARKLUA_TYPE_aF,value:BadgeValue__DARKLUA_TYPE_aD,
-kind:BadgeKind__DARKLUA_TYPE_aC?)if owner:IsDestroyed()then return end
+SetBadge=function(_self:Tab__DARKLUA_TYPE_aG,value:BadgeValue__DARKLUA_TYPE_aE,
+kind:BadgeKind__DARKLUA_TYPE_aD?)if owner:IsDestroyed()then return end
 badgeValue=value if kind then badgeKind=kind end paintBadge()end,GetBadge=
-function(_self:Tab__DARKLUA_TYPE_aF)return badgeValue,badgeKind end,Select=
-function(_self:Tab__DARKLUA_TYPE_aF)selectEntry(item)end,IsSelected=function(
-_self:Tab__DARKLUA_TYPE_aF)return current()==item end,Destroy=function(_self:
-Tab__DARKLUA_TYPE_aF)local index=table.find(entries,item)if not index then
+function(_self:Tab__DARKLUA_TYPE_aG)return badgeValue,badgeKind end,Select=
+function(_self:Tab__DARKLUA_TYPE_aG)selectEntry(item)end,IsSelected=function(
+_self:Tab__DARKLUA_TYPE_aG)return current()==item end,Destroy=function(_self:
+Tab__DARKLUA_TYPE_aG)local index=table.find(entries,item)if not index then
 return end table.remove(entries,index)local wasSelected=current()==item if
 wasSelected then choose(nil)end hideTooltip(item)owner:Destroy()if wasSelected
 and#entries>0 then selectEntry(entries[math.min(index,#entries)])end end}item={
-handle=handle,owner=owner,order=serial}Flux.effect(owner,function()local
-nextActive=current()==item if nextActive~=active then activate(nextActive)end
-end)owner:Give(button.Activated:Connect(function()hideTooltip(item)handle:
-Select()end))owner:Give(button.MouseEnter:Connect(function()hover=true update(
-ctx.palette())showTooltip(item,button,options.Title)end))owner:Give(button.
-MouseLeave:Connect(function()hover,pressed=false,false setPressedSig(false)
-update(ctx.palette())hideTooltip(item)end))owner:Give(button.MouseButton1Down:
-Connect(function()pressed=true setPressedSig(true)update(ctx.palette())end))
-owner:Give(button.MouseButton1Up:Connect(function()pressed=false setPressedSig(
-false)update(ctx.palette())end))UI.paint(scope,function(p)local snap=lastPalette
-~=nil and lastPalette~=p lastPalette=p update(p,snap or(not hover and not
-pressed and not active))end)return item end local function add(options:
-Options__DARKLUA_TYPE_aE):Tab__DARKLUA_TYPE_aF assert(not parent:IsDestroyed(),
+handle=handle,owner=owner,pill=pill}Flux.effect(owner,function()local nextActive
+=current()==item if nextActive~=active then activate(nextActive)end end)owner:
+Give(button.Activated:Connect(function()hideTooltip(item)handle:Select()end))
+owner:Give(button.MouseEnter:Connect(function()hover=true update(ctx.palette())
+showTooltip(item,button,options.Title)end))owner:Give(button.MouseLeave:Connect(
+function()hover,pressed=false,false setPressedSig(false)update(ctx.palette())
+hideTooltip(item)end))owner:Give(button.MouseButton1Down:Connect(function()
+pressed=true setPressedSig(true)update(ctx.palette())end))owner:Give(button.
+MouseButton1Up:Connect(function()pressed=false setPressedSig(false)update(ctx.
+palette())end))UI.paint(scope,function(p)local snap=lastPalette~=nil and
+lastPalette~=p lastPalette=p update(p,snap or(not hover and not pressed and not
+active))end)return item end local function add(options:Options__DARKLUA_TYPE_aF)
+:Tab__DARKLUA_TYPE_aG assert(not parent:IsDestroyed(),
 'Cannot add a tab to a destroyed window')assert(string.find(options.Title,'%S'),
 'Tab requires a nonempty Title')local owner=parent:Fork()local ok,item=pcall(
 build,owner,options)if not ok then owner:Destroy()error(item,2)end table.insert(
 entries,item)if not current()then selectEntry(item)end return item.handle end
-local function selectTab(target:number|string|Tab__DARKLUA_TYPE_aF):boolean if
+local function selectTab(target:number|string|Tab__DARKLUA_TYPE_aG):boolean if
 parent:IsDestroyed()then return false end if type(target)=='number'then local
 entry=entries[target]if not entry then return false end selectEntry(entry)return
 true elseif type(target)=='string'then for _,entry in entries do if entry.handle
 .Content.Name==target then selectEntry(entry)return true end end return false
 end for _,entry in entries do if entry.handle==target then selectEntry(entry)
 return true end end return false end local function getSelectedTab():
-Tab__DARKLUA_TYPE_aF?local entry=current()return if entry then entry.handle else
+Tab__DARKLUA_TYPE_aG?local entry=current()return if entry then entry.handle else
 nil end return add,selectTab,getSelectedTab end return table.freeze({attach=
 attach})end function __DARKLUA_BUNDLE_MODULES.M():typeof(__modImpl())local v=
 __DARKLUA_BUNDLE_MODULES.cache.M if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.M=v end return v.c end end do local function 
 __modImpl()local textService=game:GetService('TextService')local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local function 
-new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_aI)local dialogWidth=
+new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_aJ)local dialogWidth=
 420 local innerW=dialogWidth-48 local titleBounds=textService:GetTextSize(o.
 Title,Theme.Typography.HeadingSize,Theme.Typography.Heading,Vector2.new(innerW,
 1000))local bodyBounds=textService:GetTextSize(o.Content,Theme.Typography.
@@ -5168,7 +5190,7 @@ inset,1,-footerH)divider.Size=UDim2.new(1,-2*inset,(Theme.StrokeWidth/s.ctx.
 scale())/h,0)end UI.paint(s,function(p)divider.BackgroundColor3=p.CardStroke
 sizeDivider()footer.BackgroundColor3=p.LayerFillAlt end)s.owner:Give(s.host:
 GetPropertyChangedSignal('AbsoluteSize'):Connect(sizeDivider))local function 
-action(config:Action__DARKLUA_TYPE_aH,primary:boolean)local b=UI.button(s,footer
+action(config:Action__DARKLUA_TYPE_aI,primary:boolean)local b=UI.button(s,footer
 ,config.Title,primary)b.AnchorPoint=Vector2.new(0,0.5)b.Size=if o.Secondary then
 UDim2.new(0.5,-28,0,34)else UDim2.new(1,-48,0,34)b.Position=if primary then
 UDim2.new(0,24,0.5,0)else UDim2.new(0.5,4,0.5,0)s.owner:Give(b.Activated:
@@ -5182,7 +5204,7 @@ return v.c end end do local function __modImpl()local input=game:GetService(
 'UserInputService')local textService=game:GetService('TextService')local Flux=
 __DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=
 __DARKLUA_BUNDLE_MODULES.h()local Layout=__DARKLUA_BUNDLE_MODULES.d()local 
-function new(parent:Scope__DARKLUA_TYPE_r,o:Options__DARKLUA_TYPE_aK)local s=UI.
+function new(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_aL)local s=UI.
 child(parent)local width=320 local hasIcon=o.Icon~=nil and o.Icon~=''local
 titleW=width-(if hasIcon then 86 else 64)local bodyW=width-32 local titleH=math.
 ceil(textService:GetTextSize(o.Title,Theme.Typography.BodySize,Theme.Typography.
@@ -5207,7 +5229,7 @@ UDim2.new(1,-36,0,10)UI.glyph(s,close,'close',6,6,function(p)return p.
 TextSecondary end,16)UI.tooltip(s,close,'Close tip')s.owner:Give(close.Activated
 :Connect(function()s.owner:Destroy()end))if hasButtons then local primary=o.
 Primary local secondary=o.Secondary local both=primary~=nil and secondary~=nil
-local function addBtn(cfg:Action__DARKLUA_TYPE_aJ,isPrimary:boolean,xScale:
+local function addBtn(cfg:Action__DARKLUA_TYPE_aK,isPrimary:boolean,xScale:
 number,xOffset:number)local btn=UI.button(s,card,cfg.Title,isPrimary,8,8)btn.
 Size=if both then UDim2.new(0.5,-20,0,32)else UDim2.new(1,-32,0,32)btn.Position=
 UDim2.new(xScale,xOffset,1,-44)s.owner:Give(btn.Activated:Connect(function()if s
@@ -5245,19 +5267,23 @@ __DARKLUA_BUNDLE_MODULES.O()local Actions=__DARKLUA_BUNDLE_MODULES.o()local
 CommandBar=__DARKLUA_BUNDLE_MODULES.p()local Maid=__DARKLUA_BUNDLE_MODULES.e()
 local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()
 local Layout=__DARKLUA_BUNDLE_MODULES.d()local motion=Theme.Motion local 
-function build(owner:Maid__DARKLUA_TYPE_j,options:Options__DARKLUA_TYPE_aL):
-Window__DARKLUA_TYPE_aM local parent=options.Parent or Players.LocalPlayer:
+function build(owner:Maid__DARKLUA_TYPE_j,options:Options__DARKLUA_TYPE_aM):
+Window__DARKLUA_TYPE_aN local parent=options.Parent or Players.LocalPlayer:
 WaitForChild('PlayerGui')local themeName:Name__DARKLUA_TYPE_d=if options.Theme==
 'Light'then'Light'else'Dark'local customAccent=Theme.snapshotAccent(options.
 Accent)local function resolvePalette():typeof(Theme.Dark)local base=if themeName
 =='Light'then Theme.Light else Theme.Dark return if customAccent then Theme.
 withAccent(base,customAccent)else base end local palette,setPalette=Flux.signal(
 resolvePalette())local function bind(paint:(typeof(Theme.Dark))->())Flux.effect(
-owner,function()paint(palette())end)end local running:{[Instance]:Tween}={}owner
-:Give(function()for _,tween in running do tween:Cancel()tween:Destroy()end table
-.clear(running)end)local function animate(target:Instance,duration:number,goal:{
-[string]:any})local previous=running[target]if previous then previous:Cancel()
-previous:Destroy()end local tween=Tweens:Create(target,TweenInfo.new(duration,
+owner,function()paint(palette())end)end local mode:MotionMode__DARKLUA_TYPE_o=
+options.Motion or'Full'local continuousMotion,setContinuousMotion=Flux.signal(
+mode=='Full')local function getMotion():MotionMode__DARKLUA_TYPE_o return mode
+end local running:{[Instance]:Tween}={}owner:Give(function()for _,tween in
+running do tween:Cancel()tween:Destroy()end table.clear(running)end)local 
+function animate(target:Instance,duration:number,goal:{[string]:any})local
+previous=running[target]if previous then previous:Cancel()previous:Destroy()end
+if mode=='Off'then running[target]=nil for key,value in goal do(target::any)[key
+]=value end return end local tween=Tweens:Create(target,TweenInfo.new(duration,
 motion.Style,motion.Direction),goal)running[target]=tween tween:Play()end local
 create=Flux.create local gui=create(owner,'ScreenGui',nil,function(g:ScreenGui)g
 .Name='Vitra'g.ResetOnSpawn=false g.DisplayOrder=options.DisplayOrder or 1 g.
@@ -5267,24 +5293,25 @@ Frame return create(owner,'Frame',container,function(f:Frame)f.Name=name f.Size=
 UDim2.fromScale(1,1)f.BackgroundTransparency=1 f.BorderSizePixel=0 end)end local
 safe=frame(gui,'SafeArea')local view=frame(safe,'Canvas')local scaler=create(
 owner,'UIScale',view,function(v:UIScale)v.Scale=1 end)local viewport,setViewport
-=Flux.signal(safe.AbsoluteSize)local touchOnly=UI.isTouchOnly()local function 
-scale():number return Layout.scale(viewport(),options.Scale,touchOnly)end Flux.
-effect(owner,function()local factor=scale()scaler.Scale=factor view.Size=UDim2.
-fromScale(1/factor,1/factor)end)local shell=frame(view,'Window')shell.Active=
-true shell.ZIndex=2 shell.BackgroundTransparency=0 UI.corner(owner,shell,Theme.
-Radius.Surface)local accented,setAccented=Flux.signal(options.AccentTitleBar==
-true)local function captionInk(p:Palette__DARKLUA_TYPE_c)return if accented()
-then Theme.accentInk(p.AccentBase)else p.TextPrimary end local header=frame(
-shell,'TitleBar')local headerCorner=UI.corner(owner,header,Theme.Radius.Surface)
-local outline=frame(shell,'WindowBorder')outline.ZIndex=5 UI.corner(owner,
-outline,Theme.Radius.Surface)local rim=UI.hairline(owner,outline,scale)header.
-Size=UDim2.new(1,0,0,Layout.Header)local drag=frame(header,'DragRegion')drag.
-Active=true drag.Position=UDim2.fromOffset(Layout.Rail,0)drag.Size=UDim2.new(1,
-if options.Resizable==false then-144 else-188,1,0)local hasWindowIcon=options.
-Icon~=nil and options.Icon~=''local isGlyphWindowIcon=hasWindowIcon and((options
-.Icon::string):sub(1,6)=='vitra:'or UI.isGlyphName(options.Icon::string))local
-inset=if hasWindowIcon then 28 else 0 if hasWindowIcon and not isGlyphWindowIcon
-then local icon=options.Icon::string create(owner,'ImageLabel',drag,function(i:
+=Flux.signal(safe.AbsoluteSize)local scaleOverride,setScaleOverride=Flux.signal(
+options.Scale)local touchOnly=UI.isTouchOnly()local function scale():number
+return Layout.scale(viewport(),scaleOverride(),touchOnly)end Flux.effect(owner,
+function()local factor=scale()scaler.Scale=factor view.Size=UDim2.fromScale(1/
+factor,1/factor)end)local shell=frame(view,'Window')shell.Active=true shell.
+ZIndex=2 shell.BackgroundTransparency=0 UI.corner(owner,shell,Theme.Radius.
+Surface)local accented,setAccented=Flux.signal(options.AccentTitleBar==true)
+local function captionInk(p:Palette__DARKLUA_TYPE_c)return if accented()then
+Theme.accentInk(p.AccentBase)else p.TextPrimary end local header=frame(shell,
+'TitleBar')local headerCorner=UI.corner(owner,header,Theme.Radius.Surface)local
+outline=frame(shell,'WindowBorder')outline.ZIndex=5 UI.corner(owner,outline,
+Theme.Radius.Surface)local rim=UI.hairline(owner,outline,scale)header.Size=UDim2
+.new(1,0,0,Layout.Header)local drag=frame(header,'DragRegion')drag.Active=true
+drag.Position=UDim2.fromOffset(Layout.Rail,0)drag.Size=UDim2.new(1,if options.
+Resizable==false then-144 else-188,1,0)local hasWindowIcon=options.Icon~=nil and
+options.Icon~=''local isGlyphWindowIcon=hasWindowIcon and((options.Icon::string)
+:sub(1,6)=='vitra:'or UI.isGlyphName(options.Icon::string))local inset=if
+hasWindowIcon then 28 else 0 if hasWindowIcon and not isGlyphWindowIcon then
+local icon=options.Icon::string create(owner,'ImageLabel',drag,function(i:
 ImageLabel)i.Name='Icon'i.BackgroundTransparency=1 i.Size=UDim2.fromOffset(18,18
 )i.Position=UDim2.fromOffset(0,15)i.Image=icon i.ScaleType=Enum.ScaleType.Fit
 end)end local function caption(value:string,secondary:boolean)local label=
@@ -5369,36 +5396,36 @@ BackgroundColor3=p.CardStroke contentLeftEdge.BackgroundColor3=p.CardStroke
 contentCornerStroke.Color=p.CardStroke for _,line in gripLines do line.
 BackgroundColor3=p.StrokeStrong end end)local open,expanded=1,1 local layout:(
 )->()local moveWindow=UI.transition(owner,1,function(value)open=value layout()
-end)local movePane=UI.transition(owner,1,function(value)expanded=value layout()
-end)local requested=options.Size or Vector2.new(760,540)local origin:Vector2?=
-nil local position,full=Vector2.zero,requested local minimized=false local
-maximized=false local collapsed=options.SidebarCollapsed==true local compact:
-boolean?=nil local inLayout=false layout=function()if inLayout then return end
-inLayout=true local size=viewport()/scale()if size.X<=0 or size.Y<=0 then
-inLayout=false return end local visible:Vector2 position,full,visible=Layout.
-fit(size,if maximized then size else requested,if maximized then Vector2.zero
-else origin,open)local narrow=Layout.isCompact(full)if compact~=narrow then
-collapsed=if compact==nil and options.SidebarCollapsed~=nil then options.
-SidebarCollapsed else narrow compact=narrow movePane(if collapsed then 0 else 1,
-0)end local factor=scale()local width=Layout.sidebar(full.X,expanded)shell.
-Position=Layout.pixels(position,viewport(),factor)shell.Size=Layout.pixels(
-visible,viewport(),factor)clip.Visible=open>0 local lowerRadius=UDim.new(0,math.
-clamp(Theme.Radius.Surface-(visible.Y-Layout.Header),0,Theme.Radius.Surface))
-headerCorner.BottomLeftRadius=lowerRadius headerCorner.BottomRightRadius=
-lowerRadius body.Size=UDim2.new(1,0,0,math.max(0,full.Y-Layout.Header))grip.
-Visible=options.Resizable~=false and open==1 and not minimized and not maximized
-navigation.Size=UDim2.new(0,width,1,0)content.Position=UDim2.fromOffset(width,0)
-content.Size=UDim2.new(1,-width,1,0)local hairline=Theme.StrokeWidth/factor
-local r=Theme.Radius.Surface local bodyH=math.max(1,full.Y-Layout.Header)
-contentTopEdge.Position=UDim2.fromOffset(width+r,0)contentTopEdge.Size=UDim2.
-new(1,-width-r,hairline/bodyH,0)contentLeftEdge.Position=UDim2.fromOffset(width,
-r)contentLeftEdge.Size=UDim2.new(hairline/math.max(1,full.X),0,1,-r)
-contentCornerClip.Position=UDim2.fromOffset(width,0)contentCornerClip.Size=UDim2
-.fromOffset(r,r)contentCornerArc.Position=if UI.hasInnerStroke then UDim2.
+end,false,getMotion)local movePane=UI.transition(owner,1,function(value)expanded
+=value layout()end,false,getMotion)local requested=options.Size or Vector2.new(
+760,540)local origin:Vector2?=nil local position,full=Vector2.zero,requested
+local minimized=false local maximized=false local collapsed=options.
+SidebarCollapsed==true local compact:boolean?=nil local inLayout=false layout=
+function()if inLayout then return end inLayout=true local size=viewport()/scale(
+)if size.X<=0 or size.Y<=0 then inLayout=false return end local visible:Vector2
+position,full,visible=Layout.fit(size,if maximized then size else requested,if
+maximized then Vector2.zero else origin,open)local narrow=Layout.isCompact(full)
+if compact~=narrow then collapsed=if compact==nil and options.SidebarCollapsed~=
+nil then options.SidebarCollapsed else narrow compact=narrow movePane(if
+collapsed then 0 else 1,0)end local factor=scale()local width=Layout.sidebar(
+full.X,expanded)shell.Position=Layout.pixels(position,viewport(),factor)shell.
+Size=Layout.pixels(visible,viewport(),factor)clip.Visible=open>0 local
+lowerRadius=UDim.new(0,math.clamp(Theme.Radius.Surface-(visible.Y-Layout.Header)
+,0,Theme.Radius.Surface))headerCorner.BottomLeftRadius=lowerRadius headerCorner.
+BottomRightRadius=lowerRadius body.Size=UDim2.new(1,0,0,math.max(0,full.Y-Layout
+.Header))grip.Visible=options.Resizable~=false and open==1 and not minimized and
+not maximized navigation.Size=UDim2.new(0,width,1,0)content.Position=UDim2.
+fromOffset(width,0)content.Size=UDim2.new(1,-width,1,0)local hairline=Theme.
+StrokeWidth/factor local r=Theme.Radius.Surface local bodyH=math.max(1,full.Y-
+Layout.Header)contentTopEdge.Position=UDim2.fromOffset(width+r,0)contentTopEdge.
+Size=UDim2.new(1,-width-r,hairline/bodyH,0)contentLeftEdge.Position=UDim2.
+fromOffset(width,r)contentLeftEdge.Size=UDim2.new(hairline/math.max(1,full.X),0,
+1,-r)contentCornerClip.Position=UDim2.fromOffset(width,0)contentCornerClip.Size=
+UDim2.fromOffset(r,r)contentCornerArc.Position=if UI.hasInnerStroke then UDim2.
 fromOffset(0,0)else UDim2.fromScale(hairline/r,hairline/r)contentCornerArc.Size=
 UDim2.fromOffset(r*2,r*2)for i,line in gripLines do line.Size=UDim2.fromScale((
 15-i*5)/32,math.max(1,hairline)/32)end inLayout=false end local gesture:
-Gesture__DARKLUA_TYPE_aN?=nil local function point(input:InputObject):Vector2
+Gesture__DARKLUA_TYPE_aO?=nil local function point(input:InputObject):Vector2
 return Vector2.new(input.Position.X,input.Position.Y)end local function capture(
 region:Frame,resize:boolean)owner:Give(region.InputBegan:Connect(function(input)
 local kind=input.UserInputType if maximized or gesture or(kind~=Enum.
@@ -5419,27 +5446,28 @@ input.UserInputType==Enum.UserInputType.MouseButton1))then gesture=nil end end))
 owner:Give(Input.WindowFocusReleased:Connect(function()gesture=nil end))Flux.
 effect(owner,layout)owner:Give(safe:GetPropertyChangedSignal('AbsoluteSize'):
 Connect(function()gesture=nil setViewport(safe.AbsoluteSize)end))local ctx:
-Context__DARKLUA_TYPE_o={view=view,shell=shell,palette=palette,scale=scale,
-sequence=0,stack=Notification.stack(owner,view)}owner:Give(Input.InputEnded:
-Connect(function(key)if ctx.capturedInput==key then ctx.capturedInput=nil end
-end))local root:Scope__DARKLUA_TYPE_r={owner=owner,host=view,ctx=ctx}UI.
-windowShadow(root,shell)for _,capBtn in{menu,minimize,maximize,close}do UI.
-focusRing(root,capBtn,Theme.Radius.Control)end UI.tooltip(root,menu,function()
-return if collapsed then'Expand navigation'else'Collapse navigation'end)UI.
-tooltip(root,minimize,function()return if minimized then'Restore'else'Minimize'
-end)UI.tooltip(root,maximize,function()return if maximized then'Restore down'
-else'Maximize'end)UI.tooltip(root,close,'Close')if isGlyphWindowIcon then UI.
-glyph(root,drag,options.Icon::string,0,14,function(p)return if accented()then
-captionInk(p)else p.AccentText end,20)end UI.glyph(root,menu,'menu',11,9,
-captionInk,18)local minBar=UI.frame(root,minimize,'Bar',UDim2.fromOffset(10,1))
-minBar.AnchorPoint=Vector2.new(0.5,0.5)minBar.Position=UDim2.fromScale(0.5,0.5)
-minBar.BackgroundTransparency=0 local restoreBar=UI.frame(root,minimize,
-'RestoreBar',UDim2.fromOffset(1,10))restoreBar.AnchorPoint=Vector2.new(0.5,0.5)
-restoreBar.Position=UDim2.fromScale(0.5,0.5)restoreBar.BackgroundTransparency=0
-restoreBar.Visible=false local sqFrame=UI.frame(root,maximize,'Square',UDim2.
-fromOffset(10,10))sqFrame.Position=UDim2.fromOffset(15,13)local sqEdges:{Frame}=
-{}local function makeEdge(container:Instance,x:number,y:number,w:number,h:number
-)local e=create(owner,'Frame',container,function(f:Frame)f.BorderSizePixel=0 f.
+Context__DARKLUA_TYPE_p={view=view,shell=shell,palette=palette,scale=scale,
+motion=getMotion,continuousMotion=continuousMotion,sequence=0,stack=Notification
+.stack(owner,view)}owner:Give(Input.InputEnded:Connect(function(key)if ctx.
+capturedInput==key then ctx.capturedInput=nil end end))local root:
+Scope__DARKLUA_TYPE_s={owner=owner,host=view,ctx=ctx}UI.windowShadow(root,shell)
+for _,capBtn in{menu,minimize,maximize,close}do UI.focusRing(root,capBtn,Theme.
+Radius.Control)end UI.tooltip(root,menu,function()return if collapsed then
+'Expand navigation'else'Collapse navigation'end)UI.tooltip(root,minimize,
+function()return if minimized then'Restore'else'Minimize'end)UI.tooltip(root,
+maximize,function()return if maximized then'Restore down'else'Maximize'end)UI.
+tooltip(root,close,'Close')if isGlyphWindowIcon then UI.glyph(root,drag,options.
+Icon::string,0,14,function(p)return if accented()then captionInk(p)else p.
+AccentText end,20)end UI.glyph(root,menu,'menu',11,9,captionInk,18)local minBar=
+UI.frame(root,minimize,'Bar',UDim2.fromOffset(10,1))minBar.AnchorPoint=Vector2.
+new(0.5,0.5)minBar.Position=UDim2.fromScale(0.5,0.5)minBar.
+BackgroundTransparency=0 local restoreBar=UI.frame(root,minimize,'RestoreBar',
+UDim2.fromOffset(1,10))restoreBar.AnchorPoint=Vector2.new(0.5,0.5)restoreBar.
+Position=UDim2.fromScale(0.5,0.5)restoreBar.BackgroundTransparency=0 restoreBar.
+Visible=false local sqFrame=UI.frame(root,maximize,'Square',UDim2.fromOffset(10,
+10))sqFrame.Position=UDim2.fromOffset(15,13)local sqEdges:{Frame}={}local 
+function makeEdge(container:Instance,x:number,y:number,w:number,h:number)local e
+=create(owner,'Frame',container,function(f:Frame)f.BorderSizePixel=0 f.
 BackgroundTransparency=0 f.Position=UDim2.fromOffset(x,y)f.Size=UDim2.
 fromOffset(w,h)end)table.insert(sqEdges,e)return e end local sqTop=makeEdge(
 sqFrame,0,0,10,1)local sqBot=makeEdge(sqFrame,0,9,10,1)sqBot.AnchorPoint=Vector2
@@ -5494,101 +5522,108 @@ Size=UDim2.new(1,-left-10,0,18)detail.Size=name.Size name.Visible=visible detail
 .Visible=visible end owner:Give(navigation:GetPropertyChangedSignal(
 'AbsoluteSize'):Connect(resizeProfile))resizeProfile()end local addTab,selectTab
 ,getSelectedTab=Tab.attach(owner,navigation,content,ctx,profile~=nil)local
-window:Window__DARKLUA_TYPE_aM={Notify=function(_self:Window__DARKLUA_TYPE_aM,
-config:Options__DARKLUA_TYPE_8)return Notification.new(root,config)end,Dialog=
-function(_self:Window__DARKLUA_TYPE_aM,config:Options__DARKLUA_TYPE_aI)return
-Dialog.new(root,config)end,TeachingTip=function(_self:Window__DARKLUA_TYPE_aM,
-config:Options__DARKLUA_TYPE_aK)return TeachingTip.new(root,config)end,
-MenuFlyout=function(_self:Window__DARKLUA_TYPE_aM,config:
-MenuFlyoutOptions__DARKLUA_TYPE_K)return Actions.menuFlyout(root,config)end,
-CommandBarFlyout=function(_self:Window__DARKLUA_TYPE_aM,config:
-FlyoutOptions__DARKLUA_TYPE_R)return CommandBar.flyout(root,config)end,AddTab=
-function(_self:Window__DARKLUA_TYPE_aM,config:Options__DARKLUA_TYPE_aE):
-Tab__DARKLUA_TYPE_aF return addTab(config)end,SelectTab=function(_self:
-Window__DARKLUA_TYPE_aM,target:number|string|Tab__DARKLUA_TYPE_aF):boolean
+window:Window__DARKLUA_TYPE_aN={Notify=function(_self:Window__DARKLUA_TYPE_aN,
+config:Options__DARKLUA_TYPE_9)return Notification.new(root,config)end,Dialog=
+function(_self:Window__DARKLUA_TYPE_aN,config:Options__DARKLUA_TYPE_aJ)return
+Dialog.new(root,config)end,TeachingTip=function(_self:Window__DARKLUA_TYPE_aN,
+config:Options__DARKLUA_TYPE_aL)return TeachingTip.new(root,config)end,
+MenuFlyout=function(_self:Window__DARKLUA_TYPE_aN,config:
+MenuFlyoutOptions__DARKLUA_TYPE_L)return Actions.menuFlyout(root,config)end,
+CommandBarFlyout=function(_self:Window__DARKLUA_TYPE_aN,config:
+FlyoutOptions__DARKLUA_TYPE_S)return CommandBar.flyout(root,config)end,AddTab=
+function(_self:Window__DARKLUA_TYPE_aN,config:Options__DARKLUA_TYPE_aF):
+Tab__DARKLUA_TYPE_aG return addTab(config)end,SelectTab=function(_self:
+Window__DARKLUA_TYPE_aN,target:number|string|Tab__DARKLUA_TYPE_aG):boolean
 return selectTab(target)end,GetSelectedTab=function(_self:
-Window__DARKLUA_TYPE_aM):Tab__DARKLUA_TYPE_aF?return getSelectedTab()end,Content
-=content,Navigation=navigation,SetTheme=function(_self:Window__DARKLUA_TYPE_aM,
-name:Name__DARKLUA_TYPE_d)if owner:IsDestroyed()then return end themeName=if
-name=='Light'then'Light'else'Dark'setPalette(resolvePalette())end,GetTheme=
-function(_self:Window__DARKLUA_TYPE_aM):Name__DARKLUA_TYPE_d return themeName
-end,SetAccent=function(_self:Window__DARKLUA_TYPE_aM,color:
-Accent__DARKLUA_TYPE_b?)if owner:IsDestroyed()then return end customAccent=Theme
-.snapshotAccent(color)setPalette(resolvePalette())end,GetAccent=function(_self:
-Window__DARKLUA_TYPE_aM):Color3 local selected=customAccent return if type(
-selected)=='table'then selected.Accent else selected or palette().
-AccentFillDefault end,SetAccentTitleBar=function(_self:Window__DARKLUA_TYPE_aM,
-enabled:boolean)if not owner:IsDestroyed()then setAccented(enabled)end end,
-GetAccentTitleBar=function(_self:Window__DARKLUA_TYPE_aM)return accented()end,
-GetResolvedAccent=function(_self:Window__DARKLUA_TYPE_aM):Color3 return palette(
-).AccentFillDefault end,SetTitle=function(_self:Window__DARKLUA_TYPE_aM,value:
-string)if not owner:IsDestroyed()then primary.Text=value end end,SetVisible=
-function(_self:Window__DARKLUA_TYPE_aM,value:boolean)if owner:IsDestroyed()then
-return end if not value then gesture=nil UI.dismiss(ctx)end gui.Enabled=value
-end,IsVisible=function(_self:Window__DARKLUA_TYPE_aM):boolean return not owner:
-IsDestroyed()and gui.Enabled~=false end,SetMinimized=function(_self:
-Window__DARKLUA_TYPE_aM,value:boolean)if owner:IsDestroyed()or minimized==value
-then return end gesture=nil UI.dismiss(ctx)minimized=value restoreBar.Visible=
-value minimize.Name=if value then'Restore'else'Minimize'grip.Visible=false
-moveWindow(if value then 0 else 1,if value then motion.Control else motion.Slide
-)end,SetSidebarCollapsed=function(_self:Window__DARKLUA_TYPE_aM,value:boolean)if
-owner:IsDestroyed()or collapsed==value then return end collapsed=value movePane(
-if value then 0 else 1,if value then motion.Control else motion.Slide)end,
-Destroy=function(_self:Window__DARKLUA_TYPE_aM)owner:Destroy()end}owner:Give(
-menu.Activated:Connect(function()window:SetSidebarCollapsed(not collapsed)end))
-owner:Give(minimize.Activated:Connect(function()window:SetMinimized(not
-minimized)end))owner:Give(close.Activated:Connect(function()window:Destroy()end)
-)owner:Give(gui.Destroying:Connect(function()owner:Destroy()end))if options.
-ToggleKey then local toggleKey=options.ToggleKey owner:Give(Input.InputBegan:
-Connect(function(key,processed)if processed or key.KeyCode~=toggleKey or key.
-UserInputType~=Enum.UserInputType.Keyboard then return end if Input:
-GetFocusedTextBox()~=nil or ctx.capture~=nil then return end window:SetVisible(
-not window:IsVisible())end))end gui.Parent=parent setViewport(safe.AbsoluteSize)
-layout()return window end local function new(options:Options__DARKLUA_TYPE_aL):
-Window__DARKLUA_TYPE_aM local owner=Maid.new()local ok,result=pcall(build,owner,
-options)if not ok then owner:Destroy()error(result,2)end return result end
-return table.freeze({new=new})end function __DARKLUA_BUNDLE_MODULES.P():typeof(
-__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.P if not v then v={c=
-__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.P=v end return v.c end end do local 
-function __modImpl()local _Maid=__DARKLUA_BUNDLE_MODULES.e()local function 
-create<T>(owner:Maid__DARKLUA_TYPE_j,factory:()->T,parent:Instance?,configure:(T
-)->()):T assert(not owner:IsDestroyed(),'Cannot build on a destroyed Maid')local
-object=factory()assert(typeof(object)=='Instance',
-'Factory must return a new instance')local instance=object::Instance local ok,
-err=pcall(function()configure(object)assert(not owner:IsDestroyed(),
-'Owner destroyed during configuration')instance.Parent=parent end)if not ok then
-instance:Destroy()error(err,2)end owner:Give(instance)assert(not owner:
-IsDestroyed(),'Owner destroyed during parenting')return object end return table.
-freeze({new=create})end function __DARKLUA_BUNDLE_MODULES.Q():typeof(__modImpl()
-)local v=__DARKLUA_BUNDLE_MODULES.cache.Q if not v then v={c=__modImpl()}
-__DARKLUA_BUNDLE_MODULES.cache.Q=v end return v.c end end end local Theme=
-__DARKLUA_BUNDLE_MODULES.a()local Config=__DARKLUA_BUNDLE_MODULES.b()export type
-Palette=Palette__DARKLUA_TYPE_c export type AccentRamp=
+Window__DARKLUA_TYPE_aN):Tab__DARKLUA_TYPE_aG?return getSelectedTab()end,Content
+=content,Navigation=navigation,GetMotion=getMotion,SetMotion=function(_self:
+Window__DARKLUA_TYPE_aN,nextMode:MotionMode__DARKLUA_TYPE_o)assert(nextMode==
+'Full'or nextMode=='Reduced'or nextMode=='Off','Invalid motion mode')mode=
+nextMode setContinuousMotion(mode=='Full')end,GetScale=scale,SetScale=function(
+_self:Window__DARKLUA_TYPE_aN,factor:number?)if owner:IsDestroyed()or factor~=
+factor then return end gesture=nil UI.dismiss(ctx)if origin and not maximized
+then local nextScale=Layout.scale(viewport(),factor,touchOnly)origin=(position+
+full/2)*(scale()/nextScale)-full/2 end setScaleOverride(factor)end,SetTheme=
+function(_self:Window__DARKLUA_TYPE_aN,name:Name__DARKLUA_TYPE_d)if owner:
+IsDestroyed()then return end themeName=if name=='Light'then'Light'else'Dark'
+setPalette(resolvePalette())end,GetTheme=function(_self:Window__DARKLUA_TYPE_aN)
+:Name__DARKLUA_TYPE_d return themeName end,SetAccent=function(_self:
+Window__DARKLUA_TYPE_aN,color:Accent__DARKLUA_TYPE_b?)if owner:IsDestroyed()then
+return end customAccent=Theme.snapshotAccent(color)setPalette(resolvePalette())
+end,GetAccent=function(_self:Window__DARKLUA_TYPE_aN):Color3 local selected=
+customAccent return if type(selected)=='table'then selected.Accent else selected
+or palette().AccentFillDefault end,SetAccentTitleBar=function(_self:
+Window__DARKLUA_TYPE_aN,enabled:boolean)if not owner:IsDestroyed()then
+setAccented(enabled)end end,GetAccentTitleBar=function(_self:
+Window__DARKLUA_TYPE_aN)return accented()end,GetResolvedAccent=function(_self:
+Window__DARKLUA_TYPE_aN):Color3 return palette().AccentFillDefault end,SetTitle=
+function(_self:Window__DARKLUA_TYPE_aN,value:string)if not owner:IsDestroyed()
+then primary.Text=value end end,SetVisible=function(_self:
+Window__DARKLUA_TYPE_aN,value:boolean)if owner:IsDestroyed()then return end if
+not value then gesture=nil UI.dismiss(ctx)end gui.Enabled=value end,IsVisible=
+function(_self:Window__DARKLUA_TYPE_aN):boolean return not owner:IsDestroyed()
+and gui.Enabled~=false end,SetMinimized=function(_self:Window__DARKLUA_TYPE_aN,
+value:boolean)if owner:IsDestroyed()or minimized==value then return end gesture=
+nil UI.dismiss(ctx)minimized=value restoreBar.Visible=value minimize.Name=if
+value then'Restore'else'Minimize'grip.Visible=false moveWindow(if value then 0
+else 1,if value then motion.Control else motion.Slide)end,SetSidebarCollapsed=
+function(_self:Window__DARKLUA_TYPE_aN,value:boolean)if owner:IsDestroyed()or
+collapsed==value then return end collapsed=value movePane(if value then 0 else 1
+,if value then motion.Control else motion.Slide)end,Destroy=function(_self:
+Window__DARKLUA_TYPE_aN)owner:Destroy()end}owner:Give(menu.Activated:Connect(
+function()window:SetSidebarCollapsed(not collapsed)end))owner:Give(minimize.
+Activated:Connect(function()window:SetMinimized(not minimized)end))owner:Give(
+close.Activated:Connect(function()window:Destroy()end))owner:Give(gui.Destroying
+:Connect(function()owner:Destroy()end))if options.ToggleKey then local toggleKey
+=options.ToggleKey owner:Give(Input.InputBegan:Connect(function(key,processed)if
+processed or key.KeyCode~=toggleKey or key.UserInputType~=Enum.UserInputType.
+Keyboard then return end if Input:GetFocusedTextBox()~=nil or ctx.capture~=nil
+then return end window:SetVisible(not window:IsVisible())end))end gui.Parent=
+parent setViewport(safe.AbsoluteSize)layout()return window end local function 
+new(options:Options__DARKLUA_TYPE_aM):Window__DARKLUA_TYPE_aN local owner=Maid.
+new()local ok,result=pcall(build,owner,options)if not ok then owner:Destroy()
+error(result,2)end return result end return table.freeze({new=new})end function
+__DARKLUA_BUNDLE_MODULES.P():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
+.cache.P if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.P=v end
+return v.c end end do local function __modImpl()local _Maid=
+__DARKLUA_BUNDLE_MODULES.e()local function create<T>(owner:Maid__DARKLUA_TYPE_j,
+factory:()->T,parent:Instance?,configure:(T)->()):T assert(not owner:
+IsDestroyed(),'Cannot build on a destroyed Maid')local object=factory()assert(
+typeof(object)=='Instance','Factory must return a new instance')local instance=
+object::Instance local ok,err=pcall(function()configure(object)assert(not owner:
+IsDestroyed(),'Owner destroyed during configuration')instance.Parent=parent end)
+if not ok then instance:Destroy()error(err,2)end owner:Give(instance)assert(not
+owner:IsDestroyed(),'Owner destroyed during parenting')return object end return
+table.freeze({new=create})end function __DARKLUA_BUNDLE_MODULES.Q():typeof(
+__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.Q if not v then v={c=
+__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.Q=v end return v.c end end end local
+Theme=__DARKLUA_BUNDLE_MODULES.a()local Config=__DARKLUA_BUNDLE_MODULES.b()
+export type Palette=Palette__DARKLUA_TYPE_c export type AccentRamp=
 AccentRamp__DARKLUA_TYPE_a export type ConfigHandle=Config__DARKLUA_TYPE_h
 export type ConfigOptions=Options__DARKLUA_TYPE_g export type StorageAdapter=
 StorageAdapter__DARKLUA_TYPE_e local _Tab=__DARKLUA_BUNDLE_MODULES.M()export
-type BadgeKind=BadgeKind__DARKLUA_TYPE_aC export type BadgeValue=
-BadgeValue__DARKLUA_TYPE_aD export type TabOptions=Options__DARKLUA_TYPE_aE
-export type TabHandle=Tab__DARKLUA_TYPE_aF local _Section=
+type BadgeKind=BadgeKind__DARKLUA_TYPE_aD export type BadgeValue=
+BadgeValue__DARKLUA_TYPE_aE export type TabOptions=Options__DARKLUA_TYPE_aF
+export type TabHandle=Tab__DARKLUA_TYPE_aG local _Section=
 __DARKLUA_BUNDLE_MODULES.L()local _Dropdown=__DARKLUA_BUNDLE_MODULES.H()local
 _ListView=__DARKLUA_BUNDLE_MODULES.u()local _TreeView=__DARKLUA_BUNDLE_MODULES.
 s()local _TabView=__DARKLUA_BUNDLE_MODULES.v()local _CommandBar=
 __DARKLUA_BUNDLE_MODULES.p()local _Actions=__DARKLUA_BUNDLE_MODULES.o()local
 _SplitView=__DARKLUA_BUNDLE_MODULES.w()local _ItemsRepeater=
 __DARKLUA_BUNDLE_MODULES.x()local _NavigationExtras=__DARKLUA_BUNDLE_MODULES.q()
-export type SectionHandle=Section__DARKLUA_TYPE_aA export type
-MultiDropdownOptions=Multi__DARKLUA_TYPE_ao export type SingleDropdownOptions=
-Single__DARKLUA_TYPE_an export type ListViewItem=Item__DARKLUA_TYPE_Z export
-type TreeNode=Node__DARKLUA_TYPE_W export type TabViewItemOptions=
-TabItemOptions__DARKLUA_TYPE_0 export type CommandItem=Command__DARKLUA_TYPE_P
-export type MenuFlyoutItem=MenuItem__DARKLUA_TYPE_J export type
-MenuFlyoutOptions=MenuFlyoutOptions__DARKLUA_TYPE_K export type
-CommandBarFlyoutOptions=FlyoutOptions__DARKLUA_TYPE_R export type
-SplitViewOptions=Options__DARKLUA_TYPE_5 export type ItemsRepeaterOptions<T=any>
-=Options__DARKLUA_TYPE_7<T>export type SegmentedItem=
-SegmentedItem__DARKLUA_TYPE_T local Window=__DARKLUA_BUNDLE_MODULES.P()export
-type WindowOptions=Options__DARKLUA_TYPE_aL export type WindowHandle=
-Window__DARKLUA_TYPE_aM return table.freeze({CreateWindow=function(_self:unknown
-,options:Options__DARKLUA_TYPE_aL):Window__DARKLUA_TYPE_aM return Window.new(
+export type SectionHandle=Section__DARKLUA_TYPE_aB export type
+MultiDropdownOptions=Multi__DARKLUA_TYPE_ap export type SingleDropdownOptions=
+Single__DARKLUA_TYPE_ao export type ListViewItem=Item__DARKLUA_TYPE__ export
+type TreeNode=Node__DARKLUA_TYPE_X export type TabViewItemOptions=
+TabItemOptions__DARKLUA_TYPE_1 export type CommandItem=Command__DARKLUA_TYPE_Q
+export type MenuFlyoutItem=MenuItem__DARKLUA_TYPE_K export type
+MenuFlyoutOptions=MenuFlyoutOptions__DARKLUA_TYPE_L export type
+CommandBarFlyoutOptions=FlyoutOptions__DARKLUA_TYPE_S export type
+SplitViewOptions=Options__DARKLUA_TYPE_6 export type ItemsRepeaterOptions<T=any>
+=Options__DARKLUA_TYPE_8<T>export type SegmentedItem=
+SegmentedItem__DARKLUA_TYPE_U local Window=__DARKLUA_BUNDLE_MODULES.P()export
+type WindowOptions=Options__DARKLUA_TYPE_aM export type WindowHandle=
+Window__DARKLUA_TYPE_aN return table.freeze({CreateWindow=function(_self:unknown
+,options:Options__DARKLUA_TYPE_aM):Window__DARKLUA_TYPE_aN return Window.new(
 options)end,Version='0.1.0',Theme=Theme,Config=Config,Maid=
 __DARKLUA_BUNDLE_MODULES.e(),Creator=__DARKLUA_BUNDLE_MODULES.Q()})

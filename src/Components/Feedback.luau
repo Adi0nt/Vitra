@@ -3,6 +3,20 @@ local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local Flux = require(script.Parent.Parent.Core.Flux)
 
+local function watchMotion(s: UI.Scope, refresh: () -> ())
+	local continuousMotion = s.ctx.continuousMotion
+	if continuousMotion then
+		local last = continuousMotion()
+		Flux.effect(s.owner, function()
+			local enabled = continuousMotion()
+			if enabled ~= last then
+				last = enabled
+				refresh()
+			end
+		end)
+	end
+end
+
 export type ProgressOptions = {
 	Title: string,
 	Icon: string?,
@@ -63,7 +77,7 @@ local function progress(parent: UI.Scope, o: ProgressOptions)
 			fill.Size = UDim2.new(t, 0, 0, 4)
 			fill.Visible = t > 0
 		end
-	end, true)
+	end, true, s.ctx.motion)
 	local function applyMode(isIndeterminate: boolean)
 		indeterminate = isIndeterminate
 		label.Visible = not indeterminate
@@ -72,6 +86,10 @@ local function progress(parent: UI.Scope, o: ProgressOptions)
 		if indeterminate then
 			fill.Visible = true
 			fill.Size = UDim2.new(0.35, 0, 0, 4)
+			if s.ctx.motion and s.ctx.motion() ~= "Full" then
+				fill.Position = UDim2.new(0.325, 0, 0, -1)
+				return
+			end
 			fill.Position = UDim2.new(-0.35, 0, 0, -1)
 			local tween = game:GetService("TweenService"):Create(
 				fill,
@@ -99,6 +117,9 @@ local function progress(parent: UI.Scope, o: ProgressOptions)
 		value = math.clamp(if o.Default == o.Default then o.Default else 0, 0, 100)
 	end
 	applyMode(indeterminate)
+	watchMotion(s, function()
+		if indeterminate then applyMode(true) end
+	end)
 	return {
 		GetValue = function(_: unknown)
 			return value
@@ -303,7 +324,7 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 		if not indeterminate then
 			render(t)
 		end
-	end, true)
+	end, true, s.ctx.motion)
 	local function applyMode(isIndeterminate: boolean)
 		indeterminate = isIndeterminate
 		label.Visible = not indeterminate
@@ -311,6 +332,9 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 		if indeterminate then
 			spinner.Rotation = 0
 			render(0.28)
+			if s.ctx.motion and s.ctx.motion() ~= "Full" then
+				return
+			end
 			local tween = game:GetService("TweenService"):Create(
 				spinner,
 				TweenInfo.new(1.1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
@@ -345,6 +369,9 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 		value = math.clamp(if o.Default == o.Default then o.Default else 0, 0, 100)
 	end
 	applyMode(indeterminate)
+	watchMotion(s, function()
+		if indeterminate then applyMode(true) end
+	end)
 	return {
 		GetValue = function(_: unknown)
 			return value

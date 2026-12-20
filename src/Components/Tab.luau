@@ -23,7 +23,7 @@ export type Tab = {
 }
 
 type Entry = {
-	order: number,
+	pill: Frame,
 	handle: Tab,
 	owner: Maid.Maid,
 }
@@ -126,7 +126,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 	local entries: { Entry } = {}
 	local current, choose = Flux.signal(nil :: Entry?)
 	local serial = 0
-	local travelDirection = 0
+	local travelOffset = 0
 	Flux.effect(parent, function()
 		local p = ctx.palette()
 		rail.ScrollBarImageColor3 = p.StrokeStrong
@@ -157,7 +157,13 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 			UI.dismiss(ctx)
 		end
 		local previous = current()
-		travelDirection = if not previous then 0 elseif item.order > previous.order then 1 else -1
+		local from = if previous then table.find(entries, previous) else nil
+		local to = table.find(entries, item)
+		travelOffset = if from and to then (from - to) * ITEM_STRIDE else 0
+		-- Continue from the rendered position if another selection interrupts travel.
+		if previous and from then
+			travelOffset += previous.pill.Position.Y.Offset
+		end
 		choose(item)
 		reveal()
 	end
@@ -229,12 +235,12 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 		local function place(progressValue: number)
 			progress = progressValue
 			local shift = math.round((1 - progress) * (if topY < 50 then 12 else 28))
-			heading.Position = UDim2.fromOffset(padLeft + 2, titleY + shift)
+			heading.Position = UDim2.fromOffset(padLeft + 2, titleY + math.round(shift * 0.4))
 			page.Position = UDim2.fromOffset(padLeft, topY + shift)
 			fade.BackgroundTransparency = progress
 			fade.Visible = active and progress < 1
 		end
-		local enter = UI.transition(owner, 1, place)
+		local enter = UI.transition(owner, 1, place, false, ctx.motion)
 		local function layoutPage()
 			local cw = content.AbsoluteSize.X / ctx.scale()
 			local compact = cw > 0 and cw < 420
@@ -279,6 +285,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 			f.Size = UDim2.fromOffset(3, 0)
 			f.BackgroundTransparency = 1
 			f.BorderSizePixel = 0
+			f.ZIndex = 3
 		end)
 		UI.corner(owner, pill, "Pill")
 		local function text(value: string, icon: boolean)
@@ -379,20 +386,20 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 				}, if pressed then motion.Press else motion.Hover)
 			end
 		end
-		local direction = 0
+		local offset = 0
 		local indicator = UI.transition(owner, 1, function(t)
-			-- The leading edge reaches the destination before the trailing edge.
-			local stretch = if active then 4 * t * (1 - t) else 0
-			pill.Size = UDim2.fromOffset(3, math.round(16 * t + 12 * stretch))
-			pill.Position = UDim2.new(0, 0, 0.5, math.round(-direction * 14 * (1 - t)))
-			pill.BackgroundTransparency = 1 - t
-		end)
+			-- Move from the previous row and let the trailing edge catch up.
+			local stretch = math.min(math.abs(offset) * 0.55, 28) * 4 * t * (1 - t)
+			pill.Size = UDim2.fromOffset(3, if active then 16 + math.round(stretch) else 0)
+			pill.Position = UDim2.new(0, 0, 0.5, math.round(offset * (1 - t)))
+			pill.BackgroundTransparency = if active then 0 else 1
+		end, false, ctx.motion)
 		local function activate(value: boolean)
-			direction = if value then travelDirection else -travelDirection
+			offset = if value then travelOffset else 0
 			active = value
 			page.Visible = value
 			heading.Visible = value
-			indicator(if value then 1 else 0, if value then motion.Slide else motion.Press, if value then 0 else nil)
+			indicator(1, if offset ~= 0 then motion.Slide else 0, 0)
 			scrollState()
 			enter(1, if value then motion.Slide else 0, 0)
 			update(ctx.palette())
@@ -441,7 +448,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 				end
 			end,
 		}
-		item = { handle = handle, owner = owner, order = serial }
+		item = { handle = handle, owner = owner, pill = pill }
 		Flux.effect(owner, function()
 			local nextActive = current() == item
 			if nextActive ~= active then

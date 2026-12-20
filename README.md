@@ -369,6 +369,14 @@ node tools/icons.cjs
 
 ### Motion
 
+Set `Motion` when creating a window or call `window:SetMotion("Reduced")` at runtime. Each window has its own setting. Use `window:GetMotion()` to read it.
+
+- **Full** (default) moves the navigation indicator from the previous selection, eases the heading and page into place, and fades in the dialog backdrop.
+- **Reduced** skips movement, keeps short color and opacity fades, and shows static indeterminate progress indicators.
+- **Off** also skips color and opacity transitions. Changes apply to new transitions and immediately update looping progress indicators.
+
+Change the interface size with `window:SetScale(0.85)`, or use `window:SetScale(nil)` to resume automatic sizing. `window:GetScale()` returns the effective factor. The demo includes both controls under **Appearance → Display**.
+
 Transitions follow [WinUI timing](https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing) using the WinUI entrance curve for page, navigation indicator, pane, and window transitions (and the reverse curve when closing the pane or minimizing). Other control tweens use Roblox cubic easing:
 
 - **Press / hover feedback:** `83 ms`

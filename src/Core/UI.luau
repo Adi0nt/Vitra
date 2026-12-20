@@ -10,7 +10,10 @@ local input = game:GetService("UserInputService")
 local tweens = game:GetService("TweenService")
 type Palette = typeof(Theme.Dark)
 type Painter = (Palette) -> ()
+export type MotionMode = "Full" | "Reduced" | "Off"
 export type Context = {
+	motion: (() -> MotionMode)?,
+	continuousMotion: (() -> boolean)?,
 	view: Frame,
 	shell: Frame?,
 	palette: () -> Palette,
@@ -141,6 +144,13 @@ function UI.tween(s: Scope, target: Instance)
 			return
 		end
 		cancel()
+		local mode = if s.ctx.motion then s.ctx.motion() else "Full"
+		if mode == "Off" or (mode == "Reduced" and (props.Position or props.Size or props.Rotation)) then
+			for key, value in props do
+				(target :: any)[key] = value
+			end
+			return
+		end
 		local t = tweens:Create(
 			target,
 			TweenInfo.new(duration or Theme.Motion.Hover, Theme.Motion.Style, Theme.Motion.Direction),
@@ -152,7 +162,7 @@ function UI.tween(s: Scope, target: Instance)
 		cancel
 end
 -- A linear clock lets geometry and opacity share the same interruptible transition.
-function UI.transition(owner: Maid.Maid, initial: number, apply: (number) -> (), symmetric: boolean?)
+function UI.transition(owner: Maid.Maid, initial: number, apply: (number) -> (), symmetric: boolean?, motion: (() -> MotionMode)?)
 	local clock = create(owner, "NumberValue", nil, function(v: NumberValue)
 		v.Value = 1
 	end)
@@ -175,7 +185,7 @@ function UI.transition(owner: Maid.Maid, initial: number, apply: (number) -> (),
 	return function(target: number, duration: number, from: number?)
 		cancel()
 		start, goal = from or value, target
-		if duration <= 0 or start == goal then
+		if duration <= 0 or start == goal or (motion and motion() ~= "Full") then
 			start = goal
 			value = goal
 			apply(value)
@@ -1359,6 +1369,11 @@ function UI.popup(
 		blocker.BackgroundColor3 = p.Scrim
 		blocker.BackgroundTransparency = if lightDismiss then 1 else p.ScrimTransparency
 	end)
+	if not lightDismiss then
+		local dim = UI.tween(s, blocker)
+		blocker.BackgroundTransparency = 1
+		dim({ BackgroundTransparency = ctx.palette().ScrimTransparency }, Theme.Motion.Control)
+	end
 	if lightDismiss then
 		s.owner:Give(blocker.Activated:Connect(function()
 			s.owner:Destroy()
