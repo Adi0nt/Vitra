@@ -7,6 +7,7 @@ local Flux = require(script.Parent.Flux)
 local create = Flux.create
 local textService = game:GetService("TextService")
 local input = game:GetService("UserInputService")
+local guiService = game:GetService("GuiService")
 local tweens = game:GetService("TweenService")
 type Palette = typeof(Theme.Dark)
 type Painter = (Palette) -> ()
@@ -19,6 +20,8 @@ export type Context = {
 	shell: Frame?,
 	palette: () -> Palette,
 	scale: () -> number,
+	canUseShortcuts: () -> boolean,
+	tabViews: { Frame },
 	popup: Maid.Maid?,
 	popupAnchor: GuiObject?,
 	capturedInput: InputObject?,
@@ -34,6 +37,8 @@ export type Scope = {
 	host: GuiObject,
 	surface: ("Dialog" | "Flyout")?,
 	overlay: Frame?,
+	resizePopup: ((number, number) -> ())?,
+	initialSelection: GuiObject?,
 	dividers: { DividerEntry }?,
 	lastRow: RowVisibility?,
 }
@@ -140,6 +145,57 @@ function UI.focusRing(s: Scope, target: GuiObject, radius: number | "Pill")
 	if not ok then
 		target.Selectable = true
 	end
+end
+function UI.visibleIn(object: GuiObject, view: Frame): boolean
+	local node: Instance? = object
+	while node and node ~= view do
+		if node:IsA("GuiObject") and (node.Visible == false or node.Interactable == false) then
+			return false
+		end
+		node = node.Parent
+	end
+	return node == view
+end
+
+-- SelectionGroup only constrains navigation once selection is inside the group.
+-- Move an existing keyboard/gamepad selection in, without showing rings for mouse users.
+function UI.trapFocus(
+	owner: Maid.Maid,
+	ctx: Context,
+	group: Frame,
+	target: () -> GuiObject?,
+	fallback: GuiObject?
+)
+	local previous = guiService.SelectedObject
+	local box = input:GetFocusedTextBox()
+	if box and box:IsDescendantOf(ctx.view) and not box:IsDescendantOf(group) then
+		box:ReleaseFocus()
+	end
+	group.SelectionGroup = true
+	group.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
+	group.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
+	group.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
+	group.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
+	local function redirect()
+		if owner:IsDestroyed() or (ctx.popup and ctx.popup ~= owner) then
+			return
+		end
+		local selected = guiService.SelectedObject
+		if selected and selected:IsDescendantOf(ctx.view) and not selected:IsDescendantOf(group) then
+			guiService.SelectedObject = target()
+		end
+	end
+	owner:Give(function()
+		group.SelectionGroup = false
+		local selected = guiService.SelectedObject
+		if selected and selected:IsDescendantOf(group) then
+			local restore = previous and previous.Selectable and UI.visibleIn(previous, ctx.view)
+				and not previous:IsDescendantOf(group)
+			guiService.SelectedObject = if restore then previous else fallback
+		end
+	end)
+	owner:Give(guiService:GetPropertyChangedSignal("SelectedObject"):Connect(redirect))
+	redirect()
 end
 function UI.child(s: Scope, host: GuiObject?): Scope
 	return { owner = s.owner:Fork(), ctx = s.ctx, host = host or s.host, surface = s.surface }
@@ -1508,17 +1564,6 @@ function UI.popup(
 		b.Selectable = false
 		b.BorderSizePixel = 0
 	end)
-	if options and options.modal then
-		pcall(function()
-			local behavior = (Enum :: any).SelectionBehavior.Stop
-			local oAny: any = overlay
-			oAny.SelectionGroup = true
-			oAny.SelectionBehaviorUp = behavior
-			oAny.SelectionBehaviorDown = behavior
-			oAny.SelectionBehaviorLeft = behavior
-			oAny.SelectionBehaviorRight = behavior
-		end)
-	end
 	if options and options.modal and ctx.shell then
 		UI.round(s, blocker, Theme.Radius.Surface)
 	end
@@ -1605,6 +1650,12 @@ function UI.popup(
 		end
 	end
 	Flux.effect(s.owner, place)
+	s.resizePopup = function(nextWidth: number, nextHeight: number)
+		if width ~= nextWidth or height ~= nextHeight then
+			width, height = nextWidth, nextHeight
+			place()
+		end
+	end
 	s.owner:Give(modalHost:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 	if anchor then
 		s.owner:Give(anchor:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
@@ -1618,6 +1669,27 @@ function UI.popup(
 	s.host = UI.frame(s, panel, "Inner", UDim2.new(1, -2 * pad, 1, -2 * pad))
 	s.host.Position = UDim2.fromOffset(pad, pad)
 	s.host.ZIndex = 2
+	if lightDismiss and guiService.SelectedObject then
+		-- Callers populate the flyout after popup returns. Prefer its current
+		-- value, then the first enabled action, once the contents are mounted.
+		task.defer(function()
+			if s.owner:IsDestroyed() then
+				return
+			end
+			UI.trapFocus(s.owner, ctx, overlay, function()
+				local preferred = s.initialSelection
+				if preferred and UI.visibleIn(preferred, ctx.view) then
+					return preferred
+				end
+				for _, child in s.host:GetDescendants() do
+					if child:IsA("GuiButton") and child.Selectable and UI.visibleIn(child, ctx.view) then
+						return child
+					end
+				end
+				return nil
+			end, nil)
+		end)
+	end
 	return s
 end
 

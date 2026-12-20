@@ -121,6 +121,7 @@ end
 
 local function fillMenu(pop: UI.Scope, items: { MenuItem })
 	local list = UI.scroll(pop, pop.host)
+	local rows: { TextButton } = {}
 	local layout = list:FindFirstChildOfClass("UIListLayout")
 	if layout then
 		layout.Padding = UDim.new(0, 2)
@@ -140,6 +141,7 @@ local function fillMenu(pop: UI.Scope, items: { MenuItem })
 		local titleText = item.Title or ""
 		local disabled = item.Disabled == true
 		local row = UI.ghostButton(pop, list, titleText, UDim2.new(1, 0, 0, 34))
+		rows[i] = row
 		row.LayoutOrder = i
 		row.Interactable = not disabled
 		local hasIcon = item.Icon ~= nil and item.Icon ~= ""
@@ -177,11 +179,13 @@ local function fillMenu(pop: UI.Scope, items: { MenuItem })
 			end
 		end))
 	end
+	return list, rows
 end
 
-local function menuHeight(items: { MenuItem }): number
+local function menuHeight(items: { MenuItem }, start: number?): number
 	local h = 12
-	for i, item in items do
+	for i = start or 1, #items do
+		local item = items[i]
 		h += (if item.Separator then 9 else 34) + (if i < #items then 2 else 0)
 	end
 	return math.min(264, h)

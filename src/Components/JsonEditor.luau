@@ -96,34 +96,35 @@ local function new(parent: UI.Scope, o: Options)
 	layoutActions()
 	s.owner:Give(actions:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutActions))
 	local focused = false
-	local lastMeasureText, lastMeasureW, lastMeasuredH = "", -1, 0
+	local lastMeasureText, lastMeasureW, lastFontSize, lastMeasuredH = "", -1, 0, 0
+	-- TextBox rasterizes the scaled Code font at an integer pixel size. Measuring
+	-- unscaled lines and multiplying the result accumulates drift on long drafts.
+	local function fontSize(): number
+		return math.max(1, math.floor(box.TextSize * s.ctx.scale()))
+	end
 	local function viewHeight(): number
-		local sc = s.ctx.scale()
-		local rawH = if scroll.AbsoluteSize and scroll.AbsoluteSize.Y > 0 then scroll.AbsoluteSize.Y / sc else 0
-		return if rawH > 0 then math.max(1, math.floor(rawH)) else math.max(1, editorH - 14)
+		return if scroll.AbsoluteSize.Y > 0 then scroll.AbsoluteSize.Y else (editorH - 14) * s.ctx.scale()
 	end
 	local function wrapWidth(): number
 		local sc = s.ctx.scale()
-		local rawW = if scroll.AbsoluteSize and scroll.AbsoluteSize.X > 0 then scroll.AbsoluteSize.X / sc else 0
-		-- Account for scrollbar clearance and UI.field's 10 + 10 horizontal text padding.
-		return if rawW > 0 then math.max(40, math.floor(rawW) - 27) else 320
-	end
-	local function lineHeight(): number
-		return math.max(15, math.ceil(textService:GetTextSize("Ag", box.TextSize, box.Font, Vector2.new(1000, 1000)).Y))
+		-- Box inset (4) and UI.field's two 10px text paddings.
+		return if scroll.AbsoluteSize.X > 0 then math.max(1, math.floor(scroll.AbsoluteSize.X - 24 * sc)) else 320 * sc
 	end
 	local function measureHeight(text: string, width: number): number
 		local sample = if text == "" or text:sub(-1) == "\n" then text .. " " else text
-		return math.ceil(textService:GetTextSize(sample, box.TextSize, box.Font, Vector2.new(width, 100000)).Y)
+		return math.ceil(textService:GetTextSize(sample, fontSize(), box.Font, Vector2.new(width, 100000)).Y)
 	end
 	local function syncHeight()
 		local w = wrapWidth()
 		local text = box.Text
-		if text ~= lastMeasureText or w ~= lastMeasureW then
+		if text ~= lastMeasureText or w ~= lastMeasureW or fontSize() ~= lastFontSize then
 			lastMeasureText = text
 			lastMeasureW = w
+			lastFontSize = fontSize()
 			lastMeasuredH = measureHeight(text, w)
 		end
-		local contentH = math.max(viewHeight(), lastMeasuredH + 8)
+		local scale = s.ctx.scale()
+		local contentH = math.ceil(math.max(viewHeight(), lastMeasuredH + 8 * scale) / scale)
 		box.Size = UDim2.new(1, -4, 0, contentH)
 		scroll.CanvasSize = UDim2.fromOffset(0, contentH)
 	end
@@ -136,14 +137,15 @@ local function new(parent: UI.Scope, o: Options)
 			return
 		end
 		local prefix = box.Text:sub(1, cursor - 1)
-		local lh = lineHeight()
+		local lh = fontSize()
 		local bottom = if prefix == "" then lh else measureHeight(prefix, wrapWidth())
 		local top = math.max(0, bottom - lh)
 		local vh = viewHeight()
+		local scale = s.ctx.scale()
 		local curY = scroll.CanvasPosition.Y
-		local maxY = math.max(0, scroll.CanvasSize.Y.Offset - vh)
-		if bottom + 4 > curY + vh then
-			scroll.CanvasPosition = Vector2.new(0, math.clamp(bottom + 4 - vh, 0, maxY))
+		local maxY = math.max(0, scroll.CanvasSize.Y.Offset * scale - vh)
+		if bottom + 4 * scale > curY + vh then
+			scroll.CanvasPosition = Vector2.new(0, math.clamp(bottom + 4 * scale - vh, 0, maxY))
 		elseif top < curY then
 			scroll.CanvasPosition = Vector2.new(0, math.clamp(top, 0, maxY))
 		end

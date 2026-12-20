@@ -50,9 +50,10 @@ local function new(parent: UI.Scope, o: Options)
 			slide({ Position = goal }, Theme.Motion.Slide)
 		end
 		local x = rail.CanvasPosition.X
-		local width = rail.AbsoluteSize.X / s.ctx.scale()
+		local width = rail.AbsoluteSize.X
 		if width > 0 then
-			rail.CanvasPosition = Vector2.new(math.max(0, math.min(l, math.max(x, r - width))), 0)
+			local scale = s.ctx.scale()
+			rail.CanvasPosition = Vector2.new(math.max(0, math.min(l * scale, math.max(x, r * scale - width))), 0)
 		end
 	end
 	local function set(v: string)
@@ -92,6 +93,9 @@ local function new(parent: UI.Scope, o: Options)
 	rail.CanvasSize = UDim2.fromOffset(x - 4, 0)
 	reveal(true)
 	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		reveal(true)
+	end))
+	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
 		reveal(true)
 	end))
 	return {

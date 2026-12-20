@@ -205,6 +205,9 @@ local function new(parent: UI.Scope, o: Options)
 				down = false,
 			}
 			rows[i] = state
+			if item == read()[1] then
+				pop.initialSelection = row
+			end
 			pop.owner:Give(row.MouseEnter:Connect(function()
 				state.hover = true
 				paintRow(state, s.ctx.palette())

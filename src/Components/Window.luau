@@ -65,22 +65,33 @@ export type Window = {
 }
 local motion = Theme.Motion
 -- Focus is local to windows mounted under the same GUI parent.
-type FocusEntry = { setActive: (boolean) -> () }
+type FocusEntry = { setActive: (boolean) -> (), gui: ScreenGui, base: number }
 local groups: { [Instance]: { FocusEntry } } = setmetatable({}, { __mode = "k" }) :: any
-local function trackFocus(owner: Maid.Maid, parent: Instance, shell: Frame)
+local function trackFocus(owner: Maid.Maid, parent: Instance, shell: Frame, gui: ScreenGui)
 	local stack = groups[parent] or {}
 	local active, setActive = Flux.signal(true)
-	local entry: FocusEntry = { setActive = setActive }
+	local entry: FocusEntry = { setActive = setActive, gui = gui, base = gui.DisplayOrder }
 	local function focus(visible: boolean)
 		local index = table.find(stack, entry)
 		if index then
 			table.remove(stack, index)
 		end
 		if visible then
-			table.insert(stack, entry)
+			-- Raise within the requested layer, keeping explicitly higher layers above it.
+			local slot = #stack + 1
+			while slot > 1 and stack[slot - 1].base > entry.base do
+				slot -= 1
+			end
+			table.insert(stack, slot, entry)
 		end
+		local updateActive = visible or active()
+		local order = -math.huge
 		for i, item in stack do
-			item.setActive(i == #stack)
+			order = math.max(item.base, order + 1)
+			item.gui.DisplayOrder = order
+			if updateActive then
+				item.setActive(if visible then item == entry else i == #stack)
+			end
 		end
 		if not visible then
 			setActive(false)
@@ -184,7 +195,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	shell.ZIndex = 2
 	shell.BackgroundTransparency = 0
 	local shellCorner = UI.corner(owner, shell, Theme.Radius.Surface)
-	local active, focus = trackFocus(owner, parent, shell)
+	local active, focus = trackFocus(owner, parent, shell, gui)
 	local isMaximized, setMaximized = Flux.signal(false)
 	local accented, setAccented = Flux.signal(options.AccentTitleBar == true)
 	local function captionInk(p: Theme.Palette)
@@ -494,7 +505,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 			then math.round(width + (math.min(232, full.X * 0.82) - width) * expanded)
 			else width
 		local overlay = narrow and expanded > 0
-		setPaneOpen(overlay)
+		if not overlay then
+			setPaneOpen(false)
+		end
 		dismissPane.Visible = overlay
 		dismissPane.BackgroundTransparency = 1 - 0.22 * expanded
 		navSurface.Visible = overlay
@@ -528,6 +541,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 			edge.Visible = grip.Visible
 		end
 		navigation.Size = UDim2.new(0, paneWidth, 1, 0)
+		if overlay then
+			setPaneOpen(true)
+		end
 		content.Position = UDim2.fromOffset(width, 0)
 		content.Size = UDim2.new(1, -width, 1, 0)
 		local hairline = Theme.StrokeWidth / factor
@@ -654,6 +670,10 @@ local function build(owner: Maid.Maid, options: Options): Window
 		shell = shell,
 		palette = palette,
 		scale = scale,
+		canUseShortcuts = function()
+			return active() and gui.Enabled and not minimized and not paneOpen()
+		end,
+		tabViews = {},
 		motion = getMotion,
 		continuousMotion = continuousMotion,
 		acrylic = options.Acrylic,
@@ -850,6 +870,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 	end
 	owner:Give(dismissPane.Activated:Connect(dismissNavigation))
+	local addTab, selectTab, getSelectedTab, getSelectedButton =
+		Tab.attach(owner, navigation, content, ctx, profile ~= nil, dismissNavigation)
 	local paneKeys: Maid.Maid? = nil
 	Flux.effect(owner, function()
 		if paneKeys then
@@ -859,6 +881,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		if paneOpen() then
 			local keys = owner:Fork()
 			paneKeys = keys
+			UI.trapFocus(keys, ctx, navigation, getSelectedButton, menu)
 			keys:Give(Input.InputBegan:Connect(function(event)
 				if event.KeyCode == Enum.KeyCode.Escape and active() and not ctx.popup then
 					dismissNavigation()
@@ -866,8 +889,6 @@ local function build(owner: Maid.Maid, options: Options): Window
 			end))
 		end
 	end)
-	local addTab, selectTab, getSelectedTab =
-		Tab.attach(owner, navigation, content, ctx, profile ~= nil, dismissNavigation)
 	local window: Window = {
 		Notify = function(_self: Window, config: Notification.Options)
 			return Notification.new(root, config)
@@ -999,7 +1020,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 		window:Destroy()
 	end))
 	owner:Give(gui.Destroying:Connect(function()
-		owner:Destroy()
+		-- External removal locks the ScreenGui's Parent during Destroying.
+		-- Let that removal finish before the owner releases the same instance.
+		task.defer(function()
+			owner:Destroy()
+		end)
 	end))
 	if options.ToggleKey then
 		local toggleKey = options.ToggleKey

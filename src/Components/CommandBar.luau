@@ -140,7 +140,15 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 	local primary = table.clone(o.Primary)
 	local secondary = if o.Secondary then table.clone(o.Secondary) else {}
 	assert(#primary > 0 or #secondary > 0, "CommandBarFlyout requires at least one command")
-	local hasSecondary = #secondary > 0
+	local items: { Actions.MenuItem } = {}
+	for _, commands in { primary, secondary } do
+		for _, cmd in commands do
+			table.insert(items, { Title = cmd.Title, Icon = cmd.Icon, Callback = cmd.Callback })
+		end
+	end
+	if #primary == 0 then
+		return Actions.menuFlyout(parent, { Anchor = o.Anchor, Items = items })
+	end
 	local totalW = 12
 	local widths: { number } = {}
 	for i, cmd in primary do
@@ -149,7 +157,7 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 		widths[i] = w
 		totalW += w + 2
 	end
-	if hasSecondary then
+	if #secondary > 0 then
 		totalW += 9 + 36
 	end
 	local pop = UI.popup(parent, o.Anchor, totalW, 48, { pad = 6, lightDismiss = true })
@@ -160,11 +168,13 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 			end,
 		}
 	end
+	local buttons: { TextButton } = {}
 	local x = 0
 	for i, cmd in primary do
 		local hasIcon = cmd.Icon ~= nil and cmd.Icon ~= ""
 		local w = widths[i]
 		local btn = UI.ghostButton(pop, pop.host, "FlyoutCmd_" .. cmd.Title, UDim2.fromOffset(w, 36))
+		buttons[i] = btn
 		btn.Position = UDim2.fromOffset(x, 0)
 		if hasIcon then
 			UI.icon(pop, btn, cmd.Icon, 9, 9, nil, 18)
@@ -181,32 +191,76 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 		end))
 		x += w + 2
 	end
-	if hasSecondary then
-		local sep = UI.frame(pop, pop.host, "CommandDivider", UDim2.fromOffset(1, 20))
-		sep.Position = UDim2.fromOffset(x + 3, 8)
-		sep.BackgroundTransparency = 0
-		UI.paint(pop, function(p)
-			sep.BackgroundColor3 = p.Divider
-		end)
-		x += 9
-		local moreBtn = UI.ghostButton(pop, pop.host, "FlyoutMore", UDim2.fromOffset(36, 36))
-		moreBtn.Position = UDim2.fromOffset(x, 0)
-		UI.glyph(pop, moreBtn, "more", 9, 9, function(p)
-			return p.TextPrimary
-		end, 18)
-		UI.tooltip(pop, moreBtn, "More commands")
-		pop.owner:Give(moreBtn.Activated:Connect(function()
-			local items: { Actions.MenuItem } = {}
-			for _, cmd in secondary do
-				table.insert(items, { Title = cmd.Title, Icon = cmd.Icon, Callback = cmd.Callback })
+	-- Both states share one panel, so expanding never drops the primary commands,
+	-- the original anchor or the handle that owns light-dismiss.
+	local sep = UI.frame(pop, pop.host, "CommandDivider", UDim2.fromOffset(1, 20))
+	sep.Position = UDim2.new(1, -42, 0, 8)
+	sep.BackgroundTransparency = 0
+	local rule = UI.frame(pop, pop.host, "OverflowDivider", UDim2.new(1, 0, 0, 1))
+	rule.Position = UDim2.fromOffset(0, 42)
+	rule.BackgroundTransparency = 0
+	UI.paint(pop, function(p)
+		sep.BackgroundColor3 = p.Divider
+		rule.BackgroundColor3 = p.Divider
+	end)
+	local moreBtn = UI.ghostButton(pop, pop.host, "FlyoutMore", UDim2.fromOffset(36, 36))
+	moreBtn.Position = UDim2.new(1, -36, 0, 0)
+	UI.glyph(pop, moreBtn, "more", 9, 9, nil, 18)
+	UI.tooltip(pop, moreBtn, "More commands")
+	local list, rows = Actions.fillMenu(pop, items)
+	local expanded = false
+	local fit = -1
+	local resize = pop.resizePopup :: (number, number) -> ()
+	local function layout()
+		local available = parent.ctx.view.AbsoluteSize / parent.ctx.scale() - Vector2.new(16, 16)
+		local count, width = #primary, totalW
+		if totalW > available.X then
+			count, width = 0, 12 + 9 + 36
+			for i, w in widths do
+				if width + w + 2 > available.X then
+					break
+				end
+				count = i
+				width += w + 2
 			end
-			local pos = Vector2.new(
-				moreBtn.AbsolutePosition.X + moreBtn.AbsoluteSize.X - 208 * parent.ctx.scale(),
-				moreBtn.AbsolutePosition.Y + moreBtn.AbsoluteSize.Y
-			)
-			Actions.menuFlyout(parent, { Position = pos, Width = 208, AlignLeft = true, Items = items })
-		end))
+		end
+		-- Fall back to a scrollable menu when even the first command cannot fit.
+		if available.Y < 94 and count < #items then
+			count = 0
+		end
+		if fit ~= count then
+			fit = count
+			for i, btn in buttons do
+				btn.Visible = i <= fit
+			end
+			for i, row in rows do
+				row.Visible = i > fit
+			end
+			list.CanvasPosition = Vector2.zero
+		end
+		local hasMore = fit > 0 and fit < #items
+		if not hasMore then
+			expanded = false
+		end
+		moreBtn.Visible = hasMore
+		sep.Visible = hasMore
+		rule.Visible = expanded
+		list.Visible = expanded or fit == 0
+		local top = if fit == 0 then 0 else 48
+		list.Position = UDim2.fromOffset(0, top)
+		list.Size = UDim2.new(1, 0, 1, -top)
+		if list.Visible then
+			resize(if fit == 0 then 208 else math.max(width, 208), top + Actions.menuHeight(items, fit + 1))
+		else
+			resize(width, 48)
+		end
 	end
+	pop.owner:Give(moreBtn.Activated:Connect(function()
+		expanded = not expanded
+		layout()
+	end))
+	pop.owner:Give(parent.ctx.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	layout()
 	return {
 		Destroy = function(_self: unknown)
 			pop.owner:Destroy()

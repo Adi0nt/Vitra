@@ -169,14 +169,16 @@ local function attach(
 			return
 		end
 		local index = table.find(entries, selected)
-		local height = rail.AbsoluteSize.Y / ctx.scale()
+		local height = rail.AbsoluteSize.Y
 		if not index or height <= 0 then
 			return
 		end
-		local top = (index - 1) * ITEM_STRIDE
+		-- CanvasPosition and AbsoluteSize both use screen pixels under UIScale.
+		local top = (index - 1) * ITEM_STRIDE * ctx.scale()
+		local bottom = top + ITEM_HEIGHT * ctx.scale()
 		local y = rail.CanvasPosition.Y
-		if top < y or top + ITEM_HEIGHT > y + height then
-			rail.CanvasPosition = Vector2.new(0, if top < y then top else top + ITEM_HEIGHT - height)
+		if top < y or bottom > y + height then
+			rail.CanvasPosition = Vector2.new(0, if top < y then top else bottom - height)
 		end
 	end
 	local function selectEntry(item: Entry)
@@ -254,7 +256,7 @@ local function attach(
 		local rule = UI.frame(scope, content, "HeaderDivider", UDim2.new())
 		rule.Visible = false
 		local function scrollState()
-			local amount = math.clamp(page.CanvasPosition.Y / 12, 0, 1)
+			local amount = math.clamp(page.CanvasPosition.Y / (12 * ctx.scale()), 0, 1)
 			rule.Visible = active and amount > 0
 			rule.BackgroundTransparency = 1 - amount
 		end
@@ -559,6 +561,10 @@ local function attach(
 		local entry = current()
 		return if entry then entry.handle else nil
 	end
-	return add, selectTab, getSelectedTab
+	local function getSelectedButton(): TextButton?
+		local selected = current()
+		return if selected then selected.button else nil
+	end
+	return add, selectTab, getSelectedTab, getSelectedButton
 end
 return table.freeze({ attach = attach })

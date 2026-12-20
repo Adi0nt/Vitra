@@ -80,11 +80,15 @@ local function new(parent: UI.Scope, o: Options)
 				config.Callback()
 			end
 		end))
+		return b
 	end
-	action(o.Primary, true)
+	local primary = action(o.Primary, true)
 	if o.Secondary then
 		action(o.Secondary, false)
 	end
+	UI.trapFocus(s.owner, s.ctx, s.overlay :: Frame, function()
+		return primary
+	end, nil)
 	return {
 		Destroy = function(_self: unknown)
 			s.owner:Destroy()

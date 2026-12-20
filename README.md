@@ -113,7 +113,8 @@ Only `Title` is required. Key options:
 
 - Drag the title bar to move, double-click the title bar to toggle maximize (when resizable), drag any edge or corner to resize, and use caption controls to toggle navigation, minimize, restore, or close.
 - Below `560 px` the pane becomes a `48 px` icon rail. Below `420 px` the menu button replaces the rail. Short windows under `400 px` tall enter compact mode below `760 px` wide. Opening either collapsed mode overlays the page without changing its width. Choose a tab, click outside the pane, or press Escape to close it.
-- Maximized windows fill the safe area with square outer corners and no shadow. Restoring brings back the previous bounds. Inactive windows sharing a parent dim their captions and shadows.
+- Maximized windows fill the safe area with square outer corners and no shadow. Restoring brings back the previous bounds.
+- Clicking or tapping a window brings it to the front among Vitra windows with the same parent and requested `DisplayOrder`. Higher requested layers stay above lower ones. Vitra assigns consecutive display orders where layers would otherwise overlap. Inactive windows dim their captions and shadows.
 - Selected navigation items use filled icons where available. Vertical page scrollbars fade at rest and widen on pointer approach. Document tabs share their selected surface with the page and show scroll arrows when space runs out.
 - The window fits inside the safe area with a preferred minimum of `320 × 240 px`.
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
@@ -258,7 +259,8 @@ Collapsing an expander preserves child values; destroying it disposes its childr
 
 - **NumberBox:** Commits typed values on focus loss, clamps to limits, and restores the previous value on invalid input. Use inline arrows or Up/Down keys to step. With `Integer = true`, limits and step must be whole numbers and typed input rounds to the nearest integer.
 - **RatingControl:** Clicking the current star again clears the rating. Hover previews without changing the value.
-- **Pickers:** Calendar pickers use a fixed 6×7 Gregorian grid with muted adjacent-month days, an outlined today ring, and an accent circle for selection. Time pickers stage edits until **Set time**; **Cancel**, Escape, or clicking outside discards staged edits. Both fill the row width below `350 px`.
+- **Pickers** fill the row below `350 px`. Calendar pickers use a 6×7 Gregorian grid with muted adjacent-month days, an outlined today ring, and an accent circle for selection. Short screens show fewer date rows or a scrollable calendar grid. The date and time pickers stage edits until **Set date** or **Set time**. Cancel, Escape, or clicking outside discards staged edits.
+- **Document tabs** support Ctrl+Tab and Ctrl+Shift+Tab to cycle, Ctrl+T to invoke `OnAdd`, and Ctrl+W or Ctrl+F4 to close a closable tab. Shortcuts use the focused or most recently clicked visible TabView in the active window and pause while typing, recording a keybind, or using an overlay. Calling `Select()` on a closed tab has no effect.
 - **SelectorBar:** Scrolls horizontally when items overflow and animates the active indicator.
 - **ColorPicker:** Provides a live 2D saturation/value spectrum alongside HSV/RGB sliders, hex input, and optional transparency.
 - **PasswordBox:** Visual bullet masking with a reveal toggle for UI convenience (not cryptographic secret storage).
@@ -313,6 +315,8 @@ window:CommandBarFlyout({
 - `Dialog` and `Notify` return destroyable handles. `Secondary` and `SubContent` are optional.
 - `TeachingTip` is non-blocking (no modal scrim); Escape or the close button dismisses without invoking either action.
 - `MenuFlyout` and `CommandBarFlyout` support light-dismiss on outside click and Escape.
+- `CommandBarFlyout` moves excess primary commands into **More** ahead of secondary commands. Expanding keeps the toolbar visible. When the toolbar cannot fit, all commands appear in one scrollable menu.
+- Dialogs and overlay navigation move existing keyboard or gamepad selection inside the overlay. Closing returns selection to the previous control when it is still available.
 
 ## Theming & Accent Colors
 

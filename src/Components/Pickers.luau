@@ -90,8 +90,20 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 		l.Position = UDim2.new((i - 1) / 7, 0, 0, 41)
 		l.Size = UDim2.new(1 / 7, 0, 0, 22)
 	end
-	local grid = UI.frame(pop, pop.host, "CalendarGrid", UDim2.new(1, 0, 1, -65))
-	grid.Position = UDim2.fromOffset(0, 65)
+	-- Keep six distinct hit rows even when a landscape flyout is height-limited.
+	local viewport = Flux.create(pop.owner, "ScrollingFrame", pop.host, function(f: ScrollingFrame)
+		f.Name = "CalendarViewport"
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Position = UDim2.fromOffset(0, 65)
+		f.Size = UDim2.new(1, 0, 1, -65)
+		f.ScrollingDirection = Enum.ScrollingDirection.Y
+		f.CanvasSize = UDim2.new()
+		f.ClipsDescendants = true
+		f.Selectable = false
+	end)
+	UI.adaptiveScroll(pop, viewport, 3)
+	local grid = UI.frame(pop, viewport, "CalendarGrid", UDim2.fromScale(1, 1))
 	type Cell = { button: TextButton, stroke: UIStroke, iso: string, inMonth: boolean }
 	local cells: { Cell } = {}
 	local hovered: number? = nil
@@ -160,6 +172,9 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 				cell.iso = string.format("%04d-%02d-%02d", cellYear, cellMonth, cellDay)
 				cell.button.Name = if inMonth then "Day" .. cellDay else "Adj" .. cell.iso
 				cell.button.Text = tostring(cellDay)
+				if cell.iso == current then
+					pop.initialSelection = cell.button
+				end
 				paintCell(index)
 			else
 				cell.iso = ""
@@ -207,8 +222,8 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 		year = 1900 + math.floor(n / 12)
 		hovered = nil
 		render()
-		grid.Position = UDim2.fromOffset(0, 65 + delta * 7)
-		slide({ Position = UDim2.fromOffset(0, 65) }, Theme.Motion.Slide)
+		grid.Position = UDim2.fromOffset(0, delta * 7)
+		slide({ Position = UDim2.new() }, Theme.Motion.Slide)
 	end
 	pop.owner:Give(prev.Activated:Connect(function()
 		change(-1)
@@ -218,8 +233,13 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 	end))
 	Flux.effect(pop.owner, render)
 	local function resize()
-		local rawW = grid.AbsoluteSize.X / pop.ctx.scale()
-		local diameter = math.clamp(math.floor(rawW / 7) - 2, 1, 34)
+		local available = viewport.AbsoluteSize / pop.ctx.scale()
+		local rawW = available.X
+		local height = math.max(6 * 24, math.floor(available.Y))
+		viewport.ScrollingEnabled = height > available.Y
+		viewport.CanvasSize = UDim2.fromOffset(0, height)
+		grid.Size = UDim2.new(1, 0, 0, height)
+		local diameter = math.clamp(math.floor(math.min(rawW / 7, height / 6)) - 2, 1, 34)
 		for _, cell in cells do
 			cell.button.Size = UDim2.fromOffset(diameter, diameter)
 		end
@@ -229,7 +249,7 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 			heading.Text = monthTitle()
 		end
 	end
-	pop.owner:Give(grid:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+	pop.owner:Give(viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()
 	return function(value: string)
 		current = value
@@ -312,6 +332,7 @@ local function dateFields(pop: UI.Scope, current: string, commit: (string) -> ()
 	local m = tonumber(current:sub(6, 7)) :: number
 	local d = tonumber(current:sub(9, 10)) :: number
 	local rows: { () -> () } = {}
+	local radius, rowHeight, selectedTop = 3, 34, 102
 	local function refresh()
 		d = math.min(d, days(y, m))
 		for _, update in rows do
@@ -319,7 +340,6 @@ local function dateFields(pop: UI.Scope, current: string, commit: (string) -> ()
 		end
 	end
 	local band = UI.frame(pop, pop.host, "DateSelection", UDim2.new(1, 0, 0, 34))
-	band.Position = UDim2.fromOffset(0, 102)
 	band.BackgroundTransparency = 0
 	UI.round(pop, band, Theme.Radius.Control)
 	UI.paint(pop, function(p)
@@ -330,7 +350,6 @@ local function dateFields(pop: UI.Scope, current: string, commit: (string) -> ()
 		local width = if col == 1 then 0.46 elseif col == 2 then 0.22 else 0.32
 		for offset = -3, 3 do
 			local b = UI.ghostButton(pop, pop.host, name .. "Step" .. offset, UDim2.new(width, -2, 0, 34))
-			b.Position = UDim2.new(x, 1, 0, (offset + 3) * 34)
 			b.FontFace = if offset == 0 then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
 			b.TextSize = Theme.Typography.BodySize
 			b.TextTruncate = Enum.TextTruncate.AtEnd
@@ -352,7 +371,9 @@ local function dateFields(pop: UI.Scope, current: string, commit: (string) -> ()
 			end
 			table.insert(rows, function()
 				local n = value()
-				b.Visible = col ~= 3 or (n >= 1900 and n <= 2100)
+				b.Visible = math.abs(offset) <= radius and (col ~= 3 or (n >= 1900 and n <= 2100))
+				b.Size = UDim2.new(width, -2, 0, rowHeight)
+				b.Position = UDim2.new(x, 1, 0, selectedTop + offset * rowHeight)
 				b.Text = if col == 1 then months[n] else tostring(n)
 			end)
 			pop.owner:Give(b.Activated:Connect(function()
@@ -370,9 +391,21 @@ local function dateFields(pop: UI.Scope, current: string, commit: (string) -> ()
 			end))
 		end
 	end
-	refresh()
-	hairlineRule(pop, pop.host, "DateFooterRule", UDim2.fromOffset(0, 244), UDim2.new(1, 0, 0, 1))
+	-- Reserve the footer first, then show a centered odd number of complete rows.
+	local function layoutRows()
+		local available = math.max(0, math.floor(pop.host.AbsoluteSize.Y / pop.ctx.scale()) - 56)
+		radius = if available >= 7 * 32 then 3 elseif available >= 5 * 30 then 2 else 1
+		rowHeight = math.min(34, math.floor(available / (2 * radius + 1)))
+		selectedTop = math.floor((available - rowHeight) / 2)
+		band.Size = UDim2.new(1, 0, 0, rowHeight)
+		band.Position = UDim2.fromOffset(0, selectedTop)
+		refresh()
+	end
+	pop.owner:Give(pop.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutRows))
+	layoutRows()
+	hairlineRule(pop, pop.host, "DateFooterRule", UDim2.new(0, 0, 1, -50), UDim2.new(1, 0, 0, 1))
 	local confirm = UI.button(pop, pop.host, "Set date", true)
+	pop.initialSelection = confirm
 	local cancel = UI.button(pop, pop.host, "Cancel", false)
 	confirm.Size = UDim2.new(0.5, -4, 0, 34)
 	cancel.Size = confirm.Size
@@ -402,6 +435,9 @@ local function time(pop: UI.Scope, current: string, commit: (string) -> ())
 		scroll.Size = UDim2.new(0.5, -6, 1, -80)
 		for i = 0, (if hours then 23 else 59) do
 			local row = UI.ghostButton(pop, scroll, (if hours then "Hour" else "Minute") .. i, UDim2.new(1, -2, 0, 32))
+			if hours and i == hour then
+				pop.initialSelection = row
+			end
 			row.LayoutOrder = i
 			local mark = UI.frame(pop, row, "Selected", UDim2.fromScale(1, 1))
 			mark.BackgroundTransparency = 0
@@ -423,10 +459,11 @@ local function time(pop: UI.Scope, current: string, commit: (string) -> ())
 			end))
 		end
 		local function reveal()
-			local y = value() * 36 + 16 - scroll.AbsoluteSize.Y / pop.ctx.scale() / 2
+			local y = (value() * 36 + 16) * pop.ctx.scale() - scroll.AbsoluteSize.Y / 2
 			scroll.CanvasPosition = Vector2.new(0, math.max(0, y))
 		end
 		pop.owner:Give(scroll:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(reveal))
+		pop.owner:Give(scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(reveal))
 		reveal()
 	end
 	column(true)

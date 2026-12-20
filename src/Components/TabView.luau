@@ -1,5 +1,7 @@
 --!strict
 local textService = game:GetService("TextService")
+local input = game:GetService("UserInputService")
+local guiService = game:GetService("GuiService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -109,6 +111,7 @@ local function new(parent: UI.Scope, o: Options)
 		id: string,
 		button: TextButton,
 		content: Frame,
+		closable: boolean,
 		owner: any,
 		handle: TabItemHandle,
 	}
@@ -133,13 +136,12 @@ local function new(parent: UI.Scope, o: Options)
 		if not entry then
 			return
 		end
-		local f = s.ctx.scale()
-		local railW = rail.AbsoluteSize.X / f
+		local railW = rail.AbsoluteSize.X
 		if railW <= 0 or entry.button.AbsoluteSize.X <= 0 then
 			return
 		end
-		local left = (entry.button.AbsolutePosition.X - rail.AbsolutePosition.X) / f + rail.CanvasPosition.X
-		local right = left + entry.button.AbsoluteSize.X / f
+		local left = entry.button.AbsolutePosition.X - rail.AbsolutePosition.X + rail.CanvasPosition.X
+		local right = left + entry.button.AbsoluteSize.X
 		local curX = rail.CanvasPosition.X
 		if left < curX or right - left >= railW then
 			rail.CanvasPosition = Vector2.new(math.max(0, left), 0)
@@ -156,8 +158,9 @@ local function new(parent: UI.Scope, o: Options)
 		UI.glyph(s, b, if forward then "chevronRight" else "chevronLeft", 5, 8, nil, 14)
 		UI.tooltip(s, b, if forward then "Scroll tabs right" else "Scroll tabs left")
 		s.owner:Give(b.Activated:Connect(function()
-			local step = math.max(24, rail.AbsoluteSize.X / s.ctx.scale() - 24)
-			local limit = math.max(0, (rail.AbsoluteCanvasSize.X - rail.AbsoluteSize.X) / s.ctx.scale())
+			local overlap = 24 * s.ctx.scale()
+			local step = math.max(overlap, rail.AbsoluteSize.X - overlap)
+			local limit = math.max(0, rail.AbsoluteCanvasSize.X - rail.AbsoluteSize.X)
 			local x = rail.CanvasPosition.X + (if forward then step else -step)
 			rail.CanvasPosition = Vector2.new(math.clamp(x, 0, limit), 0)
 		end))
@@ -181,11 +184,11 @@ local function new(parent: UI.Scope, o: Options)
 	s.owner:Give(header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStrip))
 	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(fitStrip))
 	local function selectEntry(entry: Entry?)
-		if selectedSig() == entry or s.owner:IsDestroyed() then
+		if s.owner:IsDestroyed() or (entry and entry.owner:IsDestroyed()) or selectedSig() == entry then
 			return
 		end
+		-- fitStrip observes the selection and reveals it once the insets are set.
 		setSelected(entry)
-		revealSelected()
 		if entry and o.Callback then
 			o.Callback(entry.id)
 		end
@@ -280,9 +283,11 @@ local function new(parent: UI.Scope, o: Options)
 			end,
 			Destroy = function(_: TabItemHandle)
 				local idx = table.find(entries, entry)
-				if not idx then
+				if not idx or tabOwner:IsDestroyed() then
 					return
 				end
+				local focused = guiService.SelectedObject
+				local restore = focused and (focused == btn or focused:IsDescendantOf(btn) or focused:IsDescendantOf(bodyFrame))
 				table.remove(entries, idx)
 				local wasSel = selectedSig() == entry
 				if wasSel then
@@ -292,9 +297,13 @@ local function new(parent: UI.Scope, o: Options)
 				if wasSel and #entries > 0 then
 					selectEntry(entries[math.min(idx, #entries)])
 				end
+				local nextEntry = selectedSig()
+				if restore and nextEntry and not s.owner:IsDestroyed() then
+					guiService.SelectedObject = nextEntry.button
+				end
 			end,
 		}
-		entry = { id = id, button = btn, content = bodyFrame, owner = tabOwner, handle = handle }
+		entry = { id = id, button = btn, content = bodyFrame, closable = closable, owner = tabOwner, handle = handle }
 		if closable then
 			local closeBtn = UI.ghostButton(sub, btn, "CloseTab_" .. id, UDim2.fromOffset(20, 20))
 			closeBtn.AnchorPoint = Vector2.new(1, 0.5)
@@ -371,6 +380,75 @@ local function new(parent: UI.Scope, o: Options)
 			s.owner:Destroy()
 		end,
 	}
+	-- Route shortcuts to one visible strip per window. Selection wins over
+	-- pointer history, including when multiple TabViews share a page.
+	local views = s.ctx.tabViews
+	table.insert(views, root)
+	local function unregister()
+		local index = table.find(views, root)
+		if index then
+			table.remove(views, index)
+		end
+	end
+	s.owner:Give(unregister)
+	s.owner:Give(root.InputBegan:Connect(function(event)
+		if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
+			unregister()
+			table.insert(views, 1, root)
+		end
+	end))
+	s.owner:Give(input.InputBegan:Connect(function(event, processed)
+		local key = event.KeyCode
+		if event.UserInputType ~= Enum.UserInputType.Keyboard
+			or (key ~= Enum.KeyCode.Tab and key ~= Enum.KeyCode.W and key ~= Enum.KeyCode.F4 and key ~= Enum.KeyCode.T)
+			or not (input:IsKeyDown(Enum.KeyCode.LeftControl) or input:IsKeyDown(Enum.KeyCode.RightControl))
+			or s.ctx.popup or s.ctx.capture or event == s.ctx.capturedInput
+			or not s.ctx.canUseShortcuts() or input:GetFocusedTextBox() or guiService.MenuIsOpen
+		then
+			return
+		end
+		local focused = guiService.SelectedObject
+		if focused and not focused:IsDescendantOf(s.ctx.view) then
+			return
+		end
+		-- Core UI consumes Tab, and directional GUI navigation can consume W
+		-- before InputBegan, even with Control held.
+		if processed and key ~= Enum.KeyCode.Tab and not (key == Enum.KeyCode.W and focused) then
+			return
+		end
+		local target: Frame? = nil
+		for _, view in views do
+			if UI.visibleIn(view, s.ctx.view) then
+				target = target or view
+				if focused and focused:IsDescendantOf(view) then
+					target = view
+					break
+				end
+			end
+		end
+		if target ~= root then
+			return
+		end
+		local entry = selectedSig()
+		if key == Enum.KeyCode.T then
+			if not o.OnAdd then
+				return
+			end
+			o.OnAdd(selfHandle)
+		elseif entry and key == Enum.KeyCode.Tab then
+			local backwards = input:IsKeyDown(Enum.KeyCode.LeftShift) or input:IsKeyDown(Enum.KeyCode.RightShift)
+			local index = table.find(entries, entry) :: number
+			selectEntry(entries[(index - 1 + (if backwards then -1 else 1)) % #entries + 1])
+		elseif entry and entry.closable then
+			entry.handle:Destroy()
+		else
+			return
+		end
+		local selected = selectedSig()
+		if focused and selected and not s.owner:IsDestroyed() and not s.ctx.popup then
+			guiService.SelectedObject = selected.button
+		end
+	end))
 	return selfHandle
 end
 

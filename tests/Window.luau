@@ -25,10 +25,15 @@ local function signal()
 		end,
 	}
 end
+local heldKeys: { [any]: boolean } = {}
+local focusedTextBox: any = nil
 local input = {
+	IsKeyDown = function(_, key)
+		return heldKeys[key] == true
+	end,
 	InputBegan = signal(),
 	GetFocusedTextBox = function()
-		return nil
+		return focusedTextBox
 	end,
 	InputChanged = signal(),
 	InputEnded = signal(),
@@ -38,6 +43,10 @@ local objects: any = {}
 local tweenCount = 0
 local function instance(class: string): any
 	local object: any = {
+		Enabled = true,
+		IsA = function(_, name)
+			return class == name or (name == "GuiObject" and class ~= "ScreenGui")
+		end,
 		Destroy = function(self)
 			self.disposed = true
 		end,
@@ -90,9 +99,13 @@ local function instance(class: string): any
 	return object
 end
 local services: any = {
+	GuiService = instance("GuiService"),
 	TextService = {
-		GetTextSize = function(_, text)
+		GetTextSize = function(_, text, size, font)
 			local _, nl = text:gsub("\n", "")
+			if font == rb.Enum.Font.Code then
+				return rb.Vector2.new(80, (nl + 1) * size)
+			end
 			return rb.Vector2.new(80, if text == "Two lines" then 28 elseif nl > 0 then (nl + 1) * 16 else 14)
 		end,
 	},
@@ -324,9 +337,13 @@ assert(w.Navigation.Size.X.Offset == 232 and w.Content.Size.X.Offset == 0 and ob
 objects.DismissNavigation.Activated.fire()
 assert(not w.Navigation.Visible and not objects.DismissNavigation.Visible)
 local a = w:AddTab({ Title = "General", Icon = "rbxassetid://123" })
+services.GuiService.SelectedObject = objects.ToggleNavigation
 objects.ToggleNavigation.Activated.fire()
+assert(services.GuiService.SelectedObject == objects.General and w.Navigation.SelectionGroup)
 input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Escape, UserInputType = kinds.Keyboard })
 assert(not w.Navigation.Visible and input.InputBegan.empty())
+assert(services.GuiService.SelectedObject == objects.ToggleNavigation and not w.Navigation.SelectionGroup)
+services.GuiService.SelectedObject = nil
 objects.ToggleNavigation.Activated.fire()
 objects.General.Activated.fire()
 assert(not w.Navigation.Visible and not objects.DismissNavigation.Visible)
@@ -621,6 +638,19 @@ do
 			end,
 		})
 		objects.DatePicker.Activated.fire()
+		local inner = objects.Inner
+		for _, height in { 104, 188, 222, 294 } do
+			inner.AbsoluteSize = rb.Vector2.new(276, height)
+			inner.Changed.fire()
+			assert(objects.MonthStep1.Visible and objects["MonthStep-1"].Visible)
+			assert(objects.MonthStep3.Visible == (height == 294))
+			for offset = -3, 3 do
+				local row = objects["MonthStep" .. offset]
+				if row.Visible then
+					assert(row.Position.Y.Offset >= 0 and row.Position.Y.Offset + row.Size.Y.Offset <= height - 50)
+				end
+			end
+		end
 		objects.MonthStep1.Activated.fire()
 		assert(objects.DayStep0.Text == "29")
 		objects.YearStep1.Activated.fire()
@@ -655,6 +685,15 @@ do
 	})
 	objects.CalendarDatePicker.Activated.fire()
 	assert(objects.MonthTitle.Text == "February 2024")
+	local viewport = objects.CalendarViewport
+	for _, height in { 80, 154, 229 } do
+		viewport.AbsoluteSize = rb.Vector2.new(276, height)
+		viewport.Changed.fire()
+		local gridHeight = objects.CalendarGrid.Size.Y.Offset
+		assert(gridHeight == math.max(144, height) and viewport.CanvasSize.Y.Offset == gridHeight)
+		assert(viewport.ScrollingEnabled == (height < 144))
+		assert(objects.Cell1.Size.Y.Offset <= gridHeight / 6 - 2)
+	end
 	-- Feb 2024 is a leap year: Feb 1 is Thursday (index 5 in 1-based Su..Sa),
 	-- so Feb 29 is Cell33 (4 + 29) and Mar 1 is Cell34.
 	assert(objects.Cell33.Name == "Day29" and objects.Cell33.Visible)
@@ -1094,6 +1133,57 @@ do
 	assert(tv:GetSelected() == "t3")
 	objects.CloseTab_t3.Activated.fire()
 	assert(tv:GetSelected() == "t2")
+	local stale = tv:AddTab({ Title = "Discard", Closable = true })
+	stale:Select()
+	stale:Destroy()
+	stale:Select()
+	assert(tv:GetSelected() == "t2" and objects.Page_t2.Visible)
+	local function shortcut(key, processed)
+		input.InputBegan.fire({ UserInputType = kinds.Keyboard, KeyCode = key }, processed)
+	end
+	local keys = rb.Enum.KeyCode
+	services.GuiService.SelectedObject = objects.Tab_t2
+	heldKeys[keys.LeftControl] = true
+	services.GuiService.MenuIsOpen = true
+	shortcut(keys.Tab, true)
+	assert(tv:GetSelected() == "t2")
+	services.GuiService.MenuIsOpen = false
+	focusedTextBox = objects.Input
+	shortcut(keys.Tab, true)
+	assert(tv:GetSelected() == "t2")
+	focusedTextBox = nil
+	local binding = section:AddKeybind({ Title = "Capture" })
+	objects.Bind.Activated.fire()
+	local captured = { UserInputType = kinds.Keyboard, KeyCode = keys.Tab }
+	input.InputBegan.fire(captured, true)
+	assert(binding:GetValue() == keys.Tab and tv:GetSelected() == "t2")
+	input.InputEnded.fire(captured)
+	binding:Destroy()
+	shortcut(keys.Tab, true)
+	assert(tv:GetSelected() == "t1" and services.GuiService.SelectedObject == objects.Tab_t1)
+	heldKeys[keys.RightShift] = true
+	shortcut(keys.Tab)
+	assert(tv:GetSelected() == "t2" and services.GuiService.SelectedObject == objects.Tab_t2)
+	table.clear(heldKeys)
+	heldKeys[keys.RightControl] = true
+	shortcut(keys.T)
+	assert(tv:GetSelected() == "t3")
+	shortcut(keys.W)
+	assert(tv:GetSelected() == "t2")
+	shortcut(keys.T)
+	shortcut(keys.F4)
+	assert(tv:GetSelected() == "t2" and objects.Tab_t3.disposed)
+	local other = section:AddTabView({ Tabs = { { Title = "X" }, { Title = "Y" } } })
+	services.GuiService.SelectedObject = objects.Tab_X
+	shortcut(keys.Tab)
+	assert(other:GetSelected() == "Y" and tv:GetSelected() == "t2")
+	services.GuiService.SelectedObject = objects.Tab_X
+	shortcut(keys.W)
+	shortcut(keys.T)
+	assert(other:GetSelected() == "Y" and services.GuiService.SelectedObject == objects.Tab_X)
+	services.GuiService.SelectedObject = nil
+	other:Destroy()
+	table.clear(heldKeys)
 	for _, handle in { lv, multiList, notes, tv } do
 		handle:Destroy()
 	end
@@ -1489,9 +1579,67 @@ for _, factor in { 0.75, 1, 1.25 } do
 	win:Destroy()
 	assert(frame.disposed and input.InputChanged.empty())
 end
+-- Roblox reports CanvasPosition in screen pixels, including fractional UIScale.
+for _, factor in { 0.9, 1.25, 2 } do
+	local win = Window.new({ Parent = {}, Title = "Scroll", Scale = factor, Motion = "Off" })
+	local function pixels(x, y)
+		return rb.Vector2.new(x * factor, y * factor)
+	end
+	local function near(actual, expected)
+		assert(math.abs(actual - expected * factor) < 0.01, tostring(actual) .. " at " .. factor)
+	end
+	local nav = objects.TabList
+	nav.AbsoluteSize = pixels(160, 48)
+	win:AddTab({ Title = "One" })
+	win:AddTab({ Title = "Two" })
+	local page = win:AddTab({ Title = "Three" })
+	page:Select()
+	near(nav.CanvasPosition.Y, 74)
+	local group = page:AddSection()
+	local docs = group:AddTabView({ Tabs = { { Title = "A" }, { Title = "B" } } })
+	local rail = objects.TabButtons
+	objects.TabStrip.AbsoluteSize = pixels(248, 32)
+	rail.AbsoluteSize, rail.AbsoluteCanvasSize = pixels(200, 32), pixels(500, 32)
+	objects.Tab_B.AbsolutePosition, objects.Tab_B.AbsoluteSize = pixels(400, 0), pixels(100, 32)
+	docs:Select("B")
+	near(rail.CanvasPosition.X, 300)
+	rail.CanvasPosition = rb.Vector2.zero
+	objects.NextTabPage.Activated.fire()
+	near(rail.CanvasPosition.X, 176)
+	objects.NextTabPage.Activated.fire()
+	near(rail.CanvasPosition.X, 300)
+	local labels = { "One", "Two", "Three" }
+	local bar = group:AddSelectorBar({ Title = "View", Values = labels })
+	objects.SelectorBar.AbsoluteSize = pixels(200, 44)
+	bar:SetValue("Three")
+	near(objects.SelectorBar.CanvasPosition.X, 120)
+	group:AddBreadcrumbBar({ Items = labels })
+	objects.BreadcrumbBar.AbsoluteSize = pixels(200, 32)
+	objects.BreadcrumbBar.Changed.fire()
+	near(objects.BreadcrumbBar.CanvasPosition.X, 130)
+	group:AddTimePicker({ Title = "Start", Default = "19:45" })
+	objects.TimePicker.Activated.fire()
+	local minutes = objects.Minute45.Parent
+	minutes.AbsoluteSize = pixels(90, 174)
+	minutes.Changed.fire()
+	near(minutes.CanvasPosition.Y, 1549)
+	objects.Cancel.Activated.fire()
+	local editor = group:AddJsonEditor({ Title = "JSON", Height = 114 })
+	objects.JsonScroll.AbsoluteSize = pixels(200, 100)
+	local text = "[\n" .. string.rep("0,\n", 8) .. "1]"
+	editor:SetDraft(text)
+	objects.Input.CursorPosition = #text + 1
+	objects.Input.Focused.fire()
+	assert(math.abs(objects.JsonScroll.CanvasPosition.Y - (10 * math.floor(15 * factor) - 96 * factor)) < 0.01)
+	objects.Input.CursorPosition = 1
+	objects.Input.Changed.fire()
+	near(objects.JsonScroll.CanvasPosition.Y, 0)
+	win:Destroy()
+end
 do
 	local parent = {}
 	local one = Window.new({ Parent = parent, Title = "First", Scale = 1, Size = rb.Vector2.new(480, 500) })
+	local firstGui = objects.Vitra
 	local title, firstShell, shadow = objects.Title, objects.Window, objects.ElevationOuter
 	local color, opacity = title.TextColor3, shadow.BackgroundTransparency
 	assert(one.Navigation.Size.X.Offset == 48)
@@ -1499,14 +1647,23 @@ do
 	assert(one.Content.Position.X.Offset == 48 and one.Navigation.Size.X.Offset == 232)
 	one:SetSidebarCollapsed(true)
 	local two = Window.new({ Parent = parent, Title = "Second" })
+	local secondGui, secondTitle = objects.Vitra, objects.Title
+	assert(secondGui.DisplayOrder > firstGui.DisplayOrder)
 	assert(title.TextColor3 ~= color and shadow.BackgroundTransparency > opacity)
 	firstShell.InputBegan.fire(pointer(kinds.MouseButton1, 40, 40))
+	assert(firstGui.DisplayOrder > secondGui.DisplayOrder)
 	assert(title.TextColor3 == color and shadow.BackgroundTransparency == opacity)
 	one:SetVisible(false)
+	assert(secondGui.DisplayOrder == 1)
 	assert(objects.Title.TextColor3 == color)
 	one:SetVisible(true)
+	assert(firstGui.DisplayOrder > secondGui.DisplayOrder)
+	local above = Window.new({ Parent = parent, Title = "Above", DisplayOrder = 2 })
+	firstShell.InputBegan.fire(pointer(kinds.MouseButton1, 40, 40))
+	assert(objects.Vitra.DisplayOrder > firstGui.DisplayOrder)
+	above:Destroy()
 	one:Destroy()
-	assert(objects.Title.TextColor3 == color)
+	assert(secondGui.DisplayOrder == 1 and secondTitle.TextColor3 == color)
 	two:Destroy()
 end
 local dynamic = Window.new({ Parent = {}, Title = "Responsive", Size = rb.Vector2.new(850, 540) })
@@ -1668,11 +1825,42 @@ do
 			{ Title = "Save", Icon = "save", Callback = function() flyAction = "Save" end },
 		},
 	})
+	local panel = objects.Flyout
 	objects.FlyoutMore.Activated.fire()
-	assert(objects.Save ~= nil)
+	assert(objects.Save.Visible and objects.FlyoutCmd_Copy.Visible and not panel.disposed and objects.Flyout == panel)
+	assert(panel.Size.Y.Offset == 94 and objects.OverflowDivider.Visible)
+	objects.FlyoutMore.Activated.fire()
+	assert(panel.Size.Y.Offset == 48 and not objects.OverflowDivider.Visible)
+	objects.FlyoutMore.Activated.fire()
 	objects.Save.Activated.fire()
 	assert(flyAction == "Save")
 	cbf:Destroy()
+	local canvas = objects.Canvas
+	local originalSize = canvas.AbsoluteSize
+	local commands = {}
+	for _, name in { "Copy", "Cut", "Paste", "Rename", "Export", "Delete" } do
+		table.insert(commands, { Title = name, Callback = function() flyAction = name end })
+	end
+	canvas.AbsoluteSize = rb.Vector2.new(300, 320) * dynamic:GetScale()
+	local compact = dynamic:CommandBarFlyout({ Primary = commands })
+	local primary = objects.FlyoutCmd_Copy
+	local menu = objects.ScrollingFrame
+	assert(primary.Visible and objects.FlyoutMore.Visible and not objects.FlyoutCmd_Paste.Visible)
+	assert(not menu.Visible and objects.Flyout.Size.X.Offset <= 284)
+	objects.FlyoutMore.Activated.fire()
+	assert(primary.Visible and menu.Visible and not objects.Copy.Visible and objects.Paste.Visible)
+	canvas.AbsoluteSize = rb.Vector2.new(140, 220) * dynamic:GetScale()
+	canvas.Changed.fire()
+	assert(not primary.Visible and not objects.FlyoutMore.Visible and menu.Visible and objects.Copy.Visible)
+	canvas.AbsoluteSize = rb.Vector2.new(900, 480) * dynamic:GetScale()
+	canvas.Changed.fire()
+	assert(primary.Visible and objects.FlyoutCmd_Delete.Visible and not objects.FlyoutMore.Visible and not menu.Visible)
+	canvas.AbsoluteSize = originalSize
+	canvas.Changed.fire()
+	objects.FlyoutMore.Activated.fire()
+	objects.Paste.Activated.fire()
+	assert(flyAction == "Paste" and primary.disposed and menu.disposed)
+	compact:Destroy()
 
 	local splitOpen = true
 	local sv = group:AddSplitView({
@@ -1741,9 +1929,16 @@ do
 	assert(focusBtn.SelectionImageObject.UIStroke.Color == core.Theme.Light.TextPrimary)
 	dynamic:SetTheme("Dark")
 	assert(focusBtn.SelectionImageObject.UIStroke.Color == core.Theme.Dark.TextPrimary)
+	services.GuiService.SelectedObject = focusBtn
 	local fDlg = dynamic:Dialog({ Title = "FocusDlg", Content = "Trap check", Primary = { Title = "OK" } })
 	assert(objects.Backdrop.Selectable == false and objects.Flyout.Selectable == false)
+	assert(services.GuiService.SelectedObject == objects.OK)
+	services.GuiService.SelectedObject = focusBtn
+	services.GuiService.Changed.fire()
+	assert(services.GuiService.SelectedObject == objects.OK)
 	fDlg:Destroy()
+	assert(services.GuiService.SelectedObject == focusBtn and services.GuiService.Changed.empty())
+	services.GuiService.SelectedObject = nil
 	fBtn:Destroy()
 	dynamic:SetTheme("Light")
 

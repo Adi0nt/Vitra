@@ -35,9 +35,9 @@ local function new(parent: UI.Scope, o: Options)
 	end)
 	local itemOwner = s.owner:Fork()
 	local function revealEnd(totalW: number)
-		local width = rail.AbsoluteSize.X / s.ctx.scale()
-		if width > 0 and totalW > width then
-			rail.CanvasPosition = Vector2.new(totalW - width, 0)
+		local width = rail.AbsoluteSize.X
+		if width > 0 then
+			rail.CanvasPosition = Vector2.new(math.max(0, totalW * s.ctx.scale() - width), 0)
 		else
 			rail.CanvasPosition = Vector2.zero
 		end
@@ -86,6 +86,9 @@ local function new(parent: UI.Scope, o: Options)
 		revealEnd(totalWidth)
 	end
 	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		revealEnd(totalWidth)
+	end))
+	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
 		revealEnd(totalWidth)
 	end))
 	rebuild()
