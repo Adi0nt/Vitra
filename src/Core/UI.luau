@@ -1080,6 +1080,28 @@ function UI.icon(
 	end
 	return UI.glyph(s, parent, icon, x, y, colorOverride, sizePx)
 end
+-- Align separators with the content gutter and keep them one screen pixel
+-- thick even when a row wraps or an expander changes height.
+function UI.cardDivider(s: Scope, row: Frame, name: string): Frame
+	local line = UI.frame(s, row, name, UDim2.new(1, -32, 0, 0))
+	line.Position = UDim2.fromOffset(16, 0)
+	line.BackgroundTransparency = 0
+	UI.paint(s, function(p)
+		line.BackgroundColor3 = p.Divider
+	end)
+	local lastH = -1
+	local function thickness()
+		local h = row.AbsoluteSize.Y
+		if h > 0 and h ~= lastH then
+			lastH = h
+			line.Size = UDim2.new(1, -32, Theme.StrokeWidth / h, 0)
+		end
+	end
+	thickness()
+	s.owner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(thickness))
+	return line
+end
+
 function UI.row(
 	parent: Scope,
 	title: string,
@@ -1112,8 +1134,7 @@ function UI.row(
 		end
 	end
 	if dividers then
-		local divider = UI.frame(s, row, "Divider", UDim2.fromScale(1, 0))
-		divider.BackgroundTransparency = 0
+		local divider = UI.cardDivider(s, row, "Divider")
 		local hasPrior = false
 		for i = #dividers, 1, -1 do
 			if dividers[i].row.Visible ~= false then
@@ -1124,19 +1145,6 @@ function UI.row(
 		divider.Visible = hasPrior
 		local entry: DividerEntry = { row = row, line = divider }
 		table.insert(dividers, entry)
-		UI.paint(s, function(p)
-			divider.BackgroundColor3 = p.Divider
-		end)
-		local lastH = -1
-		local function thickness()
-			local h = row.AbsoluteSize.Y
-			if h > 0 and h ~= lastH then
-				lastH = h
-				divider.Size = UDim2.fromScale(1, Theme.StrokeWidth / h)
-			end
-		end
-		thickness()
-		s.owner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(thickness))
 		s.owner:Give(function()
 			if parent.owner:IsDestroyed() then
 				return

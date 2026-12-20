@@ -1446,6 +1446,16 @@ assert(not objects.Divider.Visible)
 group:AddToggle({ Title = "Next" })
 local divider = objects.Divider
 assert(divider.Visible and objects.Card.UICorner.CornerRadius.Offset == 8 and not objects.Next.UICorner)
+assert(divider.Position.X.Offset == 16 and divider.Size.X.Offset == -32)
+local cardBorder = objects.CardBorder
+assert(cardBorder.Parent == objects.Card and objects.Next.Parent == objects.CardRows)
+assert(cardBorder.Size == rb.UDim2.fromScale(1, 1) and cardBorder.ZIndex > 1)
+assert(not cardBorder.Active and cardBorder.BackgroundTransparency == 1)
+assert(cardBorder.UICorner.CornerRadius.Offset == 8 and not objects.Card.UIStroke)
+dynamic:SetTheme("Light")
+assert(cardBorder.UIStroke.Color == core.Theme.Light.CardStroke and divider.BackgroundColor3 == core.Theme.Light.Divider)
+dynamic:SetTheme("Dark")
+assert(cardBorder.UIStroke.Color == core.Theme.Dark.CardStroke and divider.BackgroundColor3 == core.Theme.Dark.Divider)
 assert(objects.Switch.UICorner.CornerRadius.Scale == 0.5 and objects.Thumb.UICorner.CornerRadius.Scale == 0.5)
 assert(dynamic.Content.UICorner.TopRightRadius.Offset == 0 and dynamic.Content.UICorner.BottomLeftRadius.Offset == 0)
 for _, size in
@@ -1466,6 +1476,7 @@ do
 		assert(f == 1 and objects.Window.Size.X.Offset == 850 and objects.Window.Size.Y.Offset == 540)
 	end
 	assert(math.abs(objects.WindowBorder.UIStroke.Thickness * f - 1) < 0.0001)
+	assert(math.abs(cardBorder.UIStroke.Thickness * f - 1) < 0.0001)
 	assert(math.abs(objects.Field.UIStroke.Thickness * f - 1) < 0.0001)
 	objects.Next.AbsoluteSize = rb.Vector2.new(420, 60 * f)
 	objects.Next.Changed.fire()

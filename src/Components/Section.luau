@@ -221,13 +221,11 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 	local clip = UI.frame(s, s.host, "ExpanderClip", UDim2.new(1, 0, 0, 0))
 	clip.Position = UDim2.fromOffset(0, 56)
 	clip.ClipsDescendants = true
-	local line = UI.frame(s, clip, "ExpanderRule", UDim2.new(1, 0, 0, 1))
-	line.BackgroundTransparency = 0
+	local line = UI.cardDivider(s, clip, "ExpanderRule")
 	line.ZIndex = 2
 	clip.BackgroundTransparency = 0.48
 	UI.paint(s, function(p)
 		clip.BackgroundColor3 = p.LayerFillDefault
-		line.BackgroundColor3 = p.Divider
 	end)
 	local body = UI.frame(s, clip, "ExpandedContent", UDim2.new(1, 0, 0, 0))
 	body.AutomaticSize = Enum.AutomaticSize.Y
@@ -316,15 +314,21 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	card.LayoutOrder = 1
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	UI.round(s, card, Theme.Radius.Surface)
-	local stroke = UI.hairline(s.owner, card, s.ctx.scale)
 	card.BackgroundTransparency = 0
-	UI.list(s, card, 0)
+	local rows = UI.frame(s, card, "CardRows", UDim2.new(1, 0, 0, 0))
+	rows.AutomaticSize = Enum.AutomaticSize.Y
+	UI.list(s, rows, 0)
+	-- Keep the outline out of the list and above full-width row backgrounds.
+	local border = UI.frame(s, card, "CardBorder", UDim2.fromScale(1, 1))
+	border.ZIndex = 2
+	UI.round(s, border, Theme.Radius.Surface)
+	local stroke = UI.hairline(s.owner, border, s.ctx.scale)
 	s.dividers = {}
 	UI.paint(s, function(p)
 		card.BackgroundColor3 = p.CardFillDefault
 		stroke.Color = p.CardStroke
 	end)
-	s.host = card
+	s.host = rows
 	local result = controls(s)
 	return setmetatable(result, {
 		__index = {
