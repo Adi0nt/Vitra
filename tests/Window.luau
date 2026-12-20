@@ -248,17 +248,24 @@ end
 local kinds = rb.Enum.UserInputType
 assert(objects.Vitra.DisplayOrder == 1)
 local shell = objects.Window
-assert(not w:GetAccentTitleBar() and not objects.AccentBorder.Visible)
+local border = objects.WindowBorder
+assert(not w:GetAccentTitleBar() and border.UIStroke.Color == core.Theme.Dark.StrokeDefault)
+assert(border.Parent == shell and border.Size == rb.UDim2.fromScale(1, 1) and border.ZIndex > 1)
+assert(not shell.UIStroke and not border.Active and border.BackgroundTransparency == 1)
 w:SetAccentTitleBar(true)
-assert(objects.AccentBorder.Visible and objects.TitleBar.BackgroundTransparency == 0)
+assert(objects.TitleBar.BackgroundTransparency == 0)
 for _, color in {rb.Color3.new(1,1,1), rb.Color3.new(0,0,0)} do
 	w:SetAccent(color)
-	assert(objects.TitleBar.BackgroundColor3 == color and objects.AccentBorder.UIStroke.Color == color)
+	assert(objects.TitleBar.BackgroundColor3 == color and border.UIStroke.Color == color)
 	assert(objects.Title.TextColor3 == core.Theme.accentInk(color))
 	assert(objects.Bar.BackgroundColor3 == objects.Title.TextColor3)
 end
 w:SetAccent(nil)
 w:SetAccentTitleBar(false)
+assert(border.UIStroke.Color == core.Theme.Dark.StrokeDefault)
+w:SetTheme("Light")
+assert(border.UIStroke.Color == core.Theme.Light.StrokeDefault)
+w:SetTheme("Dark")
 assert(objects.TitleBar.BackgroundTransparency == 1 and objects.Title.TextColor3 == core.Theme.Dark.TextPrimary)
 assert(shell.Position.X.Offset == 260)
 objects.Maximize.Activated.fire()
@@ -1441,7 +1448,7 @@ do
 	if size.X >= 1920 and size.Y >= 1066 then
 		assert(f == 1 and objects.Window.Size.X.Offset == 850 and objects.Window.Size.Y.Offset == 540)
 	end
-	assert(math.abs(objects.Window.UIStroke.Thickness * f - 1) < 0.0001)
+	assert(math.abs(objects.WindowBorder.UIStroke.Thickness * f - 1) < 0.0001)
 	assert(math.abs(objects.Field.UIStroke.Thickness * f - 1) < 0.0001)
 	objects.Next.AbsoluteSize = rb.Vector2.new(420, 60 * f)
 	objects.Next.Changed.fire()

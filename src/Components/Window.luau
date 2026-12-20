@@ -127,16 +127,15 @@ local function build(owner: Maid.Maid, options: Options): Window
 	shell.ZIndex = 2
 	shell.BackgroundTransparency = 0
 	UI.corner(owner, shell, Theme.Radius.Surface)
-	local stroke = UI.hairline(owner, shell, scale)
 	local accented, setAccented = Flux.signal(options.AccentTitleBar == true)
 	local function captionInk(p: Theme.Palette)
 		return if accented() then Theme.accentInk(p.AccentBase) else p.TextPrimary
 	end
 	local header = frame(shell, "TitleBar")
 	local headerCorner = UI.corner(owner, header, Theme.Radius.Surface)
-	-- An inner shell stroke can be covered by the content pane. Keep the
-	-- optional accent hairline above both panes without intercepting input.
-	local outline = frame(shell, "AccentBorder")
+	-- Paint one continuous rim above both panes. A stroke on the shell itself
+	-- sits behind the opaque content and disappears along the right edge.
+	local outline = frame(shell, "WindowBorder")
 	outline.ZIndex = 5
 	UI.corner(owner, outline, Theme.Radius.Surface)
 	local rim = UI.hairline(owner, outline, scale)
@@ -340,13 +339,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 		shell.BackgroundColor3 = p.LayerFillAlt
 		header.BackgroundColor3 = p.AccentBase
 		header.BackgroundTransparency = if accented() then 0 else 1
-		rim.Color = p.AccentBase
-		outline.Visible = accented()
+		rim.Color = if accented() then p.AccentBase else p.StrokeDefault
 		content.BackgroundColor3 = p.LayerFillDefault
 		contentTopEdge.BackgroundColor3 = p.CardStroke
 		contentLeftEdge.BackgroundColor3 = p.CardStroke
 		contentCornerStroke.Color = p.CardStroke
-		stroke.Color = p.StrokeDefault
 		for _, line in gripLines do
 			line.BackgroundColor3 = p.StrokeStrong
 		end

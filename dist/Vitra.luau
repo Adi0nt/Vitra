@@ -5272,129 +5272,129 @@ scale():number return Layout.scale(viewport(),options.Scale,touchOnly)end Flux.
 effect(owner,function()local factor=scale()scaler.Scale=factor view.Size=UDim2.
 fromScale(1/factor,1/factor)end)local shell=frame(view,'Window')shell.Active=
 true shell.ZIndex=2 shell.BackgroundTransparency=0 UI.corner(owner,shell,Theme.
-Radius.Surface)local stroke=UI.hairline(owner,shell,scale)local accented,
-setAccented=Flux.signal(options.AccentTitleBar==true)local function captionInk(p
-:Palette__DARKLUA_TYPE_c)return if accented()then Theme.accentInk(p.AccentBase)
-else p.TextPrimary end local header=frame(shell,'TitleBar')local headerCorner=UI
-.corner(owner,header,Theme.Radius.Surface)local outline=frame(shell,
-'AccentBorder')outline.ZIndex=5 UI.corner(owner,outline,Theme.Radius.Surface)
-local rim=UI.hairline(owner,outline,scale)header.Size=UDim2.new(1,0,0,Layout.
-Header)local drag=frame(header,'DragRegion')drag.Active=true drag.Position=UDim2
-.fromOffset(Layout.Rail,0)drag.Size=UDim2.new(1,if options.Resizable==false then
--144 else-188,1,0)local hasWindowIcon=options.Icon~=nil and options.Icon~=''
-local isGlyphWindowIcon=hasWindowIcon and((options.Icon::string):sub(1,6)==
-'vitra:'or UI.isGlyphName(options.Icon::string))local inset=if hasWindowIcon
-then 28 else 0 if hasWindowIcon and not isGlyphWindowIcon then local icon=
-options.Icon::string create(owner,'ImageLabel',drag,function(i:ImageLabel)i.Name
-='Icon'i.BackgroundTransparency=1 i.Size=UDim2.fromOffset(18,18)i.Position=UDim2
-.fromOffset(0,15)i.Image=icon i.ScaleType=Enum.ScaleType.Fit end)end local 
-function caption(value:string,secondary:boolean)local label=create(owner,
-'TextLabel',drag,function(l:TextLabel)l.Name=if secondary then'Subtitle'else
-'Title'l.BackgroundTransparency=1 l.Text=value l.TextTruncate=Enum.TextTruncate.
-AtEnd l.TextXAlignment=Enum.TextXAlignment.Left l.Font=Theme.Typography.Body l.
-FontFace=if secondary then Theme.Typography.BodyFace else Theme.Typography.
-MediumFace l.TextSize=Theme.Typography.CaptionSize l.Position=UDim2.fromOffset(
-inset,14)l.Size=UDim2.new(1,-inset,0,20)end)bind(function(p)label.TextColor3=if
-secondary and not accented()then p.TextSecondary else captionInk(p)end)return
-label end local primary=caption(options.Title,false)if options.Subtitle then
-local subtitle=caption(options.Subtitle,true)local separator=frame(drag,
-'CaptionDivider')separator.BackgroundTransparency=0 separator.Size=UDim2.
-fromOffset(1,14)bind(function(p)separator.BackgroundColor3=if accented()then p.
-AccentBase:Lerp(captionInk(p),0.35)else p.StrokeDefault end)local function align
-()local width=math.min(math.ceil(primary.TextBounds.X/scale())+2,math.max(0,drag
-.AbsoluteSize.X/scale()-inset))primary.Size=UDim2.new(1,-inset,0,20)separator.
-Position=UDim2.fromOffset(inset+width+9,17)subtitle.Position=UDim2.fromOffset(
-inset+width+20,14)subtitle.Visible=drag.AbsoluteSize.X/scale()>inset+width+96
-separator.Visible=subtitle.Visible subtitle.Size=UDim2.new(1,-inset-width-20,0,
-20)end owner:Give(primary:GetPropertyChangedSignal('TextBounds'):Connect(align))
-owner:Give(drag:GetPropertyChangedSignal('AbsoluteSize'):Connect(align))Flux.
-effect(owner,align)end local function control(name:string,position:UDim2,
-destructive:boolean?):(TextButton,()->boolean)local button=create(owner,
-'TextButton',header,function(b:TextButton)b.Name=name b.AutoButtonColor=false b.
-BackgroundTransparency=1 b.BorderSizePixel=0 b.Size=UDim2.fromOffset(40,if UI.
-isTouchOnly()then 40 else 36)b.Position=position b.Font=Theme.Typography.Body b.
-TextSize=16 b.Text=''end)UI.corner(owner,button,Theme.Radius.Control)local over,
-pressed=false,false local lastPalette:typeof(Theme.Dark)?=nil local function 
-isHot()return destructive==true and(over or pressed)end local function update(
-snap:boolean?)local p=palette()local goalColor=if destructive then(if pressed
-then p.ClosePressed elseif over then p.CloseHover else p.SubtleFillHover)else(if
-pressed then p.SubtleFillPressed else p.SubtleFillHover)local goalTrans=if over
-or pressed then(if destructive then 0 elseif pressed then p.
-SubtleFillPressedTransparency else p.SubtleFillHoverTransparency)else 1 if
-accented()and not destructive then goalColor=if captionInk(p)==Color3.new()then
-Color3.new(1,1,1)else Color3.new()goalTrans=if pressed then 0.79 elseif over
-then 0.87 else 1 end if snap then if running[button]then running[button]:Cancel(
-)running[button]:Destroy()running[button]=nil end button.BackgroundColor3=
-goalColor button.BackgroundTransparency=goalTrans else animate(button,if pressed
-then motion.Press else motion.Hover,{BackgroundTransparency=goalTrans,
-BackgroundColor3=goalColor})end end bind(function(p)local snap=lastPalette~=nil
-and lastPalette~=p lastPalette=p update(snap or(not over and not pressed))end)
-owner:Give(button.MouseEnter:Connect(function()over=true update()end))owner:
-Give(button.MouseLeave:Connect(function()over,pressed=false,false update()end))
-owner:Give(button.MouseButton1Down:Connect(function()pressed=true update()end))
-owner:Give(button.MouseButton1Up:Connect(function()pressed=false update()end))
-return button,isHot end local capY=if UI.isTouchOnly()then 4 else 6 local menu=
-control('ToggleNavigation',UDim2.fromOffset(4,capY))local minimize=control(
-'Minimize',UDim2.new(1,-88,0,capY))local maximize=control('Maximize',UDim2.new(1
-,-88,0,capY))maximize.Visible=options.Resizable~=false if maximize.Visible then
-minimize.Position=UDim2.new(1,-130,0,capY)end local close,closeHot=control(
-'Close',UDim2.new(1,-46,0,capY),true)local clip=frame(shell,'Body')clip.Position
-=UDim2.fromOffset(0,Layout.Header)clip.Size=UDim2.new(1,0,1,-Layout.Header)clip.
-ClipsDescendants=true local body=frame(clip,'BodyLayout')local navigation=frame(
-body,'Navigation')navigation.ClipsDescendants=true local content=frame(body,
-'Content')content.BackgroundTransparency=0 content.ClipsDescendants=true local
-contentCorner=UI.corner(owner,content,Theme.Radius.Surface)contentCorner.
-TopRightRadius=UDim.new(0,0)contentCorner.BottomLeftRadius=UDim.new(0,0)local
-contentTopEdge=frame(body,'ContentTopEdge')contentTopEdge.BackgroundTransparency
-=0 local contentLeftEdge=frame(body,'ContentLeftEdge')contentLeftEdge.
-BackgroundTransparency=0 local contentCornerClip=frame(body,'ContentCornerClip')
-contentCornerClip.ClipsDescendants=true local contentCornerArc=frame(
-contentCornerClip,'Arc')contentCornerArc.Size=UDim2.fromOffset(Theme.Radius.
-Surface*2,Theme.Radius.Surface*2)UI.corner(owner,contentCornerArc,if UI.
-hasInnerStroke then Theme.Radius.Surface else Theme.Radius.Surface-1)local
-contentCornerStroke=UI.hairline(owner,contentCornerArc,scale)local grip=frame(
-shell,'Resize')grip.Size=UDim2.fromOffset(32,32)grip.AnchorPoint=Vector2.one
-grip.Position=UDim2.fromScale(1,1)grip.ZIndex=3 grip.Active=true local gripLines
-:{Frame}={}for i=1,2 do local line=frame(grip,'Line')line.AnchorPoint=Vector2.
-new(0.5,0.5)line.Position=UDim2.fromOffset(19+i*3,19+i*3)line.Size=UDim2.
-fromOffset(15-i*5,1)line.Rotation=-45 line.BackgroundTransparency=0.45 table.
-insert(gripLines,line)end owner:Give(grip.MouseEnter:Connect(function()for _,
-line in gripLines do animate(line,motion.Hover,{BackgroundTransparency=0})end
-end))owner:Give(grip.MouseLeave:Connect(function()for _,line in gripLines do
-animate(line,motion.Hover,{BackgroundTransparency=0.45})end end))bind(function(p
-)shell.BackgroundColor3=p.LayerFillAlt header.BackgroundColor3=p.AccentBase
-header.BackgroundTransparency=if accented()then 0 else 1 rim.Color=p.AccentBase
-outline.Visible=accented()content.BackgroundColor3=p.LayerFillDefault
-contentTopEdge.BackgroundColor3=p.CardStroke contentLeftEdge.BackgroundColor3=p.
-CardStroke contentCornerStroke.Color=p.CardStroke stroke.Color=p.StrokeDefault
-for _,line in gripLines do line.BackgroundColor3=p.StrokeStrong end end)local
-open,expanded=1,1 local layout:()->()local moveWindow=UI.transition(owner,1,
-function(value)open=value layout()end)local movePane=UI.transition(owner,1,
-function(value)expanded=value layout()end)local requested=options.Size or
-Vector2.new(760,540)local origin:Vector2?=nil local position,full=Vector2.zero,
-requested local minimized=false local maximized=false local collapsed=options.
-SidebarCollapsed==true local compact:boolean?=nil local inLayout=false layout=
-function()if inLayout then return end inLayout=true local size=viewport()/scale(
-)if size.X<=0 or size.Y<=0 then inLayout=false return end local visible:Vector2
-position,full,visible=Layout.fit(size,if maximized then size else requested,if
-maximized then Vector2.zero else origin,open)local narrow=Layout.isCompact(full)
-if compact~=narrow then collapsed=if compact==nil and options.SidebarCollapsed~=
-nil then options.SidebarCollapsed else narrow compact=narrow movePane(if
-collapsed then 0 else 1,0)end local factor=scale()local width=Layout.sidebar(
-full.X,expanded)shell.Position=Layout.pixels(position,viewport(),factor)shell.
-Size=Layout.pixels(visible,viewport(),factor)clip.Visible=open>0 local
-lowerRadius=UDim.new(0,math.clamp(Theme.Radius.Surface-(visible.Y-Layout.Header)
-,0,Theme.Radius.Surface))headerCorner.BottomLeftRadius=lowerRadius headerCorner.
-BottomRightRadius=lowerRadius body.Size=UDim2.new(1,0,0,math.max(0,full.Y-Layout
-.Header))grip.Visible=options.Resizable~=false and open==1 and not minimized and
-not maximized navigation.Size=UDim2.new(0,width,1,0)content.Position=UDim2.
-fromOffset(width,0)content.Size=UDim2.new(1,-width,1,0)local hairline=Theme.
-StrokeWidth/factor local r=Theme.Radius.Surface local bodyH=math.max(1,full.Y-
-Layout.Header)contentTopEdge.Position=UDim2.fromOffset(width+r,0)contentTopEdge.
-Size=UDim2.new(1,-width-r,hairline/bodyH,0)contentLeftEdge.Position=UDim2.
-fromOffset(width,r)contentLeftEdge.Size=UDim2.new(hairline/math.max(1,full.X),0,
-1,-r)contentCornerClip.Position=UDim2.fromOffset(width,0)contentCornerClip.Size=
-UDim2.fromOffset(r,r)contentCornerArc.Position=if UI.hasInnerStroke then UDim2.
+Radius.Surface)local accented,setAccented=Flux.signal(options.AccentTitleBar==
+true)local function captionInk(p:Palette__DARKLUA_TYPE_c)return if accented()
+then Theme.accentInk(p.AccentBase)else p.TextPrimary end local header=frame(
+shell,'TitleBar')local headerCorner=UI.corner(owner,header,Theme.Radius.Surface)
+local outline=frame(shell,'WindowBorder')outline.ZIndex=5 UI.corner(owner,
+outline,Theme.Radius.Surface)local rim=UI.hairline(owner,outline,scale)header.
+Size=UDim2.new(1,0,0,Layout.Header)local drag=frame(header,'DragRegion')drag.
+Active=true drag.Position=UDim2.fromOffset(Layout.Rail,0)drag.Size=UDim2.new(1,
+if options.Resizable==false then-144 else-188,1,0)local hasWindowIcon=options.
+Icon~=nil and options.Icon~=''local isGlyphWindowIcon=hasWindowIcon and((options
+.Icon::string):sub(1,6)=='vitra:'or UI.isGlyphName(options.Icon::string))local
+inset=if hasWindowIcon then 28 else 0 if hasWindowIcon and not isGlyphWindowIcon
+then local icon=options.Icon::string create(owner,'ImageLabel',drag,function(i:
+ImageLabel)i.Name='Icon'i.BackgroundTransparency=1 i.Size=UDim2.fromOffset(18,18
+)i.Position=UDim2.fromOffset(0,15)i.Image=icon i.ScaleType=Enum.ScaleType.Fit
+end)end local function caption(value:string,secondary:boolean)local label=
+create(owner,'TextLabel',drag,function(l:TextLabel)l.Name=if secondary then
+'Subtitle'else'Title'l.BackgroundTransparency=1 l.Text=value l.TextTruncate=Enum
+.TextTruncate.AtEnd l.TextXAlignment=Enum.TextXAlignment.Left l.Font=Theme.
+Typography.Body l.FontFace=if secondary then Theme.Typography.BodyFace else
+Theme.Typography.MediumFace l.TextSize=Theme.Typography.CaptionSize l.Position=
+UDim2.fromOffset(inset,14)l.Size=UDim2.new(1,-inset,0,20)end)bind(function(p)
+label.TextColor3=if secondary and not accented()then p.TextSecondary else
+captionInk(p)end)return label end local primary=caption(options.Title,false)if
+options.Subtitle then local subtitle=caption(options.Subtitle,true)local
+separator=frame(drag,'CaptionDivider')separator.BackgroundTransparency=0
+separator.Size=UDim2.fromOffset(1,14)bind(function(p)separator.BackgroundColor3=
+if accented()then p.AccentBase:Lerp(captionInk(p),0.35)else p.StrokeDefault end)
+local function align()local width=math.min(math.ceil(primary.TextBounds.X/scale(
+))+2,math.max(0,drag.AbsoluteSize.X/scale()-inset))primary.Size=UDim2.new(1,-
+inset,0,20)separator.Position=UDim2.fromOffset(inset+width+9,17)subtitle.
+Position=UDim2.fromOffset(inset+width+20,14)subtitle.Visible=drag.AbsoluteSize.X
+/scale()>inset+width+96 separator.Visible=subtitle.Visible subtitle.Size=UDim2.
+new(1,-inset-width-20,0,20)end owner:Give(primary:GetPropertyChangedSignal(
+'TextBounds'):Connect(align))owner:Give(drag:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(align))Flux.effect(owner,align)end local function 
+control(name:string,position:UDim2,destructive:boolean?):(TextButton,()->boolean
+)local button=create(owner,'TextButton',header,function(b:TextButton)b.Name=name
+b.AutoButtonColor=false b.BackgroundTransparency=1 b.BorderSizePixel=0 b.Size=
+UDim2.fromOffset(40,if UI.isTouchOnly()then 40 else 36)b.Position=position b.
+Font=Theme.Typography.Body b.TextSize=16 b.Text=''end)UI.corner(owner,button,
+Theme.Radius.Control)local over,pressed=false,false local lastPalette:typeof(
+Theme.Dark)?=nil local function isHot()return destructive==true and(over or
+pressed)end local function update(snap:boolean?)local p=palette()local goalColor
+=if destructive then(if pressed then p.ClosePressed elseif over then p.
+CloseHover else p.SubtleFillHover)else(if pressed then p.SubtleFillPressed else
+p.SubtleFillHover)local goalTrans=if over or pressed then(if destructive then 0
+elseif pressed then p.SubtleFillPressedTransparency else p.
+SubtleFillHoverTransparency)else 1 if accented()and not destructive then
+goalColor=if captionInk(p)==Color3.new()then Color3.new(1,1,1)else Color3.new()
+goalTrans=if pressed then 0.79 elseif over then 0.87 else 1 end if snap then if
+running[button]then running[button]:Cancel()running[button]:Destroy()running[
+button]=nil end button.BackgroundColor3=goalColor button.BackgroundTransparency=
+goalTrans else animate(button,if pressed then motion.Press else motion.Hover,{
+BackgroundTransparency=goalTrans,BackgroundColor3=goalColor})end end bind(
+function(p)local snap=lastPalette~=nil and lastPalette~=p lastPalette=p update(
+snap or(not over and not pressed))end)owner:Give(button.MouseEnter:Connect(
+function()over=true update()end))owner:Give(button.MouseLeave:Connect(function()
+over,pressed=false,false update()end))owner:Give(button.MouseButton1Down:
+Connect(function()pressed=true update()end))owner:Give(button.MouseButton1Up:
+Connect(function()pressed=false update()end))return button,isHot end local capY=
+if UI.isTouchOnly()then 4 else 6 local menu=control('ToggleNavigation',UDim2.
+fromOffset(4,capY))local minimize=control('Minimize',UDim2.new(1,-88,0,capY))
+local maximize=control('Maximize',UDim2.new(1,-88,0,capY))maximize.Visible=
+options.Resizable~=false if maximize.Visible then minimize.Position=UDim2.new(1,
+-130,0,capY)end local close,closeHot=control('Close',UDim2.new(1,-46,0,capY),
+true)local clip=frame(shell,'Body')clip.Position=UDim2.fromOffset(0,Layout.
+Header)clip.Size=UDim2.new(1,0,1,-Layout.Header)clip.ClipsDescendants=true local
+body=frame(clip,'BodyLayout')local navigation=frame(body,'Navigation')navigation
+.ClipsDescendants=true local content=frame(body,'Content')content.
+BackgroundTransparency=0 content.ClipsDescendants=true local contentCorner=UI.
+corner(owner,content,Theme.Radius.Surface)contentCorner.TopRightRadius=UDim.new(
+0,0)contentCorner.BottomLeftRadius=UDim.new(0,0)local contentTopEdge=frame(body,
+'ContentTopEdge')contentTopEdge.BackgroundTransparency=0 local contentLeftEdge=
+frame(body,'ContentLeftEdge')contentLeftEdge.BackgroundTransparency=0 local
+contentCornerClip=frame(body,'ContentCornerClip')contentCornerClip.
+ClipsDescendants=true local contentCornerArc=frame(contentCornerClip,'Arc')
+contentCornerArc.Size=UDim2.fromOffset(Theme.Radius.Surface*2,Theme.Radius.
+Surface*2)UI.corner(owner,contentCornerArc,if UI.hasInnerStroke then Theme.
+Radius.Surface else Theme.Radius.Surface-1)local contentCornerStroke=UI.
+hairline(owner,contentCornerArc,scale)local grip=frame(shell,'Resize')grip.Size=
+UDim2.fromOffset(32,32)grip.AnchorPoint=Vector2.one grip.Position=UDim2.
+fromScale(1,1)grip.ZIndex=3 grip.Active=true local gripLines:{Frame}={}for i=1,2
+do local line=frame(grip,'Line')line.AnchorPoint=Vector2.new(0.5,0.5)line.
+Position=UDim2.fromOffset(19+i*3,19+i*3)line.Size=UDim2.fromOffset(15-i*5,1)line
+.Rotation=-45 line.BackgroundTransparency=0.45 table.insert(gripLines,line)end
+owner:Give(grip.MouseEnter:Connect(function()for _,line in gripLines do animate(
+line,motion.Hover,{BackgroundTransparency=0})end end))owner:Give(grip.MouseLeave
+:Connect(function()for _,line in gripLines do animate(line,motion.Hover,{
+BackgroundTransparency=0.45})end end))bind(function(p)shell.BackgroundColor3=p.
+LayerFillAlt header.BackgroundColor3=p.AccentBase header.BackgroundTransparency=
+if accented()then 0 else 1 rim.Color=if accented()then p.AccentBase else p.
+StrokeDefault content.BackgroundColor3=p.LayerFillDefault contentTopEdge.
+BackgroundColor3=p.CardStroke contentLeftEdge.BackgroundColor3=p.CardStroke
+contentCornerStroke.Color=p.CardStroke for _,line in gripLines do line.
+BackgroundColor3=p.StrokeStrong end end)local open,expanded=1,1 local layout:(
+)->()local moveWindow=UI.transition(owner,1,function(value)open=value layout()
+end)local movePane=UI.transition(owner,1,function(value)expanded=value layout()
+end)local requested=options.Size or Vector2.new(760,540)local origin:Vector2?=
+nil local position,full=Vector2.zero,requested local minimized=false local
+maximized=false local collapsed=options.SidebarCollapsed==true local compact:
+boolean?=nil local inLayout=false layout=function()if inLayout then return end
+inLayout=true local size=viewport()/scale()if size.X<=0 or size.Y<=0 then
+inLayout=false return end local visible:Vector2 position,full,visible=Layout.
+fit(size,if maximized then size else requested,if maximized then Vector2.zero
+else origin,open)local narrow=Layout.isCompact(full)if compact~=narrow then
+collapsed=if compact==nil and options.SidebarCollapsed~=nil then options.
+SidebarCollapsed else narrow compact=narrow movePane(if collapsed then 0 else 1,
+0)end local factor=scale()local width=Layout.sidebar(full.X,expanded)shell.
+Position=Layout.pixels(position,viewport(),factor)shell.Size=Layout.pixels(
+visible,viewport(),factor)clip.Visible=open>0 local lowerRadius=UDim.new(0,math.
+clamp(Theme.Radius.Surface-(visible.Y-Layout.Header),0,Theme.Radius.Surface))
+headerCorner.BottomLeftRadius=lowerRadius headerCorner.BottomRightRadius=
+lowerRadius body.Size=UDim2.new(1,0,0,math.max(0,full.Y-Layout.Header))grip.
+Visible=options.Resizable~=false and open==1 and not minimized and not maximized
+navigation.Size=UDim2.new(0,width,1,0)content.Position=UDim2.fromOffset(width,0)
+content.Size=UDim2.new(1,-width,1,0)local hairline=Theme.StrokeWidth/factor
+local r=Theme.Radius.Surface local bodyH=math.max(1,full.Y-Layout.Header)
+contentTopEdge.Position=UDim2.fromOffset(width+r,0)contentTopEdge.Size=UDim2.
+new(1,-width-r,hairline/bodyH,0)contentLeftEdge.Position=UDim2.fromOffset(width,
+r)contentLeftEdge.Size=UDim2.new(hairline/math.max(1,full.X),0,1,-r)
+contentCornerClip.Position=UDim2.fromOffset(width,0)contentCornerClip.Size=UDim2
+.fromOffset(r,r)contentCornerArc.Position=if UI.hasInnerStroke then UDim2.
 fromOffset(0,0)else UDim2.fromScale(hairline/r,hairline/r)contentCornerArc.Size=
 UDim2.fromOffset(r*2,r*2)for i,line in gripLines do line.Size=UDim2.fromScale((
 15-i*5)/32,math.max(1,hairline)/32)end inLayout=false end local gesture:
