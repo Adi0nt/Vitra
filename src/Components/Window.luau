@@ -24,6 +24,7 @@ export type Options = {
 	Theme: Theme.Name?,
 	Accent: Theme.Accent?,
 	AccentTitleBar: boolean?,
+	Acrylic: boolean?,
 	Size: Vector2?,
 	Scale: number?,
 	Motion: UI.MotionMode?,
@@ -63,6 +64,44 @@ export type Window = {
 	Destroy: (self: Window) -> (),
 }
 local motion = Theme.Motion
+-- Focus is local to windows mounted under the same GUI parent.
+type FocusEntry = { setActive: (boolean) -> () }
+local groups: { [Instance]: { FocusEntry } } = setmetatable({}, { __mode = "k" }) :: any
+local function trackFocus(owner: Maid.Maid, parent: Instance, shell: Frame)
+	local stack = groups[parent] or {}
+	local active, setActive = Flux.signal(true)
+	local entry: FocusEntry = { setActive = setActive }
+	local function focus(visible: boolean)
+		local index = table.find(stack, entry)
+		if index then
+			table.remove(stack, index)
+		end
+		if visible then
+			table.insert(stack, entry)
+		end
+		for i, item in stack do
+			item.setActive(i == #stack)
+		end
+		if not visible then
+			setActive(false)
+		end
+	end
+	groups[parent] = stack
+	focus(true)
+	owner:Give(shell.InputBegan:Connect(function(event)
+		if
+			event.UserInputType == Enum.UserInputType.MouseButton1
+			or event.UserInputType == Enum.UserInputType.Touch
+		then
+			focus(true)
+		end
+	end))
+	owner:Give(function()
+		focus(false)
+	end)
+	return active, focus
+end
+
 local function build(owner: Maid.Maid, options: Options): Window
 	local parent = options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
 	local themeName: Theme.Name = if options.Theme == "Light" then "Light" else "Dark"
@@ -144,10 +183,13 @@ local function build(owner: Maid.Maid, options: Options): Window
 	shell.Active = true
 	shell.ZIndex = 2
 	shell.BackgroundTransparency = 0
-	UI.corner(owner, shell, Theme.Radius.Surface)
+	local shellCorner = UI.corner(owner, shell, Theme.Radius.Surface)
+	local active, focus = trackFocus(owner, parent, shell)
+	local isMaximized, setMaximized = Flux.signal(false)
 	local accented, setAccented = Flux.signal(options.AccentTitleBar == true)
 	local function captionInk(p: Theme.Palette)
-		return if accented() then Theme.accentInk(p.AccentBase) else p.TextPrimary
+		local ink = if accented() then Theme.accentInk(p.AccentBase) else p.TextPrimary
+		return if active() then ink else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.38)
 	end
 	local header = frame(shell, "TitleBar")
 	local headerCorner = UI.corner(owner, header, Theme.Radius.Surface)
@@ -155,7 +197,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	-- sits behind the opaque content and disappears along the right edge.
 	local outline = frame(shell, "WindowBorder")
 	outline.ZIndex = 5
-	UI.corner(owner, outline, Theme.Radius.Surface)
+	local outlineCorner = UI.corner(owner, outline, Theme.Radius.Surface)
 	local rim = UI.hairline(owner, outline, scale)
 	header.Size = UDim2.new(1, 0, 0, Layout.Header)
 	local drag = frame(header, "DragRegion")
@@ -198,6 +240,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local primary = caption(options.Title, false)
 	if options.Subtitle then
 		local subtitle = caption(options.Subtitle, true)
+		local subtitleWidth =
+			game:GetService("TextService")
+				:GetTextSize(options.Subtitle, subtitle.TextSize, Theme.Typography.Body, Vector2.new(10000, 20)).X
 		local separator = frame(drag, "CaptionDivider")
 		separator.BackgroundTransparency = 0
 		separator.Size = UDim2.fromOffset(1, 14)
@@ -212,7 +257,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 			primary.Size = UDim2.new(1, -inset, 0, 20)
 			separator.Position = UDim2.fromOffset(inset + width + 9, 17)
 			subtitle.Position = UDim2.fromOffset(inset + width + 20, 14)
-			subtitle.Visible = drag.AbsoluteSize.X / scale() > inset + width + 96
+			subtitle.Visible = drag.AbsoluteSize.X / scale() >= inset + width + 20 + subtitleWidth + 2
 			separator.Visible = subtitle.Visible
 			subtitle.Size = UDim2.new(1, -inset - width - 20, 0, 20)
 		end
@@ -224,7 +269,13 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local isTouch = UI.isTouchOnly()
 	local capW = 46
 	local capH = Layout.Header
-	local function control(name: string, position: UDim2, destructive: boolean?, floating: boolean?): (TextButton, () -> boolean)
+	local closeCorner: UICorner? = nil
+	local function control(
+		name: string,
+		position: UDim2,
+		destructive: boolean?,
+		floating: boolean?
+	): (TextButton, () -> boolean)
 		local button = create(owner, "TextButton", header, function(b: TextButton)
 			b.Name = name
 			b.AutoButtonColor = false
@@ -240,6 +291,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 			UI.corner(owner, button, Theme.Radius.Control)
 		elseif destructive then
 			local c = UI.corner(owner, button, Theme.Radius.Surface)
+			closeCorner = c
 			c.TopLeftRadius = UDim.new(0, 0)
 			c.BottomLeftRadius = UDim.new(0, 0)
 			c.BottomRightRadius = UDim.new(0, 0)
@@ -319,6 +371,24 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local body = frame(clip, "BodyLayout")
 	local navigation = frame(body, "Navigation")
 	navigation.ClipsDescendants = true
+	navigation.ZIndex = 4
+	local dismissPane = create(owner, "TextButton", body, function(b: TextButton)
+		b.Name = "DismissNavigation"
+		b.Size = UDim2.fromScale(1, 1)
+		b.BackgroundColor3 = Color3.new()
+		b.BackgroundTransparency = 0.78
+		b.Text = ""
+		b.AutoButtonColor = false
+		b.Selectable = false
+		b.Visible = false
+		b.ZIndex = 3
+	end)
+	local dismissCorner = UI.corner(owner, dismissPane, 0)
+	local navSurface = frame(navigation, "PaneSurface")
+	local navCorner = UI.corner(owner, navSurface, 0)
+	navSurface.ZIndex = 0
+	navSurface.BackgroundTransparency = 0
+	UI.acrylic(owner, navSurface, options.Acrylic)
 	local content = frame(body, "Content")
 	content.BackgroundTransparency = 0
 	content.ClipsDescendants = true
@@ -350,7 +420,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		line.Position = UDim2.fromOffset(19 + i * 3, 19 + i * 3)
 		line.Size = UDim2.fromOffset(15 - i * 5, 1)
 		line.Rotation = -45
-		line.BackgroundTransparency = 0.45
+		line.BackgroundTransparency = 1
 		table.insert(gripLines, line)
 	end
 	owner:Give(grip.MouseEnter:Connect(function()
@@ -360,10 +430,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end))
 	owner:Give(grip.MouseLeave:Connect(function()
 		for _, line in gripLines do
-			animate(line, motion.Hover, { BackgroundTransparency = 0.45 })
+			animate(line, motion.Hover, { BackgroundTransparency = 1 })
 		end
 	end))
 	bind(function(p)
+		navSurface.BackgroundColor3 = p.FlyoutFillDefault
 		shell.BackgroundColor3 = p.LayerFillAlt
 		header.BackgroundColor3 = p.AccentBase
 		header.BackgroundTransparency = if accented() then 0 else 1
@@ -393,6 +464,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local maximized = false
 	local collapsed = options.SidebarCollapsed == true
 	local compact: boolean? = nil
+	local minimal: boolean? = nil
+	local resizeEdges: { Frame } = {}
+	local paneOpen, setPaneOpen = Flux.signal(false)
 	local inLayout = false
 	layout = function()
 		if inLayout then
@@ -405,30 +479,62 @@ local function build(owner: Maid.Maid, options: Options): Window
 			return
 		end
 		local visible: Vector2
-		position, full, visible =
-			Layout.fit(size, if maximized then size else requested, if maximized then Vector2.zero else origin, open)
+		position, full, visible = Layout.fit(size, requested, origin, open, maximized)
 		local narrow = Layout.isCompact(full)
-		if compact ~= narrow then
+		local hiddenRail = full.X < Layout.MinimalWidth
+		if compact ~= narrow or hiddenRail ~= minimal then
+			minimal = hiddenRail
 			collapsed = if compact == nil and options.SidebarCollapsed ~= nil then options.SidebarCollapsed else narrow
 			compact = narrow
 			movePane(if collapsed then 0 else 1, 0)
 		end
 		local factor = scale()
-		local width = Layout.sidebar(full.X, expanded)
+		local width = if hiddenRail then 0 elseif narrow then Layout.Rail else Layout.sidebar(full.X, expanded)
+		local paneWidth = if narrow
+			then math.round(width + (math.min(232, full.X * 0.82) - width) * expanded)
+			else width
+		local overlay = narrow and expanded > 0
+		setPaneOpen(overlay)
+		dismissPane.Visible = overlay
+		dismissPane.BackgroundTransparency = 1 - 0.22 * expanded
+		navSurface.Visible = overlay
+		navigation.Visible = paneWidth > 0
+		navigation.Active = overlay
+		local radius = UDim.new(0, if maximized then 0 else Theme.Radius.Surface)
+		shellCorner.CornerRadius = radius
+		outlineCorner.CornerRadius = radius
+		headerCorner.TopLeftRadius = radius
+		headerCorner.TopRightRadius = radius
+		contentCorner.BottomRightRadius = radius
+		contentCorner.BottomLeftRadius = if hiddenRail then radius else UDim.new()
+		navCorner.BottomLeftRadius = radius
+		dismissCorner.BottomLeftRadius = radius
+		dismissCorner.BottomRightRadius = radius
+		if closeCorner then
+			closeCorner.TopRightRadius = radius
+		end
+		outline.Visible = not maximized
 		shell.Position = Layout.pixels(position, viewport(), factor)
 		shell.Size = Layout.pixels(visible, viewport(), factor)
 		clip.Visible = open > 0
-		local lowerRadius = UDim.new(0, math.clamp(Theme.Radius.Surface - (visible.Y - Layout.Header), 0, Theme.Radius.Surface))
-		headerCorner.BottomLeftRadius = lowerRadius
-		headerCorner.BottomRightRadius = lowerRadius
+		local lowerRadius =
+			UDim.new(0, math.clamp(Theme.Radius.Surface - (visible.Y - Layout.Header), 0, Theme.Radius.Surface))
+		headerCorner.BottomLeftRadius = if maximized then radius else lowerRadius
+		headerCorner.BottomRightRadius = if maximized then radius else lowerRadius
 		-- Reveal a fixed layout so minimizing cannot reflow rows or reset scroll.
 		body.Size = UDim2.new(1, 0, 0, math.max(0, full.Y - Layout.Header))
 		grip.Visible = options.Resizable ~= false and open == 1 and not minimized and not maximized
-		navigation.Size = UDim2.new(0, width, 1, 0)
+		for _, edge in resizeEdges do
+			edge.Visible = grip.Visible
+		end
+		navigation.Size = UDim2.new(0, paneWidth, 1, 0)
 		content.Position = UDim2.fromOffset(width, 0)
 		content.Size = UDim2.new(1, -width, 1, 0)
 		local hairline = Theme.StrokeWidth / factor
-		local r = Theme.Radius.Surface
+		local r = if hiddenRail then 0 else Theme.Radius.Surface
+		contentCorner.TopLeftRadius = UDim.new(0, r)
+		contentLeftEdge.Visible = not hiddenRail
+		contentCornerClip.Visible = not hiddenRail
 		local bodyH = math.max(1, full.Y - Layout.Header)
 		contentTopEdge.Position = UDim2.fromOffset(width + r, 0)
 		contentTopEdge.Size = UDim2.new(1, -width - r, hairline / bodyH, 0)
@@ -438,7 +544,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		contentCornerClip.Size = UDim2.fromOffset(r, r)
 		contentCornerArc.Position = if UI.hasInnerStroke
 			then UDim2.fromOffset(0, 0)
-			else UDim2.fromScale(hairline / r, hairline / r)
+			else UDim2.fromScale(hairline / math.max(1, r), hairline / math.max(1, r))
 		contentCornerArc.Size = UDim2.fromOffset(r * 2, r * 2)
 		for i, line in gripLines do
 			line.Size = UDim2.fromScale((15 - i * 5) / 32, math.max(1, hairline) / 32)
@@ -446,12 +552,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 		inLayout = false
 	end
 
-	type Gesture = { input: InputObject, resize: boolean, start: Vector2, pos: Vector2, size: Vector2 }
+	type Gesture = { input: InputObject, edge: Vector2?, start: Vector2, pos: Vector2, size: Vector2 }
 	local gesture: Gesture? = nil
 	local function point(input: InputObject): Vector2
 		return Vector2.new(input.Position.X, input.Position.Y)
 	end
-	local function capture(region: Frame, resize: boolean)
+	local function capture(region: Frame, edge: Vector2?)
 		owner:Give(region.InputBegan:Connect(function(input)
 			local kind = input.UserInputType
 			if
@@ -461,15 +567,43 @@ local function build(owner: Maid.Maid, options: Options): Window
 			then
 				return
 			end
-			if resize and not grip.Visible then
+			if edge and not grip.Visible then
 				return
 			end
-			gesture = { input = input, resize = resize, start = point(input), pos = position, size = full }
+			gesture = { input = input, edge = edge, start = point(input), pos = position, size = full }
 		end))
 	end
-	capture(drag, false)
+	capture(drag, nil)
 	if options.Resizable ~= false then
-		capture(grip, true)
+		capture(grip, Vector2.one)
+		-- Keep all but one pixel outside the client area, clear of caption buttons and scrollbars.
+		for _, side in
+			{
+				Vector2.new(-1, 0),
+				Vector2.new(1, 0),
+				Vector2.new(0, -1),
+				Vector2.new(0, 1),
+				Vector2.new(-1, -1),
+				Vector2.new(1, -1),
+				Vector2.new(-1, 1),
+				Vector2.one,
+			}
+		do
+			local zone = frame(shell, "ResizeEdge" .. side.X .. "_" .. side.Y)
+			local width = if isTouch then 12 else 6
+			zone.Active = true
+			zone.ZIndex = 6
+			zone.AnchorPoint = Vector2.new(if side.X < 0 then 1 else 0, if side.Y < 0 then 1 else 0)
+			zone.Position = UDim2.new(math.max(0, side.X), -side.X, math.max(0, side.Y), -side.Y)
+			zone.Size = UDim2.new(
+				if side.X == 0 then 1 else 0,
+				if side.X == 0 then 0 else width,
+				if side.Y == 0 then 1 else 0,
+				if side.Y == 0 then 0 else width
+			)
+			table.insert(resizeEdges, zone)
+			capture(zone, side)
+		end
 	end
 	owner:Give(Input.InputChanged:Connect(function(input)
 		local g = gesture
@@ -484,13 +618,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 			return
 		end
 		local delta = (point(input) - g.start) / scale()
-		if g.resize then
-			origin = g.pos
-			local limit = viewport() / scale() - g.pos - Vector2.new(8, 8)
-			requested = Vector2.new(
-				math.clamp(g.size.X + delta.X, 320, math.max(320, limit.X)),
-				math.clamp(g.size.Y + delta.Y, 240, math.max(240, limit.Y))
-			)
+		if g.edge then
+			origin, requested = Layout.resize(viewport() / scale(), g.pos, g.size, delta, g.edge)
 		else
 			origin = g.pos + delta
 		end
@@ -527,6 +656,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		scale = scale,
 		motion = getMotion,
 		continuousMotion = continuousMotion,
+		acrylic = options.Acrylic,
 
 		sequence = 0,
 		stack = Notification.stack(owner, view),
@@ -537,7 +667,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 	end))
 	local root: UI.Scope = { owner = owner, host = view, ctx = ctx }
-	UI.windowShadow(root, shell)
+	UI.windowShadow(root, shell, function()
+		return if isMaximized() then 0 elseif active() then 1 else 0.45
+	end)
 	for _, capBtn in { menu, minimize, maximize, close } do
 		UI.focusRing(root, capBtn, Theme.Radius.Control)
 	end
@@ -651,6 +783,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 		gesture = nil
 		maximized = not maximized
+		setMaximized(maximized)
 		back.Visible = maximized
 		sqFrame.Size = if maximized then UDim2.fromOffset(8, 8) else UDim2.fromOffset(10, 10)
 		sqFrame.Position = if maximized then UDim2.new(0.5, -1, 0.5, 1) else UDim2.fromScale(0.5, 0.5)
@@ -680,8 +813,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		local name = UI.label(root, navigation, profile.Name, false)
 		local detail = UI.label(root, navigation, profile.Detail, true)
 		name.FontFace = Theme.Typography.SemiBoldFace
-		name.TextSize = Theme.Typography.CaptionSize + 1
-		detail.TextSize = Theme.Typography.CaptionSize - 1
+		name.TextSize = Theme.Typography.BodySize
+		detail.TextSize = Theme.Typography.CaptionSize
 		local function resizeProfile()
 			local width = navigation.AbsoluteSize.X / scale()
 			local visible = width >= 140
@@ -704,7 +837,37 @@ local function build(owner: Maid.Maid, options: Options): Window
 		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeProfile))
 		resizeProfile()
 	end
-	local addTab, selectTab, getSelectedTab = Tab.attach(owner, navigation, content, ctx, profile ~= nil)
+	local function setCollapsed(value: boolean)
+		if owner:IsDestroyed() or collapsed == value then
+			return
+		end
+		collapsed = value
+		movePane(if value then 0 else 1, if value then motion.Control else motion.Slide)
+	end
+	local function dismissNavigation()
+		if compact then
+			setCollapsed(true)
+		end
+	end
+	owner:Give(dismissPane.Activated:Connect(dismissNavigation))
+	local paneKeys: Maid.Maid? = nil
+	Flux.effect(owner, function()
+		if paneKeys then
+			paneKeys:Destroy()
+			paneKeys = nil
+		end
+		if paneOpen() then
+			local keys = owner:Fork()
+			paneKeys = keys
+			keys:Give(Input.InputBegan:Connect(function(event)
+				if event.KeyCode == Enum.KeyCode.Escape and active() and not ctx.popup then
+					dismissNavigation()
+				end
+			end))
+		end
+	end)
+	local addTab, selectTab, getSelectedTab =
+		Tab.attach(owner, navigation, content, ctx, profile ~= nil, dismissNavigation)
 	local window: Window = {
 		Notify = function(_self: Window, config: Notification.Options)
 			return Notification.new(root, config)
@@ -774,7 +937,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 			return if type(selected) == "table" then selected.Accent else selected or palette().AccentFillDefault
 		end,
 		SetAccentTitleBar = function(_self: Window, enabled: boolean)
-			if not owner:IsDestroyed() then setAccented(enabled) end
+			if not owner:IsDestroyed() then
+				setAccented(enabled)
+			end
 		end,
 		GetAccentTitleBar = function(_self: Window)
 			return accented()
@@ -792,10 +957,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 				return
 			end
 			if not value then
+				dismissNavigation()
 				gesture = nil
 				UI.dismiss(ctx)
 			end
 			gui.Enabled = value
+			focus(value)
 		end,
 		IsVisible = function(_self: Window): boolean
 			return not owner:IsDestroyed() and gui.Enabled ~= false
@@ -806,6 +973,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 			end
 			gesture = nil
 			UI.dismiss(ctx)
+			if value then
+				dismissNavigation()
+			end
 			minimized = value
 			restoreBar.Visible = value
 			minimize.Name = if value then "Restore" else "Minimize"
@@ -813,11 +983,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 			moveWindow(if value then 0 else 1, if value then motion.Control else motion.Slide)
 		end,
 		SetSidebarCollapsed = function(_self: Window, value: boolean)
-			if owner:IsDestroyed() or collapsed == value then
-				return
-			end
-			collapsed = value
-			movePane(if value then 0 else 1, if value then motion.Control else motion.Slide)
+			setCollapsed(value)
 		end,
 		Destroy = function(_self: Window)
 			owner:Destroy()

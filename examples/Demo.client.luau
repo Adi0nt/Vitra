@@ -841,8 +841,9 @@ layoutSec:AddDivider({ Title = "Flyout triggers" })
 layoutSec:AddButton({
 	Label = "Context menu",
 	Title = "Show MenuFlyout",
-	Callback = function()
+	Callback = function(anchor)
 		window:MenuFlyout({
+			Anchor = anchor,
 			Items = {
 				{
 					Title = "Pin workspace",
@@ -868,8 +869,9 @@ layoutSec:AddButton({
 layoutSec:AddButton({
 	Label = "Selection toolbar",
 	Title = "Show CommandBarFlyout",
-	Callback = function()
+	Callback = function(anchor)
 		window:CommandBarFlyout({
+			Anchor = anchor,
 			Primary = {
 				{
 					Title = "Copy",

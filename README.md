@@ -13,6 +13,8 @@ A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dar
 | ![Vitra dark theme on General page](docs/screenshots/01-general.jpg) | ![Vitra light theme on Library page](docs/screenshots/08-library-p2-light.jpg) |
 | **Accent Title Bar & Swatches** | **MenuFlyout Overlay** |
 | ![Vitra appearance page with accent title bar](docs/screenshots/02-appearance-accentbar-dark.jpg) | ![Vitra MenuFlyout overlay in dark mode](docs/screenshots/09-menuflyout-dark.jpg) |
+| **Overlay navigation** | **Document tabs** |
+| ![Minimal navigation opened over the page](docs/screenshots/18-navigation-overlay-light.jpg) | ![Document tabs with scroll buttons on a narrow window](docs/screenshots/19-document-tabs-light.jpg) |
 
 More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus rings, accent presets, and responsive phone/narrow layouts) are available in [`docs/screenshots/`](docs/screenshots/).
 
@@ -20,9 +22,9 @@ More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus r
 
 - **56 components** — 48 section controls plus `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, and `CommandBarFlyout`.
 - **WinUI 3 theming & accents** — Frozen Dark and Light palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
-- **Zero-upload Fluent icons** — 42 embedded Microsoft Fluent System Icons masks (41 distinct symbols, including regular and filled stars) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
-- **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings (`UIBlur` is excluded while in Studio beta).
-- **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), collapsible navigation pane (`< 560 px`), touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
+- **Zero-upload Fluent icons** — 56 embedded Microsoft Fluent System Icons masks (41 distinct symbols, including 15 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
+- **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with optional Studio acrylic previews.
+- **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), compact and minimal navigation modes, touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
 - **Reactive, lightweight core** — Uses the Flux 0.6.0 reactive graph for effects while `Maid` owns UI instances, connections, and timers directly.
 - **Optional persistence** — Explicit `Vitra.Config` JSON save/load API with pluggable storage; Vitra never persists settings automatically.
 - **Strict Luau & offline tests** — Tested with Lune 0.11.1 (`Foundation`, `WindowLayout`, and full simulated `Window` + demo runs).
@@ -109,8 +111,10 @@ Only `Title` is required. Key options:
 
 ### Window behavior & methods
 
-- Drag the title bar to move, double-click the title bar to toggle maximize (when resizable), drag the bottom-right grip to resize, and use caption controls to toggle navigation, minimize, restore, or close.
-- The navigation pane collapses automatically below `560 px` and expands when crossing back. Hovering a collapsed tab shows a tooltip.
+- Drag the title bar to move, double-click the title bar to toggle maximize (when resizable), drag any edge or corner to resize, and use caption controls to toggle navigation, minimize, restore, or close.
+- Below `560 px` the pane becomes a `48 px` icon rail. Below `420 px` the menu button replaces the rail. Short windows under `400 px` tall enter compact mode below `760 px` wide. Opening either collapsed mode overlays the page without changing its width. Choose a tab, click outside the pane, or press Escape to close it.
+- Maximized windows fill the safe area with square outer corners and no shadow. Restoring brings back the previous bounds. Inactive windows sharing a parent dim their captions and shadows.
+- Selected navigation items use filled icons where available. Vertical page scrollbars fade at rest and widen on pointer approach. Document tabs share their selected surface with the page and show scroll arrows when space runs out.
 - The window fits inside the safe area with a preferred minimum of `320 × 240 px`.
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
 - **Methods:** `AddTab`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Destroy`.
@@ -150,7 +154,7 @@ Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device 
 
 Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names, `vitra:<name>`, or Roblox image strings (`rbxassetid://`, `rbxthumb://`, `rbxasset://`, `http://`, `https://`). Empty strings render no icon.
 
-- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock` (plus filled star).
+- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock` (plus filled variants for `star`, `monitor`, `keyboard`, `brush`, `calendar`, `search`, `folder`, `settings`, `home`, `person`, `bell`, `globe`, `grid`, `music`, and `shield`). Append `Filled` to request one explicitly.
 - **Vector glyphs:** `bug`, `sword`, `wind`.
 - **Aliases:** `user` → `person`, `earth` / `world` → `globe`.
 
@@ -192,7 +196,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 
 | Method | Options (in addition to `Title`) | Callback / Notes |
 | --- | --- | --- |
-| `AddButton` | `Style` (`"Standard" \| "Accent"`) | No arguments |
+| `AddButton` | `Style` (`"Standard" \| "Accent"`) | Activating `TextButton`, usable as a flyout `Anchor` |
 | `AddHyperlinkButton` | `Callback` for an in-app action | No arguments |
 | `AddDropDownButton` | `Label`, `Items`, `Icon`, `Description`, `Style` | Each item has its own `Callback` |
 | `AddSplitButton` | `Label`, `Items`, `Icon`, `Description`, `Style` | Primary action + per-item `Callback` |
@@ -386,9 +390,9 @@ Transitions follow [WinUI timing](https://learn.microsoft.com/en-us/windows/apps
 
 ### Engine feature detection
 
-At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/4636263), [inner strokes](https://devforum.roblox.com/t/3958036), and [conical gradients](https://devforum.roblox.com/t/4846594) by writing properties on a temporary instance and destroying it. Each check degrades independently. [UIBlur](https://devforum.roblox.com/t/5025072) is excluded while it remains in Studio beta.
+At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/4636263), [inner strokes](https://devforum.roblox.com/t/3958036), and [conical gradients](https://devforum.roblox.com/t/4846594) by writing properties on a temporary instance and destroying it. Each check degrades independently. Set `Acrylic = true` on a window to preview [UIBlur](https://devforum.roblox.com/t/5025072) on flyouts and overlay navigation in Studio with the beta enabled. Studio may expose the class without rendering blur, leaving a slight tint. Published clients and default windows use opaque surfaces.
 
-- **`UIShadow`** — Native window, flyout, dialog, toast, tooltip/teaching-tip, and active-segment elevation shadows (with frame/`EditableImage` fallback for older engines and offline tests).
+- **`UIShadow`** — Native window, flyout, dialog, toast, tooltip/teaching-tip, slider thumb, and active-segment elevation shadows (with frame/`EditableImage` fallback for older engines and offline tests).
 - **`UIStroke.BorderStrokePosition = Inner`** — Flush inner borders on cards, buttons, inputs, tabs, and progress rings.
 - **`UIGradient.Type = Conical`** — Single-stroke `ProgressRing` updated via `Scale` (with dual-half clip fallback).
 - **`UIListLayout.Wraps`** and per-corner **`UICorner`** radii — Wrapping pills in `TagBox`/`ItemsRepeater` and attached window/`TabView` geometry.

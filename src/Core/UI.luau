@@ -12,6 +12,7 @@ type Palette = typeof(Theme.Dark)
 type Painter = (Palette) -> ()
 export type MotionMode = "Full" | "Reduced" | "Off"
 export type Context = {
+	acrylic: boolean?,
 	motion: (() -> MotionMode)?,
 	continuousMotion: (() -> boolean)?,
 	view: Frame,
@@ -62,6 +63,25 @@ local function configureConical(g:any)
 	g.Type=(Enum :: any).GradientType.Conical
 	g.TileMode=(Enum :: any).GradientTileMode.Clamp
 	g.Scale=1
+end
+local function blurProperties(v: any)
+	v.Strength = (Enum :: any).UIBlurStrength.Heavy
+	v.Color = Color3.new(1, 1, 1)
+	v.Transparency = 0
+	v.Enabled = true
+end
+-- The Studio beta can expose the class even when the renderer skips blur.
+-- Only enable this experimental treatment when explicitly requested in Studio.
+local nativeBlur: boolean? = nil
+function UI.acrylic(owner: Maid.Maid, panel: GuiObject, enabled: boolean?)
+	if not enabled then return end
+	if nativeBlur == nil then
+		nativeBlur = supports("UIBlur", blurProperties) and game:GetService("RunService"):IsStudio()
+	end
+	if nativeBlur then
+		create(owner, "UIBlur", panel, blurProperties)
+		panel.BackgroundTransparency = 0.065
+	end
 end
 UI.hasNativeShadow=hasNativeShadow
 UI.hasInnerStroke=innerStrokeOk
@@ -263,7 +283,8 @@ function UI.shadow(
 	blur: number?,
 	offsetY: number?,
 	transparencyDark: number?,
-	transparencyLight: number?
+	transparencyLight: number?,
+	strength: (() -> number)?
 )
 	if hasNativeShadow then
 		local sh: any = create(s.owner, "UIShadow", panel, function(v: any)
@@ -272,7 +293,8 @@ function UI.shadow(
 		end)
 		UI.paint(s, function(p)
 			sh.Color = p.Shadow
-			sh.Transparency = if p.IsDark then (transparencyDark or 0.56) else (transparencyLight or 0.80)
+			local alpha = if p.IsDark then (transparencyDark or 0.56) else (transparencyLight or 0.80)
+			sh.Transparency = 1 - (1 - alpha) * (if strength then strength() else 1)
 		end)
 		return
 	end
@@ -304,9 +326,10 @@ function UI.shadow(
 	s.owner:Give(panel:GetPropertyChangedSignal("Size"):Connect(sync))
 	UI.paint(s, function(p)
 		outer.BackgroundColor3 = p.Shadow
-		outer.BackgroundTransparency = p.ShadowTransparency
+		local opacity = if strength then strength() else 1
+		outer.BackgroundTransparency = 1 - (1 - p.ShadowTransparency) * opacity
 		inner.BackgroundColor3 = p.Shadow
-		inner.BackgroundTransparency = math.min(0.96, p.ShadowTransparency + 0.08)
+		inner.BackgroundTransparency = 1 - math.max(0.04, 0.92 - p.ShadowTransparency) * opacity
 	end)
 end
 -- Tooltip visibility and motion are inherited from the label. Avoid sibling
@@ -338,14 +361,32 @@ local function shadowMask(): EditableImage?
 	return image
 end
 
-function UI.windowShadow(s: Scope, shell: Frame)
+function UI.thumbShadow(s: Scope, thumb: Frame)
 	if hasNativeShadow then
-		UI.shadow(s, s.ctx.view, shell, Theme.Radius.Surface, 1, 28, 8, 0.48, 0.78)
+		UI.shadow(s, thumb.Parent :: GuiObject, thumb, 10, 1, 3, 1, 0.60, 0.82)
+	else
+		local shade = UI.frame(s, thumb.Parent :: GuiObject, "ThumbShadow", thumb.Size)
+		shade.AnchorPoint = thumb.AnchorPoint
+		shade.BackgroundColor3 = Color3.new()
+		shade.BackgroundTransparency = 0.84
+		shade.ZIndex = 1
+		UI.round(s, shade, "Pill")
+		local function follow()
+			shade.Position = (thumb.Position or UDim2.new()) + UDim2.fromOffset(0, 1)
+		end
+		follow()
+		s.owner:Give(thumb:GetPropertyChangedSignal("Position"):Connect(follow))
+	end
+end
+
+function UI.windowShadow(s: Scope, shell: Frame, strength: () -> number)
+	if hasNativeShadow then
+		UI.shadow(s, s.ctx.view, shell, Theme.Radius.Surface, 1, 28, 8, 0.48, 0.78, strength)
 		return
 	end
 	local ok, image = pcall(shadowMask)
 	if not ok or not image then
-		UI.shadow(s, s.ctx.view, shell, Theme.Radius.Surface)
+		UI.shadow(s, s.ctx.view, shell, Theme.Radius.Surface, nil, nil, nil, nil, nil, strength)
 		return
 	end
 	s.owner:Give(function()
@@ -367,7 +408,7 @@ function UI.windowShadow(s: Scope, shell: Frame)
 	s.owner:Give(shell:GetPropertyChangedSignal("Position"):Connect(sync))
 	s.owner:Give(shell:GetPropertyChangedSignal("Size"):Connect(sync))
 	UI.paint(s, function(p)
-		shadow.ImageTransparency = p.ShadowTransparency
+		shadow.ImageTransparency = 1 - (1 - p.ShadowTransparency) * strength()
 	end)
 end
 
@@ -761,6 +802,11 @@ local function resolveGlyphName(name: string): string
 	return iconAliases[key] or key
 end
 
+function UI.filledGlyph(name: string): string?
+	local key = resolveGlyphName(name) .. "Filled"
+	return if masks[key] then key else nil
+end
+
 function UI.isGlyphName(name: string): boolean
 	local key = resolveGlyphName(name)
 	return masks[key] ~= nil
@@ -839,6 +885,9 @@ function UI.glyph(
 	root.Position = UDim2.fromOffset(x, y)
 	if fluent(s, root, name, colorOverride) then
 		return root
+	end
+	if name ~= "starFilled" then
+		name = name:gsub("Filled$", "")
 	end
 	if name == "star" or name == "starFilled" then
 		local fallback = UI.label(s, root, utf8.char(if name == "star" then 0x2606 else 0x2605), false)
@@ -1304,10 +1353,10 @@ function UI.row(
 					detail.Position = UDim2.fromOffset(16, 46 + labelExtra)
 				end
 			elseif detail then
-				local blockH = 40 + labelExtra + extra
+				local blockH = 38 + labelExtra + extra
 				local topY = math.max(10, math.round((rowH - blockH) / 2))
 				label.Position = UDim2.fromOffset(left, topY)
-				detail.Position = UDim2.fromOffset(left, topY + 20 + labelExtra)
+				detail.Position = UDim2.fromOffset(left, topY + 18 + labelExtra)
 			else
 				label.Position = UDim2.fromOffset(left, math.round((rowH - (20 + labelExtra)) / 2))
 			end
@@ -1350,20 +1399,64 @@ function UI.trailing(s: Scope, v: GuiObject, preferredWidth: ((number, boolean) 
 	s.owner:Give(s.host:GetPropertyChangedSignal("Size"):Connect(layout))
 	return layout
 end
+-- Reserve the same gutter while the thumb expands so wrapping stays stable.
+function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number)
+	local fade = UI.tween(s, scroll)
+	local hot, over = false, false
+	local timer: thread? = nil
+	local function cancel()
+		if timer then task.cancel(timer) end
+		timer = nil
+	end
+	local function paint(scrolling: boolean)
+		fade({ ScrollBarImageTransparency = if hot then 0.05 elseif over or scrolling then 0.35 else 0.82 }, Theme.Motion.Control)
+	end
+	scroll.ScrollBarThickness = thin
+	scroll.ScrollBarImageTransparency = 0.82
+	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.None
+	UI.paint(s, function(p)
+		scroll.ScrollBarImageColor3 = p.StrokeStrong
+	end)
+	s.owner:Give(cancel)
+	s.owner:Give(scroll.MouseEnter:Connect(function()
+		over = true
+		cancel()
+		paint(false)
+	end))
+	s.owner:Give(scroll.MouseMoved:Connect(function(x)
+		local distance = scroll.AbsolutePosition.X + scroll.AbsoluteSize.X - x
+		local near = distance >= 0 and distance <= 10 * s.ctx.scale()
+		if hot == near then return end
+		hot = near
+		scroll.ScrollBarThickness = if hot then 7 else thin
+		paint(false)
+	end))
+	s.owner:Give(scroll.MouseLeave:Connect(function()
+		over, hot = false, false
+		scroll.ScrollBarThickness = thin
+		paint(false)
+	end))
+	s.owner:Give(scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		if over or scroll.AbsoluteCanvasSize.Y <= scroll.AbsoluteSize.Y then return end
+		if not timer then paint(true) end
+		cancel()
+		timer = task.delay(0.75, function()
+			timer = nil
+			paint(false)
+		end)
+	end))
+end
+
 function UI.scroll(s: Scope, parent: GuiObject): ScrollingFrame
 	local scroll = create(s.owner, "ScrollingFrame", parent, function(f: ScrollingFrame)
 		f.BackgroundTransparency = 1
 		f.BorderSizePixel = 0
 		f.Size = UDim2.fromScale(1, 1)
-		f.ScrollBarThickness = 3
 		f.CanvasSize = UDim2.fromOffset(0, 0)
 		f.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		f.ScrollingDirection = Enum.ScrollingDirection.Y
-		f.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
 	end)
-	UI.paint(s, function(p)
-		scroll.ScrollBarImageColor3 = p.StrokeStrong
-	end)
+	UI.adaptiveScroll(s, scroll, 3)
 	UI.list(s, scroll, 4)
 	return scroll
 end
@@ -1472,6 +1565,7 @@ function UI.popup(
 			UI.paintFlyout(p, panel, stroke)
 		end
 	end)
+	if not (options and options.modal) then UI.acrylic(s.owner, panel, ctx.acrylic) end
 	local pad = if options and options.pad ~= nil then options.pad else 12
 	local animate, cancelAnimate = UI.tween(s, panel)
 	local entering = true
@@ -1514,6 +1608,7 @@ function UI.popup(
 	s.owner:Give(modalHost:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 	if anchor then
 		s.owner:Give(anchor:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
+		s.owner:Give(anchor:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 	end
 	s.owner:Give(input.InputBegan:Connect(function(key)
 		if key.KeyCode == Enum.KeyCode.Escape then

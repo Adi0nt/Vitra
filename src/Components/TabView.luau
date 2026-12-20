@@ -50,6 +50,8 @@ local function new(parent: UI.Scope, o: Options)
 	end
 	local header = UI.frame(s, root, "TabStrip", UDim2.new(1, 0, 0, 32))
 	header.LayoutOrder = 1
+	header.ZIndex = 2
+	local addSpace = if o.OnAdd then 36 else 0
 	local rail = Flux.create(s.owner, "ScrollingFrame", header, function(f: ScrollingFrame)
 		f.Name = "TabButtons"
 		f.BackgroundTransparency = 1
@@ -57,14 +59,35 @@ local function new(parent: UI.Scope, o: Options)
 		f.ScrollingDirection = Enum.ScrollingDirection.X
 		f.CanvasSize = UDim2.fromOffset(0, 0)
 		f.AutomaticCanvasSize = Enum.AutomaticSize.X
-		f.ScrollBarThickness = 2
-		f.Size = UDim2.new(1, if o.OnAdd then -36 else 0, 1, 0)
+		f.ScrollBarThickness = 0
+		f.Size = UDim2.new(1, -addSpace, 1, 0)
 	end)
 	Flux.create(s.owner, "UIListLayout", rail, function(l: UIListLayout)
 		l.FillDirection = Enum.FillDirection.Horizontal
 		l.SortOrder = Enum.SortOrder.LayoutOrder
 		l.Padding = UDim.new(0, 4)
 	end)
+	-- The selected document and its page share a surface. A clipped bridge
+	-- covers the seam only under the visible portion of the selected tab.
+	local seam = UI.frame(s, header, "TabSeam", UDim2.new(1, -addSpace, 0, 7))
+	seam.Position = UDim2.new(0, 0, 1, -5)
+	seam.ClipsDescendants = true
+	seam.ZIndex = 3
+	local bridge = UI.frame(s, seam, "TabBridge", UDim2.new())
+	bridge.BackgroundTransparency = 0
+	local curves: { Frame } = {}
+	for _, right in { false, true } do
+		local wing = UI.frame(s, bridge, "TabCurve", UDim2.fromOffset(5, 5))
+		wing.Position = UDim2.new(if right then 1 else 0, if right then 0 else -5, 0, 0)
+		wing.BackgroundTransparency = 0
+		wing.ClipsDescendants = true
+		local cutout = UI.frame(s, wing, "Cutout", UDim2.fromOffset(10, 10))
+		cutout.Position = UDim2.fromOffset(if right then 0 else -5, -5)
+		cutout.BackgroundTransparency = 0
+		UI.round(s, cutout, "Pill")
+		table.insert(curves, wing)
+		table.insert(curves, cutout)
+	end
 	local pane = UI.frame(s, root, "TabContent", UDim2.new(1, 0, 0, o.Height or 88))
 	pane.LayoutOrder = 2
 	pane.BackgroundTransparency = 0
@@ -74,9 +97,12 @@ local function new(parent: UI.Scope, o: Options)
 		paneCorner.TopLeftRadius = UDim.new(0, 0)
 	end
 	UI.paint(s, function(p)
-		rail.ScrollBarImageColor3 = p.StrokeStrong
 		pane.BackgroundColor3 = if p.IsDark then p.LayerFillAlt else p.LayerFillDefault
 		paneStroke.Color = p.StrokeDefault
+		bridge.BackgroundColor3 = pane.BackgroundColor3
+		for i, part in curves do
+			part.BackgroundColor3 = if i % 2 == 1 then pane.BackgroundColor3 else p.CardFillDefault
+		end
 	end)
 
 	type Entry = {
@@ -89,6 +115,19 @@ local function new(parent: UI.Scope, o: Options)
 	local entries: { Entry } = {}
 	local selectedSig, setSelected = Flux.signal(nil :: Entry?)
 	local serial = 0
+	local function placeBridge()
+		local item = selectedSig()
+		bridge.Visible = item ~= nil
+		if item then
+			local f = s.ctx.scale()
+			local x = (item.button.AbsolutePosition.X - rail.AbsolutePosition.X) / f
+			local w = item.button.AbsoluteSize.X / f
+			bridge.Position = UDim2.fromOffset(math.round(x) + 1, 0)
+			bridge.Size = UDim2.fromOffset(math.max(0, math.round(w) - 2), 7)
+		end
+	end
+	Flux.effect(s.owner, placeBridge)
+	s.owner:Give(rail:GetPropertyChangedSignal("CanvasPosition"):Connect(placeBridge))
 	local function revealSelected()
 		local entry = selectedSig()
 		if not entry then
@@ -102,12 +141,45 @@ local function new(parent: UI.Scope, o: Options)
 		local left = (entry.button.AbsolutePosition.X - rail.AbsolutePosition.X) / f + rail.CanvasPosition.X
 		local right = left + entry.button.AbsoluteSize.X / f
 		local curX = rail.CanvasPosition.X
-		if left < curX then
+		if left < curX or right - left >= railW then
 			rail.CanvasPosition = Vector2.new(math.max(0, left), 0)
 		elseif right > curX + railW then
 			rail.CanvasPosition = Vector2.new(math.max(0, right - railW), 0)
 		end
 	end
+	-- Keep the selected tab joined to the page and scroll the strip with
+	-- buttons on overflow, without drawing a scrollbar through the join.
+	local function scrollButton(forward: boolean)
+		local b =
+			UI.ghostButton(s, header, if forward then "NextTabPage" else "PreviousTabPage", UDim2.fromOffset(24, 30))
+		b.Position = if forward then UDim2.new(1, -addSpace - 24, 0, 1) else UDim2.fromOffset(0, 1)
+		UI.glyph(s, b, if forward then "chevronRight" else "chevronLeft", 5, 8, nil, 14)
+		UI.tooltip(s, b, if forward then "Scroll tabs right" else "Scroll tabs left")
+		s.owner:Give(b.Activated:Connect(function()
+			local step = math.max(24, rail.AbsoluteSize.X / s.ctx.scale() - 24)
+			local limit = math.max(0, (rail.AbsoluteCanvasSize.X - rail.AbsoluteSize.X) / s.ctx.scale())
+			local x = rail.CanvasPosition.X + (if forward then step else -step)
+			rail.CanvasPosition = Vector2.new(math.clamp(x, 0, limit), 0)
+		end))
+		return b
+	end
+	local leftButton, rightButton = scrollButton(false), scrollButton(true)
+	local function fitStrip()
+		local available = header.AbsoluteSize.X / s.ctx.scale() - addSpace
+		local overflow = available >= 96 and rail.AbsoluteCanvasSize.X / s.ctx.scale() > available + 1
+		local inset = if overflow then 24 else 0
+		leftButton.Visible = overflow
+		rightButton.Visible = overflow
+		rail.Position = UDim2.fromOffset(inset, 0)
+		rail.Size = UDim2.new(1, -addSpace - inset * 2, 1, 0)
+		seam.Position = UDim2.new(0, inset, 1, -5)
+		seam.Size = UDim2.new(1, -addSpace - inset * 2, 0, 7)
+		revealSelected()
+		placeBridge()
+	end
+	Flux.effect(s.owner, fitStrip)
+	s.owner:Give(header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStrip))
+	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(fitStrip))
 	local function selectEntry(entry: Entry?)
 		if selectedSig() == entry or s.owner:IsDestroyed() then
 			return
@@ -119,7 +191,6 @@ local function new(parent: UI.Scope, o: Options)
 		end
 	end
 	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(revealSelected))
-	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(revealSelected))
 
 	local function addTab(cfg: TabItemOptions): TabItemHandle
 		serial += 1
@@ -146,16 +217,19 @@ local function new(parent: UI.Scope, o: Options)
 			b.LayoutOrder = serial
 			b.Size = UDim2.fromOffset(width, 32)
 		end)
-		local corner = UI.corner(tabOwner, btn, Theme.Radius.Control)
+		local corner = UI.corner(tabOwner, btn, 7)
 		corner.BottomLeftRadius = UDim.new(0, 0)
 		corner.BottomRightRadius = UDim.new(0, 0)
 		UI.focusRing(sub, btn, Theme.Radius.Control)
 		local stroke = UI.hairline(tabOwner, btn, s.ctx.scale)
-		local indicator = UI.frame(sub, btn, "TabIndicator", UDim2.new(1, -12, 0, 2))
-		indicator.AnchorPoint = Vector2.new(0.5, 1)
-		indicator.Position = UDim2.fromScale(0.5, 1)
-		indicator.BackgroundTransparency = 0
-		UI.round(sub, indicator, "Pill")
+		local function syncBridge()
+			local selected = selectedSig()
+			if selected and selected.button == btn then
+				placeBridge()
+			end
+		end
+		tabOwner:Give(btn:GetPropertyChangedSignal("AbsolutePosition"):Connect(syncBridge))
+		tabOwner:Give(btn:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncBridge))
 		local x = 10
 		if hasIcon then
 			UI.icon(sub, btn, cfg.Icon, x, 8, function(p)
@@ -194,8 +268,6 @@ local function new(parent: UI.Scope, o: Options)
 			btn.BackgroundTransparency = if active or hover then 0 else 1
 			stroke.Color = p.StrokeDefault
 			stroke.Transparency = if active then 0 else 1
-			indicator.Visible = active
-			indicator.BackgroundColor3 = p.AccentFillDefault
 			label.FontFace = if active then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
 			label.TextColor3 = if active or hover then p.TextPrimary else p.TextSecondary
 			bodyFrame.Visible = active

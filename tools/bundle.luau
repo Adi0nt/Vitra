@@ -94,7 +94,11 @@ local function build()
 		.. "\nend)()\n"
 		.. packed
 	source = "--[[\n" .. fs.readFile("tools/FluentIcons.LICENSE") .. "\n]]\n" .. source
-	luau.compile(source)
+	-- Darklua sometimes wraps immediately after a space. Verify trimming
+	-- these line endings cannot change a literal in the release.
+	local trimmed = source:gsub("[ \t]+\n", "\n")
+	assert(luau.compile(source) == luau.compile(trimmed), "Whitespace changed bundle bytecode")
+	source = trimmed
 	local module = roblox.Instance.new("ModuleScript")
 	module.Name = "Vitra"
 	module.Source = source

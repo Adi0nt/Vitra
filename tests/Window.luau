@@ -64,6 +64,7 @@ local function instance(class: string): any
 		TextBounds = rb.Vector2.new(48, 18),
 		AbsolutePosition = rb.Vector2.zero,
 		CanvasPosition = rb.Vector2.zero,
+		AbsoluteCanvasSize = rb.Vector2.zero,
 		AbsoluteSize = rb.Vector2.new(1280, 720),
 	}
 	for _, event in
@@ -72,6 +73,7 @@ local function instance(class: string): any
 			"Activated",
 			"Focused",
 			"FocusLost",
+			"MouseMoved",
 			"MouseEnter",
 			"MouseLeave",
 			"MouseButton1Down",
@@ -255,6 +257,13 @@ local kinds = rb.Enum.UserInputType
 assert(objects.Vitra.DisplayOrder == 1)
 local shell = objects.Window
 assert(w:GetScale() == 1 and w:GetMotion() == "Full")
+assert(core.UI.filledGlyph("vitra:folder") == "folderFilled" and core.UI.filledGlyph("check") == nil)
+assert(objects.PaneSurface.BackgroundTransparency == 0)
+objects["ResizeEdge-1_0"].InputBegan.fire(pointer(kinds.MouseButton1, 260, 300))
+input.InputChanged.fire(pointer(kinds.MouseMovement, 280, 330))
+assert(shell.Position.X.Offset == 280 and shell.Size.X.Offset == 740 and shell.Size.Y.Offset == 540)
+input.InputChanged.fire(pointer(kinds.MouseMovement, 260, 300))
+input.InputEnded.fire(pointer(kinds.MouseButton1, 260, 300))
 w:SetScale(0.85)
 assert(w:GetScale() == 0.85 and objects.UIScale.Scale == 0.85)
 w:SetScale(nil)
@@ -281,7 +290,9 @@ w:SetTheme("Dark")
 assert(objects.TitleBar.BackgroundTransparency == 1 and objects.Title.TextColor3 == core.Theme.Dark.TextPrimary)
 assert(shell.Position.X.Offset == 260)
 objects.Maximize.Activated.fire()
-assert(shell.Size.X.Offset == 1264)
+assert(shell.Size.X.Offset == 1280 and shell.Size.Y.Offset == 720)
+assert(shell.Position == rb.UDim2.new() and shell.UICorner.CornerRadius.Offset == 0)
+assert(not objects.WindowBorder.Visible and not objects.Resize.Visible and objects.ElevationOuter.BackgroundTransparency == 1)
 objects.Maximize.Activated.fire()
 assert(shell.Position.X.Offset == 260 and shell.Size.X.Offset == 760)
 objects.DragRegion.InputBegan.fire(pointer(kinds.MouseButton1, 300, 100))
@@ -306,8 +317,24 @@ w:SetTheme("Light")
 assert(w.Content.BackgroundColor3 == core.Theme.Light.LayerFillDefault)
 objects.SafeArea.AbsoluteSize = rb.Vector2.new(360, 640)
 objects.SafeArea.Changed.fire()
-assert(shell.Size.X.Offset == 344 and w.Navigation.Size.X.Offset == 48)
+assert(shell.Size.X.Offset == 344 and w.Navigation.Size.X.Offset == 0)
+assert(w.Content.Size.X.Offset == 0 and not w.Navigation.Visible)
+objects.ToggleNavigation.Activated.fire()
+assert(w.Navigation.Size.X.Offset == 232 and w.Content.Size.X.Offset == 0 and objects.DismissNavigation.Visible)
+objects.DismissNavigation.Activated.fire()
+assert(not w.Navigation.Visible and not objects.DismissNavigation.Visible)
 local a = w:AddTab({ Title = "General", Icon = "rbxassetid://123" })
+objects.ToggleNavigation.Activated.fire()
+input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Escape, UserInputType = kinds.Keyboard })
+assert(not w.Navigation.Visible and input.InputBegan.empty())
+objects.ToggleNavigation.Activated.fire()
+objects.General.Activated.fire()
+assert(not w.Navigation.Visible and not objects.DismissNavigation.Visible)
+a.Content.MouseEnter.fire()
+a.Content.MouseMoved.fire(1279, 50)
+assert(a.Content.ScrollBarThickness == 7 and a.Content.ScrollBarImageTransparency == 0.05)
+a.Content.MouseLeave.fire()
+assert(a.Content.ScrollBarThickness == 3 and a.Content.ScrollBarImageTransparency == 0.82)
 local generalRule, generalFade = objects.HeaderDivider, objects.PageFade
 assert(not generalRule.Visible and not generalFade.Visible)
 local generalHeading = objects.PageTitle
@@ -319,6 +346,7 @@ assert(objects.Icon.Image == "rbxassetid://123")
 local b = w:AddTab({ Title = "About" })
 local aboutHeading = objects.PageTitle
 local second = objects.About
+second.AbsolutePosition = rb.Vector2.new(0, 42)
 local label = objects.Label
 assert(not b:IsSelected() and not b.Content.Visible and objects.Initial.Text == "A")
 w.Navigation.AbsoluteSize = rb.Vector2.new(48, 500)
@@ -333,8 +361,9 @@ assert(generalRule.Visible and generalRule.BackgroundTransparency == 0)
 w:SetMotion("Reduced")
 assert(w:GetMotion() == "Reduced")
 second.Activated.fire()
+assert(pill.Position.Y.Offset == 61 and objects.Indicator == pill)
 assert(aboutHeading.Visible and not generalHeading.Visible and not generalRule.Visible)
-assert(b:IsSelected() and not a.Content.Visible and pill.Size.Y.Offset == 0)
+assert(b:IsSelected() and not a.Content.Visible and pill.Size.Y.Offset == 16 and pill.Parent == objects.IndicatorLane)
 w:SetMotion("Off")
 assert(w:GetMotion() == "Off")
 local beforeSelection = tweenCount
@@ -1049,7 +1078,18 @@ do
 			self:AddTab({ Id = "t3", Title = "Three", Closable = true }):Select()
 		end,
 	})
-	assert(tv:GetSelected() == "t1")
+	assert(tv:GetSelected() == "t1" and objects.TabBridge.Visible)
+	assert(objects.TabBridge.BackgroundColor3 == objects.TabContent.BackgroundColor3)
+	assert(not objects.TabIndicator and not objects.NextTabPage.Visible)
+	objects.TabStrip.AbsoluteSize = rb.Vector2.new(240, 32)
+	objects.TabButtons.AbsoluteSize = rb.Vector2.new(156, 32)
+	objects.TabButtons.AbsoluteCanvasSize = rb.Vector2.new(400, 32)
+	objects.TabButtons.Changed.fire()
+	assert(objects.NextTabPage.Visible and objects.PreviousTabPage.Visible)
+	objects.NextTabPage.Activated.fire()
+	assert(objects.TabButtons.CanvasPosition.X == 132)
+	objects.PreviousTabPage.Activated.fire()
+	assert(objects.TabButtons.CanvasPosition.X == 0)
 	objects.AddTabButton.Activated.fire()
 	assert(tv:GetSelected() == "t3")
 	objects.CloseTab_t3.Activated.fire()
@@ -1358,9 +1398,15 @@ assert(objects.Remove_Ranked.disposed)
 objects.Library.Activated.fire()
 objects.AddTabButton.Activated.fire()
 objects.Item_eu.Activated.fire()
+objects["Show MenuFlyout"].AbsolutePosition = rb.Vector2.new(400, 320)
+objects["Show MenuFlyout"].AbsoluteSize = rb.Vector2.new(120, 34)
 objects["Show MenuFlyout"].Activated.fire()
+assert(objects.Flyout.Position.Y.Offset == math.round(354 / objects.UIScale.Scale + 4))
 objects["Pin workspace"].Activated.fire()
+objects["Show CommandBarFlyout"].AbsolutePosition = rb.Vector2.new(400, 660)
+objects["Show CommandBarFlyout"].AbsoluteSize = rb.Vector2.new(140, 34)
 objects["Show CommandBarFlyout"].Activated.fire()
+assert(objects.Flyout.Position.Y.Offset == math.round(660 / objects.UIScale.Scale - 52))
 objects.FlyoutCmd_Copy.Activated.fire()
 objects.SplitViewToggle.Activated.fire()
 env.script.Destroying.fire()
@@ -1442,6 +1488,26 @@ for _, factor in { 0.75, 1, 1.25 } do
 	assert(frame.Size.X.Offset == 640 and frame.Size.Y.Offset == 420)
 	win:Destroy()
 	assert(frame.disposed and input.InputChanged.empty())
+end
+do
+	local parent = {}
+	local one = Window.new({ Parent = parent, Title = "First", Scale = 1, Size = rb.Vector2.new(480, 500) })
+	local title, firstShell, shadow = objects.Title, objects.Window, objects.ElevationOuter
+	local color, opacity = title.TextColor3, shadow.BackgroundTransparency
+	assert(one.Navigation.Size.X.Offset == 48)
+	one:SetSidebarCollapsed(false)
+	assert(one.Content.Position.X.Offset == 48 and one.Navigation.Size.X.Offset == 232)
+	one:SetSidebarCollapsed(true)
+	local two = Window.new({ Parent = parent, Title = "Second" })
+	assert(title.TextColor3 ~= color and shadow.BackgroundTransparency > opacity)
+	firstShell.InputBegan.fire(pointer(kinds.MouseButton1, 40, 40))
+	assert(title.TextColor3 == color and shadow.BackgroundTransparency == opacity)
+	one:SetVisible(false)
+	assert(objects.Title.TextColor3 == color)
+	one:SetVisible(true)
+	one:Destroy()
+	assert(objects.Title.TextColor3 == color)
+	two:Destroy()
 end
 local dynamic = Window.new({ Parent = {}, Title = "Responsive", Size = rb.Vector2.new(850, 540) })
 local group = dynamic:AddTab({ Title = "Corners" }):AddSection()

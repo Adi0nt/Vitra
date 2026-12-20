@@ -111,6 +111,7 @@ local function new(parent: UI.Scope, o: Options)
 		local thumb = UI.frame(s, bar, name, UDim2.fromOffset(20, 20))
 		thumb.AnchorPoint = Vector2.new(0.5, 0.5)
 		thumb.ZIndex = 2
+		UI.thumbShadow(s, thumb)
 		local stroke = UI.surface(s, thumb, "Pill")
 		local dot = UI.frame(s, thumb, "Dot", UDim2.fromOffset(12, 12))
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)

@@ -6,7 +6,7 @@ export type Options = {
 	Icon: string?,
 	Description: string?,
 	Style: ("Standard" | "Accent")?,
-	Callback: (() -> ())?,
+	Callback: ((anchor: TextButton) -> ())?,
 }
 local function new(parent: UI.Scope, o: Options)
 	local s = UI.row(parent, o.Label or o.Title, if o.Label then 60 else 0, o.Icon, o.Description)
@@ -24,7 +24,7 @@ local function new(parent: UI.Scope, o: Options)
 	end
 	s.owner:Give(b.Activated:Connect(function()
 		if o.Callback then
-			o.Callback()
+			o.Callback(b)
 		end
 	end))
 	return {

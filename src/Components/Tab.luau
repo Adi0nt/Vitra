@@ -23,7 +23,7 @@ export type Tab = {
 }
 
 type Entry = {
-	pill: Frame,
+	button: TextButton,
 	handle: Tab,
 	owner: Maid.Maid,
 }
@@ -44,9 +44,6 @@ local function list(owner: Maid.Maid, parent: Frame, name: string, inset: number
 		s.ScrollingDirection = Enum.ScrollingDirection.Y
 		s.CanvasSize = UDim2.fromOffset(0, 0)
 		s.AutomaticCanvasSize = Enum.AutomaticSize.Y
-		s.ScrollBarThickness = 3
-		s.ScrollBarImageTransparency = 0.35
-		s.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
 		s.Visible = false
 	end)
 	create(owner, "UIListLayout", scroll, function(layout: UIListLayout)
@@ -56,8 +53,24 @@ local function list(owner: Maid.Maid, parent: Frame, name: string, inset: number
 	return scroll
 end
 
-local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx: UI.Context, profile: boolean)
+local function attach(
+	parent: Maid.Maid,
+	navigation: Frame,
+	content: Frame,
+	ctx: UI.Context,
+	profile: boolean,
+	onInvoke: () -> ()
+)
 	local rail = list(parent, navigation, "TabList", 4, ITEM_GAP)
+	local navScope: UI.Scope = { owner = parent, ctx = ctx, host = navigation }
+	local lane = UI.frame(navScope, navigation, "IndicatorLane", rail.Size)
+	lane.ClipsDescendants = true
+	lane.ZIndex = 3
+	local pill = UI.frame(navScope, lane, "Indicator", UDim2.fromOffset(3, 16))
+	pill.AnchorPoint = Vector2.new(0, 0.5)
+	pill.BackgroundTransparency = 0
+	pill.Visible = false
+	UI.round(navScope, pill, "Pill")
 	local tooltip = create(parent, "TextLabel", ctx.view, function(l: TextLabel)
 		l.Name = "NavTooltip"
 		l.Visible = false
@@ -114,22 +127,39 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 		local edge = 4 + math.round(4 * fraction)
 		rail.Position = UDim2.fromOffset(edge, top)
 		rail.Size = UDim2.new(1, -edge * 2, 1, -top - 8)
-		if not collapsed then
+		lane.Position = rail.Position
+		lane.Size = rail.Size
+		if not collapsed or width < Layout.Rail then
 			hideTooltip(nil)
 		end
 	end
 	positionRail()
 	parent:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(positionRail))
 	rail.Visible = true
-	rail.ScrollBarThickness = 2
+	UI.adaptiveScroll(navScope, rail, 2)
 
 	local entries: { Entry } = {}
 	local current, choose = Flux.signal(nil :: Entry?)
 	local serial = 0
-	local travelOffset = 0
+	-- A single indicator can travel through intervening rows without being clipped.
+	local offset, travel = 0, 0
+	local function placeIndicator()
+		local item = current()
+		pill.Visible = item ~= nil
+		if item then
+			local y = (item.button.AbsolutePosition.Y - rail.AbsolutePosition.Y) / ctx.scale()
+			pill.Position = UDim2.fromOffset(0, math.round(y + ITEM_HEIGHT / 2 + offset))
+		end
+	end
+	local moveIndicator = UI.transition(parent, 1, function(t)
+		offset = travel * (1 - t)
+		local stretch = math.min(math.abs(travel) * 0.55, 28) * 4 * t * (1 - t)
+		pill.Size = UDim2.fromOffset(3, 16 + math.round(stretch))
+		placeIndicator()
+	end, false, ctx.motion)
 	Flux.effect(parent, function()
 		local p = ctx.palette()
-		rail.ScrollBarImageColor3 = p.StrokeStrong
+		pill.BackgroundColor3 = p.AccentFillDefault
 		UI.paintFlyout(p, tooltip, tooltipStroke)
 		tooltip.TextColor3 = p.TextPrimary
 	end)
@@ -157,14 +187,11 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 			UI.dismiss(ctx)
 		end
 		local previous = current()
-		local from = if previous then table.find(entries, previous) else nil
-		local to = table.find(entries, item)
-		travelOffset = if from and to then (from - to) * ITEM_STRIDE else 0
-		-- Continue from the rendered position if another selection interrupts travel.
-		if previous and from then
-			travelOffset += previous.pill.Position.Y.Offset
-		end
+		travel = if previous
+			then (previous.button.AbsolutePosition.Y - item.button.AbsolutePosition.Y) / ctx.scale() + offset
+			else 0
 		choose(item)
+		moveIndicator(1, if travel ~= 0 then motion.Slide else 0, 0)
 		reveal()
 	end
 	parent:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(reveal))
@@ -178,6 +205,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 		serial += 1
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
 		local page = list(owner, content, options.Title, 24, Theme.Space.Page)
+		UI.adaptiveScroll(scope, page, 3)
 		local sectionHost: GuiObject = page
 		local secondHost: (() -> GuiObject)? = nil
 		local setWide: ((boolean) -> ())? = nil
@@ -257,7 +285,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 			heading.Size = UDim2.new(1, -2 * margin, 0, titleHeight)
 			padLeft = margin - 2
 			topY = top + titleHeight + (if short then 6 else 14)
-			pagePad.PaddingRight = UDim.new(0, margin - 7)
+			pagePad.PaddingRight = UDim.new(0, margin - 4)
 			pagePad.PaddingBottom = UDim.new(0, if compact then 16 else 20)
 			rule.Position = UDim2.fromOffset(margin, topY - 2)
 			rule.Size = UDim2.new(1, -2 * margin, 0, 1)
@@ -278,16 +306,6 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 		end)
 		UI.corner(owner, button, Theme.Radius.Control)
 		UI.focusRing(scope, button, Theme.Radius.Control)
-		local pill = create(owner, "Frame", button, function(f: Frame)
-			f.Name = "Indicator"
-			f.AnchorPoint = Vector2.new(0, 0.5)
-			f.Position = UDim2.fromScale(0, 0.5)
-			f.Size = UDim2.fromOffset(3, 0)
-			f.BackgroundTransparency = 1
-			f.BorderSizePixel = 0
-			f.ZIndex = 3
-		end)
-		UI.corner(owner, pill, "Pill")
 		local function text(value: string, icon: boolean)
 			return create(owner, "TextLabel", button, function(l: TextLabel)
 				l.Name = if icon then "Initial" else "Label"
@@ -296,7 +314,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 				l.Size = if icon then UDim2.fromOffset(40, ITEM_HEIGHT) else UDim2.new(1, -48, 1, 0)
 				l.Font = if icon then Theme.Typography.Heading else Theme.Typography.Body
 				l.FontFace = if icon then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
-				l.TextSize = Theme.Typography.BodySize - 1
+				l.TextSize = Theme.Typography.BodySize
 				l.TextXAlignment = if icon then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 				l.TextTruncate = Enum.TextTruncate.AtEnd
 				l.Text = value
@@ -329,13 +347,20 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 		end
 		resize()
 		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+		local normalGlyph: Frame? = nil
+		local filledGlyph: Frame? = nil
 		local image: ImageLabel? = nil
 		local initialLabel: TextLabel? = nil
 		local icon = options.Icon
 		if icon and icon ~= "" and (icon:sub(1, 6) == "vitra:" or UI.isGlyphName(icon)) then
-			UI.glyph(scope, button, icon, 11, 10, function(p)
+			local function ink(p: Palette)
 				return if pressedSig() then p.TextSecondary else p.TextPrimary
-			end, 18)
+			end
+			normalGlyph = UI.glyph(scope, button, icon, 10, 9, ink, 20)
+			local filled = UI.filledGlyph(icon)
+			if filled then
+				filledGlyph = UI.glyph(scope, button, filled, 10, 9, ink, 20)
+			end
 		elseif icon and icon ~= "" then
 			image = create(owner, "ImageLabel", button, function(i: ImageLabel)
 				i.Name = "Icon"
@@ -356,15 +381,17 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 			rule.BackgroundColor3 = p.CardStroke
 			local color = if pressed then p.TextSecondary else p.TextPrimary
 			title.TextColor3 = color
-			title.FontFace = if active then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
+			title.FontFace = if active then Theme.Typography.MediumFace else Theme.Typography.BodyFace
 			if image then
 				image.ImageColor3 = color
 			end
 			if initialLabel then
 				initialLabel.TextColor3 = color
 			end
-			pill.BackgroundColor3 = p.AccentFillDefault
-			page.ScrollBarImageColor3 = p.StrokeStrong
+			if normalGlyph and filledGlyph then
+				normalGlyph.Visible = not active
+				filledGlyph.Visible = active
+			end
 			paintBadge()
 			local goalColor = if pressed then p.SubtleFillPressed else p.SubtleFillHover
 			local goalTrans = if active
@@ -386,20 +413,10 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 				}, if pressed then motion.Press else motion.Hover)
 			end
 		end
-		local offset = 0
-		local indicator = UI.transition(owner, 1, function(t)
-			-- Move from the previous row and let the trailing edge catch up.
-			local stretch = math.min(math.abs(offset) * 0.55, 28) * 4 * t * (1 - t)
-			pill.Size = UDim2.fromOffset(3, if active then 16 + math.round(stretch) else 0)
-			pill.Position = UDim2.new(0, 0, 0.5, math.round(offset * (1 - t)))
-			pill.BackgroundTransparency = if active then 0 else 1
-		end, false, ctx.motion)
 		local function activate(value: boolean)
-			offset = if value then travelOffset else 0
 			active = value
 			page.Visible = value
 			heading.Visible = value
-			indicator(1, if offset ~= 0 then motion.Slide else 0, 0)
 			scrollState()
 			enter(1, if value then motion.Slide else 0, 0)
 			update(ctx.palette())
@@ -440,6 +457,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 				local wasSelected = current() == item
 				if wasSelected then
 					choose(nil)
+					moveIndicator(1, 0)
 				end
 				hideTooltip(item)
 				owner:Destroy()
@@ -448,7 +466,12 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 				end
 			end,
 		}
-		item = { handle = handle, owner = owner, pill = pill }
+		item = { handle = handle, owner = owner, button = button }
+		owner:Give(button:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+			if active then
+				placeIndicator()
+			end
+		end))
 		Flux.effect(owner, function()
 			local nextActive = current() == item
 			if nextActive ~= active then
@@ -458,6 +481,7 @@ local function attach(parent: Maid.Maid, navigation: Frame, content: Frame, ctx:
 		owner:Give(button.Activated:Connect(function()
 			hideTooltip(item)
 			handle:Select()
+			onInvoke()
 		end))
 		owner:Give(button.MouseEnter:Connect(function()
 			hover = true

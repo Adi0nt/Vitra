@@ -49,9 +49,8 @@ local function new(parent: UI.Scope, o: Options)
 		f.CanvasSize = UDim2.new()
 		f.AutomaticCanvasSize = Enum.AutomaticSize.None
 		f.ScrollingDirection = Enum.ScrollingDirection.Y
-		f.ScrollBarThickness = 3
-		f.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
 	end)
+	UI.adaptiveScroll(s, scroll, 3)
 	box.Parent = scroll
 	box.MultiLine = true
 	box.Font = Enum.Font.Code
@@ -154,7 +153,6 @@ local function new(parent: UI.Scope, o: Options)
 		local _, problem = JsonText.parse(box.Text)
 		local dirty = box.Text ~= saved
 		local p = s.ctx.palette()
-		scroll.ScrollBarImageColor3 = p.StrokeStrong
 		status.Text = problem or (if dirty then "Valid JSON · Unapplied changes" else "Valid JSON")
 		status.TextColor3 = if problem then p.StatusError else p.TextSecondary
 		format.Interactable = problem == nil
