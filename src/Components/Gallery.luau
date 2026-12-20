@@ -41,6 +41,21 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 	end
 	local body = UI.frame(s, s.host, if flip then "FlipView" else "GridView", UDim2.new(1, -32, 1, -50))
 	body.Position = UDim2.fromOffset(16, 36)
+	local function updateHeaderLayout(bodyY: number, compact: boolean)
+		if compact then
+			heading.Size = UDim2.new(1, -32, 0, 20)
+			count.Position = UDim2.fromOffset(16, 30)
+			count.Size = UDim2.new(1, -32, 0, 18)
+			count.TextXAlignment = Enum.TextXAlignment.Left
+		else
+			heading.Size = UDim2.new(1, -90, 0, 20)
+			count.Position = UDim2.new(1, -80, 0, 10)
+			count.Size = UDim2.fromOffset(64, 20)
+			count.TextXAlignment = Enum.TextXAlignment.Right
+		end
+		body.Position = UDim2.fromOffset(16, bodyY)
+		body.Size = UDim2.new(1, -32, 1, -(bodyY + 14))
+	end
 	if flip then
 		s.host.Size = UDim2.new(1, 0, 0, 158)
 		UI.surface(s, body, Theme.Radius.Control)
@@ -52,6 +67,7 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 		viewport.Position = UDim2.fromOffset(40, 0)
 		viewport.ClipsDescendants = true
 		local pages: { Frame } = {}
+		local details: { TextLabel } = {}
 		local moves = {}
 		for i, item in items do
 			local page = UI.frame(s, viewport, "Page_" .. item.Id, UDim2.fromScale(1, 1))
@@ -76,6 +92,7 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			detail.TextWrapped = true
 			detail.TextTruncate = Enum.TextTruncate.AtEnd
 			detail.TextYAlignment = Enum.TextYAlignment.Top
+			details[i] = detail
 		end
 		local previous = index()
 		UI.paint(s, function()
@@ -90,18 +107,52 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			moves[current]({ Position = UDim2.fromOffset(0, 0) }, Theme.Motion.Slide)
 			previous = current
 		end)
+		local navButtons: { { btn: TextButton, right: boolean, glyph: GuiObject } } = {}
 		for _, step in { -1, 1 } do
 			local right = step == 1
 			local b = UI.ghostButton(s, body, if right then "FlipNext" else "FlipPrevious", UDim2.fromOffset(32, 40))
 			b.Position = UDim2.new(if right then 1 else 0, if right then -36 else 4, 0.5, -20)
-			UI.glyph(s, b, if right then "chevronRight" else "chevronLeft", 8, 12, nil, 16)
+			local glyph = UI.glyph(s, b, if right then "chevronRight" else "chevronLeft", 8, 12, nil, 16)
 			UI.paint(s, function()
 				b.Visible = items[index() + step] ~= nil
 			end)
 			s.owner:Give(b.Activated:Connect(function()
 				selectIndex(index() + step)
 			end))
+			table.insert(navButtons, { btn = b, right = right, glyph = glyph })
 		end
+		local function layoutFlip()
+			local rawW = s.host.AbsoluteSize.X / s.ctx.scale()
+			local compact = rawW > 0 and rawW < 230
+			updateHeaderLayout(if compact then 52 else 36, compact)
+			if compact then
+				s.host.Size = UDim2.new(1, 0, 0, 214)
+				viewport.Position = UDim2.fromOffset(4, 0)
+				viewport.Size = UDim2.new(1, -8, 1, -34)
+				for _, d in details do
+					d.Size = UDim2.new(1, -16, 0, 40)
+				end
+				for _, nav in navButtons do
+					nav.btn.Size = UDim2.fromOffset(28, 28)
+					nav.btn.Position = UDim2.new(if nav.right then 1 else 0, if nav.right then -32 else 4, 1, -32)
+					nav.glyph.Position = UDim2.fromOffset(6, 6)
+				end
+			else
+				s.host.Size = UDim2.new(1, 0, 0, 158)
+				viewport.Position = UDim2.fromOffset(40, 0)
+				viewport.Size = UDim2.new(1, -80, 1, 0)
+				for _, d in details do
+					d.Size = UDim2.new(1, -16, 0, 34)
+				end
+				for _, nav in navButtons do
+					nav.btn.Size = UDim2.fromOffset(32, 40)
+					nav.btn.Position = UDim2.new(if nav.right then 1 else 0, if nav.right then -36 else 4, 0.5, -20)
+					nav.glyph.Position = UDim2.fromOffset(8, 12)
+				end
+			end
+		end
+		layoutFlip()
+		s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutFlip))
 	else
 		local tiles: { TextButton } = {}
 		for i, item in items do
@@ -138,6 +189,10 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			end))
 		end
 		local function layout()
+			local rawW = s.host.AbsoluteSize.X / s.ctx.scale()
+			local compact = rawW > 0 and rawW < 230
+			local bodyY = if compact then 52 else 36
+			updateHeaderLayout(bodyY, compact)
 			local width = body.AbsoluteSize.X / s.ctx.scale()
 			local columns = math.clamp(math.floor((width + 8) / 116), 1, #items)
 			for i, b in tiles do
@@ -145,9 +200,10 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 				b.Size = UDim2.new(1 / columns, 8 / columns - 8, 0, 76)
 				b.Position = UDim2.new(col / columns, 8 * col / columns, 0, math.floor((i - 1) / columns) * 84)
 			end
-			s.host.Size = UDim2.new(1, 0, 0, 42 + math.ceil(#items / columns) * 84)
+			s.host.Size = UDim2.new(1, 0, 0, bodyY + 6 + math.ceil(#items / columns) * 84)
 		end
 		layout()
+		s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
 		s.owner:Give(body:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
 	end
 	return {

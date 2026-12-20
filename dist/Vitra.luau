@@ -2632,54 +2632,78 @@ TextXAlignment.Right UI.paint(s,function()count.Text=if flip then string.format(
 [i]or s.owner:IsDestroyed()or i==index()then return end write(i)if o.Callback
 then o.Callback(items[i].Id)end end local body=UI.frame(s,s.host,if flip then
 'FlipView'else'GridView',UDim2.new(1,-32,1,-50))body.Position=UDim2.fromOffset(
-16,36)if flip then s.host.Size=UDim2.new(1,0,0,158)UI.surface(s,body,Theme.
-Radius.Control)body.BackgroundTransparency=0 UI.paint(s,function(p)body.
+16,36)local function updateHeaderLayout(bodyY:number,compact:boolean)if compact
+then heading.Size=UDim2.new(1,-32,0,20)count.Position=UDim2.fromOffset(16,30)
+count.Size=UDim2.new(1,-32,0,18)count.TextXAlignment=Enum.TextXAlignment.Left
+else heading.Size=UDim2.new(1,-90,0,20)count.Position=UDim2.new(1,-80,0,10)count
+.Size=UDim2.fromOffset(64,20)count.TextXAlignment=Enum.TextXAlignment.Right end
+body.Position=UDim2.fromOffset(16,bodyY)body.Size=UDim2.new(1,-32,1,-(bodyY+14))
+end if flip then s.host.Size=UDim2.new(1,0,0,158)UI.surface(s,body,Theme.Radius.
+Control)body.BackgroundTransparency=0 UI.paint(s,function(p)body.
 BackgroundColor3=p.CardFillDefault end)local viewport=UI.frame(s,body,'Viewport'
 ,UDim2.new(1,-80,1,0))viewport.Position=UDim2.fromOffset(40,0)viewport.
-ClipsDescendants=true local pages:{Frame}={}local moves={}for i,item in items do
-local page=UI.frame(s,viewport,'Page_'..item.Id,UDim2.fromScale(1,1))page.
-Visible=i==index()pages[i]=page moves[i]=UI.tween(s,page)local symbol=UI.icon(s,
-page,item.Icon or'folder',0,0,function(p)return p.AccentText end,30)if symbol
-then symbol.Position=UDim2.new(0.5,-15,0,14)end local title=UI.label(s,page,item
-.Title,false,'ItemTitle')title.FontFace=Theme.Typography.SemiBoldFace title.
-TextXAlignment=Enum.TextXAlignment.Center title.Position=UDim2.fromOffset(8,51)
-title.Size=UDim2.new(1,-16,0,20)local detail=UI.label(s,page,item.Description or
-'',true,'ItemDescription')detail.TextXAlignment=Enum.TextXAlignment.Center
-detail.Position=UDim2.fromOffset(8,72)detail.Size=UDim2.new(1,-16,0,34)detail.
-TextWrapped=true detail.TextTruncate=Enum.TextTruncate.AtEnd detail.
-TextYAlignment=Enum.TextYAlignment.Top end local previous=index()UI.paint(s,
-function()local current=index()if current==previous then return end pages[
-previous].Visible=false local page=pages[current]page.Position=UDim2.fromOffset(
-if current>previous then 28 else-28,0)page.Visible=true moves[current]({Position
-=UDim2.fromOffset(0,0)},Theme.Motion.Slide)previous=current end)for _,step in{-1
-,1}do local right=step==1 local b=UI.ghostButton(s,body,if right then'FlipNext'
-else'FlipPrevious',UDim2.fromOffset(32,40))b.Position=UDim2.new(if right then 1
-else 0,if right then-36 else 4,0.5,-20)UI.glyph(s,b,if right then'chevronRight'
-else'chevronLeft',8,12,nil,16)UI.paint(s,function()b.Visible=items[index()+step]
-~=nil end)s.owner:Give(b.Activated:Connect(function()selectIndex(index()+step)
-end))end else local tiles:{TextButton}={}for i,item in items do local b=UI.
-ghostButton(s,body,'Tile_'..item.Id,UDim2.fromOffset(100,76))tiles[i]=b local
-border=UI.hairline(s.owner,b,function()return s.ctx.scale()/(if i==index()then 2
-else 1)end)local glyph=UI.icon(s,b,item.Icon or'folder',0,0,function(p)return if
-i==index()then p.AccentText else p.TextPrimary end,24)if glyph then glyph.
-Position=UDim2.new(0.5,-12,0,13)end local caption=UI.label(s,b,item.Title,false,
-'TileTitle')caption.TextXAlignment=Enum.TextXAlignment.Center caption.Size=UDim2
-.new(1,-12,0,20)caption.Position=UDim2.fromOffset(6,45)local badge=UI.frame(s,b,
-'SelectedBadge',UDim2.fromOffset(16,16))badge.Position=UDim2.new(1,-22,0,6)UI.
-round(s,badge,'Pill')badge.BackgroundTransparency=0 UI.glyph(s,badge,'check',2,2
-,function(p)return p.TextOnAccent end,12)UI.paint(s,function(p)badge.Visible=i==
-index()badge.BackgroundColor3=p.AccentFillDefault border.Color=if badge.Visible
-then p.AccentFillDefault else p.StrokeDefault end)s.owner:Give(b.Activated:
-Connect(function()selectIndex(i)end))end local function layout()local width=body
-.AbsoluteSize.X/s.ctx.scale()local columns=math.clamp(math.floor((width+8)/116),
-1,#items)for i,b in tiles do local col=(i-1)%columns b.Size=UDim2.new(1/columns,
-8/columns-8,0,76)b.Position=UDim2.new(col/columns,8*col/columns,0,math.floor((i-
-1)/columns)*84)end s.host.Size=UDim2.new(1,0,0,42+math.ceil(#items/columns)*84)
-end layout()s.owner:Give(body:GetPropertyChangedSignal('AbsoluteSize'):Connect(
-layout))end return{GetValue=function(_:unknown)return items[index()].Id end,
-SetValue=function(_:unknown,id:string)selectIndex(indices[id])end,Destroy=
-function(_:unknown)s.owner:Destroy()end}end return table.freeze({new=new})end
-function __DARKLUA_BUNDLE_MODULES.j():typeof(__modImpl())local v=
+ClipsDescendants=true local pages:{Frame}={}local details:{TextLabel}={}local
+moves={}for i,item in items do local page=UI.frame(s,viewport,'Page_'..item.Id,
+UDim2.fromScale(1,1))page.Visible=i==index()pages[i]=page moves[i]=UI.tween(s,
+page)local symbol=UI.icon(s,page,item.Icon or'folder',0,0,function(p)return p.
+AccentText end,30)if symbol then symbol.Position=UDim2.new(0.5,-15,0,14)end
+local title=UI.label(s,page,item.Title,false,'ItemTitle')title.FontFace=Theme.
+Typography.SemiBoldFace title.TextXAlignment=Enum.TextXAlignment.Center title.
+Position=UDim2.fromOffset(8,51)title.Size=UDim2.new(1,-16,0,20)local detail=UI.
+label(s,page,item.Description or'',true,'ItemDescription')detail.TextXAlignment=
+Enum.TextXAlignment.Center detail.Position=UDim2.fromOffset(8,72)detail.Size=
+UDim2.new(1,-16,0,34)detail.TextWrapped=true detail.TextTruncate=Enum.
+TextTruncate.AtEnd detail.TextYAlignment=Enum.TextYAlignment.Top details[i]=
+detail end local previous=index()UI.paint(s,function()local current=index()if
+current==previous then return end pages[previous].Visible=false local page=pages
+[current]page.Position=UDim2.fromOffset(if current>previous then 28 else-28,0)
+page.Visible=true moves[current]({Position=UDim2.fromOffset(0,0)},Theme.Motion.
+Slide)previous=current end)local navButtons:{{btn:TextButton,right:boolean,glyph
+:GuiObject}}={}for _,step in{-1,1}do local right=step==1 local b=UI.ghostButton(
+s,body,if right then'FlipNext'else'FlipPrevious',UDim2.fromOffset(32,40))b.
+Position=UDim2.new(if right then 1 else 0,if right then-36 else 4,0.5,-20)local
+glyph=UI.glyph(s,b,if right then'chevronRight'else'chevronLeft',8,12,nil,16)UI.
+paint(s,function()b.Visible=items[index()+step]~=nil end)s.owner:Give(b.
+Activated:Connect(function()selectIndex(index()+step)end))table.insert(
+navButtons,{btn=b,right=right,glyph=glyph})end local function layoutFlip()local
+rawW=s.host.AbsoluteSize.X/s.ctx.scale()local compact=rawW>0 and rawW<230
+updateHeaderLayout(if compact then 52 else 36,compact)if compact then s.host.
+Size=UDim2.new(1,0,0,214)viewport.Position=UDim2.fromOffset(4,0)viewport.Size=
+UDim2.new(1,-8,1,-34)for _,d in details do d.Size=UDim2.new(1,-16,0,40)end for _
+,nav in navButtons do nav.btn.Size=UDim2.fromOffset(28,28)nav.btn.Position=UDim2
+.new(if nav.right then 1 else 0,if nav.right then-32 else 4,1,-32)nav.glyph.
+Position=UDim2.fromOffset(6,6)end else s.host.Size=UDim2.new(1,0,0,158)viewport.
+Position=UDim2.fromOffset(40,0)viewport.Size=UDim2.new(1,-80,1,0)for _,d in
+details do d.Size=UDim2.new(1,-16,0,34)end for _,nav in navButtons do nav.btn.
+Size=UDim2.fromOffset(32,40)nav.btn.Position=UDim2.new(if nav.right then 1 else
+0,if nav.right then-36 else 4,0.5,-20)nav.glyph.Position=UDim2.fromOffset(8,12)
+end end end layoutFlip()s.owner:Give(s.host:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(layoutFlip))else local tiles:{TextButton}={}for i,item
+in items do local b=UI.ghostButton(s,body,'Tile_'..item.Id,UDim2.fromOffset(100,
+76))tiles[i]=b local border=UI.hairline(s.owner,b,function()return s.ctx.scale()
+/(if i==index()then 2 else 1)end)local glyph=UI.icon(s,b,item.Icon or'folder',0,
+0,function(p)return if i==index()then p.AccentText else p.TextPrimary end,24)if
+glyph then glyph.Position=UDim2.new(0.5,-12,0,13)end local caption=UI.label(s,b,
+item.Title,false,'TileTitle')caption.TextXAlignment=Enum.TextXAlignment.Center
+caption.Size=UDim2.new(1,-12,0,20)caption.Position=UDim2.fromOffset(6,45)local
+badge=UI.frame(s,b,'SelectedBadge',UDim2.fromOffset(16,16))badge.Position=UDim2.
+new(1,-22,0,6)UI.round(s,badge,'Pill')badge.BackgroundTransparency=0 UI.glyph(s,
+badge,'check',2,2,function(p)return p.TextOnAccent end,12)UI.paint(s,function(p)
+badge.Visible=i==index()badge.BackgroundColor3=p.AccentFillDefault border.Color=
+if badge.Visible then p.AccentFillDefault else p.StrokeDefault end)s.owner:Give(
+b.Activated:Connect(function()selectIndex(i)end))end local function layout()
+local rawW=s.host.AbsoluteSize.X/s.ctx.scale()local compact=rawW>0 and rawW<230
+local bodyY=if compact then 52 else 36 updateHeaderLayout(bodyY,compact)local
+width=body.AbsoluteSize.X/s.ctx.scale()local columns=math.clamp(math.floor((
+width+8)/116),1,#items)for i,b in tiles do local col=(i-1)%columns b.Size=UDim2.
+new(1/columns,8/columns-8,0,76)b.Position=UDim2.new(col/columns,8*col/columns,0,
+math.floor((i-1)/columns)*84)end s.host.Size=UDim2.new(1,0,0,bodyY+6+math.ceil(#
+items/columns)*84)end layout()s.owner:Give(s.host:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(layout))s.owner:Give(body:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(layout))end return{GetValue=function(_:unknown)return
+items[index()].Id end,SetValue=function(_:unknown,id:string)selectIndex(indices[
+id])end,Destroy=function(_:unknown)s.owner:Destroy()end}end return table.freeze(
+{new=new})end function __DARKLUA_BUNDLE_MODULES.j():typeof(__modImpl())local v=
 __DARKLUA_BUNDLE_MODULES.cache.j if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.j=v end return v.c end end do local function 
 __modImpl()local UI=__DARKLUA_BUNDLE_MODULES.h()local Flux=
@@ -2746,13 +2770,13 @@ Position=pos rule.BackgroundTransparency=0 UI.paint(s,function(p)rule.
 BackgroundColor3=p.CardStroke end)return rule end local function calendar(pop:
 Scope__DARKLUA_TYPE_s,current:string,commit:(string)->())local year=tonumber(
 current:sub(1,4))or 2000 local month=tonumber(current:sub(6,7))or 1 local
-heading=UI.label(pop,pop.host,'',false,'MonthTitle')heading.Size=UDim2.new(1,-74
+heading=UI.label(pop,pop.host,'',false,'MonthTitle')heading.Size=UDim2.new(1,-64
 ,0,32)heading.Position=UDim2.fromOffset(6,0)heading.FontFace=Theme.Typography.
 SemiBoldFace local prev=UI.ghostButton(pop,pop.host,'PreviousMonth',UDim2.
-fromOffset(32,32))local nextMonth=UI.ghostButton(pop,pop.host,'NextMonth',UDim2.
-fromOffset(32,32))prev.Position=UDim2.new(1,-66,0,0)nextMonth.Position=UDim2.
-new(1,-32,0,0)UI.glyph(pop,prev,'down',8,8,nil,16).Rotation=180 UI.glyph(pop,
-nextMonth,'down',8,8,nil,16)UI.tooltip(pop,prev,'Previous month')UI.tooltip(pop,
+fromOffset(28,28))local nextMonth=UI.ghostButton(pop,pop.host,'NextMonth',UDim2.
+fromOffset(28,28))prev.Position=UDim2.new(1,-58,0,2)nextMonth.Position=UDim2.
+new(1,-28,0,2)UI.glyph(pop,prev,'down',6,6,nil,16).Rotation=180 UI.glyph(pop,
+nextMonth,'down',6,6,nil,16)UI.tooltip(pop,prev,'Previous month')UI.tooltip(pop,
 nextMonth,'Next month')hairlineRule(pop,pop.host,'CalendarRule',UDim2.
 fromOffset(0,36),UDim2.new(1,0,0,1))for i,day in{'Su','Mo','Tu','We','Th','Fr',
 'Sa'}do local l=UI.label(pop,pop.host,day,true)l.TextSize=Theme.Typography.
@@ -2774,8 +2798,11 @@ Transparency=0 else cell.button.BackgroundTransparency=if hovered==index then p.
 SubtleFillHoverTransparency else 1 cell.button.BackgroundColor3=p.
 SubtleFillHover cell.button.TextColor3=if cell.inMonth then p.TextPrimary else p
 .TextDisabled cell.button.FontFace=Theme.Typography.BodyFace cell.stroke.
-Transparency=1 end end local function render()heading.Text=months[month]..' '..
-tostring(year)prev.Visible=year>1900 or month>1 nextMonth.Visible=year<2100 or
+Transparency=1 end end local compactMonth=false local function monthTitle():
+string local name=months[month]return(if compactMonth then name:sub(1,3)else
+name)..' '..tostring(year)end local function render()local rawW=pop.host.
+AbsoluteSize.X/pop.ctx.scale()compactMonth=rawW>0 and rawW<185 heading.Text=
+monthTitle()prev.Visible=year>1900 or month>1 nextMonth.Visible=year<2100 or
 month<12 local lead=firstWeekday(year,month)local monthDays=days(year,month)
 local prevYear,prevMonth=shiftMonth(year,month,-1)local prevDays=if prevYear>=
 1900 then days(prevYear,prevMonth)else 0 local nextYear,nextMonthNum=shiftMonth(
@@ -2805,42 +2832,50 @@ n/12)hovered=nil render()grid.Position=UDim2.fromOffset(0,65+delta*7)slide({
 Position=UDim2.fromOffset(0,65)},Theme.Motion.Slide)end pop.owner:Give(prev.
 Activated:Connect(function()change(-1)end))pop.owner:Give(nextMonth.Activated:
 Connect(function()change(1)end))Flux.effect(pop.owner,render)local function 
-resize()local diameter=math.clamp(math.floor(grid.AbsoluteSize.X/pop.ctx.scale()
-/7)-2,1,34)for _,cell in cells do cell.button.Size=UDim2.fromOffset(diameter,
-diameter)end end pop.owner:Give(grid:GetPropertyChangedSignal('AbsoluteSize'):
-Connect(resize))resize()return function(value:string)current=value year=
-tonumber(value:sub(1,4))::number month=tonumber(value:sub(6,7))::number render()
-end end local function inline(parent:Scope__DARKLUA_TYPE_s,o:
-Options__DARKLUA_TYPE_D)local current=o.Default or os.date('%Y-%m-%d')::string
-assert(validDate(current),'Invalid calendar default')local s=UI.row(parent,o.
-Title,0)s.host.Size=UDim2.new(1,0,0,344)local title=UI.label(s,s.host,o.Title,
-false)title.FontFace=Theme.Typography.SemiBoldFace title.Position=UDim2.
-fromOffset(16,10)title.Size=UDim2.new(1,-110,0,24)local today=UI.ghostButton(s,s
-.host,'Today',UDim2.fromOffset(72,28))today.Position=UDim2.new(1,-84,0,8)today.
-Text='Today'today.TextSize=Theme.Typography.BodySize today.FontFace=Theme.
-Typography.BodyFace UI.paint(s,function(p)today.TextColor3=p.AccentText end)
-local body=UI.frame(s,s.host,'CalendarView',UDim2.new(1,-32,0,290))body.Position
-=UDim2.new(0.5,0,0,42)body.AnchorPoint=Vector2.new(0.5,0)Flux.create(s.owner,
-'UISizeConstraint',body,function(c:UISizeConstraint)c.MaxSize=Vector2.new(336,
-290)end)local show:(string)->()local function set(v:string)if s.owner:
-IsDestroyed()or not validDate(v)then return end local changed=current~=v current
-=v show(v)if changed and o.Callback then o.Callback(v)end end show=calendar(UI.
-child(s,body),current,set)s.owner:Give(today.Activated:Connect(function()set(os.
-date('%Y-%m-%d')::string)end))return{GetValue=function(_:unknown)return current
-end,SetValue=function(_:unknown,v:string)set(v)end,Destroy=function(_:unknown)s.
-owner:Destroy()end}end local function dateFields(pop:Scope__DARKLUA_TYPE_s,
-current:string,commit:(string)->())local y=tonumber(current:sub(1,4))::number
-local m=tonumber(current:sub(6,7))::number local d=tonumber(current:sub(9,10))::
-number local rows:{()->()}={}local function refresh()d=math.min(d,days(y,m))for
-_,update in rows do update()end end local band=UI.frame(pop,pop.host,
-'DateSelection',UDim2.new(1,0,0,34))band.Position=UDim2.fromOffset(0,102)band.
-BackgroundTransparency=0 UI.round(pop,band,Theme.Radius.Control)UI.paint(pop,
-function(p)band.BackgroundColor3=p.AccentFillDefault end)for col,name in{'Month'
-,'Day','Year'}do local x=if col==1 then 0 elseif col==2 then 0.46 else 0.68
-local width=if col==1 then 0.46 elseif col==2 then 0.22 else 0.32 for offset=-3,
-3 do local b=UI.ghostButton(pop,pop.host,name..'Step'..offset,UDim2.new(width,-2
-,0,34))b.Position=UDim2.new(x,1,0,(offset+3)*34)b.FontFace=if offset==0 then
-Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace b.TextSize=Theme.
+resize()local rawW=grid.AbsoluteSize.X/pop.ctx.scale()local diameter=math.clamp(
+math.floor(rawW/7)-2,1,34)for _,cell in cells do cell.button.Size=UDim2.
+fromOffset(diameter,diameter)end local nextCompact=rawW>0 and rawW<185 if
+nextCompact~=compactMonth then compactMonth=nextCompact heading.Text=monthTitle(
+)end end pop.owner:Give(grid:GetPropertyChangedSignal('AbsoluteSize'):Connect(
+resize))resize()return function(value:string)current=value year=tonumber(value:
+sub(1,4))::number month=tonumber(value:sub(6,7))::number render()end end local 
+function inline(parent:Scope__DARKLUA_TYPE_s,o:Options__DARKLUA_TYPE_D)local
+current=o.Default or os.date('%Y-%m-%d')::string assert(validDate(current),
+'Invalid calendar default')local s=UI.row(parent,o.Title,0)s.host.Size=UDim2.
+new(1,0,0,344)local title=UI.label(s,s.host,o.Title,false)title.FontFace=Theme.
+Typography.SemiBoldFace title.Position=UDim2.fromOffset(16,10)title.Size=UDim2.
+new(1,-110,0,24)local today=UI.ghostButton(s,s.host,'Today',UDim2.fromOffset(72,
+28))today.Position=UDim2.new(1,-84,0,8)today.Text='Today'today.TextSize=Theme.
+Typography.BodySize today.FontFace=Theme.Typography.BodyFace UI.paint(s,function
+(p)today.TextColor3=p.AccentText end)local body=UI.frame(s,s.host,'CalendarView'
+,UDim2.new(1,-32,0,290))body.Position=UDim2.new(0.5,0,0,42)body.AnchorPoint=
+Vector2.new(0.5,0)local function layoutHeader()local rawW=s.host.AbsoluteSize.X/
+s.ctx.scale()if rawW>0 and rawW<220 then s.host.Size=UDim2.new(1,0,0,370)title.
+Size=UDim2.new(1,-32,0,24)today.Position=UDim2.fromOffset(12,34)body.Position=
+UDim2.new(0.5,0,0,68)else s.host.Size=UDim2.new(1,0,0,344)title.Size=UDim2.new(1
+,-110,0,24)today.Position=UDim2.new(1,-84,0,8)body.Position=UDim2.new(0.5,0,0,42
+)end end layoutHeader()s.owner:Give(s.host:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(layoutHeader))Flux.create(s.owner,'UISizeConstraint',
+body,function(c:UISizeConstraint)c.MaxSize=Vector2.new(336,290)end)local show:(
+string)->()local function set(v:string)if s.owner:IsDestroyed()or not validDate(
+v)then return end local changed=current~=v current=v show(v)if changed and o.
+Callback then o.Callback(v)end end show=calendar(UI.child(s,body),current,set)s.
+owner:Give(today.Activated:Connect(function()set(os.date('%Y-%m-%d')::string)end
+))return{GetValue=function(_:unknown)return current end,SetValue=function(_:
+unknown,v:string)set(v)end,Destroy=function(_:unknown)s.owner:Destroy()end}end
+local function dateFields(pop:Scope__DARKLUA_TYPE_s,current:string,commit:(
+string)->())local y=tonumber(current:sub(1,4))::number local m=tonumber(current:
+sub(6,7))::number local d=tonumber(current:sub(9,10))::number local rows:{()->()
+}={}local function refresh()d=math.min(d,days(y,m))for _,update in rows do
+update()end end local band=UI.frame(pop,pop.host,'DateSelection',UDim2.new(1,0,0
+,34))band.Position=UDim2.fromOffset(0,102)band.BackgroundTransparency=0 UI.
+round(pop,band,Theme.Radius.Control)UI.paint(pop,function(p)band.
+BackgroundColor3=p.AccentFillDefault end)for col,name in{'Month','Day','Year'}do
+local x=if col==1 then 0 elseif col==2 then 0.46 else 0.68 local width=if col==1
+then 0.46 elseif col==2 then 0.22 else 0.32 for offset=-3,3 do local b=UI.
+ghostButton(pop,pop.host,name..'Step'..offset,UDim2.new(width,-2,0,34))b.
+Position=UDim2.new(x,1,0,(offset+3)*34)b.FontFace=if offset==0 then Theme.
+Typography.SemiBoldFace else Theme.Typography.BodyFace b.TextSize=Theme.
 Typography.BodySize b.TextTruncate=Enum.TextTruncate.AtEnd b.ZIndex=2 UI.paint(
 pop,function(p)b.TextColor3=if offset==0 then p.TextOnAccent elseif math.abs(
 offset)==3 then p.TextSecondary else p.TextPrimary end)local function value()if
@@ -4529,66 +4564,74 @@ FontFace=Theme.Typography.SemiBoldFace titleLbl.Size=UDim2.new(1,if o.MaxLength
 then-76 else 0,1,0)local counter:TextLabel?=nil if o.MaxLength then local c=UI.
 label(s,header,'',true,'CharCount')c.TextXAlignment=Enum.TextXAlignment.Right c.
 AnchorPoint=Vector2.new(1,0)c.Position=UDim2.fromScale(1,0)c.Size=UDim2.
-fromOffset(72,20)counter=c end if o.Description and o.Description~=''then local
-desc=UI.label(s,body,o.Description,true)desc.LayoutOrder=1 UI.wrap(desc)end
-local h=math.max(56,o.Height or 92)local shell=UI.frame(s,body,'TextAreaShell',
-UDim2.new(1,0,0,h))shell.LayoutOrder=2 UI.surface(s,shell,Theme.Radius.Control)
-local box=Flux.create(s.owner,'TextBox',shell,function(b:TextBox)b.Name='Input'b
-.BackgroundTransparency=1 b.Text=''b.PlaceholderText=o.Placeholder or''b.
-ClearTextOnFocus=false b.MultiLine=true b.TextWrapped=true b.Font=Theme.
-Typography.Body b.FontFace=Theme.Typography.BodyFace b.TextSize=Theme.Typography
-.BodySize b.TextXAlignment=Enum.TextXAlignment.Left b.TextYAlignment=Enum.
-TextYAlignment.Top b.Size=UDim2.fromScale(1,1)b.BorderSizePixel=0 b.
-ClipsDescendants=true end)Flux.create(s.owner,'UIPadding',box,function(p:
-UIPadding)p.PaddingLeft=UDim.new(0,10)p.PaddingRight=UDim.new(0,10)p.PaddingTop=
-UDim.new(0,8)p.PaddingBottom=UDim.new(0,8)end)local line=UI.frame(s,shell,
-'Focus',UDim2.new(1,-6,0,1))line.BackgroundTransparency=0 line.AnchorPoint=
-Vector2.new(0.5,1)line.Position=UDim2.fromScale(0.5,1)UI.round(s,line,'Pill')
-local animate,cancelAnimate=UI.tween(s,line)local tint,cancelTint=UI.tween(s,
-shell)local focused,hover=false,false local function clampLen(text:string):
-string local limit=o.MaxLength if not limit then return text end local len=utf8.
-len(text)if len and len>limit then local bytePos=utf8.offset(text,limit+1)return
-if bytePos then text:sub(1,bytePos-1)else text end return text end local value=
-clampLen(o.Default or'')box.Text=value local function updateCounter(text:string)
-if counter and o.MaxLength then local count=utf8.len(text)or#text counter.Text=
-tostring(count)..' / '..tostring(o.MaxLength)end end updateCounter(value)local 
-function paintFocus(p:typeof(Theme.Dark),snap:boolean?)local fill=if focused
-then p.ControlFillFocused elseif hover then p.ControlFillHover else p.
-ControlFillDefault local goalColor=if focused then p.AccentFillDefault else p.
-StrokeStrong local goalSize=UDim2.new(1,-6,0,if focused then 2 else 1)if snap
-then cancelTint()cancelAnimate()shell.BackgroundColor3=fill line.
-BackgroundColor3=goalColor line.Size=goalSize else tint({BackgroundColor3=fill},
-Theme.Motion.Hover)animate({BackgroundColor3=goalColor,Size=goalSize},Theme.
-Motion.Control)end end local function commit(text:string)if text==value then
-return end value=text if o.Callback then o.Callback(text)end end s.owner:Give(
-shell.MouseEnter:Connect(function()hover=true paintFocus(s.ctx.palette())end))s.
-owner:Give(shell.MouseLeave:Connect(function()hover=false paintFocus(s.ctx.
-palette())end))s.owner:Give(box.Focused:Connect(function()focused=true
-paintFocus(s.ctx.palette())end))s.owner:Give(box.FocusLost:Connect(function()
-focused=false paintFocus(s.ctx.palette())local nextText=clampLen(box.Text)if
-nextText~=box.Text then box.Text=nextText end updateCounter(nextText)commit(
-nextText)end))s.owner:Give(box:GetPropertyChangedSignal('Text'):Connect(function
-()local nextText=clampLen(box.Text)if nextText~=box.Text then box.Text=nextText
-return end updateCounter(nextText)if not o.Finished then commit(nextText)end end
-))UI.paint(s,function(p)box.TextColor3=p.TextPrimary box.PlaceholderColor3=p.
-TextSecondary paintFocus(p,true)end)return{GetValue=function(_:unknown):string
-return value end,SetValue=function(_,text:string)if s.owner:IsDestroyed()then
-return end local nextText=clampLen(text)box.Text=nextText updateCounter(nextText
-)commit(nextText)end,Destroy=function(_:unknown)s.owner:Destroy()end}end return
-table.freeze({new=new,password=password,textArea=textArea})end function
-__DARKLUA_BUNDLE_MODULES.I():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
-.cache.I if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.I=v end
-return v.c end end do local function __modImpl()local function parse(text:string
-,pretty:boolean?):(string?,string?)local pos=1 local output:{string}={}local 
-function emit(token:string)if pretty then table.insert(output,token)end end
-local function newline(depth:number)if pretty then emit('\n'..string.rep('  ',
-depth))end end local function skip()pos=text:find('[^ \t\r\n]',pos)or#text+1 end
-local function take(token:string):boolean if text:sub(pos,pos+#token-1)~=token
-then return false end pos+=#token emit(token)return true end local function 
-quoted()local start=pos if text:sub(pos,pos)~='"'then error(
-'Expected a quoted key',0)end pos+=1 while true do pos=text:find('[%z\1-\31"\\]'
-,pos)or#text+1 local c=text:sub(pos,pos)if c=='"'then emit(text:sub(start,pos))
-pos+=1 return end if c~='\\'then error(
+fromOffset(72,20)counter=c local function layoutHeader()local rawW=if header.
+AbsoluteSize then header.AbsoluteSize.X/s.ctx.scale()else 0 if rawW>0 and rawW<
+210 then header.Size=UDim2.new(1,0,0,38)titleLbl.Size=UDim2.new(1,0,0,20)c.
+AnchorPoint=Vector2.new(0,0)c.Position=UDim2.fromOffset(0,20)c.Size=UDim2.new(1,
+0,0,18)c.TextXAlignment=Enum.TextXAlignment.Left else header.Size=UDim2.new(1,0,
+0,20)titleLbl.Size=UDim2.new(1,-76,1,0)c.AnchorPoint=Vector2.new(1,0)c.Position=
+UDim2.fromScale(1,0)c.Size=UDim2.fromOffset(72,20)c.TextXAlignment=Enum.
+TextXAlignment.Right end end layoutHeader()s.owner:Give(header:
+GetPropertyChangedSignal('AbsoluteSize'):Connect(layoutHeader))end if o.
+Description and o.Description~=''then local desc=UI.label(s,body,o.Description,
+true)desc.LayoutOrder=1 UI.wrap(desc)end local h=math.max(56,o.Height or 92)
+local shell=UI.frame(s,body,'TextAreaShell',UDim2.new(1,0,0,h))shell.LayoutOrder
+=2 UI.surface(s,shell,Theme.Radius.Control)local box=Flux.create(s.owner,
+'TextBox',shell,function(b:TextBox)b.Name='Input'b.BackgroundTransparency=1 b.
+Text=''b.PlaceholderText=o.Placeholder or''b.ClearTextOnFocus=false b.MultiLine=
+true b.TextWrapped=true b.Font=Theme.Typography.Body b.FontFace=Theme.Typography
+.BodyFace b.TextSize=Theme.Typography.BodySize b.TextXAlignment=Enum.
+TextXAlignment.Left b.TextYAlignment=Enum.TextYAlignment.Top b.Size=UDim2.
+fromScale(1,1)b.BorderSizePixel=0 b.ClipsDescendants=true end)Flux.create(s.
+owner,'UIPadding',box,function(p:UIPadding)p.PaddingLeft=UDim.new(0,10)p.
+PaddingRight=UDim.new(0,10)p.PaddingTop=UDim.new(0,8)p.PaddingBottom=UDim.new(0,
+8)end)local line=UI.frame(s,shell,'Focus',UDim2.new(1,-6,0,1))line.
+BackgroundTransparency=0 line.AnchorPoint=Vector2.new(0.5,1)line.Position=UDim2.
+fromScale(0.5,1)UI.round(s,line,'Pill')local animate,cancelAnimate=UI.tween(s,
+line)local tint,cancelTint=UI.tween(s,shell)local focused,hover=false,false
+local function clampLen(text:string):string local limit=o.MaxLength if not limit
+then return text end local len=utf8.len(text)if len and len>limit then local
+bytePos=utf8.offset(text,limit+1)return if bytePos then text:sub(1,bytePos-1)
+else text end return text end local value=clampLen(o.Default or'')box.Text=value
+local function updateCounter(text:string)if counter and o.MaxLength then local
+count=utf8.len(text)or#text counter.Text=tostring(count)..' / '..tostring(o.
+MaxLength)end end updateCounter(value)local function paintFocus(p:typeof(Theme.
+Dark),snap:boolean?)local fill=if focused then p.ControlFillFocused elseif hover
+then p.ControlFillHover else p.ControlFillDefault local goalColor=if focused
+then p.AccentFillDefault else p.StrokeStrong local goalSize=UDim2.new(1,-6,0,if
+focused then 2 else 1)if snap then cancelTint()cancelAnimate()shell.
+BackgroundColor3=fill line.BackgroundColor3=goalColor line.Size=goalSize else
+tint({BackgroundColor3=fill},Theme.Motion.Hover)animate({BackgroundColor3=
+goalColor,Size=goalSize},Theme.Motion.Control)end end local function commit(text
+:string)if text==value then return end value=text if o.Callback then o.Callback(
+text)end end s.owner:Give(shell.MouseEnter:Connect(function()hover=true
+paintFocus(s.ctx.palette())end))s.owner:Give(shell.MouseLeave:Connect(function()
+hover=false paintFocus(s.ctx.palette())end))s.owner:Give(box.Focused:Connect(
+function()focused=true paintFocus(s.ctx.palette())end))s.owner:Give(box.
+FocusLost:Connect(function()focused=false paintFocus(s.ctx.palette())local
+nextText=clampLen(box.Text)if nextText~=box.Text then box.Text=nextText end
+updateCounter(nextText)commit(nextText)end))s.owner:Give(box:
+GetPropertyChangedSignal('Text'):Connect(function()local nextText=clampLen(box.
+Text)if nextText~=box.Text then box.Text=nextText return end updateCounter(
+nextText)if not o.Finished then commit(nextText)end end))UI.paint(s,function(p)
+box.TextColor3=p.TextPrimary box.PlaceholderColor3=p.TextSecondary paintFocus(p,
+true)end)return{GetValue=function(_:unknown):string return value end,SetValue=
+function(_,text:string)if s.owner:IsDestroyed()then return end local nextText=
+clampLen(text)box.Text=nextText updateCounter(nextText)commit(nextText)end,
+Destroy=function(_:unknown)s.owner:Destroy()end}end return table.freeze({new=new
+,password=password,textArea=textArea})end function __DARKLUA_BUNDLE_MODULES.I():
+typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.I if not v then v={c=
+__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.I=v end return v.c end end do local 
+function __modImpl()local function parse(text:string,pretty:boolean?):(string?,
+string?)local pos=1 local output:{string}={}local function emit(token:string)if
+pretty then table.insert(output,token)end end local function newline(depth:
+number)if pretty then emit('\n'..string.rep('  ',depth))end end local function 
+skip()pos=text:find('[^ \t\r\n]',pos)or#text+1 end local function take(token:
+string):boolean if text:sub(pos,pos+#token-1)~=token then return false end pos+=
+#token emit(token)return true end local function quoted()local start=pos if text
+:sub(pos,pos)~='"'then error('Expected a quoted key',0)end pos+=1 while true do
+pos=text:find('[%z\1-\31"\\]',pos)or#text+1 local c=text:sub(pos,pos)if c=='"'
+then emit(text:sub(start,pos))pos+=1 return end if c~='\\'then error(
 'Unclosed string or unescaped control character',0)end pos+=1 if text:sub(pos,
 pos)=='u'then if not text:match('^%x%x%x%x',pos+1)then error(
 'Invalid Unicode escape',0)end pos+=5 elseif text:match('^["\\/bfnrt]',pos)then

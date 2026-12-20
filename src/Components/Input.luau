@@ -193,6 +193,26 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 		c.Position = UDim2.fromScale(1, 0)
 		c.Size = UDim2.fromOffset(72, 20)
 		counter = c
+		local function layoutHeader()
+			local rawW = if header.AbsoluteSize then header.AbsoluteSize.X / s.ctx.scale() else 0
+			if rawW > 0 and rawW < 210 then
+				header.Size = UDim2.new(1, 0, 0, 38)
+				titleLbl.Size = UDim2.new(1, 0, 0, 20)
+				c.AnchorPoint = Vector2.new(0, 0)
+				c.Position = UDim2.fromOffset(0, 20)
+				c.Size = UDim2.new(1, 0, 0, 18)
+				c.TextXAlignment = Enum.TextXAlignment.Left
+			else
+				header.Size = UDim2.new(1, 0, 0, 20)
+				titleLbl.Size = UDim2.new(1, -76, 1, 0)
+				c.AnchorPoint = Vector2.new(1, 0)
+				c.Position = UDim2.fromScale(1, 0)
+				c.Size = UDim2.fromOffset(72, 20)
+				c.TextXAlignment = Enum.TextXAlignment.Right
+			end
+		end
+		layoutHeader()
+		s.owner:Give(header:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHeader))
 	end
 	if o.Description and o.Description ~= "" then
 		local desc = UI.label(s, body, o.Description, true)

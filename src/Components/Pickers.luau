@@ -71,15 +71,15 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 	local year = tonumber(current:sub(1, 4)) or 2000
 	local month = tonumber(current:sub(6, 7)) or 1
 	local heading = UI.label(pop, pop.host, "", false, "MonthTitle")
-	heading.Size = UDim2.new(1, -74, 0, 32)
+	heading.Size = UDim2.new(1, -64, 0, 32)
 	heading.Position = UDim2.fromOffset(6, 0)
 	heading.FontFace = Theme.Typography.SemiBoldFace
-	local prev = UI.ghostButton(pop, pop.host, "PreviousMonth", UDim2.fromOffset(32, 32))
-	local nextMonth = UI.ghostButton(pop, pop.host, "NextMonth", UDim2.fromOffset(32, 32))
-	prev.Position = UDim2.new(1, -66, 0, 0)
-	nextMonth.Position = UDim2.new(1, -32, 0, 0)
-	UI.glyph(pop, prev, "down", 8, 8, nil, 16).Rotation = 180
-	UI.glyph(pop, nextMonth, "down", 8, 8, nil, 16)
+	local prev = UI.ghostButton(pop, pop.host, "PreviousMonth", UDim2.fromOffset(28, 28))
+	local nextMonth = UI.ghostButton(pop, pop.host, "NextMonth", UDim2.fromOffset(28, 28))
+	prev.Position = UDim2.new(1, -58, 0, 2)
+	nextMonth.Position = UDim2.new(1, -28, 0, 2)
+	UI.glyph(pop, prev, "down", 6, 6, nil, 16).Rotation = 180
+	UI.glyph(pop, nextMonth, "down", 6, 6, nil, 16)
 	UI.tooltip(pop, prev, "Previous month")
 	UI.tooltip(pop, nextMonth, "Next month")
 	hairlineRule(pop, pop.host, "CalendarRule", UDim2.fromOffset(0, 36), UDim2.new(1, 0, 0, 1))
@@ -125,8 +125,15 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 			cell.stroke.Transparency = 1
 		end
 	end
+	local compactMonth = false
+	local function monthTitle(): string
+		local name = months[month]
+		return (if compactMonth then name:sub(1, 3) else name) .. " " .. tostring(year)
+	end
 	local function render()
-		heading.Text = months[month] .. " " .. tostring(year)
+		local rawW = pop.host.AbsoluteSize.X / pop.ctx.scale()
+		compactMonth = rawW > 0 and rawW < 185
+		heading.Text = monthTitle()
 		prev.Visible = year > 1900 or month > 1
 		nextMonth.Visible = year < 2100 or month < 12
 		local lead = firstWeekday(year, month)
@@ -211,9 +218,15 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 	end))
 	Flux.effect(pop.owner, render)
 	local function resize()
-		local diameter = math.clamp(math.floor(grid.AbsoluteSize.X / pop.ctx.scale() / 7) - 2, 1, 34)
+		local rawW = grid.AbsoluteSize.X / pop.ctx.scale()
+		local diameter = math.clamp(math.floor(rawW / 7) - 2, 1, 34)
 		for _, cell in cells do
 			cell.button.Size = UDim2.fromOffset(diameter, diameter)
+		end
+		local nextCompact = rawW > 0 and rawW < 185
+		if nextCompact ~= compactMonth then
+			compactMonth = nextCompact
+			heading.Text = monthTitle()
 		end
 	end
 	pop.owner:Give(grid:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
@@ -246,6 +259,22 @@ local function inline(parent: UI.Scope, o: Options)
 	local body = UI.frame(s, s.host, "CalendarView", UDim2.new(1, -32, 0, 290))
 	body.Position = UDim2.new(0.5, 0, 0, 42)
 	body.AnchorPoint = Vector2.new(0.5, 0)
+	local function layoutHeader()
+		local rawW = s.host.AbsoluteSize.X / s.ctx.scale()
+		if rawW > 0 and rawW < 220 then
+			s.host.Size = UDim2.new(1, 0, 0, 370)
+			title.Size = UDim2.new(1, -32, 0, 24)
+			today.Position = UDim2.fromOffset(12, 34)
+			body.Position = UDim2.new(0.5, 0, 0, 68)
+		else
+			s.host.Size = UDim2.new(1, 0, 0, 344)
+			title.Size = UDim2.new(1, -110, 0, 24)
+			today.Position = UDim2.new(1, -84, 0, 8)
+			body.Position = UDim2.new(0.5, 0, 0, 42)
+		end
+	end
+	layoutHeader()
+	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHeader))
 	Flux.create(s.owner, "UISizeConstraint", body, function(c: UISizeConstraint)
 		c.MaxSize = Vector2.new(336, 290)
 	end)
