@@ -1888,14 +1888,21 @@ function __modImpl()local masks:{[string]:string}={['calendar']=
 __modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.c if not v then v={c=
 __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.c=v end return v.c end end do local 
 function __modImpl()local Layout={Header=48,Rail=48,Breakpoint=560,ShortHeight=
-400,ShortBreakpoint=760}function Layout.scale(view:Vector2,override:number?):
-number if override then return math.clamp(override,0.65,2)end local reference=
-math.min(view.X/1920,view.Y/1080)if reference>=0.94 and reference<=1.04 then
-return 1 end local floor=1-0.1*math.clamp((view.X-560)/320,0,1)if view.Y>0 and
-view.Y<Layout.ShortHeight and view.X>=560 then floor=math.min(floor,0.9)end
-return math.clamp(reference,floor,1.5)end local function axis(value:number,
-parentPixels:number,factor:number):UDim local offset=math.round(value)local
-correction=math.round(value*factor)-offset*factor return UDim.new(if
+400,ShortBreakpoint=760}local function desktopScale(reference:number):number if
+reference<0.93 then return 0.8+0.05*math.clamp((reference-0.75)/0.18,0,1)elseif
+reference<=1.04 then return 0.85 elseif reference<1.28 then return 0.85+0.15*((
+reference-1.04)/0.24)end return 1+0.25*math.clamp((reference-4/3)/0.6,0,1)end
+function Layout.scale(view:Vector2,override:number?,touchOnly:boolean?):number
+if override then return math.clamp(override,0.65,2)end local reference=math.min(
+view.X/1920,view.Y/1080)if not touchOnly and view.X>560 and view.Y>=Layout.
+ShortHeight then local blend=math.min(1,(view.X-560)/320)local target=1+(
+desktopScale(reference)-1)*blend local heightBlend=math.min(1,(view.Y-Layout.
+ShortHeight)/100)return 0.9+(target-0.9)*heightBlend end if reference>=0.94 and
+reference<=1.04 then return 1 end local floor=1-0.1*math.clamp((view.X-560)/320,
+0,1)if view.Y>0 and view.Y<Layout.ShortHeight and view.X>=560 then floor=math.
+min(floor,0.9)end return math.clamp(reference,floor,1.5)end local function axis(
+value:number,parentPixels:number,factor:number):UDim local offset=math.round(
+value)local correction=math.round(value*factor)-offset*factor return UDim.new(if
 parentPixels>0 then correction/parentPixels else 0,offset)end function Layout.
 pixels(value:Vector2,parentPixels:Vector2,factor:number):UDim2 return UDim2.new(
 axis(value.X,parentPixels.X,factor),axis(value.Y,parentPixels.Y,factor))end
@@ -2961,7 +2968,7 @@ Destroy()itemOwner=s.owner:Fork()local sub:Scope__DARKLUA_TYPE_r={owner=
 itemOwner,ctx=s.ctx,host=rail}local x=0 for i,text in items do local last=i==#
 items local w=math.max(28,math.ceil(textService:GetTextSize(text,Theme.
 Typography.BodySize,if last then Theme.Typography.Heading else Theme.Typography.
-Body,Vector2.new(1000,28)).X)+12)local btn=UI.ghostButton(sub,rail,'Crumb_'..
+Body,Vector2.new(1000,28)).X)+18)local btn=UI.ghostButton(sub,rail,'Crumb_'..
 text,UDim2.fromOffset(w,28))btn.Position=UDim2.fromOffset(x,2)local lbl=UI.
 label(sub,btn,text,not last)lbl.Position=UDim2.fromOffset(6,0)lbl.Size=UDim2.
 new(1,-12,1,0)lbl.TextXAlignment=Enum.TextXAlignment.Center lbl.FontFace=if last
@@ -3500,8 +3507,8 @@ not idx then return end table.remove(tags,idx)rebuild()emit()end rebuild=
 function()chipOwner:Destroy()chipOwner=s.owner:Fork()chipHost.Visible=#tags>0
 local sub:Scope__DARKLUA_TYPE_r={owner=chipOwner,ctx=s.ctx,host=chipHost}for i,
 tag in tags do local textW=math.ceil(textService:GetTextSize(tag,Theme.
-Typography.CaptionSize,Theme.Typography.Body,Vector2.new(260,26)).X)local slot=
-UI.frame(sub,chipHost,'Slot_'..tag,UDim2.fromOffset(textW+34,32))slot.
+Typography.CaptionSize,Theme.Typography.Body,Vector2.new(260,26)).X)+6 local
+slot=UI.frame(sub,chipHost,'Slot_'..tag,UDim2.fromOffset(textW+34,32))slot.
 LayoutOrder=i local chip=UI.frame(sub,slot,'Tag_'..tag,UDim2.fromOffset(textW+34
 ,26))chip.Position=UDim2.fromOffset(0,3)chip.BackgroundTransparency=0 local
 stroke=UI.surface(sub,chip,'Pill')local lbl=UI.label(sub,chip,tag,false)lbl.
@@ -3652,7 +3659,7 @@ Scope__DARKLUA_TYPE_r={owner=tabOwner,ctx=s.ctx,host=rail}local id=cfg.Id or cfg
 .Title local hasIcon=cfg.Icon~=nil and cfg.Icon~=''local closable=cfg.Closable==
 true local textW=math.ceil(textService:GetTextSize(cfg.Title,Theme.Typography.
 CaptionSize+1,Theme.Typography.Heading,Vector2.new(200,32)).X)local width=math.
-max(76,textW+(if hasIcon then 36 else 18)+(if closable then 24 else 4))local btn
+max(76,textW+(if hasIcon then 42 else 24)+(if closable then 24 else 4))local btn
 =Flux.create(tabOwner,'TextButton',rail,function(b:TextButton)b.Name='Tab_'..id
 b.AutoButtonColor=false b.Text=''b.BorderSizePixel=0 b.BackgroundTransparency=0
 b.LayoutOrder=serial b.Size=UDim2.fromOffset(width,32)end)local corner=UI.
@@ -5267,27 +5274,27 @@ Frame return create(owner,'Frame',container,function(f:Frame)f.Name=name f.Size=
 UDim2.fromScale(1,1)f.BackgroundTransparency=1 f.BorderSizePixel=0 end)end local
 safe=frame(gui,'SafeArea')local view=frame(safe,'Canvas')local scaler=create(
 owner,'UIScale',view,function(v:UIScale)v.Scale=1 end)local viewport,setViewport
-=Flux.signal(safe.AbsoluteSize)local function scale():number return Layout.
-scale(viewport(),options.Scale)end Flux.effect(owner,function()local factor=
-scale()scaler.Scale=factor view.Size=UDim2.fromScale(1/factor,1/factor)end)local
-shell=frame(view,'Window')shell.Active=true shell.ZIndex=2 shell.
-BackgroundTransparency=0 UI.corner(owner,shell,Theme.Radius.Surface)local stroke
-=UI.hairline(owner,shell,scale)local accented,setAccented=Flux.signal(options.
-AccentTitleBar==true)local function captionInk(p:Palette__DARKLUA_TYPE_c)return
-if accented()then Theme.accentInk(p.AccentBase)else p.TextPrimary end local
-header=frame(shell,'TitleBar')local headerCorner=UI.corner(owner,header,Theme.
-Radius.Surface)local outline=frame(shell,'AccentBorder')outline.ZIndex=5 UI.
-corner(owner,outline,Theme.Radius.Surface)local rim=UI.hairline(owner,outline,
-scale)header.Size=UDim2.new(1,0,0,Layout.Header)local drag=frame(header,
-'DragRegion')drag.Active=true drag.Position=UDim2.fromOffset(Layout.Rail,0)drag.
-Size=UDim2.new(1,if options.Resizable==false then-144 else-188,1,0)local
-hasWindowIcon=options.Icon~=nil and options.Icon~=''local isGlyphWindowIcon=
-hasWindowIcon and((options.Icon::string):sub(1,6)=='vitra:'or UI.isGlyphName(
-options.Icon::string))local inset=if hasWindowIcon then 28 else 0 if
-hasWindowIcon and not isGlyphWindowIcon then local icon=options.Icon::string
-create(owner,'ImageLabel',drag,function(i:ImageLabel)i.Name='Icon'i.
-BackgroundTransparency=1 i.Size=UDim2.fromOffset(18,18)i.Position=UDim2.
-fromOffset(0,15)i.Image=icon i.ScaleType=Enum.ScaleType.Fit end)end local 
+=Flux.signal(safe.AbsoluteSize)local touchOnly=UI.isTouchOnly()local function 
+scale():number return Layout.scale(viewport(),options.Scale,touchOnly)end Flux.
+effect(owner,function()local factor=scale()scaler.Scale=factor view.Size=UDim2.
+fromScale(1/factor,1/factor)end)local shell=frame(view,'Window')shell.Active=
+true shell.ZIndex=2 shell.BackgroundTransparency=0 UI.corner(owner,shell,Theme.
+Radius.Surface)local stroke=UI.hairline(owner,shell,scale)local accented,
+setAccented=Flux.signal(options.AccentTitleBar==true)local function captionInk(p
+:Palette__DARKLUA_TYPE_c)return if accented()then Theme.accentInk(p.AccentBase)
+else p.TextPrimary end local header=frame(shell,'TitleBar')local headerCorner=UI
+.corner(owner,header,Theme.Radius.Surface)local outline=frame(shell,
+'AccentBorder')outline.ZIndex=5 UI.corner(owner,outline,Theme.Radius.Surface)
+local rim=UI.hairline(owner,outline,scale)header.Size=UDim2.new(1,0,0,Layout.
+Header)local drag=frame(header,'DragRegion')drag.Active=true drag.Position=UDim2
+.fromOffset(Layout.Rail,0)drag.Size=UDim2.new(1,if options.Resizable==false then
+-144 else-188,1,0)local hasWindowIcon=options.Icon~=nil and options.Icon~=''
+local isGlyphWindowIcon=hasWindowIcon and((options.Icon::string):sub(1,6)==
+'vitra:'or UI.isGlyphName(options.Icon::string))local inset=if hasWindowIcon
+then 28 else 0 if hasWindowIcon and not isGlyphWindowIcon then local icon=
+options.Icon::string create(owner,'ImageLabel',drag,function(i:ImageLabel)i.Name
+='Icon'i.BackgroundTransparency=1 i.Size=UDim2.fromOffset(18,18)i.Position=UDim2
+.fromOffset(0,15)i.Image=icon i.ScaleType=Enum.ScaleType.Fit end)end local 
 function caption(value:string,secondary:boolean)local label=create(owner,
 'TextLabel',drag,function(l:TextLabel)l.Name=if secondary then'Subtitle'else
 'Title'l.BackgroundTransparency=1 l.Text=value l.TextTruncate=Enum.TextTruncate.

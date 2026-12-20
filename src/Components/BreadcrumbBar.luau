@@ -59,7 +59,7 @@ local function new(parent: UI.Scope, o: Options)
 						if last then Theme.Typography.Heading else Theme.Typography.Body,
 						Vector2.new(1000, 28)
 					).X
-				) + 12
+				) + 18 -- 12px padding plus room for fractional UIScale glyph rounding
 			)
 			local btn = UI.ghostButton(sub, rail, "Crumb_" .. text, UDim2.fromOffset(w, 28))
 			btn.Position = UDim2.fromOffset(x, 2)

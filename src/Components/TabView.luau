@@ -136,7 +136,7 @@ local function new(parent: UI.Scope, o: Options)
 				Vector2.new(200, 32)
 			).X
 		)
-		local width = math.max(76, textW + (if hasIcon then 36 else 18) + (if closable then 24 else 4))
+		local width = math.max(76, textW + (if hasIcon then 42 else 24) + (if closable then 24 else 4))
 		local btn = Flux.create(tabOwner, "TextButton", rail, function(b: TextButton)
 			b.Name = "Tab_" .. id
 			b.AutoButtonColor = false

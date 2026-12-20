@@ -113,8 +113,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 		v.Scale = 1
 	end)
 	local viewport, setViewport = Flux.signal(safe.AbsoluteSize)
+	local touchOnly = UI.isTouchOnly()
 	local function scale(): number
-		return Layout.scale(viewport(), options.Scale)
+		return Layout.scale(viewport(), options.Scale, touchOnly)
 	end
 	Flux.effect(owner, function()
 		local factor = scale()
