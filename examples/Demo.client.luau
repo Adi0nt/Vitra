@@ -19,6 +19,8 @@ local window = Vitra:CreateWindow({
 	Theme = "Dark",
 	Size = Vector2.new(850, 540),
 	Resizable = true,
+	Search = { Placeholder = "Search pages" },
+	BackButton = true,
 })
 script.Destroying:Connect(function()
 	window:Destroy()
@@ -54,7 +56,8 @@ profile:AddInput({
 		summary:SetDesc("Player limit: " .. text)
 	end,
 })
-local controls = window:AddTab({ Title = "Shortcuts", Icon = "vitra:keyboard" })
+local personalize = window:AddGroup({ Title = "Personalize", Icon = "color", Expanded = true })
+local controls = personalize:AddTab({ Title = "Shortcuts", Icon = "vitra:keyboard" })
 local keys = controls:AddSection({ Title = "Keyboard and mouse" })
 local options = tab:AddSection({ Title = "Preferences" })
 local music = options:AddToggle({
@@ -171,7 +174,7 @@ actions:AddButton({
 	end,
 })
 
-local appearance = window:AddTab({ Title = "Appearance", Icon = "vitra:brush" })
+local appearance = personalize:AddTab({ Title = "Appearance", Icon = "vitra:brush" })
 local display = appearance:AddSection({ Title = "Display" })
 local chooseTheme: (boolean) -> ()
 local navigation: (boolean) -> ()
@@ -429,6 +432,7 @@ notices:AddHyperlinkButton({
 	end,
 })
 
+window:AddHeader("Activities")
 local practice = window:AddTab({ Title = "Practice", Icon = "vitra:star", Badge = 5 })
 local session = practice:AddSection({ Title = "Practice session" })
 local completed = 0
@@ -560,6 +564,7 @@ saved:AddDropDownButton({
 	},
 })
 
+window:AddHeader("Components")
 local explore = window:AddTab({ Title = "Explore", Icon = "vitra:search", Badge = "dot", BadgeKind = "Success" })
 local navSection = explore:AddSection({ Title = "Workspace path" })
 local path = { "Vitra", "Settings", "General" }
@@ -721,7 +726,8 @@ advanced:AddTreeView({
 	end,
 })
 
-local libTab = window:AddTab({ Title = "Library", Icon = "vitra:folder" })
+local collections = window:AddGroup({ Title = "Collections", Icon = "grid" })
+local libTab = collections:AddTab({ Title = "Library", Icon = "vitra:folder" })
 local gallery = libTab:AddSection({ Title = "Workspace gallery" })
 local presets = {
 	{ Id = "focus", Title = "Focus", Icon = "monitor", Description = "A quiet workspace for individual sessions." },
@@ -888,6 +894,43 @@ layoutSec:AddItemsRepeater({
 })
 layoutSec:AddDivider({ Title = "Flyout triggers" })
 layoutSec:AddButton({
+	Label = "Unsaved changes",
+	Title = "Show dialog",
+	Callback = function()
+		window:Dialog({
+			Title = "Save your changes?",
+			Content = "Changes to this session are lost if you do not save them.",
+			Primary = { Title = "Save" },
+			Secondary = { Title = "Don't save" },
+			Close = { Title = "Keep editing" },
+			Default = "Primary",
+		})
+	end,
+})
+layoutSec:AddButton({
+	Label = "Custom content",
+	Title = "Show flyout",
+	Callback = function(anchor)
+		window:Flyout({
+			Anchor = anchor,
+			Width = 260,
+			Height = 72,
+			Build = function(content)
+				local note = Instance.new("TextLabel")
+				note.Name = "FlyoutNote"
+				note.BackgroundTransparency = 1
+				note.Size = UDim2.fromScale(1, 1)
+				note.TextWrapped = true
+				note.TextSize = Vitra.Theme.Typography.BodySize - 1
+				note.Font = Vitra.Theme.Typography.Body
+				note.TextColor3 = activePalette().TextPrimary
+				note.Text = "A flyout holds any instances you add to it."
+				note.Parent = content
+			end,
+		})
+	end,
+})
+layoutSec:AddButton({
 	Label = "Context menu",
 	Title = "Show MenuFlyout",
 	Callback = function(anchor)
@@ -960,7 +1003,7 @@ layoutSec:AddButton({
 -- Data inspection uses an indexed source. Neither the rows nor their instances are prebuilt.
 do
 	local TOTAL = 100000
-	local page = window:AddTab({ Title = "Data", Icon = "database", FullWidth = true })
+	local page = collections:AddTab({ Title = "Data", Icon = "database", FullWidth = true })
 	local group = page:AddSection()
 	local status = window:AddStatusBar({ Segments = { { Text = "Ready", Kind = "Success" } } })
 	local category, message = "Objects", "Ready"
@@ -1249,7 +1292,7 @@ do
 end
 
 do
-	local page = window:AddTab({ Title = "Editing", Icon = "edit" })
+	local page = collections:AddTab({ Title = "Editing", Icon = "edit" })
 	local group = page:AddSection({ Title = "Grouping and lazy data" })
 	local output = group:AddSelectableTextBlock({
 		Text = "Edit a label or choose a category.",

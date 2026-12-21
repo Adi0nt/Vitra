@@ -11,12 +11,21 @@ local Notification = require(script.Parent.Notification)
 local Dialog = require(script.Parent.Dialog)
 local TeachingTip = require(script.Parent.TeachingTip)
 local Actions = require(script.Parent.Actions)
+local TitleSearch = require(script.Parent.TitleSearch)
 local CommandBar = require(script.Parent.CommandBar)
 local Maid = require(Core.Maid)
 local Flux = require(Core.Flux)
 local Theme = require(Core.Theme)
 local Layout = require(Core.WindowLayout)
 
+export type SearchOptions = TitleSearch.Options
+export type FlyoutOptions = {
+	Anchor: GuiObject,
+	Width: number?,
+	Height: number?,
+	-- Add your own instances to the frame. They are destroyed with the flyout.
+	Build: (content: Frame, close: () -> ()) -> (),
+}
 export type Options = {
 	Parent: Instance?,
 	Title: string,
@@ -34,6 +43,8 @@ export type Options = {
 	Resizable: boolean?,
 	SidebarCollapsed: boolean?,
 	NavigationMode: ("Left" | "Top")?,
+	Search: (boolean | SearchOptions)?,
+	BackButton: boolean?,
 	Profile: { Name: string, Detail: string, Image: string? }?,
 }
 export type Window = {
@@ -43,9 +54,15 @@ export type Window = {
 	TeachingTip: (self: Window, config: TeachingTip.Options) -> UI.Handle,
 	MenuFlyout: (self: Window, config: Actions.MenuFlyoutOptions) -> UI.Handle,
 	CommandBarFlyout: (self: Window, config: CommandBar.FlyoutOptions) -> UI.Handle,
+	Flyout: (self: Window, config: FlyoutOptions) -> UI.Handle,
+	GoBack: (self: Window) -> boolean,
+	CanGoBack: (self: Window) -> boolean,
 	Navigation: Frame,
 	AddStatusBar: (Window, StatusBar.Options) -> StatusBar.Handle,
 	AddTab: (self: Window, options: Tab.Options) -> Tab.Tab,
+	AddGroup: (self: Window, options: Tab.GroupOptions) -> Tab.Group,
+	AddHeader: (self: Window, title: string) -> Tab.Header,
+	AddSeparator: (self: Window) -> Tab.Separator,
 	SelectTab: (self: Window, target: number | string | Tab.Tab) -> boolean,
 	GetSelectedTab: (self: Window) -> Tab.Tab?,
 	SetMotion: (self: Window, mode: UI.MotionMode) -> (),
@@ -214,10 +231,13 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local outlineCorner = UI.corner(owner, outline, Theme.Radius.Surface)
 	local rim = UI.hairline(owner, outline, scale)
 	header.Size = UDim2.new(1, 0, 0, Layout.Header)
+	-- The back button pushes the pane button and title along. Top navigation has no pane button.
+	local backWidth = if options.BackButton and options.NavigationMode ~= "Top" then 40 else 0
+	local leading = Layout.Rail + backWidth
 	local drag = frame(header, "DragRegion")
 	drag.Active = true
-	drag.Position = UDim2.fromOffset(Layout.Rail, 0)
-	drag.Size = UDim2.new(1, if options.Resizable == false then -144 else -188, 1, 0)
+	drag.Position = UDim2.fromOffset(leading, 0)
+	drag.Size = UDim2.new(1, (if options.Resizable == false then -144 else -188) - backWidth, 1, 0)
 	local hasWindowIcon = options.Icon ~= nil and options.Icon ~= ""
 	local isGlyphWindowIcon = hasWindowIcon
 		and ((options.Icon :: string):sub(1, 6) == "vitra:" or UI.isGlyphName(options.Icon :: string))
@@ -317,6 +337,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 		local function update(snap: boolean?)
 			local p = palette()
+			if button.Interactable == false then
+				over, pressed = false, false
+			end
 			local goalColor = if destructive
 				then (if pressed then p.ClosePressed elseif over then p.CloseHover else p.SubtleFillHover)
 				else (if pressed then p.SubtleFillPressed else p.SubtleFillHover)
@@ -371,7 +394,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end
 	local capY = if isTouch then 4 else 6
 	local topNav = options.NavigationMode == "Top"
-	local menu = control("ToggleNavigation", UDim2.fromOffset(4, capY), false, true)
+	local menu = control("ToggleNavigation", UDim2.fromOffset(4 + backWidth, capY), false, true)
+	local backButton: TextButton? = nil
+	if options.BackButton then
+		backButton = control("NavigateBack", UDim2.fromOffset(4, capY), false, true)
+	end
 	local minimize = control("Minimize", UDim2.new(1, -capW * 2, 0, 0))
 	local maximize = control("Maximize", UDim2.new(1, -capW * 2, 0, 0))
 	maximize.Visible = options.Resizable ~= false
@@ -486,6 +513,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local resizeEdges: { Frame } = {}
 	local paneOpen, setPaneOpen = Flux.signal(false)
 	local inLayout = false
+	local search: TitleSearch.Handle? = nil
 	layout = function()
 		if inLayout then
 			return
@@ -536,6 +564,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 		outline.Visible = not maximized
 		shell.Position = Layout.pixels(position, viewport(), factor)
 		shell.Size = Layout.pixels(visible, viewport(), factor)
+		if search then
+			search.layout(full.X)
+		end
 		clip.Visible = open > 0
 		local lowerRadius =
 			UDim.new(0, math.clamp(Theme.Radius.Surface - (visible.Y - Layout.Header), 0, Theme.Radius.Surface))
@@ -820,20 +851,23 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end
 	local lastTitleClick = 0
 	local lastTitlePos = Vector2.zero
-	owner:Give(drag.InputBegan:Connect(function(input)
-		if options.Resizable == false or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
-			return
-		end
-		local now = os.clock()
-		local pos = point(input)
-		if now - lastTitleClick <= 0.32 and (pos - lastTitlePos).Magnitude <= 6 then
-			lastTitleClick = 0
-			toggleMaximize()
-		else
-			lastTitleClick = now
-			lastTitlePos = pos
-		end
-	end))
+	local function onDoubleClick(region: Frame)
+		owner:Give(region.InputBegan:Connect(function(input)
+			if options.Resizable == false or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+				return
+			end
+			local now = os.clock()
+			local pos = point(input)
+			if now - lastTitleClick <= 0.32 and (pos - lastTitlePos).Magnitude <= 6 then
+				lastTitleClick = 0
+				toggleMaximize()
+			else
+				lastTitleClick = now
+				lastTitlePos = pos
+			end
+		end))
+	end
+	onDoubleClick(drag)
 	owner:Give(maximize.Activated:Connect(toggleMaximize))
 	local profile = options.Profile
 	if profile then
@@ -888,8 +922,59 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 	end
 	owner:Give(dismissPane.Activated:Connect(dismissNavigation))
-	local addTab, selectTab, getSelectedTab, getSelectedButton =
-		Tab.attach(owner, navigation, content, ctx, profile ~= nil, dismissNavigation, topNav)
+	local tabs = Tab.attach(owner, navigation, content, ctx, profile ~= nil, dismissNavigation, topNav)
+	if backButton then
+		local button = backButton
+		UI.focusRing(root, button, Theme.Radius.Control)
+		UI.tooltip(root, button, "Back")
+		UI.glyph(root, button, "arrowLeft", 11, 9, function(p)
+			local ink = captionInk(p)
+			return if tabs.canGoBack() then ink else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.64)
+		end, 18)
+		Flux.effect(owner, function()
+			local enabled = tabs.canGoBack()
+			button.Interactable = enabled
+			button.Selectable = enabled
+			if not enabled then
+				button.BackgroundTransparency = 1
+			end
+		end)
+		owner:Give(button.Activated:Connect(function()
+			tabs.goBack()
+		end))
+		-- Alt+Left, as in WinUI.
+		owner:Give(Input.InputBegan:Connect(function(key, processed)
+			if processed or key.KeyCode ~= Enum.KeyCode.Left or ctx.popup or not ctx.canUseShortcuts() then
+				return
+			end
+			if
+				(Input:IsKeyDown(Enum.KeyCode.LeftAlt) or Input:IsKeyDown(Enum.KeyCode.RightAlt))
+				and not Input:GetFocusedTextBox()
+			then
+				tabs.goBack()
+			end
+		end))
+	end
+	local searchOptions = options.Search
+	if searchOptions then
+		search = TitleSearch.new(root, {
+			header = header,
+			drag = drag,
+			options = if type(searchOptions) == "table" then searchOptions else {},
+			pages = tabs.pages,
+			onNavigate = dismissNavigation,
+			title = primary,
+			leading = leading,
+			ink = captionInk,
+			inset = inset,
+			captions = (if options.Resizable == false then 2 else 3) * capW,
+			capture = function(region: Frame)
+				capture(region, nil)
+				onDoubleClick(region)
+			end,
+		})
+		layout()
+	end
 	local paneKeys: Maid.Maid? = nil
 	Flux.effect(owner, function()
 		if paneKeys then
@@ -899,7 +984,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		if paneOpen() then
 			local keys = owner:Fork()
 			paneKeys = keys
-			UI.trapFocus(keys, ctx, navigation, getSelectedButton, menu)
+			UI.trapFocus(keys, ctx, navigation, tabs.getSelectedButton, menu)
 			keys:Give(Input.InputBegan:Connect(function(event)
 				if event.KeyCode == Enum.KeyCode.Escape and active() and not ctx.popup then
 					dismissNavigation()
@@ -923,6 +1008,30 @@ local function build(owner: Maid.Maid, options: Options): Window
 		CommandBarFlyout = function(_self: Window, config: CommandBar.FlyoutOptions)
 			return CommandBar.flyout(root, config)
 		end,
+		Flyout = function(_self: Window, config: FlyoutOptions)
+			local pop = UI.popup(root, config.Anchor, config.Width or 280, config.Height or 160)
+			local function close()
+				pop.owner:Destroy()
+			end
+			if not pop.owner:IsDestroyed() then
+				local ok, problem = pcall(config.Build, pop.host :: Frame, close)
+				if not ok then
+					close()
+					error(problem, 2)
+				end
+			end
+			return {
+				Destroy = function(_: unknown)
+					close()
+				end,
+			}
+		end,
+		GoBack = function(_self: Window)
+			return tabs.goBack()
+		end,
+		CanGoBack = function(_self: Window)
+			return tabs.canGoBack()
+		end,
 		AddStatusBar = function(_: Window, o: StatusBar.Options)
 			if status then
 				status:Destroy()
@@ -938,13 +1047,22 @@ local function build(owner: Maid.Maid, options: Options): Window
 			return result
 		end,
 		AddTab = function(_self: Window, config: Tab.Options): Tab.Tab
-			return addTab(config)
+			return tabs.addTab(config)
+		end,
+		AddGroup = function(_self: Window, config: Tab.GroupOptions): Tab.Group
+			return tabs.addGroup(config)
+		end,
+		AddHeader = function(_self: Window, title: string): Tab.Header
+			return tabs.addHeader(title)
+		end,
+		AddSeparator = function(_self: Window): Tab.Separator
+			return tabs.addSeparator()
 		end,
 		SelectTab = function(_self: Window, target: number | string | Tab.Tab): boolean
-			return selectTab(target)
+			return tabs.selectTab(target)
 		end,
 		GetSelectedTab = function(_self: Window): Tab.Tab?
-			return getSelectedTab()
+			return tabs.getSelectedTab()
 		end,
 		Content = content,
 		Navigation = navigation,
@@ -1004,6 +1122,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 		SetTitle = function(_self: Window, value: string)
 			if not owner:IsDestroyed() then
 				primary.Text = value
+				if search then
+					search.layout(full.X)
+				end
 			end
 		end,
 		SetVisible = function(_self: Window, value: boolean)

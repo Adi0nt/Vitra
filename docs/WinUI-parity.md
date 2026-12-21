@@ -4,13 +4,13 @@ Compared with the [Gallery control catalog](https://github.com/microsoft/WinUI-G
 
 | Gallery area | Vitra coverage and limits |
 | --- | --- |
-| Collections | DataGrid covers the table use case. Fixed-height virtualization supports indexed data. Rows support keyed selection, icons and status colours. Headings have a menu for sorting, sizing and visibility. Columns cannot be reordered by dragging. |
+| Collections | DataGrid covers the table use case. Fixed-height virtualization supports indexed data. Rows support keyed selection, icons and status colours. Headings have a menu for sorting, sizing and visibility. Columns cannot be reordered by dragging. ListView and GridView have no drag reorder either. |
 | Commands | CommandBar has disabled and toggle commands, icon-only buttons and an overflow menu that keeps their state. Toolbar combines search, dropdowns and commands in one wrapping strip. It is a Vitra control with no direct WinUI equivalent. |
-| Layout and scrolling | SplitView, Splitter, ScrollViewer, ItemsRepeater and Expander cover the requested layouts. Expander supports text, icon and description. Custom header templates and arbitrary measured virtual rows need a measurement contract. |
-| Navigation | Top mode uses horizontal scrolling and a separate footer region. It omits the profile and desktop overflow flyout. The existing left mode retains its rail and overlay. |
-| Menus and tips | Nested menus use an in-place Back action to fit small viewports. Accelerators display hints only. TeachingTip has cardinal and center placement. Diagonal placement, tails and native pointer cursors remain visual differences. |
-| Status and input | Existing CalendarView, InfoBadge, grouped RadioButtons, ToggleSplitButton and RatingControl were retained. ProgressBar adds Paused and Error to existing determinate and indeterminate states. Copy delegates to the host. |
-| Other Gallery entries | SwipeControl, PullToRefresh, SemanticZoom, AnnotatedScrollBar and RepeatButton need additional gesture, timing or navigation behavior outside the requested inspector controls. XAML layout panels, rich editing, media, composition and OS window, storage and shell samples depend on platform services or separate rendering systems. |
+| Layout and scrolling | SplitView, Splitter, ScrollViewer, ItemsRepeater and Expander cover the common layouts. ScrollViewer has annotations and pull to refresh. ItemsRepeater measures variable heights through `MeasureItem`. |
+| Navigation | Left mode has a rail, overlay pane, category headers, separators, footer items and one level of expandable groups. Top mode has an overflow menu and footer region. The title bar has an optional back button and search box. Groups do not nest and are not pages themselves. BreadcrumbBar, SelectorBar, TabView and PipsPager are covered. |
+| Menus, dialogs and tips | Nested menus use an in-place Back action on small viewports. Accelerators work while their menu level is open, not window-wide. ContentDialog has primary, secondary and close buttons. Flyout hosts your own instances. TeachingTip has side and aligned placement with an optional tail. Native pointer cursors are not available. |
+| Status and input | Date and time pickers, InfoBadge, InfoBar, RadioButtons, RatingControl and ProgressBar states are covered. Dropdown has no editable mode; AutoSuggestBox covers typed suggestions. Copy delegates to the host. |
+| Other Gallery entries | SwipeControl, SemanticZoom and RepeatButton are covered. XAML layout panels, rich editing, media, composition and OS window, storage and shell samples depend on platform services or separate rendering systems. |
 
 The demo uses generated local records. Lune checks source reads, instance and connection counts, input dispatch and teardown. It cannot establish a frame rate, exact Fluent rendering or Studio text selection behavior.
 

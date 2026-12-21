@@ -1753,7 +1753,7 @@ function UI.popup(
 	anchor: GuiObject?,
 	width: number,
 	height: number,
-	options: { pad: number?, modal: boolean?, alignLeft: boolean?, lightDismiss: boolean? }?
+	options: { pad: number?, modal: boolean?, alignLeft: boolean?, lightDismiss: boolean?, escaped: (() -> ())? }?
 ): Scope
 	local ctx = parent.ctx
 	local isSameAnchor = anchor ~= nil and ctx.popupAnchor == anchor
@@ -1888,6 +1888,9 @@ function UI.popup(
 	s.owner:Give(input.InputBegan:Connect(function(key)
 		if key.KeyCode == Enum.KeyCode.Escape then
 			s.owner:Destroy()
+			if options and options.escaped then
+				options.escaped()
+			end
 		end
 	end))
 	s.host = UI.frame(s, panel, "Inner", UDim2.new(1, -2 * pad, 1, -2 * pad))

@@ -11,6 +11,10 @@ export type BadgeKind = Tab.BadgeKind
 export type BadgeValue = Tab.BadgeValue
 export type TabOptions = Tab.Options
 export type TabHandle = Tab.Tab
+export type NavigationGroupOptions = Tab.GroupOptions
+export type NavigationGroupHandle = Tab.Group
+export type NavigationHeaderHandle = Tab.Header
+export type NavigationSeparatorHandle = Tab.Separator
 local Section = require(script.Components.Section)
 local Dropdown = require(script.Components.Dropdown)
 local ListView = require(script.Components.ListView)
@@ -92,6 +96,8 @@ export type ExpanderOptions = Section.ExpanderOptions
 local Window = require(script.Components.Window)
 export type WindowOptions = Window.Options
 export type WindowHandle = Window.Window
+export type SearchOptions = Window.SearchOptions
+export type FlyoutOptions = Window.FlyoutOptions
 return table.freeze({
 	CreateWindow = function(_self: unknown, options: Window.Options): Window.Window
 		return Window.new(options)

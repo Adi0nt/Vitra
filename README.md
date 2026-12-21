@@ -1,6 +1,6 @@
 # Vitra
 
-A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark and Light themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 67 components.
+A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark and Light themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 68 components.
 
 **Version:** `0.1.0` · **License:** [MIT](LICENSE)
 
@@ -20,7 +20,7 @@ More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus r
 
 ## Highlights
 
-- **67 components** — 58 section controls (59 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, and `CommandBarFlyout`.
+- **68 components** — 58 section controls (59 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, and `Flyout`.
 - **WinUI 3 theming & accents** — Frozen Dark and Light palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
 - **Zero-upload Fluent icons** — 89 embedded Microsoft Fluent System Icons masks (64 distinct symbols and 25 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
 - **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with optional Studio acrylic previews.
@@ -107,6 +107,8 @@ Only `Title` is required. Key options:
 - `Subtitle`, `Icon` (image URL or built-in icon such as `vitra:settings`), `Theme` (`"Dark" | "Light"`), `Accent` (`Color3 | Vitra.AccentRamp`), `AccentTitleBar` (`boolean`, default `false`).
 - `Size` (`Vector2`, logical pixels), `Scale` (`0.65`–`2`, or automatic from safe area), `Resizable`, `SidebarCollapsed`.
 - `Profile` (`{ Name, Detail, Image }` for the expanded navigation pane).
+- `BackButton` (`boolean`) adds a title bar back button that returns through visited pages, also on Alt+Left.
+- `Search` (`true` or `{ Placeholder, Suggestions, Callback, QuerySubmitted }`) adds a [title bar search box](#title-bar-search).
 - `Parent` (defaults to local `PlayerGui`), `DisplayOrder` (defaults to `1` so mobile movement controls stay behind the window; set `0` to share the default layer).
 - `ToggleKey` (`Enum.KeyCode?` — ignores key presses while typing in a `TextBox`, capturing a keybind, or when the event is already game-processed).
 
@@ -119,9 +121,9 @@ Only `Title` is required. Key options:
 - Selected navigation items use filled icons where available. Vertical page scrollbars fade at rest and widen on pointer approach. Document tabs share their selected surface with the page and show scroll arrows when space runs out.
 - The window fits inside the safe area with a preferred minimum of `320 × 240 px`.
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
-- **Methods:** `AddStatusBar`, `AddTab`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Destroy`.
+- **Methods:** `AddStatusBar`, `AddTab`, `AddGroup`, `AddHeader`, `AddSeparator`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Flyout`, `GoBack`, `CanGoBack`, `Destroy`.
 - **Mount frames:** `window.Content` and `window.Navigation`. Closing destroys the window and its descendants.
-- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
+- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `NavigationGroupOptions`, `NavigationGroupHandle`, `NavigationHeaderHandle`, `NavigationSeparatorHandle`, `SearchOptions`, `FlyoutOptions`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
 
 ## Tabs
 
@@ -140,6 +142,44 @@ palette:Destroy()
 - Supports WinUI-style InfoBadges via `Badge` (`number | "dot"`) and `BadgeKind` (`"Accent" | "Info" | "Success" | "Warning" | "Error"`), or `tab:SetBadge(value, kind)` / `tab:GetBadge()`. Badges sit on the right when expanded and overlay the icon when collapsed.
 - `tab.Content` is a vertical `ScrollingFrame` sorted by `LayoutOrder` that preserves scroll position across selections.
 - Removing the selected tab automatically selects the next entry (or the previous one at the end).
+
+### Categories and groups
+
+```luau
+window:AddHeader("Workspace")
+window:AddTab({ Title = "Home", Icon = "home" })
+window:AddSeparator()
+
+local settings = window:AddGroup({ Title = "Settings", Icon = "settings", Expanded = true })
+settings:AddTab({ Title = "Audio", Icon = "volume" })
+settings:AddTab({ Title = "Video" })
+```
+
+- Items appear in the order they are added. A group's pages stay under it, even if added later.
+- A group is not a page. Clicking it opens or closes its pages. `Expanded` defaults to `false`, and groups hold pages only, so they nest one level deep.
+- Group handles have `AddTab`, `SetExpanded`, `IsExpanded` and `Destroy` (which also destroys the group's pages). Header handles have `SetTitle` and `Destroy`; separator handles have `Destroy`.
+- Selecting a page in a closed group from code or search opens the group. While a group is closed, it shows the selection indicator for its page.
+- On the icon rail and in `NavigationMode = "Top"`, clicking a group opens its pages in a menu. Headers and separators are hidden there.
+
+### Title bar search
+
+```luau
+local window = Vitra:CreateWindow({
+    Title = "Vitra",
+    Search = {
+        Placeholder = "Search pages",
+        Suggestions = { "Reset volume" },
+        QuerySubmitted = function(query: string)
+            print(query)
+        end,
+    },
+})
+```
+
+- Every page title is suggested automatically. Choosing one, or pressing Enter on part of a title, opens that page.
+- `Suggestions` adds your own entries; handle them in `QuerySubmitted`. `Callback` receives the text as it changes.
+- Up and Down move through the list, Enter chooses, Escape closes, and Ctrl+F focuses the box.
+- When the title bar is too narrow for the box, a search button opens it over the title.
 
 ## Sections & Controls
 
@@ -303,6 +343,8 @@ window:Dialog({
     Content = "Continue?",
     Primary = { Title = "OK", Callback = fn },
     Secondary = { Title = "Cancel" },
+    Close = { Title = "Later" }, -- optional third button, also run by Escape
+    Default = "Primary",         -- accent, initial focus and Enter
 })
 
 window:Notify({
@@ -339,7 +381,8 @@ window:CommandBarFlyout({
 })
 ```
 
-- `Dialog` and `Notify` return destroyable handles. `Secondary` and `SubContent` are optional.
+- `Dialog` and `Notify` return destroyable handles. `Secondary`, `Close`, `Default` and `SubContent` are optional.
+- `Flyout` shows your own content beside a control: `window:Flyout({ Anchor = button, Width = 280, Height = 160, Build = function(content, close) end })`. Vitra themes the surface, not the instances you add.
 - `TeachingTip` is non-blocking (no modal scrim); Escape or the close button dismisses without invoking either action.
 - `MenuFlyout` and `CommandBarFlyout` support light-dismiss on outside click and Escape. A menu widens to fit its commands and shortcuts unless `Width` is set.
 - `CommandBarFlyout` moves excess primary commands into **More** ahead of secondary commands. Expanding keeps the toolbar visible. When the toolbar cannot fit, all commands appear in one scrollable menu.
@@ -472,7 +515,7 @@ rojo build demo.project.json -o VitraDemo.rbxl
 
 ## Demo Place
 
-Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and press **Play**. It demonstrates the controls without persisting settings or changing game audio:
+Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and press **Play**. It demonstrates the controls without persisting settings or changing game audio. Its pane groups pages under categories and expandable groups, and the title bar searches them:
 
 - **General:** `PersonPicture` (switches to initials for custom display names), `InfoBadge` alert counter, preferences, and Apply dialog.
 - **Shortcuts:** Keyboard and mouse keybinds.
@@ -542,7 +585,7 @@ Vitra/
       Collection.luau           DataGrid.luau             PropertyGrid.luau
       Gestures.luau
       ScrollViewer.luau         Splitter.luau             StatusBar.luau
-      TextBlock.luau            Toolbar.luau
+      TextBlock.luau            TitleSearch.luau          Toolbar.luau
       TreeView.luau             Window.luau
 ```
 

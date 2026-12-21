@@ -307,6 +307,7 @@ for _, name in
 		"ScrollViewer",
 		"Section",
 		"Tab",
+		"TitleSearch",
 		"Dialog",
 	}
 do
@@ -3168,6 +3169,207 @@ do
 	resize(600)
 	assert(second.Parent == objects.Column2, "Destroyed sections must stop responding to layout changes")
 	wideWin:Destroy()
+end
+-- Grouped navigation and the title bar search.
+do
+	local queries: { string } = {}
+	local nav = Window.new({
+		Parent = {},
+		Title = "Grouped",
+		Scale = 1,
+		Search = {
+			Suggestions = { "Audio" },
+			QuerySubmitted = function(text: string)
+				table.insert(queries, text)
+			end,
+		},
+	})
+	nav:AddHeader("Workspace")
+	local headerRow = objects.NavigationHeader
+	local home = nav:AddTab({ Title = "Home", Icon = "home" })
+	nav:AddSeparator()
+	local group = nav:AddGroup({ Title = "Controls", Icon = "grid" })
+	local groupButton, chevron = objects.Controls, objects.Chevron
+	local buttons = group:AddTab({ Title = "Buttons", Icon = "add" })
+	local buttonsButton = objects.Buttons
+	local text = group:AddTab({ Title = "Text fields" })
+	local textButton = objects["Text fields"]
+	assert(home:IsSelected() and not group:IsExpanded())
+	assert(not buttonsButton.Visible and not textButton.Visible and chevron.Visible)
+	assert(headerRow.LayoutOrder < groupButton.LayoutOrder and buttonsButton.LayoutOrder < textButton.LayoutOrder)
+	groupButton.Activated.fire()
+	assert(group:IsExpanded() and buttonsButton.Visible and buttonsButton.Size.Y.Offset == 38)
+	assert(home:IsSelected(), "Opening a group must not change pages")
+	buttonsButton.Activated.fire()
+	assert(buttons:IsSelected())
+	-- Closing the group hands the selection highlight to its header.
+	groupButton.Activated.fire()
+	assert(not buttonsButton.Visible and groupButton.BackgroundTransparency < 1)
+	home:Select()
+	assert(groupButton.BackgroundTransparency == 1)
+	assert(nav:SelectTab("Text fields") and group:IsExpanded() and textButton.Visible)
+	-- An icon rail drops headers and offers the group's pages in a menu.
+	nav.Navigation.AbsoluteSize = rb.Vector2.new(48, 500)
+	nav.Navigation.Changed.fire()
+	assert(not headerRow.Visible and not textButton.Visible and not chevron.Visible)
+	groupButton.Activated.fire()
+	assert(group:IsExpanded() and objects.Flyout and not objects.Flyout.disposed)
+	objects.Buttons.Activated.fire()
+	assert(buttons:IsSelected())
+	nav.Navigation.AbsoluteSize = rb.Vector2.new(232, 500)
+	nav.Navigation.Changed.fire()
+	assert(headerRow.Visible and buttonsButton.Visible)
+
+	local box = objects.Input
+	local focused = false
+	box.IsFocused = function()
+		return focused
+	end
+	local function typeQuery(value: string)
+		focused = true
+		box.Focused.fire()
+		box.Text = value
+		box.Changed.fire()
+	end
+	local function submit()
+		focused = false
+		box.FocusLost.fire(true)
+	end
+	typeQuery("text")
+	submit()
+	assert(text:IsSelected() and queries[1] == "text")
+	typeQuery("zzz")
+	assert(objects.NoResults and not objects.NoResults.disposed)
+	submit()
+	assert(text:IsSelected() and queries[2] == "zzz")
+	typeQuery("o")
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Down })
+	submit()
+	assert(home:IsSelected() and queries[3] == "Home", "Enter picks the highlighted suggestion")
+	typeQuery("audio")
+	submit()
+	assert(home:IsSelected() and queries[4] == "audio", "An exact custom suggestion keeps the page")
+	assert(objects.Field.Visible and not objects.TitleSearchButton.Visible)
+
+	heldKeys[rb.Enum.KeyCode.LeftControl] = true
+	local captured = false
+	box.CaptureFocus = function()
+		captured = true
+	end
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.F }, false)
+	heldKeys[rb.Enum.KeyCode.LeftControl] = nil
+	assert(captured)
+
+	group:Destroy()
+	assert(groupButton.disposed and textButton.disposed and home:IsSelected())
+	assert(not nav:SelectTab("Buttons"))
+	-- Removing a group, header and separator releases everything they made.
+	local base, links = liveObjects, liveConnections
+	local extraHeader, extraRule = nav:AddHeader("Extra"), nav:AddSeparator()
+	local extra = nav:AddGroup({ Title = "Temporary", Expanded = true })
+	extra:AddTab({ Title = "Scratch" }):Select()
+	extra:Destroy()
+	extra:Destroy()
+	extraHeader:Destroy()
+	extraRule:Destroy()
+	assert(home:IsSelected())
+	assert(liveObjects == base and liveConnections == links, `Leaked {liveObjects - base}, {liveConnections - links}`)
+	nav:Destroy()
+
+	-- A phone-width title bar swaps the box for a button.
+	local narrow = Window.new({ Parent = {}, Title = "Narrow", Scale = 1, Size = rb.Vector2.new(340, 480), Search = true })
+	assert(objects.TitleSearchButton.Visible and not objects.Field.Visible)
+	objects.TitleSearchButton.Activated.fire()
+	assert(objects.Field.Visible and not objects.DragRegion.Visible)
+	narrow:Destroy()
+
+	local across = Window.new({ Parent = {}, Title = "Across", NavigationMode = "Top" })
+	across:AddHeader("Hidden")
+	assert(not objects.NavigationHeader.Visible)
+	across:AddTab({ Title = "Start" })
+	local folder = across:AddGroup({ Title = "Folder" })
+	local inside = folder:AddTab({ Title = "Inside" })
+	local insideButton = objects.Inside
+	assert(not insideButton.Visible)
+	objects.Folder.Activated.fire()
+	objects.Inside.Activated.fire()
+	assert(inside:IsSelected() and not insideButton.Visible)
+	across:Destroy()
+end
+-- Back history, the close button on dialogs and custom flyouts.
+do
+	local win = Window.new({ Parent = {}, Title = "History", Scale = 1, BackButton = true, Search = true })
+	local back = objects.NavigateBack
+	local one = win:AddTab({ Title = "First" })
+	local two = win:AddTab({ Title = "Second" })
+	local three = win:AddTab({ Title = "Third" })
+	assert(not win:CanGoBack() and back.Interactable == false and not win:GoBack())
+	assert(objects.DragRegion.Position.X.Offset == 88 and objects.ToggleNavigation.Position.X.Offset == 44)
+	two:Select()
+	three:Select()
+	assert(win:CanGoBack() and back.Interactable)
+	back.Activated.fire()
+	assert(two:IsSelected())
+	heldKeys[rb.Enum.KeyCode.LeftAlt] = true
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Left }, false)
+	heldKeys[rb.Enum.KeyCode.LeftAlt] = nil
+	assert(one:IsSelected() and not win:CanGoBack())
+	-- Destroyed pages drop out, including ones that would repeat the current page.
+	two:Select()
+	one:Select()
+	two:Destroy()
+	assert(one:IsSelected() and not win:CanGoBack())
+	three:Select()
+	one:Destroy()
+	assert(three:IsSelected() and not win:CanGoBack())
+
+	local ran: { string } = {}
+	local function action(title: string)
+		return {
+			Title = title,
+			Callback = function()
+				table.insert(ran, title)
+			end,
+		}
+	end
+	local config = {
+		Title = "Save?",
+		Content = "Three buttons",
+		Primary = action("Keep"),
+		Secondary = action("Discard"),
+		Close = action("Later"),
+		Default = "Close",
+	}
+	win:Dialog(config)
+	assert(objects.Later.Position.X.Scale > objects.Discard.Position.X.Scale)
+	objects.Later.Activated.fire()
+	win:Dialog(config)
+	services.GuiService.SelectedObject = nil
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Return }, false)
+	win:Dialog(config)
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Escape }, false)
+	assert(table.concat(ran, ",") == "Later,Later,Later", table.concat(ran, ","))
+
+	local built: any, close: any = nil, nil
+	win:Flyout({
+		Anchor = objects.NavigateBack,
+		Build = function(content, dismiss)
+			built, close = content, dismiss
+		end,
+	})
+	local flyout = objects.Flyout
+	assert(built and not flyout.disposed)
+	close()
+	assert(flyout.disposed)
+	assert(not pcall(function()
+		win:Flyout({
+			Anchor = objects.NavigateBack,
+			Build = function()
+				error("broken")
+			end,
+		})
+	end) and objects.Flyout.disposed)
+	win:Destroy()
 end
 top:Destroy()
 assert(not divider.Visible)

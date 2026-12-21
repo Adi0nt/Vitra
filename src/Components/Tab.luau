@@ -30,18 +30,68 @@ export type Tab = {
 	IsSelected: (self: Tab) -> boolean,
 	Destroy: (self: Tab) -> (),
 }
+export type GroupOptions = {
+	Title: string,
+	Icon: string?,
+	Expanded: boolean?,
+}
+export type Group = {
+	AddTab: (self: Group, options: Options) -> Tab,
+	SetExpanded: (self: Group, value: boolean) -> (),
+	IsExpanded: (self: Group) -> boolean,
+	Destroy: (self: Group) -> (),
+}
+export type Header = {
+	SetTitle: (self: Header, title: string) -> (),
+	Destroy: (self: Header) -> (),
+}
+export type Separator = { Destroy: (self: Separator) -> () }
+export type Page = { Title: string, Group: string?, Tab: Tab }
 
+type Item = {
+	button: TextButton,
+	setActive: (boolean) -> (),
+	setIndent: (number) -> (),
+	setBadge: (BadgeValue, BadgeKind) -> (),
+}
+type GroupEntry = {
+	owner: Maid.Maid,
+	item: Item,
+	title: string,
+	icon: string?,
+	order: number,
+	count: number,
+	children: { any },
+	expanded: boolean,
+	amount: number,
+	chevron: Frame,
+	closed: Frame,
+	opened: Frame,
+	move: (number, number) -> (),
+}
 type Entry = {
 	button: TextButton,
 	handle: Tab,
 	owner: Maid.Maid,
+	title: string,
+	icon: string?,
+	group: GroupEntry?,
 }
+-- A first-level item. Top navigation lays these out and moves the rest to overflow.
+type Top = { button: TextButton, title: string, entry: Entry?, group: GroupEntry? }
 
 local create = Flux.create
 local motion = Theme.Motion
 local ITEM_HEIGHT = 38
 local ITEM_GAP = 4
 local ITEM_STRIDE = ITEM_HEIGHT + ITEM_GAP
+local HEADER_HEIGHT = 30
+local SEPARATOR_HEIGHT = 9
+local INDENT = 28
+-- Below this logical pane width, labels, headers and nested items are hidden.
+local OPEN_WIDTH = 140
+-- Children sort directly after their group.
+local ORDER_STEP = 1000
 
 local function list(owner: Maid.Maid, parent: Frame, name: string, inset: number, gap: number): ScrollingFrame
 	local scroll = create(owner, "ScrollingFrame", parent, function(s: ScrollingFrame)
@@ -120,7 +170,7 @@ local function attach(
 	end
 	local function showTooltip(ownerEntry: Entry, button: TextButton, labelText: string)
 		local factor = ctx.scale()
-		if navigation.AbsoluteSize.X / factor >= 140 then
+		if navigation.AbsoluteSize.X / factor >= OPEN_WIDTH then
 			hideTooltip(ownerEntry)
 			return
 		end
@@ -144,7 +194,43 @@ local function attach(
 		tooltip.Visible = true
 	end
 	local entries: { Entry } = {}
+	local groups: { GroupEntry } = {}
+	local tops: { Top } = {}
+	-- Everything stacked in the rail, used to find how far down an item sits.
+	local rows: { GuiObject } = {}
 	local current, choose = Flux.signal(nil :: Entry?)
+	-- Pages visited before this one, newest last.
+	local history: { Entry } = {}
+	local canGoBack, setCanGoBack = Flux.signal(false)
+	local returning = false
+	local function syncHistory()
+		while #history > 0 and history[#history] == current() do
+			table.remove(history)
+		end
+		setCanGoBack(#history > 0)
+	end
+	local function paneOpen(): boolean
+		return navigation.AbsoluteSize.X / ctx.scale() >= OPEN_WIDTH
+	end
+	-- A child hidden in a closed group is represented by the group itself.
+	local function anchor(entry: Entry): TextButton
+		local group = entry.group
+		return if group and (horizontal or entry.button.Visible == false) then group.item.button else entry.button
+	end
+	local function childItems(group: GroupEntry): { Actions.MenuItem }
+		local items: { Actions.MenuItem } = {}
+		for _, child: Entry in group.children do
+			table.insert(items, {
+				Title = child.title,
+				Icon = child.icon,
+				Callback = function()
+					child.handle:Select()
+					onInvoke()
+				end,
+			})
+		end
+		return items
+	end
 	local overflow: { Actions.MenuItem } = {}
 	local more: TextButton? = nil
 	if horizontal then
@@ -160,7 +246,7 @@ local function attach(
 	end
 	local function positionRail()
 		local width = navigation.AbsoluteSize.X / ctx.scale()
-		local collapsed = width < 140
+		local collapsed = width < OPEN_WIDTH
 		local fraction = math.clamp((width - Layout.Rail) / (176 - Layout.Rail), 0, 1)
 		local top = if profile then 8 + math.round(56 * fraction) else 8
 		local edge = 4 + math.round(4 * fraction)
@@ -174,8 +260,8 @@ local function attach(
 		if horizontal and more then
 			local endPad = if profile then 52 else 4
 			local space = math.max(0, width - endPad - reserve - 4)
-			local buttons: { Entry } = {}
-			for _, v in entries do
+			local buttons: { Top } = {}
+			for _, v in tops do
 				if v.button.Parent == rail then
 					table.insert(buttons, v)
 				end
@@ -185,7 +271,14 @@ local function attach(
 			local usable = math.max(0, space - (if clipped then 40 else 0))
 			local capacity = math.max(1, math.floor((usable + ITEM_GAP) / stride))
 			local selected = current()
-			local active = if selected then table.find(buttons, selected) else nil
+			local active: number? = nil
+			if selected then
+				for i, v in buttons do
+					if v.entry == selected or (v.group ~= nil and v.group == selected.group) then
+						active = i
+					end
+				end
+			end
 			table.clear(overflow)
 			for i, v in buttons do
 				local shown = i <= capacity
@@ -195,12 +288,16 @@ local function attach(
 				v.button.Visible = shown
 				v.button.Size = UDim2.fromOffset(math.min(152, usable), ITEM_HEIGHT)
 				if not shown then
+					local entry, group = v.entry, v.group
 					table.insert(overflow, {
-						Title = v.handle.Content.Name,
-						Callback = function()
-							v.handle:Select()
-							onInvoke()
-						end,
+						Title = v.title,
+						Items = if group then childItems(group) else nil,
+						Callback = if entry
+							then function()
+								entry.handle:Select()
+								onInvoke()
+							end
+							else nil,
 					})
 				end
 			end
@@ -234,15 +331,16 @@ local function attach(
 		local item = current()
 		pill.Visible = item ~= nil
 		if item then
+			local button = anchor(item)
 			if horizontal then
 				pill.Size = UDim2.fromOffset(24, 3)
 				pill.Position = UDim2.fromOffset(
-					math.round((item.button.AbsolutePosition.X - rail.AbsolutePosition.X) / ctx.scale() + 64),
+					math.round((button.AbsolutePosition.X - rail.AbsolutePosition.X) / ctx.scale() + 64),
 					ITEM_HEIGHT - 2
 				)
 				return
 			end
-			local y = (item.button.AbsolutePosition.Y - rail.AbsolutePosition.Y) / ctx.scale()
+			local y = (button.AbsolutePosition.Y - rail.AbsolutePosition.Y) / ctx.scale()
 			pill.Position = UDim2.fromOffset(0, math.round(y + ITEM_HEIGHT / 2 + offset))
 		end
 	end
@@ -258,34 +356,57 @@ local function attach(
 		UI.paintFlyout(p, tooltip, tooltipStroke)
 		tooltip.TextColor3 = p.TextPrimary
 	end)
+	local function refreshGroups()
+		local open = not horizontal and paneOpen()
+		local selected = current()
+		for _, group in groups do
+			local shown = open and group.amount > 0
+			for _, child: Entry in group.children do
+				child.button.Visible = shown
+				child.button.Size = UDim2.new(1, 0, 0, math.round(ITEM_HEIGHT * group.amount))
+			end
+			group.chevron.Visible = horizontal == true or open
+			group.opened.Visible = horizontal == true or group.expanded
+			group.closed.Visible = not group.opened.Visible
+			group.item.setActive(selected ~= nil and selected.group == group and not shown)
+		end
+		placeIndicator()
+	end
 	local function reveal()
 		local selected = current()
 		if not selected then
 			return
 		end
-		local target = if selected.button.Parent == footer then footer else rail
-		local index = 0
-		for _, v in entries do
-			if v.button.Parent == target then
-				index += 1
-			end
-			if v == selected then
-				break
-			end
-		end
+		local button = anchor(selected)
+		local target = if button.Parent == footer then footer else rail
 		if horizontal and target == rail then
 			positionRail()
 			rail.CanvasPosition = Vector2.zero
 			return
 		end
+		-- Offsets are summed here because AbsolutePosition lags behind a layout change.
+		local before = 0
+		if target == footer then
+			for _, v in entries do
+				if v == selected then
+					break
+				end
+				if v.button.Parent == footer then
+					before += if horizontal then 152 + ITEM_GAP else ITEM_STRIDE
+				end
+			end
+		else
+			for _, row in rows do
+				if row.Visible ~= false and row.LayoutOrder < button.LayoutOrder then
+					before += row.Size.Y.Offset + ITEM_GAP
+				end
+			end
+		end
 		if horizontal then
-			local x = (index - 1) * (152 + ITEM_GAP) * ctx.scale()
+			local x = before * ctx.scale()
 			local limit = x + 152 * ctx.scale() - target.AbsoluteSize.X
 			target.CanvasPosition =
 				Vector2.new(math.max(0, math.clamp(target.CanvasPosition.X, math.min(x, limit), x)), 0)
-			return
-		end
-		if index == 0 then
 			return
 		end
 		local height = target.AbsoluteSize.Y
@@ -293,7 +414,7 @@ local function attach(
 			return
 		end
 		-- CanvasPosition and AbsoluteSize both use screen pixels under UIScale.
-		local top = (index - 1) * ITEM_STRIDE * ctx.scale()
+		local top = before * ctx.scale()
 		local bottom = top + ITEM_HEIGHT * ctx.scale()
 		local y = target.CanvasPosition.Y
 		if top < y or bottom > y + height then
@@ -308,8 +429,14 @@ local function attach(
 			UI.dismiss(ctx)
 		end
 		local previous = current()
+		local group = item.group
+		-- Selecting a page from code or search opens its group. The first page keeps the group's setting.
+		if previous and group and not group.expanded then
+			group.expanded = true
+			group.move(1, 0)
+		end
 		travel = if previous
-			then (previous.button.AbsolutePosition.Y - item.button.AbsolutePosition.Y) / ctx.scale() + offset
+			then (anchor(previous).AbsolutePosition.Y - anchor(item).AbsolutePosition.Y) / ctx.scale() + offset
 			else 0
 		-- A clicked list holds the selection for its arrow keys. Once its page hides, Roblox would
 		-- pass that selection to a neighbour and draw a focus ring for a mouse user.
@@ -323,7 +450,15 @@ local function attach(
 				ctx.pointerFocus = nil
 			end
 		end
+		if previous and not returning then
+			table.insert(history, previous)
+			if #history > 50 then
+				table.remove(history, 1)
+			end
+		end
 		choose(item)
+		syncHistory()
+		refreshGroups()
 		moveIndicator(1, if travel ~= 0 then motion.Slide else 0, 0)
 		reveal()
 	end
@@ -333,10 +468,230 @@ local function attach(
 	parent:Give(function()
 		choose(nil)
 		table.clear(entries)
+		table.clear(groups)
+		table.clear(tops)
+		table.clear(rows)
+		table.clear(history)
 	end)
 
-	local function build(owner: Maid.Maid, options: Options): Entry
-		serial += 1
+	local function track(owner: Maid.Maid, row: GuiObject)
+		table.insert(rows, row)
+		owner:Give(function()
+			local index = table.find(rows, row)
+			if index then
+				table.remove(rows, index)
+			end
+		end)
+	end
+	local function addTop(owner: Maid.Maid, top: Top)
+		table.insert(tops, top)
+		owner:Give(function()
+			local index = table.find(tops, top)
+			if index then
+				table.remove(tops, index)
+			end
+		end)
+	end
+
+	-- One navigation item: a page or the header of a group.
+	local function navItem(
+		owner: Maid.Maid,
+		list_: ScrollingFrame,
+		label: string,
+		icon: string?,
+		order: number,
+		nested: boolean,
+		trailing: number
+	): Item
+		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
+		local active, hover, pressed = false, false, false
+		local indent = 0
+		local pressedSig, setPressedSig = Flux.signal(false)
+		local button = create(owner, "TextButton", list_, function(b: TextButton)
+			b.Name = label
+			b.Size = if horizontal then UDim2.fromOffset(152, ITEM_HEIGHT) else UDim2.new(1, 0, 0, ITEM_HEIGHT)
+			b.LayoutOrder = order
+			b.AutoButtonColor = false
+			b.BorderSizePixel = 0
+			b.BackgroundTransparency = 1
+			b.Text = ""
+			b.ClipsDescendants = true
+		end)
+		UI.corner(owner, button, Theme.Radius.Control)
+		UI.focusRing(scope, button, Theme.Radius.Control)
+		local function text(value: string, initial: boolean)
+			return create(owner, "TextLabel", button, function(l: TextLabel)
+				l.Name = if initial then "Initial" else "Label"
+				l.BackgroundTransparency = 1
+				l.Position = UDim2.fromOffset(if initial then 0 else 40, 0)
+				l.Size = if initial then UDim2.fromOffset(40, ITEM_HEIGHT) else UDim2.new(1, -48, 1, 0)
+				l.Font = if initial then Theme.Typography.Heading else Theme.Typography.Body
+				l.FontFace = if initial then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
+				l.TextSize = Theme.Typography.BodySize
+				l.TextXAlignment = if initial then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+				l.TextTruncate = Enum.TextTruncate.AtEnd
+				l.Text = value
+			end)
+		end
+		local title = text(label, false)
+		local badgeValue: BadgeValue = nil
+		local badgeKind: BadgeKind = "Accent"
+		local badge, drawBadge = Identity.badge(scope, button)
+		local function paintBadge()
+			local collapsed = navigation.AbsoluteSize.X / ctx.scale() <= Layout.Rail + 48
+			local width = drawBadge(badgeValue, badgeKind, collapsed)
+			local used = indent + trailing
+			if badgeValue == nil then
+				title.Size = UDim2.new(1, -(48 + used), 1, 0)
+			elseif badgeValue == "dot" then
+				badge.AnchorPoint = if collapsed then Vector2.new(0.5, 0.5) else Vector2.new(1, 0.5)
+				badge.Position = if collapsed then UDim2.fromOffset(29, 10) else UDim2.new(1, -12, 0.5, 0)
+				title.Size = UDim2.new(1, -(68 + used), 1, 0)
+			else
+				badge.AnchorPoint = if collapsed then Vector2.new(1, 0) else Vector2.new(1, 0.5)
+				badge.Position = if collapsed then UDim2.new(1, -2, 0, 4) else UDim2.new(1, -8, 0.5, 0)
+				title.Size = UDim2.new(1, -(56 + width + used), 1, 0)
+			end
+		end
+		local normalGlyph: Frame? = nil
+		local filledGlyph: Frame? = nil
+		local image: ImageLabel? = nil
+		local initialLabel: TextLabel? = nil
+		if icon and icon ~= "" and (icon:sub(1, 6) == "vitra:" or UI.isGlyphName(icon)) then
+			local function ink(p: Palette)
+				return if pressedSig() then p.TextSecondary else p.TextPrimary
+			end
+			normalGlyph = UI.glyph(scope, button, icon, 10, 9, ink, 20)
+			local filled = UI.filledGlyph(icon)
+			if filled then
+				filledGlyph = UI.glyph(scope, button, filled, 10, 9, ink, 20)
+			end
+		elseif icon and icon ~= "" then
+			image = create(owner, "ImageLabel", button, function(i: ImageLabel)
+				i.Name = "Icon"
+				i.BackgroundTransparency = 1
+				i.Position = UDim2.fromOffset(11, 10)
+				i.Size = UDim2.fromOffset(18, 18)
+				i.ScaleType = Enum.ScaleType.Fit
+				i.Image = icon
+			end)
+		elseif not nested then
+			-- A nested item without an icon lines its label up with its group's.
+			local first = utf8.codepoint(label, 1)
+			initialLabel = text(string.upper(utf8.char(first)), true)
+		end
+		local function resize()
+			local width = navigation.AbsoluteSize.X / ctx.scale()
+			title.Visible = width > Layout.Rail + 48
+			title.TextTransparency = 1 - math.clamp((width - 96) / 64, 0, 1)
+			paintBadge()
+		end
+		resize()
+		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+		local lastPalette: Palette? = nil
+		local tint, cancelTint = UI.tween(scope, button)
+		local function update(p: Palette, snap: boolean?)
+			local color = if pressed then p.TextSecondary else p.TextPrimary
+			title.TextColor3 = color
+			title.FontFace = if active then Theme.Typography.MediumFace else Theme.Typography.BodyFace
+			if image then
+				image.ImageColor3 = color
+			end
+			if initialLabel then
+				initialLabel.TextColor3 = color
+			end
+			if normalGlyph and filledGlyph then
+				normalGlyph.Visible = not active
+				filledGlyph.Visible = active
+			end
+			paintBadge()
+			local goalColor = if pressed then p.SubtleFillPressed else p.SubtleFillHover
+			local goalTrans = if active
+					or hover
+					or pressed
+				then (if pressed
+					then p.SubtleFillPressedTransparency
+					elseif active and hover then p.SubtleFillHoverTransparency - 0.035
+					else p.SubtleFillHoverTransparency)
+				else 1
+			if snap then
+				cancelTint()
+				button.BackgroundColor3 = goalColor
+				button.BackgroundTransparency = goalTrans
+			else
+				tint({
+					BackgroundColor3 = goalColor,
+					BackgroundTransparency = goalTrans,
+				}, if pressed then motion.Press else motion.Hover)
+			end
+		end
+		local entry: Item = {
+			button = button,
+			setActive = function(value: boolean)
+				active = value
+				update(ctx.palette())
+			end,
+			setIndent = function(value: number)
+				indent = value
+				title.Position = UDim2.fromOffset(40 + value, 0)
+				local glyph: GuiObject? = normalGlyph or image
+				if glyph then
+					glyph.Position = UDim2.fromOffset((if image then 11 else 10) + value, if image then 10 else 9)
+				end
+				if filledGlyph then
+					filledGlyph.Position = UDim2.fromOffset(10 + value, 9)
+				end
+				if initialLabel then
+					initialLabel.Position = UDim2.fromOffset(value, 0)
+				end
+				paintBadge()
+			end,
+			setBadge = function(value: BadgeValue, kind: BadgeKind)
+				badgeValue, badgeKind = value, kind
+				paintBadge()
+			end,
+		}
+		owner:Give(button.Activated:Connect(function()
+			hideTooltip(entry :: any)
+		end))
+		owner:Give(button.MouseEnter:Connect(function()
+			hover = true
+			update(ctx.palette())
+			showTooltip(entry :: any, button, label)
+		end))
+		owner:Give(button.MouseLeave:Connect(function()
+			hover, pressed = false, false
+			setPressedSig(false)
+			update(ctx.palette())
+			hideTooltip(entry :: any)
+		end))
+		owner:Give(button.MouseButton1Down:Connect(function()
+			pressed = true
+			setPressedSig(true)
+			update(ctx.palette())
+		end))
+		owner:Give(button.MouseButton1Up:Connect(function()
+			pressed = false
+			setPressedSig(false)
+			update(ctx.palette())
+		end))
+		UI.paint(scope, function(p)
+			local snap = lastPalette ~= nil and lastPalette ~= p
+			lastPalette = p
+			update(p, snap or (not hover and not pressed and not active))
+		end)
+		return entry
+	end
+
+	local function build(owner: Maid.Maid, options: Options, group: GroupEntry?): Entry
+		local order: number
+		if group then
+			group.count += 1
+			order = group.order + group.count
+		else
+			serial += 1
+			order = serial * ORDER_STEP
+		end
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
 		local page = list(owner, content, options.Title, 24, Theme.Space.Page)
 		UI.adaptiveScroll(scope, page, 3)
@@ -387,8 +742,7 @@ local function attach(
 		heading.Visible = false
 		heading.FontFace = Theme.Typography.SemiBoldFace
 		local padLeft, topY, titleY = 22, 68, 18
-		local active, hover, pressed = false, false, false
-		local pressedSig, setPressedSig = Flux.signal(false)
+		local active = false
 		-- Fade against the page surface without rasterizing text into a CanvasGroup.
 		local fade = UI.frame(scope, content, "PageFade", UDim2.new(1, -4, 1, -4))
 		fade.Position = UDim2.fromOffset(2, 2)
@@ -449,132 +803,27 @@ local function attach(
 				end
 			end)
 		end
-		local button = create(owner, "TextButton", if options.Footer then footer else rail, function(b: TextButton)
-			b.Name = options.Title
-			b.Size = if horizontal then UDim2.fromOffset(152, ITEM_HEIGHT) else UDim2.new(1, 0, 0, ITEM_HEIGHT)
-			b.LayoutOrder = serial
-			b.AutoButtonColor = false
-			b.BorderSizePixel = 0
-			b.BackgroundTransparency = 1
-			b.Text = ""
-			b.ClipsDescendants = true
-		end)
-		UI.corner(owner, button, Theme.Radius.Control)
-		UI.focusRing(scope, button, Theme.Radius.Control)
-		local function text(value: string, icon: boolean)
-			return create(owner, "TextLabel", button, function(l: TextLabel)
-				l.Name = if icon then "Initial" else "Label"
-				l.BackgroundTransparency = 1
-				l.Position = UDim2.fromOffset(if icon then 0 else 40, 0)
-				l.Size = if icon then UDim2.fromOffset(40, ITEM_HEIGHT) else UDim2.new(1, -48, 1, 0)
-				l.Font = if icon then Theme.Typography.Heading else Theme.Typography.Body
-				l.FontFace = if icon then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
-				l.TextSize = Theme.Typography.BodySize
-				l.TextXAlignment = if icon then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
-				l.TextTruncate = Enum.TextTruncate.AtEnd
-				l.Text = value
-			end)
-		end
-		local title = text(options.Title, false)
+		local inFooter = options.Footer == true and group == nil
+		local nav =
+			navItem(owner, if inFooter then footer else rail, options.Title, options.Icon, order, group ~= nil, 0)
+		local button = nav.button
 		local badgeValue: BadgeValue = options.Badge
 		local badgeKind: BadgeKind = options.BadgeKind or "Accent"
-		local badge, drawBadge = Identity.badge(scope, button)
-		local function paintBadge()
-			local collapsed = navigation.AbsoluteSize.X / ctx.scale() <= Layout.Rail + 48
-			local width = drawBadge(badgeValue, badgeKind, collapsed)
-			if badgeValue == nil then
-				title.Size = UDim2.new(1, -48, 1, 0)
-			elseif badgeValue == "dot" then
-				badge.AnchorPoint = if collapsed then Vector2.new(0.5, 0.5) else Vector2.new(1, 0.5)
-				badge.Position = if collapsed then UDim2.fromOffset(29, 10) else UDim2.new(1, -12, 0.5, 0)
-				title.Size = UDim2.new(1, -68, 1, 0)
-			else
-				badge.AnchorPoint = if collapsed then Vector2.new(1, 0) else Vector2.new(1, 0.5)
-				badge.Position = if collapsed then UDim2.new(1, -2, 0, 4) else UDim2.new(1, -8, 0.5, 0)
-				title.Size = UDim2.new(1, -(56 + width), 1, 0)
-			end
+		nav.setBadge(badgeValue, badgeKind)
+		if group and not horizontal then
+			nav.setIndent(if options.Icon and options.Icon ~= "" then INDENT else 0)
 		end
-		local function resize()
-			local width = navigation.AbsoluteSize.X / ctx.scale()
-			title.Visible = width > Layout.Rail + 48
-			title.TextTransparency = 1 - math.clamp((width - 96) / 64, 0, 1)
-			paintBadge()
-		end
-		resize()
-		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
-		local normalGlyph: Frame? = nil
-		local filledGlyph: Frame? = nil
-		local image: ImageLabel? = nil
-		local initialLabel: TextLabel? = nil
-		local icon = options.Icon
-		if icon and icon ~= "" and (icon:sub(1, 6) == "vitra:" or UI.isGlyphName(icon)) then
-			local function ink(p: Palette)
-				return if pressedSig() then p.TextSecondary else p.TextPrimary
-			end
-			normalGlyph = UI.glyph(scope, button, icon, 10, 9, ink, 20)
-			local filled = UI.filledGlyph(icon)
-			if filled then
-				filledGlyph = UI.glyph(scope, button, filled, 10, 9, ink, 20)
-			end
-		elseif icon and icon ~= "" then
-			image = create(owner, "ImageLabel", button, function(i: ImageLabel)
-				i.Name = "Icon"
-				i.BackgroundTransparency = 1
-				i.Position = UDim2.fromOffset(11, 10)
-				i.Size = UDim2.fromOffset(18, 18)
-				i.ScaleType = Enum.ScaleType.Fit
-				i.Image = icon
-			end)
-		else
-			local first = utf8.codepoint(options.Title, 1)
-			initialLabel = text(string.upper(utf8.char(first)), true)
-		end
-		local lastPalette: Palette? = nil
-		local tint, cancelTint = UI.tween(scope, button)
-		local function update(p: Palette, snap: boolean?)
+		UI.paint(scope, function(p)
 			fade.BackgroundColor3 = p.LayerFillDefault
 			rule.BackgroundColor3 = p.CardStroke
-			local color = if pressed then p.TextSecondary else p.TextPrimary
-			title.TextColor3 = color
-			title.FontFace = if active then Theme.Typography.MediumFace else Theme.Typography.BodyFace
-			if image then
-				image.ImageColor3 = color
-			end
-			if initialLabel then
-				initialLabel.TextColor3 = color
-			end
-			if normalGlyph and filledGlyph then
-				normalGlyph.Visible = not active
-				filledGlyph.Visible = active
-			end
-			paintBadge()
-			local goalColor = if pressed then p.SubtleFillPressed else p.SubtleFillHover
-			local goalTrans = if active
-					or hover
-					or pressed
-				then (if pressed
-					then p.SubtleFillPressedTransparency
-					elseif active and hover then p.SubtleFillHoverTransparency - 0.035
-					else p.SubtleFillHoverTransparency)
-				else 1
-			if snap then
-				cancelTint()
-				button.BackgroundColor3 = goalColor
-				button.BackgroundTransparency = goalTrans
-			else
-				tint({
-					BackgroundColor3 = goalColor,
-					BackgroundTransparency = goalTrans,
-				}, if pressed then motion.Press else motion.Hover)
-			end
-		end
+		end)
 		local function activate(value: boolean)
 			active = value
 			page.Visible = value
 			heading.Visible = value
 			scrollState()
 			enter(1, if value then motion.Slide else 0, 0)
-			update(ctx.palette())
+			nav.setActive(value)
 		end
 		local item: Entry
 		local handle: Tab = {
@@ -592,7 +841,7 @@ local function attach(
 				if kind then
 					badgeKind = kind
 				end
-				paintBadge()
+				nav.setBadge(badgeValue, badgeKind)
 			end,
 			GetBadge = function(_self: Tab)
 				return badgeValue, badgeKind
@@ -609,13 +858,27 @@ local function attach(
 					return
 				end
 				table.remove(entries, index)
+				local childOf = item.group
+				if childOf then
+					local at = table.find(childOf.children, item)
+					if at then
+						table.remove(childOf.children, at)
+					end
+				end
 				local wasSelected = current() == item
 				if wasSelected then
 					choose(nil)
 					moveIndicator(1, 0)
 				end
-				hideTooltip(item)
+				hideTooltip(nav :: any)
+				for i = #history, 1, -1 do
+					if history[i] == item then
+						table.remove(history, i)
+					end
+				end
+				syncHistory()
 				owner:Destroy()
+				refreshGroups()
 				if horizontal then
 					positionRail()
 				end
@@ -624,7 +887,23 @@ local function attach(
 				end
 			end,
 		}
-		item = { handle = handle, owner = owner, button = button }
+		item = {
+			handle = handle,
+			owner = owner,
+			button = button,
+			title = options.Title,
+			icon = options.Icon,
+			group = group,
+		}
+		if group then
+			table.insert(group.children, item)
+		end
+		if not inFooter then
+			track(owner, button)
+			if not group then
+				addTop(owner, { button = button, title = options.Title, entry = item })
+			end
+		end
 		owner:Give(button:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
 			if active then
 				placeIndicator()
@@ -637,49 +916,23 @@ local function attach(
 			end
 		end)
 		owner:Give(button.Activated:Connect(function()
-			hideTooltip(item)
 			handle:Select()
 			onInvoke()
 		end))
-		owner:Give(button.MouseEnter:Connect(function()
-			hover = true
-			update(ctx.palette())
-			showTooltip(item, button, options.Title)
-		end))
-		owner:Give(button.MouseLeave:Connect(function()
-			hover, pressed = false, false
-			setPressedSig(false)
-			update(ctx.palette())
-			hideTooltip(item)
-		end))
-		owner:Give(button.MouseButton1Down:Connect(function()
-			pressed = true
-			setPressedSig(true)
-			update(ctx.palette())
-		end))
-		owner:Give(button.MouseButton1Up:Connect(function()
-			pressed = false
-			setPressedSig(false)
-			update(ctx.palette())
-		end))
-		UI.paint(scope, function(p)
-			local snap = lastPalette ~= nil and lastPalette ~= p
-			lastPalette = p
-			update(p, snap or (not hover and not pressed and not active))
-		end)
 		return item
 	end
 
-	local function add(options: Options): Tab
+	local function add(options: Options, group: GroupEntry?): Tab
 		assert(not parent:IsDestroyed(), "Cannot add a tab to a destroyed window")
 		assert(string.find(options.Title, "%S"), "Tab requires a nonempty Title")
 		local owner = parent:Fork()
-		local ok, item = pcall(build, owner, options)
+		local ok, item = pcall(build, owner, options, group)
 		if not ok then
 			owner:Destroy()
 			error(item, 2)
 		end
 		table.insert(entries, item)
+		refreshGroups()
 		if horizontal then
 			positionRail()
 		end
@@ -688,6 +941,180 @@ local function attach(
 		end
 		return item.handle
 	end
+	local function buildGroup(owner: Maid.Maid, options: GroupOptions): GroupEntry
+		serial += 1
+		local order = serial * ORDER_STEP
+		local scope: UI.Scope = { owner = owner, ctx = ctx, host = navigation }
+		local nav = navItem(owner, rail, options.Title, options.Icon, order, false, 20)
+		-- Two glyphs rather than a rotation, which the scrolling pane would not clip.
+		local chevron = UI.frame(scope, nav.button, "Chevron", UDim2.fromOffset(12, 12))
+		chevron.Position = UDim2.new(1, -24, 0.5, -6)
+		local function ink(p: Palette)
+			return p.TextSecondary
+		end
+		local closed = UI.glyph(scope, chevron, "chevronRight", 0, 0, ink, 12)
+		local opened = UI.glyph(scope, chevron, "down", 0, 0, ink, 12)
+		local expanded = options.Expanded == true
+		local group: GroupEntry = {
+			owner = owner,
+			item = nav,
+			title = options.Title,
+			icon = options.Icon,
+			order = order,
+			count = 0,
+			children = {},
+			expanded = expanded,
+			amount = if expanded then 1 else 0,
+			chevron = chevron,
+			closed = closed,
+			opened = opened,
+			move = function() end,
+		}
+		group.move = UI.transition(owner, group.amount, function(value)
+			group.amount = value
+			refreshGroups()
+		end, false, ctx.motion)
+		track(owner, nav.button)
+		addTop(owner, { button = nav.button, title = options.Title, group = group })
+		owner:Give(nav.button.Activated:Connect(function()
+			if horizontal or not paneOpen() then
+				if #group.children > 0 then
+					Actions.menuFlyout(navScope, { Anchor = nav.button, AlignLeft = true, Items = childItems(group) })
+				end
+				return
+			end
+			group.expanded = not group.expanded
+			group.move(if group.expanded then 1 else 0, motion.Control)
+			refreshGroups()
+			reveal()
+		end))
+		owner:Give(nav.button:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeIndicator))
+		return group
+	end
+	local function addGroup(options: GroupOptions): Group
+		assert(not parent:IsDestroyed(), "Cannot add a group to a destroyed window")
+		assert(string.find(options.Title, "%S"), "Group requires a nonempty Title")
+		local owner = parent:Fork()
+		local ok, group = pcall(buildGroup, owner, options)
+		if not ok then
+			owner:Destroy()
+			error(group, 2)
+		end
+		table.insert(groups, group)
+		refreshGroups()
+		if horizontal then
+			positionRail()
+		end
+		local function set(value: boolean)
+			if owner:IsDestroyed() or group.expanded == value then
+				return
+			end
+			group.expanded = value
+			group.move(if value then 1 else 0, motion.Control)
+			refreshGroups()
+		end
+		return {
+			AddTab = function(_self: Group, config: Options): Tab
+				assert(not owner:IsDestroyed(), "Cannot add a tab to a destroyed group")
+				return add(config, group)
+			end,
+			SetExpanded = function(_self: Group, value: boolean)
+				set(value)
+			end,
+			IsExpanded = function(_self: Group)
+				return group.expanded
+			end,
+			Destroy = function(_self: Group)
+				local index = table.find(groups, group)
+				if not index then
+					return
+				end
+				-- Leave the group first so its own pages are never selected in passing.
+				local selected = current()
+				if selected and selected.group == group then
+					for _, entry in entries do
+						if entry.group ~= group then
+							selectEntry(entry)
+							break
+						end
+					end
+				end
+				for i = #group.children, 1, -1 do
+					local child: Entry = group.children[i]
+					child.handle:Destroy()
+				end
+				table.remove(groups, index)
+				owner:Destroy()
+				if horizontal then
+					positionRail()
+				end
+			end,
+		}
+	end
+	-- Headers and separators only show in an open side pane.
+	local function addDecoration(name: string, height: number, make: (Maid.Maid, UI.Scope, Frame) -> ())
+		assert(not parent:IsDestroyed(), "Cannot add to a destroyed window")
+		local owner = parent:Fork()
+		local scope: UI.Scope = { owner = owner, ctx = ctx, host = navigation }
+		serial += 1
+		local row = UI.frame(scope, rail, name, UDim2.new(1, 0, 0, height))
+		row.LayoutOrder = serial * ORDER_STEP
+		make(owner, scope, row)
+		local function resize()
+			row.Visible = not horizontal and paneOpen()
+		end
+		resize()
+		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+		track(owner, row)
+		return owner
+	end
+	local function addHeader(title: string): Header
+		local label: TextLabel
+		local owner = addDecoration("NavigationHeader", HEADER_HEIGHT, function(_, scope, row)
+			label = UI.label(scope, row, title, false, "HeaderText")
+			label.FontFace = Theme.Typography.SemiBoldFace
+			label.Position = UDim2.fromOffset(12, 0)
+			label.Size = UDim2.new(1, -20, 1, 0)
+		end)
+		return {
+			SetTitle = function(_self: Header, value: string)
+				if not owner:IsDestroyed() then
+					label.Text = value
+				end
+			end,
+			Destroy = function(_self: Header)
+				owner:Destroy()
+			end,
+		}
+	end
+	local function addSeparator(): Separator
+		local owner = addDecoration("NavigationSeparator", SEPARATOR_HEIGHT, function(_, scope, row)
+			local line = UI.frame(scope, row, "Rule", UDim2.new(1, -8, 0, 1))
+			line.Position = UDim2.fromOffset(4, 4)
+			line.BackgroundTransparency = 0
+			UI.paint(scope, function(p)
+				line.BackgroundColor3 = p.Divider
+			end)
+		end)
+		return {
+			Destroy = function(_self: Separator)
+				owner:Destroy()
+			end,
+		}
+	end
+	-- Every page with its title, for the title bar search.
+	local function pages(): { Page }
+		local result: { Page } = {}
+		for _, entry in entries do
+			local group = entry.group
+			table.insert(
+				result,
+				{ Title = entry.title, Group = if group then group.title else nil, Tab = entry.handle }
+			)
+		end
+		return result
+	end
+	parent:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshGroups))
 	local function selectTab(target: number | string | Tab): boolean
 		if parent:IsDestroyed() then
 			return false
@@ -716,14 +1143,38 @@ local function attach(
 		end
 		return false
 	end
+	local function goBack(): boolean
+		local target = table.remove(history)
+		if not target or parent:IsDestroyed() then
+			return false
+		end
+		returning = true
+		selectEntry(target)
+		returning = false
+		syncHistory()
+		return true
+	end
 	local function getSelectedTab(): Tab?
 		local entry = current()
 		return if entry then entry.handle else nil
 	end
 	local function getSelectedButton(): TextButton?
 		local selected = current()
-		return if selected then selected.button else nil
+		return if selected then anchor(selected) else nil
 	end
-	return add, selectTab, getSelectedTab, getSelectedButton
+	return {
+		addTab = function(options: Options): Tab
+			return add(options)
+		end,
+		selectTab = selectTab,
+		getSelectedTab = getSelectedTab,
+		getSelectedButton = getSelectedButton,
+		addGroup = addGroup,
+		addHeader = addHeader,
+		addSeparator = addSeparator,
+		pages = pages,
+		goBack = goBack,
+		canGoBack = canGoBack,
+	}
 end
 return table.freeze({ attach = attach })
