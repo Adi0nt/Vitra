@@ -3,6 +3,7 @@ local textService = game:GetService("TextService")
 local Actions = require(script.Parent.Actions)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
+local Shortcuts = require(script.Parent.Parent.Core.Shortcuts)
 
 export type Command = {
 	Title: string,
@@ -87,6 +88,17 @@ local function new(parent: UI.Scope, o: Options): Handle
 			setChecked(cmd, not checked[cmd])
 		end
 		cmd.Callback()
+	end
+	for _, list in { primary, secondary } do
+		for _, cmd in list do
+			if cmd.Accelerator then
+				Shortcuts.bind(s, cmd.Accelerator, function()
+					invoke(cmd)
+				end, function()
+					return not disabled[cmd] and UI.visibleIn(s.host, s.ctx.view)
+				end)
+			end
+		end
 	end
 	local overflow: { Command } = {}
 	local widths: { number } = {}

@@ -6,6 +6,12 @@ local Virtual = require(script.Parent.Parent.Core.VirtualWindow)
 local gui = game:GetService("GuiService")
 local input = game:GetService("UserInputService")
 export type Entry = { Title: string, Icon: string?, Id: string?, Detail: string?, Description: string? }
+-- Lets the owner follow recycled rows, for drag to reorder.
+export type Hooks = {
+	press: (InputObject, TextButton, string) -> (),
+	suppressed: (InputObject?) -> boolean,
+	bound: (TextButton, string?) -> (),
+}
 local function new(
 	s: UI.Scope,
 	top: number,
@@ -14,7 +20,8 @@ local function new(
 	entry: (number) -> (Entry, number, boolean, boolean),
 	selected: (string) -> boolean,
 	activate: (number) -> (),
-	expand: ((number, boolean?) -> ())?
+	expand: ((number, boolean?) -> ())?,
+	hooks: Hooks?
 )
 	local tree = expand ~= nil
 	local window = Virtual.new(s, s.host, height, pitch, function(sub, frame)
@@ -41,9 +48,20 @@ local function new(
 		Flux.effect(sub.owner, function()
 			paint(false)
 		end)
-		sub.owner:Give(row.Activated:Connect(function()
+		sub.owner:Give(row.Activated:Connect(function(event)
+			if hooks and hooks.suppressed(event) then
+				return
+			end
 			activate(index)
 		end))
+		if hooks then
+			sub.owner:Give(row.InputBegan:Connect(function(event)
+				hooks.press(event, row, id)
+			end))
+			sub.owner:Give(function()
+				hooks.bound(row, nil)
+			end)
+		end
 		sub.owner:Give(toggle.Activated:Connect(function()
 			if expand then
 				expand(index, nil)
@@ -74,6 +92,9 @@ local function new(
 			local same = id == key
 			id, index = key, i
 			row.Name = (if tree then "Tree_" else "Item_") .. id
+			if hooks then
+				hooks.bound(row, id)
+			end
 			row.Visible = true
 			toggle.Name = "Toggle_" .. id
 			toggle.Visible = branch
@@ -110,6 +131,7 @@ local function new(
 		s.host.Size = UDim2.new(1, 0, 0, h + top + 6)
 		window.view.Size = UDim2.new(1, -16, 0, h)
 		window.refresh(n)
-	end
+	end,
+		window
 end
 return table.freeze({ new = new })

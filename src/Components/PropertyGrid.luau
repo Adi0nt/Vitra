@@ -238,6 +238,7 @@ local function new(s: UI.Scope, o: Options): Handle
 		Compact = true,
 		CellTooltip = true,
 		HeaderMenu = false,
+		ReorderColumns = false,
 		EmptyText = o.EmptyText or "No properties",
 		EmptyTitle = o.EmptyTitle,
 		EmptyIcon = o.EmptyIcon,

@@ -3,6 +3,7 @@ local textService = game:GetService("TextService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
+local AutoSuggest = require(script.Parent.AutoSuggest)
 local create = Flux.create
 export type Single = {
 	Title: string,
@@ -12,6 +13,9 @@ export type Single = {
 	Default: string?,
 	Multi: false?,
 	Search: boolean?,
+	-- The value can be typed. Text that matches no entry is kept as written.
+	Editable: boolean?,
+	Placeholder: string?,
 	Callback: ((string) -> ())?,
 }
 export type Multi = {
@@ -28,23 +32,55 @@ export type Options = Multi | Single
 -- With a mount the button fills that frame instead of trailing a settings row.
 local function new(parent: UI.Scope, o: Options, mount: Frame?)
 	local s = if mount then UI.child(parent, mount) else UI.row(parent, o.Title, 60, o.Icon, o.Description)
-	local b = UI.button(s, s.host, "Choose", false, 10, 30)
-	if mount then
-		b.Size = UDim2.fromScale(1, 1)
+	local editable = o.Multi ~= true and (o :: any).Editable == true
+	local b: TextButton
+	-- What the list opens against: the button, or the whole field.
+	local anchor: GuiObject
+	local box: TextBox? = nil
+	local arrow: Frame
+	if editable then
+		local field, shell = UI.field(s, s.host, (o :: any).Placeholder or "Choose or type", 10)
+		box, anchor = field, shell
+		if mount then
+			shell.Size = UDim2.fromScale(1, 1)
+		else
+			UI.trailing(s, shell)
+		end
+		field.Size = UDim2.new(1, -31, 1, 0)
+		b = UI.ghostButton(s, shell, "Choose", UDim2.fromOffset(28, 26))
+		b.AnchorPoint = Vector2.new(1, 0.5)
+		b.Position = UDim2.new(1, -3, 0.5, 0)
+		b.ZIndex = 2
+		arrow = UI.glyph(s, b, "down", 6, 5, function(p)
+			return p.TextSecondary
+		end, 16)
 	else
-		UI.trailing(s, b)
+		b = UI.button(s, s.host, "Choose", false, 10, 30)
+		anchor = b
+		if mount then
+			b.Size = UDim2.fromScale(1, 1)
+		else
+			UI.trailing(s, b)
+		end
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		arrow = UI.glyph(s, b, "down", 0, 0, function(p)
+			return p.TextSecondary
+		end, 16)
+		arrow.AnchorPoint = Vector2.new(0, 0.5)
+		arrow.Position = UDim2.new(1, 8, 0.5, 0)
 	end
-	b.TextXAlignment = Enum.TextXAlignment.Left
-	local arrow = UI.glyph(s, b, "down", 0, 0, function(p)
-		return p.TextSecondary
-	end, 16)
 	local turn = UI.tween(s, arrow)
-	arrow.AnchorPoint = Vector2.new(0, 0.5)
-	arrow.Position = UDim2.new(1, 8, 0.5, 0)
 	local items = table.clone(o.Values)
+	local suggestions: any = nil
 	local read, write = Flux.signal({} :: { string })
 	local function updateButtonText()
 		local selected = read()
+		if editable then
+			if suggestions then
+				suggestions:SetValue(selected[1] or "")
+			end
+			return
+		end
 		if #selected == 0 then
 			b.Text = "Choose"
 			return
@@ -68,7 +104,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		local nextValues: { string } = {}
 		local values = if type(v) == "string" then { v } else v
 		for _, item in values do
-			if table.find(items, item) and not table.find(nextValues, item) then
+			if (table.find(items, item) or (editable and item ~= "")) and not table.find(nextValues, item) then
 				table.insert(nextValues, item)
 				if not o.Multi then
 					break
@@ -101,11 +137,59 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		end
 	end
 	apply(o.Default or {}, true)
+	if box then
+		local field = box
+		local pending: thread? = nil
+		local function cancel()
+			if pending then
+				task.cancel(pending)
+				pending = nil
+			end
+		end
+		s.owner:Give(cancel)
+		local function submit(text: string)
+			cancel()
+			local typed = string.match(text, "^%s*(.-)%s*$") or ""
+			for _, item in items do
+				if string.lower(item) == string.lower(typed) then
+					typed = item
+					break
+				end
+			end
+			if typed ~= "" then
+				apply(typed)
+			end
+			-- Put back the current value after blank input or different capitals.
+			suggestions:SetValue(read()[1] or "")
+		end
+		suggestions = AutoSuggest.attach(s, field, anchor :: Frame, {
+			Items = function()
+				return items
+			end,
+			Default = read()[1],
+			OpenOnType = true,
+			QuerySubmitted = submit,
+		})
+		s.owner:Give(field.Focused:Connect(cancel))
+		s.owner:Give(field.FocusLost:Connect(function(enter)
+			if enter then
+				return
+			end
+			cancel()
+			-- A click on a suggestion takes focus first, so give it a moment to land.
+			pending = task.delay(0.15, function()
+				pending = nil
+				if not s.owner:IsDestroyed() and not field:IsFocused() then
+					submit(field.Text)
+				end
+			end)
+		end))
+	end
 	s.owner:Give(b.Activated:Connect(function()
 		local offset = if o.Search then 40 else 0
-		local popWidth = math.max(180, math.round(b.AbsoluteSize.X / s.ctx.scale()))
+		local popWidth = math.max(180, math.round(anchor.AbsoluteSize.X / s.ctx.scale()))
 		local listHeight = math.clamp(#items * 38 + 2, 40, 224)
-		local pop = UI.popup(s, b, popWidth, 12 + offset + listHeight, { pad = 6 })
+		local pop = UI.popup(s, anchor, popWidth, 12 + offset + listHeight, { pad = 6 })
 		if pop.owner:IsDestroyed() then
 			return
 		end
@@ -270,7 +354,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 			if s.owner:IsDestroyed() then
 				return
 			end
-			if s.ctx.popupAnchor == b then
+			if s.ctx.popupAnchor == anchor then
 				UI.dismiss(s.ctx)
 			end
 			items = table.clone(nextValues)
@@ -278,7 +362,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 			local filtered: { string } = {}
 			if preserveSelection ~= false then
 				for _, item in prev do
-					if table.find(items, item) and not table.find(filtered, item) then
+					if (editable or table.find(items, item)) and not table.find(filtered, item) then
 						table.insert(filtered, item)
 					end
 				end

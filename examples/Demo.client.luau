@@ -104,6 +104,24 @@ local alerts: Vitra.MultiDropdownOptions = {
 	end,
 }
 options:AddDropdown(alerts)
+options:AddDropdown({
+	Title = "Status",
+	Description = "Pick one or type your own",
+	Icon = "edit",
+	Values = { "Online", "Away", "In a match" },
+	Default = "Online",
+	Editable = true,
+	Callback = function(value: string)
+		summary:SetDesc("Status: " .. value)
+	end,
+})
+-- These work from any page.
+window:AddAccelerator("Ctrl+1", function()
+	tab:Select()
+end)
+window:AddAccelerator("Ctrl+2", function()
+	controls:Select()
+end)
 keys:AddKeybind({
 	Title = "Mute music",
 	Description = "Press to toggle",
@@ -221,12 +239,14 @@ display:AddMenuBar({
 			Items = {
 				{
 					Title = "Light",
+					Accelerator = "Ctrl+Shift+L",
 					Callback = function()
 						chooseTheme(true)
 					end,
 				},
 				{
 					Title = "Dark",
+					Accelerator = "Ctrl+Shift+D",
 					Callback = function()
 						chooseTheme(false)
 					end,
@@ -596,6 +616,7 @@ navSection:AddCommandBar({
 		{
 			Title = "Reset path",
 			Icon = "refresh",
+			Accelerator = "Ctrl+Shift+R",
 			Callback = function()
 				path = { "Vitra", "Settings", "General" }
 				crumbs:SetItems(path)
@@ -727,6 +748,18 @@ advanced:AddTreeView({
 })
 
 local collections = window:AddGroup({ Title = "Collections", Icon = "grid" })
+-- A group inside a group, which is also a page of its own.
+local favorites = collections:AddGroup({ Title = "Favorites", Icon = "star", Page = true })
+if favorites.Page then
+	favorites.Page:AddSection({ Title = "Favorites" }):AddParagraph({
+		Title = "A page group",
+		Description = "Click Favorites to read this page. Its arrow shows the pages inside it.",
+	})
+end
+favorites
+	:AddTab({ Title = "Pinned", Icon = "vitra:pin" })
+	:AddSection({ Title = "Pinned" })
+	:AddParagraph({ Title = "Nothing pinned yet", Description = "This page sits two groups deep." })
 local libTab = collections:AddTab({ Title = "Library", Icon = "vitra:folder" })
 local gallery = libTab:AddSection({ Title = "Workspace gallery" })
 local presets = {
@@ -739,6 +772,7 @@ local preview: typeof(gallery:AddFlipView({ Title = "", Items = presets }))
 local grid = gallery:AddGridView({
 	Title = "Session templates",
 	Items = presets,
+	CanReorder = true,
 	Callback = function(id)
 		preview:SetValue(id)
 	end,
@@ -784,6 +818,7 @@ tabView = docs:AddTabView({
 local listSec = libTab:AddSection({ Title = "Regions and notes" })
 listSec:AddListView({
 	Title = "Available regions",
+	CanReorder = true,
 	Default = "auto",
 	Items = {
 		{ Id = "auto", Title = "Automatic", Description = "Choose lowest latency", Detail = "Best", Icon = "globe" },

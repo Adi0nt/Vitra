@@ -23,6 +23,8 @@ export type Source = {
 	QuerySubmitted: ((string) -> ())?,
 	-- Say so when nothing matches instead of closing the list.
 	ShowEmpty: boolean?,
+	-- Keep the list closed until the text is edited, for fields that open holding a value.
+	OpenOnType: boolean?,
 }
 
 -- The suggestion list on its own, for any text field.
@@ -173,6 +175,9 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 	s.owner:Give(s.ctx.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 	s.owner:Give(box.Focused:Connect(function()
 		cancelHide()
+		if o.OpenOnType then
+			return
+		end
 		setMatches(computeMatches(box.Text))
 		setOpen(true)
 	end))

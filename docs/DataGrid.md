@@ -40,7 +40,9 @@ Use `FrozenColumns = 1` to keep the first column visible during horizontal scrol
 
 `Icon(value, row)` returns a built-in icon name for the leading edge of a cell. `Tone(value, row)` returns `"Secondary"`, `"Accent"`, `"Info"`, `"Success"`, `"Warning"`, `"Error"` or nil and follows theme changes. Prefer it to setting colours in `Render`.
 
-Right-click a heading to sort, size, hide or choose columns. Set `HeaderMenu = false` to remove the menu. Start a column hidden with `Hidden = true`, then use `:SetColumnVisible(id, visible)` and `:IsColumnVisible(id)`.
+Drag a heading to move its column. An accent line shows where it will land, and Escape cancels. On touch, press and hold first. The heading menu has Move left and Move right for the same thing. Frozen columns only swap places with other frozen columns. Set `ReorderColumns = false` to lock every column, or `Reorderable = false` on one to stop it being dragged; others can still move past it. `ColumnsReordered(ids)` reports the new order, `:GetColumnOrder()` reads it and `:SetColumnOrder(ids)` sets it, keeping columns you leave out in their current relative order. Copying follows the order on screen. The order is not saved through `Config`.
+
+Right-click a heading to sort, size, move, hide or choose columns. Set `HeaderMenu = false` to remove the menu. Start a column hidden with `Hidden = true`, then use `:SetColumnVisible(id, visible)` and `:IsColumnVisible(id)`.
 
 ## Groups and editing
 

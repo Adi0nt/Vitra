@@ -14,6 +14,7 @@ local Actions = require(script.Parent.Actions)
 local TitleSearch = require(script.Parent.TitleSearch)
 local CommandBar = require(script.Parent.CommandBar)
 local Maid = require(Core.Maid)
+local Shortcuts = require(Core.Shortcuts)
 local Flux = require(Core.Flux)
 local Theme = require(Core.Theme)
 local Layout = require(Core.WindowLayout)
@@ -55,6 +56,7 @@ export type Window = {
 	MenuFlyout: (self: Window, config: Actions.MenuFlyoutOptions) -> UI.Handle,
 	CommandBarFlyout: (self: Window, config: CommandBar.FlyoutOptions) -> UI.Handle,
 	Flyout: (self: Window, config: FlyoutOptions) -> UI.Handle,
+	AddAccelerator: (self: Window, chord: string, callback: () -> ()) -> UI.Handle,
 	GoBack: (self: Window) -> boolean,
 	CanGoBack: (self: Window) -> boolean,
 	Navigation: Frame,
@@ -1007,6 +1009,16 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end,
 		CommandBarFlyout = function(_self: Window, config: CommandBar.FlyoutOptions)
 			return CommandBar.flyout(root, config)
+		end,
+		AddAccelerator = function(_self: Window, chord: string, callback: () -> ())
+			assert(string.find(chord, "%S"), "Accelerator requires a key")
+			local scope = UI.child(root)
+			Shortcuts.bind(scope, chord, callback)
+			return {
+				Destroy = function(_: unknown)
+					scope.owner:Destroy()
+				end,
+			}
 		end,
 		Flyout = function(_self: Window, config: FlyoutOptions)
 			local pop = UI.popup(root, config.Anchor, config.Width or 280, config.Height or 160)

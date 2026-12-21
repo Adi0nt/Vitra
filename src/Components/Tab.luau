@@ -34,9 +34,15 @@ export type GroupOptions = {
 	Title: string,
 	Icon: string?,
 	Expanded: boolean?,
+	-- The group is also a page. Its content is on Group.Page.
+	Page: boolean?,
+	Columns: number?,
+	FullWidth: boolean?,
 }
 export type Group = {
+	Page: Tab?,
 	AddTab: (self: Group, options: Options) -> Tab,
+	AddGroup: (self: Group, options: GroupOptions) -> Group,
 	SetExpanded: (self: Group, value: boolean) -> (),
 	IsExpanded: (self: Group) -> boolean,
 	Destroy: (self: Group) -> (),
@@ -54,14 +60,18 @@ type Item = {
 	setIndent: (number) -> (),
 	setBadge: (BadgeValue, BadgeKind) -> (),
 }
+-- One row of the pane. Order is the order of this tree, depth first.
+type Node = { button: GuiObject, entry: any?, group: any? }
 type GroupEntry = {
 	owner: Maid.Maid,
 	item: Item,
 	title: string,
 	icon: string?,
-	order: number,
-	count: number,
-	children: { any },
+	parent: GroupEntry?,
+	children: { Node },
+	page: any?,
+	handle: any,
+	pageToggle: GuiObject?,
 	expanded: boolean,
 	amount: number,
 	chevron: Frame,
@@ -75,7 +85,9 @@ type Entry = {
 	owner: Maid.Maid,
 	title: string,
 	icon: string?,
+	-- The group this sits inside, and the group it is the page of.
 	group: GroupEntry?,
+	own: GroupEntry?,
 }
 -- A first-level item. Top navigation lays these out and moves the rest to overflow.
 type Top = { button: TextButton, title: string, entry: Entry?, group: GroupEntry? }
@@ -90,8 +102,18 @@ local SEPARATOR_HEIGHT = 9
 local INDENT = 28
 -- Below this logical pane width, labels, headers and nested items are hidden.
 local OPEN_WIDTH = 140
--- Children sort directly after their group.
-local ORDER_STEP = 1000
+local function depthOf(group: GroupEntry?): number
+	local depth = 0
+	while group do
+		depth += 1
+		group = group.parent
+	end
+	return depth
+end
+-- A nested item without an icon lines its label up with its group's.
+local function indentFor(group: GroupEntry?, icon: string?): number
+	return (depthOf(group) - (if icon and icon ~= "" then 0 else 1)) * INDENT
+end
 
 local function list(owner: Maid.Maid, parent: Frame, name: string, inset: number, gap: number): ScrollingFrame
 	local scroll = create(owner, "ScrollingFrame", parent, function(s: ScrollingFrame)
@@ -198,6 +220,32 @@ local function attach(
 	local tops: { Top } = {}
 	-- Everything stacked in the rail, used to find how far down an item sits.
 	local rows: { GuiObject } = {}
+	local roots: { Node } = {}
+	local function renumber()
+		local order = 0
+		local function walk(nodes: { Node })
+			for _, node in nodes do
+				order += 1
+				node.button.LayoutOrder = order
+				local group: GroupEntry? = node.group
+				if group then
+					walk(group.children)
+				end
+			end
+		end
+		walk(roots)
+	end
+	local function addNode(owner: Maid.Maid, group: GroupEntry?, node: Node)
+		local siblings = if group then group.children else roots
+		table.insert(siblings, node)
+		owner:Give(function()
+			local index = table.find(siblings, node)
+			if index then
+				table.remove(siblings, index)
+			end
+		end)
+		renumber()
+	end
 	local current, choose = Flux.signal(nil :: Entry?)
 	-- Pages visited before this one, newest last.
 	local history: { Entry } = {}
@@ -212,22 +260,42 @@ local function attach(
 	local function paneOpen(): boolean
 		return navigation.AbsoluteSize.X / ctx.scale() >= OPEN_WIDTH
 	end
-	-- A child hidden in a closed group is represented by the group itself.
+	-- A page hidden in a closed group is represented by the nearest group still showing.
 	local function anchor(entry: Entry): TextButton
-		local group = entry.group
-		return if group and (horizontal or entry.button.Visible == false) then group.item.button else entry.button
+		local button, group = entry.button, entry.group
+		while group and (horizontal or button.Visible == false) do
+			button, group = group.item.button, group.parent
+		end
+		return button
 	end
 	local function childItems(group: GroupEntry): { Actions.MenuItem }
 		local items: { Actions.MenuItem } = {}
-		for _, child: Entry in group.children do
+		local function pageItem(entry: Entry)
 			table.insert(items, {
-				Title = child.title,
-				Icon = child.icon,
+				Title = entry.title,
+				Icon = entry.icon,
 				Callback = function()
-					child.handle:Select()
+					entry.handle:Select()
 					onInvoke()
 				end,
 			})
+		end
+		if group.page then
+			pageItem(group.page)
+			if #group.children > 0 then
+				table.insert(items, { Separator = true })
+			end
+		end
+		for _, node in group.children do
+			local sub: GroupEntry? = node.group
+			if node.entry then
+				pageItem(node.entry)
+			elseif sub then
+				local nested = childItems(sub)
+				if #nested > 0 then
+					table.insert(items, { Title = sub.title, Icon = sub.icon, Items = nested })
+				end
+			end
 		end
 		return items
 	end
@@ -273,8 +341,9 @@ local function attach(
 			local selected = current()
 			local active: number? = nil
 			if selected then
+				local shownBy = anchor(selected)
 				for i, v in buttons do
-					if v.entry == selected or (v.group ~= nil and v.group == selected.group) then
+					if v.button == shownBy then
 						active = i
 					end
 				end
@@ -289,6 +358,9 @@ local function attach(
 				v.button.Size = UDim2.fromOffset(math.min(152, usable), ITEM_HEIGHT)
 				if not shown then
 					local entry, group = v.entry, v.group
+					if group and group.page and #group.children == 0 then
+						entry, group = group.page, nil
+					end
 					table.insert(overflow, {
 						Title = v.title,
 						Items = if group then childItems(group) else nil,
@@ -324,7 +396,6 @@ local function attach(
 	UI.adaptiveScroll(navScope, rail, 2)
 	UI.adaptiveScroll(navScope, footer, 2)
 
-	local serial = 0
 	-- A single indicator can travel through intervening rows without being clipped.
 	local offset, travel = 0, 0
 	local function placeIndicator()
@@ -360,15 +431,26 @@ local function attach(
 		local open = not horizontal and paneOpen()
 		local selected = current()
 		for _, group in groups do
-			local shown = open and group.amount > 0
-			for _, child: Entry in group.children do
-				child.button.Visible = shown
-				child.button.Size = UDim2.new(1, 0, 0, math.round(ITEM_HEIGHT * group.amount))
+			-- A row is only as open as every group around it.
+			local amount, around = 1, group :: GroupEntry?
+			while around do
+				amount *= around.amount
+				around = around.parent
 			end
-			group.chevron.Visible = horizontal == true or open
+			for _, child in group.children do
+				child.button.Visible = open and amount > 0
+				child.button.Size = UDim2.new(1, 0, 0, math.round(ITEM_HEIGHT * amount))
+			end
+		end
+		local shownBy = if selected then anchor(selected) else nil
+		for _, group in groups do
+			group.chevron.Visible = (horizontal == true or open) and (group.page == nil or #group.children > 0)
+			if group.pageToggle then
+				group.pageToggle.Visible = group.chevron.Visible
+			end
 			group.opened.Visible = horizontal == true or group.expanded
 			group.closed.Visible = not group.opened.Visible
-			group.item.setActive(selected ~= nil and selected.group == group and not shown)
+			group.item.setActive(shownBy == group.item.button)
 		end
 		placeIndicator()
 	end
@@ -429,11 +511,16 @@ local function attach(
 			UI.dismiss(ctx)
 		end
 		local previous = current()
-		local group = item.group
-		-- Selecting a page from code or search opens its group. The first page keeps the group's setting.
-		if previous and group and not group.expanded then
-			group.expanded = true
-			group.move(1, 0)
+		-- Selecting a page from code or search opens its groups. The first page keeps their setting.
+		if previous then
+			local group = item.group
+			while group do
+				if not group.expanded then
+					group.expanded = true
+					group.move(1, 0)
+				end
+				group = group.parent
+			end
 		end
 		travel = if previous
 			then (anchor(previous).AbsolutePosition.Y - anchor(item).AbsolutePosition.Y) / ctx.scale() + offset
@@ -471,6 +558,7 @@ local function attach(
 		table.clear(groups)
 		table.clear(tops)
 		table.clear(rows)
+		table.clear(roots)
 		table.clear(history)
 	end)
 
@@ -499,7 +587,6 @@ local function attach(
 		list_: ScrollingFrame,
 		label: string,
 		icon: string?,
-		order: number,
 		nested: boolean,
 		trailing: number
 	): Item
@@ -510,7 +597,6 @@ local function attach(
 		local button = create(owner, "TextButton", list_, function(b: TextButton)
 			b.Name = label
 			b.Size = if horizontal then UDim2.fromOffset(152, ITEM_HEIGHT) else UDim2.new(1, 0, 0, ITEM_HEIGHT)
-			b.LayoutOrder = order
 			b.AutoButtonColor = false
 			b.BorderSizePixel = 0
 			b.BackgroundTransparency = 1
@@ -545,11 +631,12 @@ local function attach(
 				title.Size = UDim2.new(1, -(48 + used), 1, 0)
 			elseif badgeValue == "dot" then
 				badge.AnchorPoint = if collapsed then Vector2.new(0.5, 0.5) else Vector2.new(1, 0.5)
-				badge.Position = if collapsed then UDim2.fromOffset(29, 10) else UDim2.new(1, -12, 0.5, 0)
+				-- Stay clear of a group's chevron.
+				badge.Position = if collapsed then UDim2.fromOffset(29, 10) else UDim2.new(1, -12 - trailing, 0.5, 0)
 				title.Size = UDim2.new(1, -(68 + used), 1, 0)
 			else
 				badge.AnchorPoint = if collapsed then Vector2.new(1, 0) else Vector2.new(1, 0.5)
-				badge.Position = if collapsed then UDim2.new(1, -2, 0, 4) else UDim2.new(1, -8, 0.5, 0)
+				badge.Position = if collapsed then UDim2.new(1, -2, 0, 4) else UDim2.new(1, -8 - trailing, 0.5, 0)
 				title.Size = UDim2.new(1, -(56 + width + used), 1, 0)
 			end
 		end
@@ -683,15 +770,8 @@ local function attach(
 		return entry
 	end
 
-	local function build(owner: Maid.Maid, options: Options, group: GroupEntry?): Entry
-		local order: number
-		if group then
-			group.count += 1
-			order = group.order + group.count
-		else
-			serial += 1
-			order = serial * ORDER_STEP
-		end
+	-- group is the one the page sits inside; own is the group it is the page of.
+	local function build(owner: Maid.Maid, options: Options, group: GroupEntry?, own: GroupEntry?): Entry
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
 		local page = list(owner, content, options.Title, 24, Theme.Space.Page)
 		UI.adaptiveScroll(scope, page, 3)
@@ -793,7 +873,8 @@ local function attach(
 		end
 		layoutPage()
 		owner:Give(content:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPage))
-		if options.Footer then
+		local inFooter = options.Footer == true and group == nil and own == nil
+		if inFooter then
 			footCount += 1
 			positionRail()
 			owner:Give(function()
@@ -803,15 +884,16 @@ local function attach(
 				end
 			end)
 		end
-		local inFooter = options.Footer == true and group == nil
-		local nav =
-			navItem(owner, if inFooter then footer else rail, options.Title, options.Icon, order, group ~= nil, 0)
+		-- A group's page shares the group's row.
+		local nav = if own
+			then own.item
+			else navItem(owner, if inFooter then footer else rail, options.Title, options.Icon, group ~= nil, 0)
 		local button = nav.button
 		local badgeValue: BadgeValue = options.Badge
 		local badgeKind: BadgeKind = options.BadgeKind or "Accent"
 		nav.setBadge(badgeValue, badgeKind)
-		if group and not horizontal then
-			nav.setIndent(if options.Icon and options.Icon ~= "" then INDENT else 0)
+		if group and not own and not horizontal then
+			nav.setIndent(indentFor(group, options.Icon))
 		end
 		UI.paint(scope, function(p)
 			fade.BackgroundColor3 = p.LayerFillDefault
@@ -858,12 +940,10 @@ local function attach(
 					return
 				end
 				table.remove(entries, index)
-				local childOf = item.group
-				if childOf then
-					local at = table.find(childOf.children, item)
-					if at then
-						table.remove(childOf.children, at)
-					end
+				if own then
+					own.page = nil
+					nav.setActive(false)
+					nav.setBadge(nil, "Accent")
 				end
 				local wasSelected = current() == item
 				if wasSelected then
@@ -894,14 +974,17 @@ local function attach(
 			title = options.Title,
 			icon = options.Icon,
 			group = group,
+			own = own,
 		}
-		if group then
-			table.insert(group.children, item)
-		end
-		if not inFooter then
-			track(owner, button)
-			if not group then
-				addTop(owner, { button = button, title = options.Title, entry = item })
+		if own then
+			own.page = item
+		else
+			addNode(owner, group, { button = button, entry = item })
+			if not inFooter then
+				track(owner, button)
+				if not group then
+					addTop(owner, { button = button, title = options.Title, entry = item })
+				end
 			end
 		end
 		owner:Give(button:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
@@ -915,18 +998,20 @@ local function attach(
 				activate(nextActive)
 			end
 		end)
-		owner:Give(button.Activated:Connect(function()
-			handle:Select()
-			onInvoke()
-		end))
+		if not own then
+			owner:Give(button.Activated:Connect(function()
+				handle:Select()
+				onInvoke()
+			end))
+		end
 		return item
 	end
 
-	local function add(options: Options, group: GroupEntry?): Tab
+	local function add(options: Options, group: GroupEntry?, own: GroupEntry?): Tab
 		assert(not parent:IsDestroyed(), "Cannot add a tab to a destroyed window")
 		assert(string.find(options.Title, "%S"), "Tab requires a nonempty Title")
-		local owner = parent:Fork()
-		local ok, item = pcall(build, owner, options, group)
+		local owner = (if own then own.owner else parent):Fork()
+		local ok, item = pcall(build, owner, options, group, own)
 		if not ok then
 			owner:Destroy()
 			error(item, 2)
@@ -941,14 +1026,23 @@ local function attach(
 		end
 		return item.handle
 	end
-	local function buildGroup(owner: Maid.Maid, options: GroupOptions): GroupEntry
-		serial += 1
-		local order = serial * ORDER_STEP
+	local function buildGroup(owner: Maid.Maid, options: GroupOptions, inside: GroupEntry?): GroupEntry
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = navigation }
-		local nav = navItem(owner, rail, options.Title, options.Icon, order, false, 20)
+		local nav = navItem(owner, rail, options.Title, options.Icon, inside ~= nil, 20)
+		if inside and not horizontal then
+			nav.setIndent(indentFor(inside, options.Icon))
+		end
+		-- A group with a page opens from its chevron without leaving the current page.
+		local pageToggle: TextButton? = nil
+		if options.Page and not horizontal then
+			local hit = UI.ghostButton(scope, nav.button, "ChevronToggle", UDim2.fromOffset(28, 28))
+			hit.Position = UDim2.new(1, -32, 0.5, -14)
+			hit.Selectable = false
+			pageToggle = hit
+		end
 		-- Two glyphs rather than a rotation, which the scrolling pane would not clip.
-		local chevron = UI.frame(scope, nav.button, "Chevron", UDim2.fromOffset(12, 12))
-		chevron.Position = UDim2.new(1, -24, 0.5, -6)
+		local chevron = UI.frame(scope, pageToggle or nav.button, "Chevron", UDim2.fromOffset(12, 12))
+		chevron.Position = if pageToggle then UDim2.fromOffset(8, 8) else UDim2.new(1, -24, 0.5, -6)
 		local function ink(p: Palette)
 			return p.TextSecondary
 		end
@@ -960,9 +1054,11 @@ local function attach(
 			item = nav,
 			title = options.Title,
 			icon = options.Icon,
-			order = order,
-			count = 0,
+			parent = inside,
 			children = {},
+			page = nil,
+			handle = nil,
+			pageToggle = pageToggle,
 			expanded = expanded,
 			amount = if expanded then 1 else 0,
 			chevron = chevron,
@@ -974,33 +1070,79 @@ local function attach(
 			group.amount = value
 			refreshGroups()
 		end, false, ctx.motion)
+		addNode(owner, inside, { button = nav.button, group = group })
 		track(owner, nav.button)
-		addTop(owner, { button = nav.button, title = options.Title, group = group })
-		owner:Give(nav.button.Activated:Connect(function()
-			if horizontal or not paneOpen() then
-				if #group.children > 0 then
-					Actions.menuFlyout(navScope, { Anchor = nav.button, AlignLeft = true, Items = childItems(group) })
-				end
-				return
-			end
+		if not inside then
+			addTop(owner, { button = nav.button, title = options.Title, group = group })
+		end
+		local function flip()
 			group.expanded = not group.expanded
 			group.move(if group.expanded then 1 else 0, motion.Control)
 			refreshGroups()
 			reveal()
+		end
+		if pageToggle then
+			owner:Give(pageToggle.Activated:Connect(flip))
+		end
+		owner:Give(nav.button.Activated:Connect(function()
+			local page: Entry? = group.page
+			if horizontal or not paneOpen() then
+				if page and #group.children == 0 then
+					page.handle:Select()
+					onInvoke()
+					return
+				end
+				local items = childItems(group)
+				if #items > 0 then
+					Actions.menuFlyout(navScope, { Anchor = nav.button, AlignLeft = true, Items = items })
+				end
+				return
+			end
+			-- The first click on a page group goes to its page; the next one folds it.
+			if page and current() ~= page then
+				page.handle:Select()
+				if #group.children == 0 then
+					onInvoke()
+				elseif not group.expanded then
+					flip()
+				end
+				return
+			end
+			flip()
 		end))
 		owner:Give(nav.button:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeIndicator))
 		return group
 	end
-	local function addGroup(options: GroupOptions): Group
+	-- Whether a page is the group's own, or anywhere below it.
+	local function within(entry: Entry, group: GroupEntry): boolean
+		if entry.own == group then
+			return true
+		end
+		local around = entry.group
+		while around and around ~= group do
+			around = around.parent
+		end
+		return around == group
+	end
+	local function addGroup(options: GroupOptions, inside: GroupEntry?): Group
 		assert(not parent:IsDestroyed(), "Cannot add a group to a destroyed window")
 		assert(string.find(options.Title, "%S"), "Group requires a nonempty Title")
-		local owner = parent:Fork()
-		local ok, group = pcall(buildGroup, owner, options)
+		local owner = (if inside then inside.owner else parent):Fork()
+		local ok, group = pcall(buildGroup, owner, options, inside)
 		if not ok then
 			owner:Destroy()
 			error(group, 2)
 		end
 		table.insert(groups, group)
+		local page: Tab? = nil
+		if options.Page then
+			page = add({
+				Title = options.Title,
+				Icon = options.Icon,
+				Columns = options.Columns,
+				FullWidth = options.FullWidth,
+			}, inside, group)
+		end
 		refreshGroups()
 		if horizontal then
 			positionRail()
@@ -1013,10 +1155,49 @@ local function attach(
 			group.move(if value then 1 else 0, motion.Control)
 			refreshGroups()
 		end
-		return {
+		local function destroy()
+			if not table.find(groups, group) then
+				return
+			end
+			-- Leave the group first so its own pages are never selected in passing.
+			local selected = current()
+			if selected and within(selected, group) then
+				for _, entry in entries do
+					if not within(entry, group) then
+						selectEntry(entry)
+						break
+					end
+				end
+			end
+			for i = #group.children, 1, -1 do
+				local node = group.children[i]
+				if node then
+					if node.entry then
+						node.entry.handle:Destroy()
+					else
+						node.group.handle:Destroy()
+					end
+				end
+			end
+			if group.page then
+				group.page.handle:Destroy()
+			end
+			table.remove(groups, table.find(groups, group) :: number)
+			owner:Destroy()
+			refreshGroups()
+			if horizontal then
+				positionRail()
+			end
+		end
+		local handle: Group = {
+			Page = page,
 			AddTab = function(_self: Group, config: Options): Tab
 				assert(not owner:IsDestroyed(), "Cannot add a tab to a destroyed group")
 				return add(config, group)
+			end,
+			AddGroup = function(_self: Group, config: GroupOptions): Group
+				assert(not owner:IsDestroyed(), "Cannot add a group to a destroyed group")
+				return addGroup(config, group)
 			end,
 			SetExpanded = function(_self: Group, value: boolean)
 				set(value)
@@ -1025,40 +1206,19 @@ local function attach(
 				return group.expanded
 			end,
 			Destroy = function(_self: Group)
-				local index = table.find(groups, group)
-				if not index then
-					return
-				end
-				-- Leave the group first so its own pages are never selected in passing.
-				local selected = current()
-				if selected and selected.group == group then
-					for _, entry in entries do
-						if entry.group ~= group then
-							selectEntry(entry)
-							break
-						end
-					end
-				end
-				for i = #group.children, 1, -1 do
-					local child: Entry = group.children[i]
-					child.handle:Destroy()
-				end
-				table.remove(groups, index)
-				owner:Destroy()
-				if horizontal then
-					positionRail()
-				end
+				destroy()
 			end,
 		}
+		group.handle = handle
+		return handle
 	end
 	-- Headers and separators only show in an open side pane.
 	local function addDecoration(name: string, height: number, make: (Maid.Maid, UI.Scope, Frame) -> ())
 		assert(not parent:IsDestroyed(), "Cannot add to a destroyed window")
 		local owner = parent:Fork()
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = navigation }
-		serial += 1
 		local row = UI.frame(scope, rail, name, UDim2.new(1, 0, 0, height))
-		row.LayoutOrder = serial * ORDER_STEP
+		addNode(owner, nil, { button = row })
 		make(owner, scope, row)
 		local function resize()
 			row.Visible = not horizontal and paneOpen()
@@ -1106,10 +1266,19 @@ local function attach(
 	local function pages(): { Page }
 		local result: { Page } = {}
 		for _, entry in entries do
+			local names: { string } = {}
 			local group = entry.group
+			while group do
+				table.insert(names, 1, group.title)
+				group = group.parent
+			end
 			table.insert(
 				result,
-				{ Title = entry.title, Group = if group then group.title else nil, Tab = entry.handle }
+				{
+					Title = entry.title,
+					Group = if #names > 0 then table.concat(names, " › ") else nil,
+					Tab = entry.handle,
+				}
 			)
 		end
 		return result

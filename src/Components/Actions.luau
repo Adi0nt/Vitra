@@ -3,6 +3,7 @@ local requireMaid = require(script.Parent.Parent.Core.Maid)
 local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local Flux = require(script.Parent.Parent.Core.Flux)
+local Shortcuts = require(script.Parent.Parent.Core.Shortcuts)
 
 export type ToggleOptions = {
 	Title: string,
@@ -13,7 +14,14 @@ export type ToggleOptions = {
 	Callback: ((boolean) -> ())?,
 }
 export type LinkOptions = { Title: string, Callback: () -> () }
-export type Action = { Title: string, Icon: string?, Swatch: Color3?, Callback: () -> () }
+export type Action = {
+	Title: string,
+	Icon: string?,
+	Swatch: Color3?,
+	-- A chord such as "Ctrl+S" that works while the control is on screen.
+	Accelerator: string?,
+	Callback: () -> (),
+}
 export type MenuItem = {
 	Title: string?,
 	Icon: string?,
@@ -161,10 +169,7 @@ local function menuWidth(items: { MenuItem }): number
 				Theme.Typography.Body,
 				Vector2.new(MENU_MAX_WIDTH, 20)
 			).X
-			local trailing = if item.Items
-				then 36
-				elseif item.Accelerator then suffixWidth(item.Accelerator) + 24
-				else 8
+			local trailing = if item.Items then 36 elseif item.Accelerator then suffixWidth(item.Accelerator) + 24 else 8
 			widest = math.max(widest, inset + math.ceil(title) + 4 + trailing + 12)
 		end
 	end
@@ -173,28 +178,6 @@ end
 
 local input = game:GetService("UserInputService")
 local gui = game:GetService("GuiService")
-local function matches(chord: string, key: Enum.KeyCode): boolean
-	local parts = string.split(string.lower((chord:gsub("%s+", ""))), "+")
-	local name = table.remove(parts)
-	if name == "enter" then
-		name = "return"
-	end
-	if name ~= string.lower(key.Name) then
-		return false
-	end
-	local K = Enum.KeyCode
-	local function held(a: Enum.KeyCode, b: Enum.KeyCode): boolean
-		return input:IsKeyDown(a) or input:IsKeyDown(b)
-	end
-	for _, part in parts do
-		if part ~= "ctrl" and part ~= "shift" and part ~= "alt" then
-			return false
-		end
-	end
-	return (table.find(parts, "ctrl") ~= nil) == held(K.LeftControl, K.RightControl)
-		and (table.find(parts, "shift") ~= nil) == held(K.LeftShift, K.RightShift)
-		and (table.find(parts, "alt") ~= nil) == held(K.LeftAlt, K.RightAlt)
-end
 
 local function fillMenu(
 	pop: UI.Scope,
@@ -244,7 +227,7 @@ local function fillMenu(
 			end
 			local k = e.KeyCode
 			if
-				(item.Accelerator and matches(item.Accelerator, k))
+				(item.Accelerator and Shortcuts.matches(item.Accelerator, k))
 				or (
 					gui.SelectedObject == rows[i]
 					and (
@@ -253,6 +236,8 @@ local function fillMenu(
 					)
 				)
 			then
+				-- The menu closes here, so the window must not run the same key again.
+				top.ctx.handledKey = e
 				commands[i]()
 				return
 			end
@@ -484,11 +469,28 @@ end
 local function actionItems(actions: { Action }): { MenuItem }
 	local result: { MenuItem } = {}
 	for i, v in actions do
-		result[i] = { Title = v.Title, Icon = v.Icon, Swatch = v.Swatch, Callback = v.Callback }
+		result[i] = {
+			Title = v.Title,
+			Icon = v.Icon,
+			Swatch = v.Swatch,
+			Accelerator = v.Accelerator,
+			Callback = v.Callback,
+		}
 	end
 	return result
 end
+-- A menu's shortcuts also work while the menu is closed and its button is on screen.
+local function bindActions(s: UI.Scope, items: { Action })
+	for _, action in items do
+		if action.Accelerator then
+			Shortcuts.bind(s, action.Accelerator, action.Callback, function()
+				return UI.visibleIn(s.host, s.ctx.view)
+			end)
+		end
+	end
+end
 local function menu(s: UI.Scope, host: GuiObject, more: TextButton, arrow: Frame, items: { Action })
+	bindActions(s, items)
 	local turn = UI.tween(s, arrow)
 	s.owner:Give(more.Activated:Connect(function()
 		local pop = UI.popup(
@@ -530,11 +532,13 @@ local function bar(parent: UI.Scope, o: BarOptions)
 	local function open(i: number)
 		local button = headers[i]
 		local items = o.Menus[i].Items
-		local pop = UI.popup(s, button, 214, math.min(248, 38 * #items + 8), { pad = 6, alignLeft = true })
+		local entries = actionItems(items)
+		local width = math.max(214, menuWidth(entries))
+		local pop = UI.popup(s, button, width, math.min(248, 38 * #items + 8), { pad = 6, alignLeft = true })
 		if pop.owner:IsDestroyed() then
 			return
 		end
-		fillMenu(pop, actionItems(items), nil, nil)
+		fillMenu(pop, entries, nil, nil)
 		-- The flyout backdrop blocks the original headers. Mirror their hit areas
 		-- above it so pointer movement can switch menus without a second click.
 		local overlay = pop.overlay :: Frame
@@ -581,6 +585,7 @@ local function bar(parent: UI.Scope, o: BarOptions)
 	end
 	local x = 0
 	for i, m in o.Menus do
+		bindActions(s, m.Items)
 		local width = math.ceil(
 			game:GetService("TextService")
 				:GetTextSize(m.Title, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(1000, 32)).X

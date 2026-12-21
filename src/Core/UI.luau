@@ -12,6 +12,10 @@ local tweens = game:GetService("TweenService")
 type Palette = typeof(Theme.Dark)
 type Painter = (Palette) -> ()
 export type MotionMode = "Full" | "Reduced" | "Off"
+export type Accelerators = {
+	entries: { { chord: string, run: () -> (), enabled: (() -> boolean)? } },
+	listener: Maid.Maid,
+}
 export type Context = {
 	acrylic: boolean?,
 	motion: (() -> MotionMode)?,
@@ -27,6 +31,9 @@ export type Context = {
 	-- A list that was clicked, not navigated to. It keeps arrow keys without showing focus.
 	pointerFocus: GuiObject?,
 	capturedInput: InputObject?,
+	-- Chords that work anywhere in the window, and the last key an open menu consumed.
+	accelerators: Accelerators?,
+	handledKey: InputObject?,
 	capture: (() -> ())?,
 	stack: Frame,
 	sequence: number,

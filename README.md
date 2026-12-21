@@ -121,7 +121,7 @@ Only `Title` is required. Key options:
 - Selected navigation items use filled icons where available. Vertical page scrollbars fade at rest and widen on pointer approach. Document tabs share their selected surface with the page and show scroll arrows when space runs out.
 - The window fits inside the safe area with a preferred minimum of `320 × 240 px`.
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
-- **Methods:** `AddStatusBar`, `AddTab`, `AddGroup`, `AddHeader`, `AddSeparator`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Flyout`, `GoBack`, `CanGoBack`, `Destroy`.
+- **Methods:** `AddStatusBar`, `AddTab`, `AddGroup`, `AddHeader`, `AddSeparator`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Flyout`, `AddAccelerator`, `GoBack`, `CanGoBack`, `Destroy`.
 - **Mount frames:** `window.Content` and `window.Navigation`. Closing destroys the window and its descendants.
 - **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `NavigationGroupOptions`, `NavigationGroupHandle`, `NavigationHeaderHandle`, `NavigationSeparatorHandle`, `SearchOptions`, `FlyoutOptions`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
 
@@ -156,10 +156,12 @@ settings:AddTab({ Title = "Video" })
 ```
 
 - Items appear in the order they are added. A group's pages stay under it, even if added later.
-- A group is not a page. Clicking it opens or closes its pages. `Expanded` defaults to `false`, and groups hold pages only, so they nest one level deep.
-- Group handles have `AddTab`, `SetExpanded`, `IsExpanded` and `Destroy` (which also destroys the group's pages). Header handles have `SetTitle` and `Destroy`; separator handles have `Destroy`.
-- Selecting a page in a closed group from code or search opens the group. While a group is closed, it shows the selection indicator for its page.
-- On the icon rail and in `NavigationMode = "Top"`, clicking a group opens its pages in a menu. Headers and separators are hidden there.
+- Clicking a group opens or closes it. `Expanded` defaults to `false`.
+- `group:AddGroup(options)` puts a group inside a group. Each level is indented a step further.
+- `Page = true` makes the group a page too, with its content on `group.Page`. The first click shows the page and opens the group, later clicks fold it, and its arrow folds it without leaving the current page. `Columns` and `FullWidth` apply to that page.
+- Group handles have `Page`, `AddTab`, `AddGroup`, `SetExpanded`, `IsExpanded` and `Destroy` (which also destroys everything inside). Header handles have `SetTitle` and `Destroy`; separator handles have `Destroy`.
+- Selecting a page in a closed group from code or search opens the groups around it. While a group is closed, it shows the selection indicator for its page.
+- On the icon rail and in `NavigationMode = "Top"`, clicking a group opens its pages in a menu, with groups inside it as submenus. Headers and separators are hidden there.
 
 ### Title bar search
 
@@ -187,6 +189,7 @@ Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device 
 
 - Long setting titles wrap above their descriptions. Range sliders reserve space for both formatted endpoints and move the readout above the track when space is tight.
 - Multi-select dropdowns show a count such as `5 selected` when the selected names do not fit. `GetValue()` still returns the full selection.
+- `Editable = true` turns a single-select dropdown into a text field. Typing lists matching entries, the arrow opens all of them, and Enter or leaving the field commits. Text that matches an entry in any capitals takes that entry; other text is kept as typed, so check it in `Callback`. Blank text restores the last value.
 - Settings rows accept optional `Description` and `Icon`. Use `Label` on button rows to show a separate setting name with a trailing action.
 - Controls reflow below their labels when a card is narrower than `350 px`.
 - Every component handle exposes `:Destroy()`, `:SetVisible(visible)`, and `:IsVisible()` (hiding a row automatically reflows adjacent card dividers).
@@ -215,7 +218,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddRangeSlider` | `Min`, `Max`, `DefaultLow`, `DefaultHigh`, `Rounding`, `Icon`, `Description` | `low, high` numbers |
 | `AddNumberBox` | `Min`, `Max`, `Step` (default `1`), `Default`, `Integer` | `number` |
 | `AddRatingControl` | `Default` (0–5) | Whole number (`0` clears) |
-| `AddDropdown` | `Values`, `Default`, `Multi`, `Search` | String or list of strings. Supports `:SetValues(values, preserveSelection?)` and `:GetValues()`. |
+| `AddDropdown` | `Values`, `Default`, `Multi`, `Search`, `Editable`, `Placeholder` | String or list of strings. Supports `:SetValues(values, preserveSelection?)` and `:GetValues()`. |
 | `AddInput` | `Default`, `Placeholder`, `Numeric`, `Finished` | String (including numeric input) |
 | `AddPasswordBox` | `Default`, `Placeholder`, `Finished` | String (visual masking only; `:SetRevealed()` / `:IsRevealed()`) |
 | `AddTextArea` | `Default`, `Placeholder`, `MaxLength`, `Height`, `Finished`, `Description` | String |
@@ -244,7 +247,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddDropDownButton` | `Label`, `Items`, `Icon`, `Description`, `Style` | Each item has its own `Callback` |
 | `AddSplitButton` | `Label`, `Items`, `Icon`, `Description`, `Style` | Primary action + per-item `Callback` |
 | `AddToggleSplitButton` | `Label`, `Title`, `Items`, `Icon`, `Description`, `Default` | `boolean` via `GetValue`, `SetValue`, and `Callback`. Menu actions run independently. |
-| `AddMenuBar` | `Menus` (each has `Title` and nonempty `Items` with `Title`, optional `Icon`, `Callback`) | Each action runs after its menu closes |
+| `AddMenuBar` | `Menus` (each has `Title` and nonempty `Items` with `Title`, optional `Icon`, `Accelerator`, `Callback`) | Each action runs after its menu closes |
 | `AddCommandBar` | Optional `Title`, `Primary`, `Secondary` (`{ Id, Title, Icon, IconOnly, Disabled, Toggle, Checked, Accelerator, Tooltip, Callback }`) | Each command has its own `Callback`. `:SetEnabled(id, enabled)`, `:IsEnabled(id)`, `:SetChecked(id, checked)`, `:IsChecked(id)`. |
 | `AddExpander` | `HeaderBuilder(frame)`, `Description`, `Icon`, `Default` (expanded when `true`) | `boolean`. Exposes `Content` for nested section controls (excluding nested expanders). |
 | `AddSplitView` | Optional `Title`, `PaneTitle`, `PaneWidth`, `Resizable`, `MinWidth`, `MaxWidth`, `Resized`, `Height`, `DefaultOpen`, `DisplayMode` (`"Inline" \| "Overlay"`) | Pane open `boolean`. Auto-overlays and collapses below `380 px`. Exposes `Pane`, `Content`, `:IsOpen()`, `:SetOpen()`. |
@@ -260,9 +263,9 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddBreadcrumbBar` | Optional `Title`, `Items` | Clicked item string and 1-based index |
 | `AddPipsPager` | `Count`, `Default`, `Wrap`, `Icon`, `Description` | 1-based page index |
 | `AddTabView` | Optional `Title`, `Tabs` (`{ Id, Title, Icon, Body, Closable }`), `Default`, `Height`, `OnAdd` | Selected tab id string |
-| `AddListView` | Optional `Title`, `Items` (`{ Id, Title, Description, Detail, Icon }`), `Multi`, `Default`, `Height`, `EmptyText` | Selected id string or list of ids (`:GetSelected()`, `:SetSelected()`, `:SetItems()`) |
+| `AddListView` | Optional `Title`, `Items` (`{ Id, Title, Description, Detail, Icon }`), `Multi`, `Default`, `Height`, `EmptyText`, `CanReorder`, `Reordered` | Selected id string or list of ids (`:GetSelected()`, `:SetSelected()`, `:SetItems()`, `:GetOrder()`) |
 | `AddTreeView` | Optional `Title`, `Nodes` (`{ Id, Title, Icon, Expanded, Children, HasChildren, LoadChildren }`), `Default` | Selected node id/title and node table (`:GetSelected()`, `:SetSelected()`, `:SetNodes()`) |
-| `AddGridView` / `AddFlipView` | `Title`, nonempty `Items` (`{ Id, Title, Icon?, Description? }`), `Default` (first ID if omitted; IDs unique) | Selected ID via `GetValue`, `SetValue`, and `Callback` |
+| `AddGridView` / `AddFlipView` | `Title`, nonempty `Items` (`{ Id, Title, Icon?, Description? }`), `Default` (first ID if omitted; IDs unique). GridView also takes `CanReorder` and `Reordered` | Selected ID via `GetValue`, `SetValue`, and `Callback`. `:GetOrder()` returns the IDs. |
 | `AddItemsRepeater` | Optional `Title`, `Items`, `Layout` (`"Stack" \| "Wrap"`), `Gap`, `Height`, `ItemHeight`, `ItemWidth`, `MeasureItem`, `EmptyText`, `ItemBuilder` (`(scope, item, index) -> GuiObject?`) | Managed per item via forked `Maid` (`:GetItems()`, `:SetItems()`) |
 | `AddPersonPicture` | `Title`, `Description`, `Image`, `Badge`, `BadgeKind` | Shows initials while loading or a person icon when blank. `:SetTitle`, `:SetDesc`, `:SetImage`, `:SetBadge`, `:GetBadge`. |
 | `AddInfoBadge` | `Title`, `Icon`, `Value` (`number \| "dot" \| nil`), `Kind` | Counts above 99 display as `99+`. `:SetValue(value, kind?)`, `:GetValue()`. |
@@ -288,6 +291,25 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 Scroll annotations take `{ Offset = 300, Label = "B" }` entries in vertical canvas units. Pull down from the top or call `:Refresh()` to run `RefreshRequested(done)`. Call `done()` when work finishes to allow another request.
 
 All section controls accept `Tooltip` (string or function), `TooltipPlacement` (Top, Bottom, Left, Right) and `ContextFlyout` (menu item array). Hover delay is 400 ms. Menu entries support `Items` for nested menus, `Toggle`, `Checked`, `CheckedChanged`, `RadioGroup`, `Accelerator` chords such as `Ctrl+K` while that menu level is open, `Disabled` and `Separator`.
+
+### Keyboard accelerators
+
+```luau
+local save = window:AddAccelerator("Ctrl+S", function() end)
+save:Destroy()
+```
+
+- A chord is a key name with optional `Ctrl`, `Shift` and `Alt`, such as `F5`, `Delete`, `Ctrl+Shift+N` or `Ctrl+1`.
+- `Accelerator` on a command bar command, or on an action in a menu bar, drop-down button or split button, also works while the menu is closed, as long as the control is on screen. A disabled command ignores its chord.
+- `ContextFlyout` and `MenuFlyout` accelerators only work while their menu is open.
+- Chords are ignored while typing, while a dialog, menu or other popup is open, while a keybind is being recorded and while the window is hidden, minimized or unfocused. One key press runs one command, and the newest one on screen wins.
+- Roblox and Studio keep some keys for themselves, so test chords where the game will run.
+
+### Drag to reorder
+
+Drag a DataGrid heading to move its column, or set `CanReorder = true` on a ListView or GridView to drag its items. A mouse drag starts after a few pixels. On touch, press and hold first, so a swipe still scrolls. Escape cancels, and resting near the edge of a scrolling area scrolls it.
+
+`Reordered(ids, movedId)` reports the new order and `:GetOrder()` reads it. Calling `:SetItems()` replaces the order with the one you pass. Alt+Shift+arrows move the focused item from the keyboard. Vitra reorders its own copy of `Items`, so save the order yourself if it should last.
 
 ListView and ItemsRepeater use a recycled viewport with explicit height or more than 64 items. Set `ItemHeight` and wrap `ItemWidth` for fixed-size repeater slots. Builders receive a fresh owned scope on rebind. Supply `MeasureItem(item, index, width)` for variable heights. Measurement visits all items on layout and uses the tallest item per wrap row. TreeView supports `Height`, `Multi`, `SelectionChanged`, `:GetSelectedIds()`, `:SetExpanded(id, open)` and a synchronous `LoadChildren(node)` on a node or the tree. Loaded children are cached until `:SetNodes()`.
 
@@ -525,7 +547,7 @@ Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and pres
 - **Explore:** `BreadcrumbBar`, `Segmented`, `PipsPager`, `CommandBar` with overflow menu and `TeachingTip`, live `AutoSuggestBox`, masked `PasswordBox`, indeterminate `ProgressRing`, `RangeSlider`, `TagBox`, and `TreeView`.
 - **Data:** A full-width tool page over a generated 100,000-row source, with a `Toolbar`, a `DataGrid` and inspector that fill the window, back and forward links, property filtering and a status bar.
 - **Editing:** Grouped row editing, lazily loaded categories, press-and-hold and swipe actions.
-- **Library:** Responsive `GridView` linked to `FlipView`, closable/addable `TabView`, selectable `ListView` with detail text, multiline `TextArea` with counter, `JsonEditor` with Format/Revert/Apply, inline `SplitView` inspector, wrapping `ItemsRepeater` chip strip, and `MenuFlyout` / `CommandBarFlyout` triggers.
+- **Library:** Responsive `GridView` linked to `FlipView`, closable/addable `TabView`, selectable `ListView` with detail text, multiline `TextArea` with counter, `JsonEditor` with Format/Revert/Apply, inline `SplitView` inspector, wrapping `ItemsRepeater` chip strip, and `MenuFlyout` / `CommandBarFlyout` triggers. The grid tiles and region list can be dragged into a new order, as can the Data page's column headings.
 
 ## Project Layout
 
@@ -559,6 +581,8 @@ Vitra/
   src/
     init.luau                   ModuleScript entry point & exported types
     Core/
+      Reorder.luau
+      Shortcuts.luau
       VirtualWindow.luau
       Config.luau
       Creator.luau

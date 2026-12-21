@@ -2,9 +2,20 @@
 local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local Flux = require(script.Parent.Parent.Core.Flux)
+local Reorder = require(script.Parent.Parent.Core.Reorder)
+local input = game:GetService("UserInputService")
+local gui = game:GetService("GuiService")
 
 export type Item = { Id: string, Title: string, Icon: string?, Description: string? }
-export type Options = { Title: string, Items: { Item }, Default: string?, Callback: ((string) -> ())? }
+export type Options = {
+	Title: string,
+	Items: { Item },
+	Default: string?,
+	Callback: ((string) -> ())?,
+	-- GridView only.
+	CanReorder: boolean?,
+	Reordered: (({ string }, string) -> ())?,
+}
 
 local function new(parent: UI.Scope, o: Options, flip: boolean)
 	local items = table.clone(o.Items)
@@ -30,6 +41,13 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			then string.format("%d / %d", index(), #items)
 			else if #items == 1 then "1 item" else string.format("%d items", #items)
 	end)
+	local function order(): { string }
+		local ids: { string } = {}
+		for i, item in items do
+			ids[i] = item.Id
+		end
+		return ids
+	end
 	local function selectIndex(i: number?)
 		if not i or not items[i] or s.owner:IsDestroyed() or i == index() then
 			return
@@ -155,12 +173,86 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 		s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutFlip))
 	else
 		local tiles: { TextButton } = {}
+		local reorder = if o.CanReorder then Reorder.new(s) else nil
+		-- Changes whenever the tiles swap places, so their outlines repaint.
+		local arranged, setArranged = Flux.signal(0)
+		local revision, columnCount = 0, 1
+		local layoutGrid: () -> ()
+		local function move(id: string, to: number)
+			local from = indices[id]
+			if not from or s.owner:IsDestroyed() then
+				return
+			end
+			to = math.clamp(to, 1, #items)
+			if to == from then
+				return
+			end
+			local selected = items[index()].Id
+			table.insert(items, to, table.remove(items, from) :: Item)
+			table.insert(tiles, to, table.remove(tiles, from) :: TextButton)
+			for i, item in items do
+				indices[item.Id] = i
+			end
+			write(indices[selected])
+			revision += 1
+			setArranged(revision)
+			layoutGrid()
+			if o.Reordered then
+				o.Reordered(order(), id)
+			end
+		end
+		local function dragTile(id: string, tile: TextButton, start: Vector2): Reorder.Drag?
+			local from = indices[id]
+			local grab = start - tile.AbsolutePosition
+			local ghost = Reorder.preview(s, items[from].Title, tile.AbsoluteSize / s.ctx.scale())
+			-- The number of tiles that sit before the drop point.
+			local gap = from
+			return {
+				Scroll = Reorder.scroller(s, s.host),
+				Move = function(at: Vector2)
+					local factor = s.ctx.scale()
+					ghost.follow(at - grab)
+					gap = 0
+					for i, other in tiles do
+						local corner, size = other.AbsolutePosition, other.AbsoluteSize
+						if at.Y >= corner.Y + size.Y or (at.Y >= corner.Y and at.X > corner.X + size.X / 2) then
+							gap = i
+						end
+					end
+					-- Draw the line on the pointer's row, even where the gap wraps to the next one.
+					local after = tiles[gap + 1]
+					local leading = after ~= nil
+						and (
+							gap == 0
+							or (
+								at.Y >= after.AbsolutePosition.Y
+								and at.Y < after.AbsolutePosition.Y + after.AbsoluteSize.Y
+							)
+						)
+					local beside = if leading then after else tiles[gap]
+					local x = beside.AbsolutePosition.X
+						+ (if leading then -5 * factor else beside.AbsoluteSize.X + 3 * factor)
+					ghost.mark(
+						Vector2.new(x, beside.AbsolutePosition.Y),
+						Vector2.new(2, beside.AbsoluteSize.Y / factor)
+					)
+				end,
+				Finish = function(apply: boolean)
+					ghost.destroy()
+					if apply then
+						move(id, if gap >= from then gap else gap + 1)
+					end
+				end,
+			}
+		end
 		for i, item in items do
-			local b = UI.ghostButton(s, body, "Tile_" .. item.Id, UDim2.fromOffset(100, 76))
+			local id = item.Id
+			local b = UI.ghostButton(s, body, "Tile_" .. id, UDim2.fromOffset(100, 76))
 			tiles[i] = b
 			local border = UI.hairline(s.owner, b, function()
+				arranged()
 				-- Keep the selected outline two physical pixels wide at every window scale.
-				return s.ctx.scale() / (if i == index() then 2 else 1)
+				return s.ctx.scale() / (if indices[id] == index() then 2 else 1)
 			end)
 			local glyph = UI.icon(s, b, item.Icon or "folder", 0, 0, function(p)
 				return p.TextPrimary
@@ -173,11 +265,21 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			caption.Size = UDim2.new(1, -12, 0, 20)
 			caption.Position = UDim2.fromOffset(6, 45)
 			UI.paint(s, function(p)
-				border.Color = if i == index() then p.AccentFillDefault else p.StrokeDefault
+				arranged()
+				border.Color = if indices[id] == index() then p.AccentFillDefault else p.StrokeDefault
 			end)
-			s.owner:Give(b.Activated:Connect(function()
-				selectIndex(i)
+			s.owner:Give(b.Activated:Connect(function(event)
+				if not (reorder and reorder.suppressed(event)) then
+					selectIndex(indices[id])
+				end
 			end))
+			if reorder then
+				s.owner:Give(b.InputBegan:Connect(function(event)
+					reorder.press(event, b, function(start)
+						return dragTile(id, b, start)
+					end)
+				end))
+			end
 		end
 		local function layout()
 			local rawW = s.host.AbsoluteSize.X / s.ctx.scale()
@@ -186,6 +288,7 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			updateHeaderLayout(bodyY, compact)
 			local width = body.AbsoluteSize.X / s.ctx.scale()
 			local columns = math.clamp(math.floor((width + 8) / 116), 1, #items)
+			columnCount = columns
 			for i, b in tiles do
 				local col = (i - 1) % columns
 				b.Size = UDim2.new(1 / columns, 8 / columns - 8, 0, 76)
@@ -193,11 +296,67 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			end
 			s.host.Size = UDim2.new(1, 0, 0, bodyY + 6 + math.ceil(#items / columns) * 84)
 		end
+		layoutGrid = layout
 		layout()
 		s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
 		s.owner:Give(body:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+		-- Alt+Shift+arrows move the focused tile.
+		if reorder then
+			local function held(a: Enum.KeyCode, b: Enum.KeyCode): boolean
+				return input:IsKeyDown(a) or input:IsKeyDown(b)
+			end
+			-- Roblox can move the focus on the arrow press itself, so note the tile as the modifiers go down.
+			local grabbed: TextButton? = nil
+			s.owner:Give(input.InputBegan:Connect(function(event)
+				local key = event.KeyCode
+				local selected = gui.SelectedObject
+				local focused = if selected and table.find(tiles, selected :: TextButton)
+					then selected :: TextButton
+					else nil
+				if
+					key == Enum.KeyCode.LeftAlt
+					or key == Enum.KeyCode.RightAlt
+					or key == Enum.KeyCode.LeftShift
+					or key == Enum.KeyCode.RightShift
+				then
+					grabbed = focused
+					return
+				end
+				local step = if key == Enum.KeyCode.Left
+					then -1
+					elseif key == Enum.KeyCode.Right then 1
+					elseif key == Enum.KeyCode.Up then -columnCount
+					elseif key == Enum.KeyCode.Down then columnCount
+					else 0
+				local chosen = grabbed or focused
+				local from = if chosen then table.find(tiles, chosen) else nil
+				if
+					step == 0
+					or not from
+					or s.ctx.popup
+					or not s.ctx.canUseShortcuts()
+					or input:GetFocusedTextBox()
+					or not held(Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt)
+					or not held(Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift)
+				then
+					return
+				end
+				local tile = tiles[from]
+				move(items[from].Id, from + step)
+				gui.SelectedObject = tile
+				-- Roblox may also move the selection for the same key press.
+				task.defer(function()
+					if not s.owner:IsDestroyed() then
+						gui.SelectedObject = tile
+					end
+				end)
+			end))
+		end
 	end
 	return {
+		GetOrder = function(_: unknown)
+			return order()
+		end,
 		GetValue = function(_: unknown)
 			return items[index()].Id
 		end,

@@ -4,6 +4,7 @@ local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Virtual = require(script.Parent.Parent.Core.VirtualWindow)
 local Config = require(script.Parent.Parent.Core.Config)
+local Reorder = require(script.Parent.Parent.Core.Reorder)
 local Actions = require(script.Parent.Actions)
 local input = game:GetService("UserInputService")
 local gui = game:GetService("GuiService")
@@ -23,6 +24,7 @@ export type Column = {
 	Align: Enum.TextXAlignment?,
 	Sortable: boolean?,
 	Resizable: boolean?,
+	Reorderable: boolean?,
 	Hidden: boolean?,
 	Icon: ((unknown, Row) -> string?)?,
 	Tone: ((unknown, Row) -> UI.Tone?)?,
@@ -50,6 +52,8 @@ export type Options = {
 	HeaderMenu: boolean?,
 	ClientSort: boolean?,
 	FrozenColumns: number?,
+	ReorderColumns: boolean?,
+	ColumnsReordered: (({ string }) -> ())?,
 	GroupBy: ((Row) -> string)?,
 	AutoSizeSample: number?,
 	DragSelect: boolean?,
@@ -81,6 +85,8 @@ export type Handle = {
 	SetColumnVisible: (unknown, string, boolean) -> (),
 	IsColumnVisible: (unknown, string) -> boolean,
 	FitColumn: (unknown, string) -> (),
+	GetColumnOrder: (unknown) -> { string },
+	SetColumnOrder: (unknown, { string }) -> (),
 	CopySelection: (unknown) -> string,
 	GetRow: (unknown, number) -> Row,
 	BeginEdit: (unknown, number, string) -> boolean,
@@ -209,8 +215,11 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 	local headings: { TextLabel } = {}
 	local arrows: { GuiObject } = {}
 	local hidden: { [string]: boolean } = {}
-	for _, c in o.Columns do
+	-- Column indices in the order they are drawn.
+	local sequence: { number } = {}
+	for j, c in o.Columns do
 		hidden[c.Id] = c.Hidden == true or nil
+		sequence[j] = j
 	end
 	local selected, set = Flux.signal({} :: { [number]: boolean })
 	local anchor, cursor = 1, 1
@@ -487,8 +496,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				if x >= frozenWidth then
 					x += offset
 				end
-				for j, c in o.Columns do
-					x -= widths[c.Id]
+				for _, j in sequence do
+					x -= widths[o.Columns[j].Id]
 					if x < 0 then
 						col = j
 						break
@@ -556,7 +565,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				return
 			end
 			local x = 0
-			for j, c in o.Columns do
+			for _, j in sequence do
+				local c = o.Columns[j]
 				local cell = cells[j]
 				local w = widths[c.Id]
 				local value = data[c.Id]
@@ -725,7 +735,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			available -= widths[c.Id]
 		end
 		local x = 0
-		for j, c in o.Columns do
+		for position, j in sequence do
+			local c = o.Columns[j]
 			if
 				not hidden[c.Id]
 				and not manual[c.Id]
@@ -746,7 +757,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				then s.ctx.palette().TextPrimary
 				else s.ctx.palette().TextSecondary
 			x += widths[c.Id]
-			if j == frozen then
+			if position == frozen then
 				-- Keep at least one usable cell accessible on narrow screens.
 				frozenWidth = if x + 72 <= viewportWidth then x else 0
 			end
@@ -953,7 +964,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		for _, i in read() do
 			local data = get(i)
 			local fields: { string } = {}
-			for _, c in o.Columns do
+			for _, j in sequence do
+				local c = o.Columns[j]
 				if not hidden[c.Id] then
 					local v = data[c.Id]
 					table.insert(fields, if c.Format then c.Format(v) elseif v == nil then "" else tostring(v))
@@ -967,7 +979,128 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end
 		return text
 	end
-	local function headerMenu(c: Column, position: Vector2)
+	local function columnOrder(): { string }
+		local ids: { string } = {}
+		for i, j in sequence do
+			ids[i] = o.Columns[j].Id
+		end
+		return ids
+	end
+	local function arrange(nextSequence: { number })
+		local changed = false
+		for i, j in nextSequence do
+			changed = changed or sequence[i] ~= j
+		end
+		if not changed or s.owner:IsDestroyed() then
+			return
+		end
+		sequence = nextSequence
+		layout()
+		if o.ColumnsReordered then
+			o.ColumnsReordered(columnOrder())
+		end
+	end
+	-- Frozen columns and the rest are ordered separately, so a cell never changes layer.
+	local function sameRegion(a: number, b: number): boolean
+		return (a <= frozen) == (b <= frozen)
+	end
+	-- Put column j before another, or at the end of its region.
+	local function moveColumn(j: number, before: number?)
+		if before == j then
+			return
+		end
+		local nextSequence = table.clone(sequence)
+		table.remove(nextSequence, table.find(nextSequence, j) :: number)
+		local at = if before then table.find(nextSequence, before) else nil
+		table.insert(nextSequence, at or (if j <= frozen then frozen else #nextSequence + 1), j)
+		arrange(nextSequence)
+	end
+	local function setColumnOrder(_: unknown, ids: { string })
+		local nextSequence: { number } = {}
+		local placed: { [number]: boolean } = {}
+		local function place(j: number)
+			if not placed[j] then
+				placed[j] = true
+				table.insert(nextSequence, j)
+			end
+		end
+		for _, fixed in { true, false } do
+			for _, id in ids do
+				for j, c in o.Columns do
+					if c.Id == id and (j <= frozen) == fixed then
+						place(j)
+					end
+				end
+			end
+			-- Columns that were not named keep their relative order.
+			for _, j in sequence do
+				if (j <= frozen) == fixed then
+					place(j)
+				end
+			end
+		end
+		arrange(nextSequence)
+	end
+	-- The next shown column to one side, within the same region.
+	local function neighbour(j: number, step: number): number?
+		local i = (table.find(sequence, j) :: number) + step
+		while sequence[i] and sameRegion(sequence[i], j) do
+			if not hidden[o.Columns[sequence[i]].Id] then
+				return sequence[i]
+			end
+			i += step
+		end
+		return nil
+	end
+	local function movable(j: number): boolean
+		return o.ReorderColumns ~= false and o.Columns[j].Reorderable ~= false
+	end
+	local reorder = Reorder.new(s)
+	local function dragColumn(j: number, start: Vector2): Reorder.Drag?
+		local c = o.Columns[j]
+		local fixed = j <= frozen
+		local grab = start - headers[j].AbsolutePosition
+		local ghost = Reorder.preview(s, c.Header, Vector2.new(widths[c.Id], 32))
+		local target: number? = nil
+		headings[j].TextTransparency = 0.6
+		return {
+			Scroll = if fixed and frozenWidth > 0 then nil else viewport,
+			Horizontal = true,
+			Inset = frozenWidth,
+			Move = function(at: Vector2)
+				local factor = s.ctx.scale()
+				ghost.follow(Vector2.new(at.X - grab.X, header.AbsolutePosition.Y))
+				-- Walk the columns as drawn to find the first whose middle is past the pointer.
+				local x = (at.X - header.AbsolutePosition.X) / factor
+				local left, edge = 0, 0
+				target = nil
+				for _, other in sequence do
+					local width = widths[o.Columns[other].Id]
+					if sameRegion(other, j) and width > 0 then
+						local drawn = if other <= frozen and frozenWidth > 0 then left else left - offset
+						if x < drawn + width / 2 then
+							target, edge = other, drawn
+							break
+						end
+						edge = drawn + width
+					end
+					left += width
+				end
+				local limit = math.max(1, header.AbsoluteSize.X / factor - 1)
+				local line = math.clamp(edge, 1, limit) - 1
+				ghost.mark(header.AbsolutePosition + Vector2.new(line * factor, 0), Vector2.new(2, 32))
+			end,
+			Finish = function(apply: boolean)
+				ghost.destroy()
+				headings[j].TextTransparency = 0
+				if apply then
+					moveColumn(j, target)
+				end
+			end,
+		}
+	end
+	local function headerMenu(j: number, position: Vector2)
+		local c = o.Columns[j]
 		local items: { Actions.MenuItem } = {}
 		if c.Sortable ~= false then
 			local current: Direction = if sortId == c.Id then direction else "None"
@@ -997,6 +1130,24 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				end,
 			})
 		end
+		if movable(j) then
+			local before, after = neighbour(j, -1), neighbour(j, 1)
+			table.insert(items, {
+				Title = "Move left",
+				Disabled = before == nil,
+				Callback = function()
+					moveColumn(j, before)
+				end,
+			})
+			table.insert(items, {
+				Title = "Move right",
+				Disabled = after == nil,
+				Callback = function()
+					local beyond = sequence[(table.find(sequence, after :: number) :: number) + 1]
+					moveColumn(j, if beyond and sameRegion(beyond, j) then beyond else nil)
+				end,
+			})
+		end
 		table.insert(items, {
 			Title = "Hide column",
 			Disabled = visibleColumns() <= 1,
@@ -1005,7 +1156,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			end,
 		})
 		local columns: { Actions.MenuItem } = {}
-		for _, column in o.Columns do
+		for _, index in sequence do
+			local column = o.Columns[index]
 			table.insert(columns, {
 				Title = column.Header,
 				Toggle = true,
@@ -1034,13 +1186,26 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		local arrow = UI.glyph(s, button, "down", 0, 0, nil, 14)
 		arrow.Position = UDim2.new(1, -26, 0, 9)
 		arrows[j] = arrow
-		s.owner:Give(button.Activated:Connect(function()
-			sort(nil, c.Id)
+		s.owner:Give(button.Activated:Connect(function(event)
+			if not reorder.suppressed(event) then
+				sort(nil, c.Id)
+			end
 		end))
 		if o.HeaderMenu ~= false then
 			s.owner:Give(button.InputBegan:Connect(function(e)
 				if e.UserInputType == Enum.UserInputType.MouseButton2 then
-					headerMenu(c, Vector2.new(e.Position.X, e.Position.Y))
+					headerMenu(j, Vector2.new(e.Position.X, e.Position.Y))
+				end
+			end))
+		end
+		if movable(j) then
+			s.owner:Give(button.InputBegan:Connect(function(e)
+				-- The resize grip owns the last few pixels.
+				local edge = button.AbsolutePosition.X + button.AbsoluteSize.X - 9 * s.ctx.scale()
+				if c.Resizable == false or e.Position.X < edge then
+					reorder.press(e, button, function(start)
+						return dragColumn(j, start)
+					end)
 				end
 			end))
 		end
@@ -1181,7 +1346,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			end
 			return
 		elseif k == K.F2 then
-			for _, c in o.Columns do
+			for _, j in sequence do
+				local c = o.Columns[j]
 				if c.CommitEdit then
 					beginEdit(nil, cursor, c.Id)
 					break
@@ -1324,6 +1490,10 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			return hidden[key] == nil
 		end,
 		FitColumn = fit,
+		GetColumnOrder = function(_)
+			return columnOrder()
+		end,
+		SetColumnOrder = setColumnOrder,
 		CopySelection = copySelection,
 		GetRow = function(_, i)
 			return get(i)

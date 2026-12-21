@@ -26,6 +26,13 @@ local function signal()
 		empty = function()
 			return next(listeners) == nil
 		end,
+		count = function()
+			local n = 0
+			for _ in listeners do
+				n += 1
+			end
+			return n
+		end,
 	}
 end
 local heldKeys: { [any]: boolean } = {}
@@ -230,6 +237,8 @@ virtualEnv.os = {
 }
 core.VirtualWindow = loadModule("src/Core/VirtualWindow.luau", virtualEnv)
 core.JsonText = loadModule("src/Core/JsonText.luau", env)
+core.Reorder = loadModule("src/Core/Reorder.luau", env)
+core.Shortcuts = loadModule("src/Core/Shortcuts.luau", env)
 -- A partially rolled-out property must only disable its own feature.
 do
 	local probeEnv = table.clone(runtimeEnv)
@@ -273,6 +282,7 @@ for _, name in
 		"Input",
 		"JsonEditor",
 		"Keybind",
+		"AutoSuggest",
 		"Dropdown",
 		"ColorPicker",
 		"Choice",
@@ -284,7 +294,6 @@ for _, name in
 		"Gallery",
 		"SelectorBar",
 		"Pickers",
-		"AutoSuggest",
 		"BreadcrumbBar",
 		"CommandBar",
 		"NavigationExtras",
@@ -467,12 +476,15 @@ local section = last:AddSection({ Title = "Test" })
 do
 	local base, links = liveObjects, liveConnections
 	local hits = 0
-	local swipe = section:AddSwipeControl({ Title = "Message", Left = {
-		Title = "Archive",
-		Callback = function()
-			hits += 1
-		end,
-	} })
+	local swipe = section:AddSwipeControl({
+		Title = "Message",
+		Left = {
+			Title = "Archive",
+			Callback = function()
+				hits += 1
+			end,
+		},
+	})
 	objects.SwipeFace.InputBegan.fire(pointer(kinds.MouseButton1, 0, 0))
 	input.InputChanged.fire(pointer(kinds.MouseMovement, 70, 2))
 	input.InputEnded.fire(pointer(kinds.MouseButton1, 70, 2))
@@ -590,13 +602,15 @@ do
 		Items = {
 			{
 				Title = "OptionsSub",
-				Items = { {
-					Title = "TestShortcut",
-					Accelerator = "Ctrl+K",
-					Callback = function()
-						activated += 1
-					end,
-				} },
+				Items = {
+					{
+						Title = "TestShortcut",
+						Accelerator = "Ctrl+K",
+						Callback = function()
+							activated += 1
+						end,
+					},
+				},
 			},
 		},
 	})
@@ -2884,7 +2898,8 @@ do
 	env.task.defer = function(fn)
 		fn()
 	end
-	local short = away:AddSection():AddDataGrid({ Columns = { { Id = "c", Header = "C" } }, Items = { { c = 1 }, { c = 2 } } })
+	local short = away:AddSection()
+		:AddDataGrid({ Columns = { { Id = "c", Header = "C" } }, Items = { { c = 1 }, { c = 2 } } })
 	local rows = objects.Viewport
 	services.GuiService.SelectedObject = rows
 	services.GuiService.Changed.fire()
@@ -2910,7 +2925,8 @@ do
 	local narrow = dynamic:MenuFlyout({ Items = { { Title = "Copy" } } })
 	assert(objects.Flyout.Size.X.Offset == 212)
 	narrow:Destroy()
-	local roomy = dynamic:MenuFlyout({ Items = { { Title = "Copy selected rows", Icon = "copy", Accelerator = "Ctrl+C" } } })
+	local roomy =
+		dynamic:MenuFlyout({ Items = { { Title = "Copy selected rows", Icon = "copy", Accelerator = "Ctrl+C" } } })
 	assert(objects.Flyout.Size.X.Offset == 242)
 	roomy:Destroy()
 	services.GuiService.SelectedObject = focusBtn
@@ -3277,7 +3293,8 @@ do
 	nav:Destroy()
 
 	-- A phone-width title bar swaps the box for a button.
-	local narrow = Window.new({ Parent = {}, Title = "Narrow", Scale = 1, Size = rb.Vector2.new(340, 480), Search = true })
+	local narrow =
+		Window.new({ Parent = {}, Title = "Narrow", Scale = 1, Size = rb.Vector2.new(340, 480), Search = true })
 	assert(objects.TitleSearchButton.Visible and not objects.Field.Visible)
 	objects.TitleSearchButton.Activated.fire()
 	assert(objects.Field.Visible and not objects.DragRegion.Visible)
@@ -3371,6 +3388,407 @@ do
 	end) and objects.Flyout.disposed)
 	win:Destroy()
 end
+-- Dragging columns, rows and tiles into a new order.
+do
+	local win = Window.new({ Parent = {}, Title = "Order", Scale = 1 })
+	local section = win:AddTab({ Title = "Data" }):AddSection()
+	local function mouse(x: number, y: number)
+		return pointer(kinds.MouseButton1, x, y)
+	end
+	local function drag(target: any, fromX: number, fromY: number, toX: number, toY: number)
+		target.InputBegan.fire(mouse(fromX, fromY))
+		input.InputChanged.fire(pointer(kinds.MouseMovement, toX, toY))
+		input.InputEnded.fire(mouse(toX, toY))
+	end
+
+	local changes: { string } = {}
+	local grid = section:AddDataGrid({
+		Columns = {
+			{ Id = "a", Header = "A", Width = 100 },
+			{ Id = "b", Header = "B", Width = 100 },
+			{ Id = "c", Header = "C", Width = 100 },
+		},
+		Items = { { a = 1, b = 2, c = 3 } },
+		ColumnsReordered = function(ids)
+			table.insert(changes, table.concat(ids, ","))
+		end,
+	})
+	local function order()
+		return table.concat(grid:GetColumnOrder(), ",")
+	end
+	local first, second = objects.Header_a, objects.Header_b
+	grid:SetSelected({ 1 })
+	-- A short wobble is still a click, and a click still sorts.
+	drag(second, 150, 10, 153, 10)
+	assert(order() == "a,b,c" and not objects.DragGhost)
+	second.Activated.fire(mouse(153, 10))
+	assert(grid:GetSort() == "b")
+	grid:SetSort("b", "None")
+	second.InputBegan.fire(mouse(150, 10))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 10, 10))
+	local ghost = objects.DragGhost
+	assert(ghost and not ghost.disposed and objects.DropLine.Visible)
+	input.InputEnded.fire(mouse(10, 10))
+	assert(ghost.disposed and order() == "b,a,c" and changes[1] == "b,a,c")
+	assert(second.Position.X.Offset == 0 and first.Position.X.Offset == 100)
+	assert(grid:CopySelection() == "2\t1\t3", "Copy follows the columns as shown")
+	second.Activated.fire(mouse(10, 10))
+	assert(grid:GetSort() == nil, "The click that ends a drag does not sort")
+	second.Activated.fire()
+	assert(grid:GetSort() == "b")
+	-- Past every middle goes to the end, and Escape leaves things alone.
+	drag(second, 10, 10, 900, 10)
+	assert(order() == "a,c,b")
+	second.InputBegan.fire(mouse(250, 10))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 10, 10))
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Escape, UserInputType = kinds.Keyboard })
+	input.InputEnded.fire(mouse(10, 10))
+	assert(order() == "a,c,b" and #changes == 2)
+	grid:SetColumnOrder({ "c", "unknown", "a" })
+	assert(order() == "c,a,b")
+
+	local pinned = section:AddDataGrid({
+		FrozenColumns = 1,
+		Columns = {
+			{ Id = "key", Header = "Key", Width = 100 },
+			{ Id = "left", Header = "Left", Width = 100 },
+			{ Id = "right", Header = "Right", Width = 100 },
+			{ Id = "fixed", Header = "Fixed", Width = 100, Reorderable = false },
+		},
+		Items = {},
+	})
+	drag(objects.Header_right, 250, 10, 0, 10)
+	assert(table.concat(pinned:GetColumnOrder(), ",") == "key,right,left,fixed", "Frozen columns stay first")
+	drag(objects.Header_key, 50, 10, 900, 10)
+	drag(objects.Header_fixed, 350, 10, 0, 10)
+	assert(table.concat(pinned:GetColumnOrder(), ",") == "key,right,left,fixed")
+	-- After a drag, a click on a column that cannot move still sorts.
+	drag(objects.Header_left, 250, 10, 120, 10)
+	input.InputBegan.fire(mouse(350, 10))
+	objects.Header_fixed.Activated.fire(mouse(350, 10))
+	assert(pinned:GetSort() == "fixed")
+	pinned:SetColumnOrder({ "left", "key" })
+	assert(table.concat(pinned:GetColumnOrder(), ",") == "key,left,right,fixed")
+	-- The header menu offers the same moves without dragging.
+	objects.Header_left.InputBegan.fire(pointer(kinds.MouseButton2, 120, 10))
+	assert(objects["Move left"].Interactable == false)
+	objects["Move right"].Activated.fire()
+	assert(table.concat(pinned:GetColumnOrder(), ",") == "key,right,left,fixed")
+
+	-- A short list reorders its rows in place.
+	local moved: { string } = {}
+	local list = section:AddListView({
+		Items = { { Title = "Ant" }, { Title = "Bee" }, { Title = "Cat" } },
+		CanReorder = true,
+		Reordered = function(ids, id)
+			table.insert(moved, id .. ":" .. table.concat(ids, ","))
+		end,
+	})
+	local rows = { objects.Item_Ant, objects.Item_Bee, objects.Item_Cat }
+	for i, row in rows do
+		row.AbsoluteSize = rb.Vector2.new(300, 40)
+		row.AbsolutePosition = rb.Vector2.new(0, (i - 1) * 40)
+	end
+	drag(rows[1], 10, 10, 10, 110)
+	assert(table.concat(list:GetOrder(), ",") == "Bee,Cat,Ant" and moved[1] == "Ant:Bee,Cat,Ant")
+	assert(rows[1].LayoutOrder == 3 and rows[2].LayoutOrder == 1)
+	rows[1].Activated.fire(mouse(10, 110))
+	assert(list:GetSelected() == nil, "The click that ends a drag does not select")
+	rows[2].InputBegan.fire(mouse(10, 50))
+	input.InputEnded.fire(mouse(10, 50))
+	rows[2].Activated.fire(mouse(10, 50))
+	assert(list:GetSelected() == "Bee")
+
+	-- A finger that moves at once is scrolling; one that rests first drags.
+	local function touch(x: number, y: number)
+		return pointer(kinds.Touch, x, y)
+	end
+	local finger = touch(10, 10)
+	rows[1].InputBegan.fire(finger)
+	finger.Position = rb.Vector3.new(10, 110, 0)
+	input.InputChanged.fire(finger)
+	input.InputEnded.fire(finger)
+	assert(#moved == 1)
+	finger = touch(10, 90)
+	rows[1].InputBegan.fire(finger)
+	for timer in table.clone(timers) do
+		if timer.seconds == 0.4 then
+			timers[timer] = nil
+			timer.run()
+		end
+	end
+	finger.Position = rb.Vector3.new(10, 5, 0)
+	input.InputChanged.fire(finger)
+	input.InputEnded.fire(finger)
+	assert(table.concat(list:GetOrder(), ",") == "Ant,Bee,Cat", table.concat(list:GetOrder(), ","))
+
+	-- Alt+Shift+arrows do the same from the keyboard.
+	heldKeys[rb.Enum.KeyCode.LeftAlt], heldKeys[rb.Enum.KeyCode.LeftShift] = true, true
+	services.GuiService.SelectedObject = rows[3]
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Up })
+	assert(table.concat(list:GetOrder(), ",") == "Ant,Cat,Bee" and services.GuiService.SelectedObject == rows[3])
+	heldKeys[rb.Enum.KeyCode.LeftAlt], heldKeys[rb.Enum.KeyCode.LeftShift] = nil, nil
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Up })
+	assert(#moved == 3)
+	-- The row is noted as the modifiers go down, in case Roblox moves the focus first.
+	services.GuiService.SelectedObject = rows[2]
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.LeftAlt })
+	heldKeys[rb.Enum.KeyCode.LeftAlt], heldKeys[rb.Enum.KeyCode.LeftShift] = true, true
+	services.GuiService.SelectedObject = rows[1]
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Down })
+	assert(table.concat(list:GetOrder(), ",") == "Ant,Cat,Bee" and moved[4] == nil, "Bee is already last")
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Up })
+	assert(table.concat(list:GetOrder(), ",") == "Ant,Bee,Cat" and services.GuiService.SelectedObject == rows[2])
+	heldKeys[rb.Enum.KeyCode.LeftAlt], heldKeys[rb.Enum.KeyCode.LeftShift] = nil, nil
+	services.GuiService.SelectedObject = nil
+	list:SetItems({ { Title = "Dog" } })
+	assert(table.concat(list:GetOrder(), ",") == "Dog")
+
+	-- Virtual rows are recycled, so the position comes from the scroll offset.
+	local many = {}
+	for i = 1, 100 do
+		many[i] = { Title = "Row" .. i }
+	end
+	local long = section:AddListView({ Items = many, Height = 200, CanReorder = true })
+	local view = objects.Viewport
+	view.AbsoluteSize = rb.Vector2.new(300, 200)
+	drag(objects.Item_Row1, 10, 10, 10, 130)
+	local ids = long:GetOrder()
+	assert(ids[1] == "Row2" and ids[3] == "Row1", ids[1] .. "," .. ids[3])
+	-- Resting near the bottom edge scrolls the list.
+	objects.Item_Row2.InputBegan.fire(mouse(10, 10))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 10, 195))
+	assert(view.ScrollingEnabled == false)
+	for timer in table.clone(timers) do
+		if timer.seconds == 0.03 then
+			timers[timer] = nil
+			timer.run()
+		end
+	end
+	assert(view.CanvasPosition.Y == 10, tostring(view.CanvasPosition.Y))
+	input.InputEnded.fire(mouse(10, 195))
+	assert(view.ScrollingEnabled ~= false and long:GetOrder()[5] == "Row2")
+	for timer in timers do
+		assert(timer.seconds ~= 0.03, "The scroll timer stops with the drag")
+	end
+
+	local picked: { string } = {}
+	local tiles = section:AddGridView({
+		Title = "Tiles",
+		CanReorder = true,
+		Items = { { Id = "one", Title = "One" }, { Id = "two", Title = "Two" }, { Id = "three", Title = "Three" } },
+		Reordered = function(order_)
+			table.insert(picked, table.concat(order_, ","))
+		end,
+	})
+	local boxes = { objects.Tile_one, objects.Tile_two, objects.Tile_three }
+	for i, box in boxes do
+		box.AbsoluteSize = rb.Vector2.new(100, 76)
+		box.AbsolutePosition = rb.Vector2.new((i - 1) * 110, 0)
+	end
+	drag(boxes[1], 10, 10, 300, 10)
+	assert(table.concat(tiles:GetOrder(), ",") == "two,three,one" and picked[1] == "two,three,one")
+	assert(tiles:GetValue() == "one", "The selection follows its tile")
+	boxes[1].Activated.fire(mouse(300, 10))
+	heldKeys[rb.Enum.KeyCode.LeftAlt], heldKeys[rb.Enum.KeyCode.LeftShift] = true, true
+	services.GuiService.SelectedObject = boxes[1]
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Left })
+	assert(table.concat(tiles:GetOrder(), ",") == "two,one,three")
+	heldKeys[rb.Enum.KeyCode.LeftAlt], heldKeys[rb.Enum.KeyCode.LeftShift] = nil, nil
+	services.GuiService.SelectedObject = nil
+	-- Destroying mid-drag leaves nothing behind.
+	boxes[2].InputBegan.fire(mouse(10, 10))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 200, 10))
+	local floating = objects.DragGhost
+	win:Destroy()
+	assert(floating.disposed)
+end
+-- A dropdown that can be typed into.
+do
+	local win = Window.new({ Parent = {}, Title = "Edit", Scale = 1 })
+	local values: { string } = {}
+	local drop = win:AddTab({ Title = "Form" }):AddSection():AddDropdown({
+		Title = "Font",
+		Values = { "Arial", "Gotham", "Roboto" },
+		Default = "Arial",
+		Editable = true,
+		Callback = function(value)
+			table.insert(values, value)
+		end,
+	})
+	local box = objects.Input
+	local focused = false
+	box.IsFocused = function()
+		return focused
+	end
+	assert(box.Text == "Arial" and drop:GetValue() == "Arial")
+	local function typeText(value: string)
+		focused = true
+		box.Focused.fire()
+		box.Text = value
+		box.Changed.fire()
+	end
+	local function blur(enter: boolean)
+		focused = false
+		box.FocusLost.fire(enter)
+		for timer in table.clone(timers) do
+			if timer.seconds == 0.15 then
+				timers[timer] = nil
+				timer.run()
+			end
+		end
+	end
+	focused = true
+	box.Focused.fire()
+	assert(not objects.SuggestOverlay.Visible, "Opening the field does not list anything yet")
+	typeText("gotham")
+	assert(objects.SuggestOverlay.Visible and objects.Suggest_Gotham)
+	blur(true)
+	assert(drop:GetValue() == "Gotham" and box.Text == "Gotham" and values[1] == "Gotham")
+	typeText("Comic")
+	blur(false)
+	assert(drop:GetValue() == "Comic" and values[2] == "Comic", "Text that matches nothing is kept")
+	typeText("   ")
+	blur(true)
+	assert(drop:GetValue() == "Comic" and box.Text == "Comic" and #values == 2)
+	drop:SetValue("Roboto")
+	assert(box.Text == "Roboto")
+	typeText("o")
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Down })
+	blur(true)
+	assert(drop:GetValue() == "Gotham", drop:GetValue())
+	-- The chevron still opens the whole list.
+	objects.Choose.Activated.fire()
+	objects.Arial.Activated.fire()
+	assert(drop:GetValue() == "Arial" and box.Text == "Arial")
+	win:Destroy()
+end
+-- Shortcuts that work anywhere in the window.
+do
+	local keyBaseline = input.InputBegan.count()
+	local win = Window.new({ Parent = {}, Title = "Keys", Scale = 1 })
+	local ran: { string } = {}
+	local function record(name: string)
+		return function()
+			table.insert(ran, name)
+		end
+	end
+	local function press(key: string, processed: boolean?)
+		input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode[key], UserInputType = kinds.Keyboard }, processed == true)
+	end
+	local first = win:AddTab({ Title = "Editor" })
+	local other = win:AddTab({ Title = "Other" })
+	local commands = first:AddSection():AddCommandBar({
+		Primary = { { Id = "save", Title = "Save", Accelerator = "Ctrl+S", Callback = record("save") } },
+	})
+	first:AddSection():AddMenuBar({
+		Menus = { { Title = "File", Items = { { Title = "New", Accelerator = "Ctrl+N", Callback = record("new") } } } },
+	})
+	local global = win:AddAccelerator("Ctrl+1", record("one"))
+	heldKeys[rb.Enum.KeyCode.LeftControl] = true
+	press("S")
+	press("N")
+	press("One")
+	assert(table.concat(ran, ",") == "save,new,one", table.concat(ran, ","))
+	commands:SetEnabled("save", false)
+	press("S")
+	press("N", true)
+	focusedTextBox = {}
+	press("N")
+	focusedTextBox = nil
+	assert(#ran == 3)
+	commands:SetEnabled("save", true)
+	-- A control on a hidden page keeps its shortcut to itself.
+	other:Select()
+	press("S")
+	press("N")
+	press("One")
+	assert(#ran == 4 and ran[4] == "one")
+	first:Select()
+	-- An open menu runs its own key once.
+	objects.Menu_File.Activated.fire()
+	press("N")
+	assert(#ran == 5 and ran[5] == "new", table.concat(ran, ","))
+	global:Destroy()
+	press("One")
+	assert(#ran == 5)
+	heldKeys[rb.Enum.KeyCode.LeftControl] = nil
+	win:Destroy()
+	assert(input.InputBegan.count() == keyBaseline, "Window shortcuts leak a listener")
+end
+-- Groups inside groups, and groups that are pages.
+do
+	local nav = Window.new({ Parent = {}, Title = "Nested", Scale = 1 })
+	local home = nav:AddTab({ Title = "Home", Icon = "home" })
+	local outer = nav:AddGroup({ Title = "Outer", Icon = "grid" })
+	local outerButton = objects.Outer
+	local alpha = outer:AddTab({ Title = "Alpha" })
+	local alphaButton = objects.Alpha
+	local hub = outer:AddGroup({ Title = "Hub", Icon = "folder", Page = true })
+	local hubButton, hubToggle, hubButtonFound = nil :: any, objects.ChevronToggle, hub.Page
+	for _, made in registry do
+		if made.Name == "Hub" and made.Activated and made.Parent == objects.TabList then
+			hubButton = made
+		end
+	end
+	assert(hubButton and hubButtonFound and not hubToggle.Visible, "An empty page group has nothing to open")
+	local leaf = hub:AddTab({ Title = "Leaf" })
+	local leafButton = objects.Leaf
+	local tail = nav:AddTab({ Title = "Tail" })
+	assert(home:IsSelected())
+	assert(outerButton.LayoutOrder < alphaButton.LayoutOrder and alphaButton.LayoutOrder < hubButton.LayoutOrder)
+	assert(hubButton.LayoutOrder < leafButton.LayoutOrder and leafButton.LayoutOrder < objects.Tail.LayoutOrder)
+	assert(not alphaButton.Visible and not hubButton.Visible and not leafButton.Visible)
+	outerButton.Activated.fire()
+	assert(hubButton.Visible and not leafButton.Visible and hubToggle.Visible)
+	-- The first click on a page group shows its page and opens it.
+	hubButton.Activated.fire()
+	assert(hub.Page and hub.Page:IsSelected() and hub:IsExpanded() and leafButton.Visible)
+	hubButton.Activated.fire()
+	assert(not hub:IsExpanded() and not leafButton.Visible and hub.Page:IsSelected())
+	hubToggle.Activated.fire()
+	assert(hub:IsExpanded() and leafButton.Visible)
+	-- Closing an outer group hides everything under it and takes the highlight.
+	leaf:Select()
+	outerButton.Activated.fire()
+	assert(not hubButton.Visible and not leafButton.Visible and outerButton.BackgroundTransparency < 1)
+	home:Select()
+	outer:SetExpanded(false)
+	hub:SetExpanded(false)
+	assert(nav:SelectTab("Leaf") and outer:IsExpanded() and hub:IsExpanded() and leafButton.Visible)
+	assert(nav:SelectTab("Hub") and hub.Page:IsSelected())
+	-- The icon rail offers the whole tree as a menu.
+	nav.Navigation.AbsoluteSize = rb.Vector2.new(48, 500)
+	nav.Navigation.Changed.fire()
+	outerButton.Activated.fire()
+	assert(objects.Flyout and not objects.Flyout.disposed)
+	objects.Alpha.Activated.fire()
+	assert(alpha:IsSelected())
+	nav.Navigation.AbsoluteSize = rb.Vector2.new(232, 500)
+	nav.Navigation.Changed.fire()
+	leaf:Select()
+	outer:Destroy()
+	assert(outerButton.disposed and hubButton.disposed and leafButton.disposed)
+	assert(home:IsSelected() or tail:IsSelected())
+	assert(not nav:SelectTab("Leaf") and not nav:SelectTab("Hub"))
+	local base, links = liveObjects, liveConnections
+	local extra = nav:AddGroup({ Title = "Temp", Page = true, Expanded = true })
+	extra:AddGroup({ Title = "Inner", Page = true }):AddTab({ Title = "Deep" }):Select()
+	extra:Destroy()
+	assert(liveObjects == base and liveConnections == links, `Leaked {liveObjects - base}, {liveConnections - links}`)
+	nav:Destroy()
+
+	local across = Window.new({ Parent = {}, Title = "Across", NavigationMode = "Top" })
+	across:AddTab({ Title = "Start" })
+	local folder = across:AddGroup({ Title = "Folder", Page = true })
+	assert(folder.Page)
+	local nested = folder:AddGroup({ Title = "Sub" })
+	local deep = nested:AddTab({ Title = "Bottom" })
+	deep:Select()
+	assert(deep:IsSelected())
+	across:Destroy()
+end
+print("Reordering, typed dropdown, shortcuts and nested navigation passed")
 top:Destroy()
 assert(not divider.Visible)
 dynamic:Destroy()
