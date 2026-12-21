@@ -28,7 +28,11 @@ local function miniature(s: UI.Scope, button: TextButton, name: Theme.Name, sele
 	panel.Position = UDim2.fromOffset(6, 6)
 	panel.BackgroundTransparency = 0
 	UI.round(s, panel, 6)
-	local rim = UI.hairline(s.owner, panel, s.ctx.scale)
+	-- Inner strokes on the panel itself are covered by the caption and page.
+	local outline = UI.frame(s, panel, "PreviewBorder", UDim2.fromScale(1, 1))
+	outline.ZIndex = 2
+	UI.round(s, outline, 6)
+	local rim = UI.hairline(s.owner, outline, s.ctx.scale)
 	local title = block(panel, "PreviewCaption", 0, 0, 1, 0.21, 5)
 	local dot = block(panel, "PreviewIcon", 0.06, 0.08, 0.08, 0.06, 2)
 	local page = block(panel, "PreviewPage", 0.29, 0.23, 0.71, 0.77, 4)
@@ -45,6 +49,7 @@ local function miniature(s: UI.Scope, button: TextButton, name: Theme.Name, sele
 	label.Size = UDim2.new(1, 0, 0, 24)
 	local badge = UI.frame(s, button, "ThemeCheck", UDim2.fromOffset(20, 20))
 	badge.Position = UDim2.new(1, -25, 0, 5)
+	badge.ZIndex = 3
 	badge.BackgroundTransparency = 0
 	UI.round(s, badge, "Pill")
 	UI.glyph(s, badge, "check", 3, 3, function(p)

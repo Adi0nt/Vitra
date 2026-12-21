@@ -54,12 +54,13 @@ local function new(
 			end
 			activate(index)
 		end))
-		if hooks then
+		local drag = hooks
+		if drag then
 			sub.owner:Give(row.InputBegan:Connect(function(event)
-				hooks.press(event, row, id)
+				drag.press(event, row, id)
 			end))
 			sub.owner:Give(function()
-				hooks.bound(row, nil)
+				drag.bound(row, nil)
 			end)
 		end
 		sub.owner:Give(toggle.Activated:Connect(function()

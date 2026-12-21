@@ -102,6 +102,7 @@ local function instance(class: string): any
 			return self[cls]
 		end,
 		Name = class,
+		Size = if class == "Part" then rb.Vector3.one else nil,
 		TextBounds = rb.Vector2.new(48, 18),
 		AbsolutePosition = rb.Vector2.zero,
 		CanvasPosition = rb.Vector2.zero,
@@ -237,6 +238,98 @@ services.HttpService = {
 	end,
 }
 core.Config = loadModule("src/Core/Config.luau", env)
+core.Glass = loadModule("src/Core/Glass.luau", env)
+-- Camera effects share a single render listener across opting-in windows.
+do
+	local before, links = liveObjects, liveConnections
+	local scene, lighting = instance("Workspace"), instance("Lighting")
+	local render, vr = signal(), signal()
+	local function camera()
+		local cam = instance("Camera")
+		cam.CFrame = rb.CFrame.new()
+		cam.ChildAdded, cam.ChildRemoved = signal(), signal()
+		cam.ScreenPointToRay = function(_, x, y)
+			return { Direction = rb.Vector3.new(x / 1000, -y / 1000, -1) }
+		end
+		return cam
+	end
+	scene.CurrentCamera = camera()
+	lighting.ChildAdded, lighting.ChildRemoved = signal(), signal()
+	local user = {
+		VREnabled = false,
+		GetPropertyChangedSignal = function()
+			return vr
+		end,
+	}
+	local glassServices = {
+		Workspace = scene,
+		Lighting = lighting,
+		UserInputService = user,
+		RunService = {
+			IsClient = function()
+				return true
+			end,
+			PreRender = render,
+		},
+	}
+	local probe = table.clone(env)
+	probe.game = {
+		GetService = function(_, name)
+			return glassServices[name]
+		end,
+	}
+	local glass = loadModule("src/Core/Glass.luau", probe)
+	local a, b = core.Maid.new(), core.Maid.new()
+	local frame, other = instance("Frame"), instance("Frame")
+	glass.attach(a, frame)
+	local part = objects.AcrylicPane
+	assert(part and not part.CanQuery and not part.CanCollide and part.Parent.Parent == scene.CurrentCamera)
+	local start = part.CFrame
+	frame.AbsolutePosition = rb.Vector2.new(100, 10)
+	render.fire()
+	assert(start ~= part.CFrame)
+	glass.attach(b, other)
+	assert(part.disposed and render.count() == 1)
+	local function panes()
+		local n = 0
+		for _, obj in registry do
+			if obj.Name == "AcrylicPane" and not obj.disposed then
+				assert(obj.Parent == objects.VitraGlass)
+				n += 1
+			end
+		end
+		return n
+	end
+	assert(panes() == 2)
+	local external = instance("DepthOfFieldEffect")
+	external.Name = "VitraGlass"
+	lighting.DepthOfFieldEffect = external
+	lighting.ChildAdded.fire(external)
+	assert(panes() == 0 and render.empty() and not external.disposed)
+	lighting.DepthOfFieldEffect = nil
+	lighting.ChildRemoved.fire(external)
+	assert(panes() == 2)
+	user.VREnabled = true
+	vr.fire()
+	assert(render.empty() and panes() == 0)
+	user.VREnabled = false
+	vr.fire()
+	a:Destroy()
+	assert(panes() == 1)
+	local old = scene.CurrentCamera
+	scene.CurrentCamera = nil
+	scene.Changed.fire()
+	assert(old.ChildAdded.empty() and render.empty())
+	scene.CurrentCamera = camera()
+	scene.Changed.fire()
+	assert(panes() == 1 and objects.VitraGlass.Parent == scene.CurrentCamera)
+	b:Destroy()
+	assert(objects.VitraGlass.disposed and panes() == 0 and render.empty())
+	for _, obj in { old, scene.CurrentCamera, scene, lighting, external, frame, other } do
+		obj:Destroy()
+	end
+	assert(liveObjects == before and liveConnections == links)
+end
 core.Appearance = loadModule("src/Core/Appearance.luau", env)
 core.UI = loadModule("src/Core/UI.luau", env)
 local virtualEnv = table.clone(env)
@@ -4017,6 +4110,7 @@ do
 	win:SetMotion("Off")
 	win:SetScale(1.25)
 	local nextState = win:GetAppearance()
+	nextState.GlassBlur = true
 	nextState.Backdrop = "Mica"
 	nextState.TransparencyEffects = true
 	win:ApplyAppearance(nextState)
@@ -4058,6 +4152,7 @@ do
 	assert(cfg:Deserialize(saved))
 	assert(changes == count + 1 and win:GetTheme() == "Dark" and win:GetResolvedAccent() == ramp.AccentLight2)
 	assert(win:GetScale() == 1.25 and win:GetMotion() == "Off" and win:GetAccentTitleBar())
+	assert(win:GetAppearance().GlassBlur == true)
 	assert(win:GetAppearance().RecentColors[1] == ramp.Accent:ToHex() and shell.BackgroundTransparency == 0.045)
 	win:SetTheme("Light")
 	assert(win:GetResolvedAccent() == ramp.AccentDark1)

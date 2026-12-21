@@ -176,10 +176,10 @@ local function new(options: Options?): Config
 			else
 				raw = memory[key]
 			end
-			if raw == nil then
+			if type(raw) ~= "string" then
 				return false, "Config not found"
 			end
-			return self:Deserialize(raw)
+			return _self:Deserialize(raw)
 		end,
 		Delete = function(_self: Config, name: string?): (boolean, string?)
 			local key = keyFor(name)

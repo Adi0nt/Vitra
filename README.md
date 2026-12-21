@@ -105,7 +105,7 @@ local window = Vitra:CreateWindow({
 Only `Title` is required. Key options:
 
 - `Subtitle`, `Icon` (image URL or built-in icon such as `vitra:settings`), `Theme` (`"Dark"`, `"Light"`, `"Aquatic"`, `"Desert"`, `"Dusk"` or `"Night sky"`), `Accent` (`Color3 | Vitra.AccentRamp`), `AccentTitleBar` (`boolean`, default `false`).
-- `Backdrop` (`"Solid"` by default, `"Mica"` or `"Acrylic"`), `TransparencyEffects`, `Motion` and `AppearanceChanged(settings)`. See [appearance settings](#appearance-settings).
+- `Backdrop` (`"Solid"` by default, `"Mica"` or `"Acrylic"`), `GlassBlur`, `TransparencyEffects`, `Motion` and `AppearanceChanged(settings)`. See [appearance settings](#appearance-settings).
 - `Size` (`Vector2`, logical pixels), `Scale` (`0.65`–`2`, or automatic from safe area), `Resizable`, `SidebarCollapsed`.
 - `Profile` (`{ Name, Detail, Image }` for the expanded navigation pane).
 - `BackButton` (`boolean`) adds a title bar back button that returns through visited pages, also on Alt+Left.
@@ -445,7 +445,7 @@ window:ApplyAppearance(defaults)
 assert(config:Load("profile"))
 ```
 
-The snapshot also carries `Scale`, `Motion`, `TransparencyEffects`, `RecentColors` (up to six hex strings, newest first) and `Accent`. The accent is an RGB array of three numbers from 0 to 1 or a dictionary of seven such arrays keyed by ramp stop. Use `SetAccent` for a Color3 or ramp. Omit `Accent` for default blue, `Scale` for automatic sizing, and `Motion` or `TransparencyEffects` to follow Roblox preferences.
+The snapshot also carries `Scale`, `Motion`, `TransparencyEffects`, `GlassBlur`, `RecentColors` (up to six hex strings, newest first) and `Accent`. The accent is an RGB array of three numbers from 0 to 1 or a dictionary of seven such arrays keyed by ramp stop. Use `SetAccent` for a Color3 or ramp. Omit `Accent` for default blue, `Scale` for automatic sizing, and `Motion` or `TransparencyEffects` to follow Roblox preferences.
 
 `Vitra.Theme.Palettes[name]` holds each base palette. `window:GetPalette()` returns the current resolved palette. The Windows-inspired Aquatic, Desert, Dusk and Night sky palettes use opaque surfaces, distinct focus and selection brushes, and at least 7:1 text contrast on their intended surfaces, including disabled text. They preserve your custom accent for Dark and Light while using fixed colors for controls, window borders and the title bar. Roblox experiences cannot read a Windows theme or accent.
 
@@ -471,7 +471,11 @@ Use `Trailing(frame, owner, paint)` to build a custom trailing control. Register
 
 ### Backdrops and player preferences
 
-Solid is opaque. Mica uses a light accent tint and Acrylic uses a stronger tint plus translucent flyouts. Both approximate the materials with layered fills. **Live clients cannot blur the scene behind the UI.** `Acrylic = true` still selects Acrylic when `Backdrop` is omitted. Studio may preview the beta blur on supported surfaces.
+Solid is opaque. Mica uses a light accent tint and Acrylic uses a stronger tint plus translucent flyouts. Both approximate the materials with layered fills. `Acrylic = true` still selects Acrylic when `Backdrop` is omitted. Studio may preview the beta blur on supported surfaces.
+
+Set `Backdrop = "Acrylic"` and `GlassBlur = true` to soften the **3D scene** under the window. The demo opts in. Other windows default to layered fills alone. Vitra projects one glass part per visible window and shares a camera [depth-of-field effect](https://create.roblox.com/docs/environment/post-processing-effects) across them. This cannot blur other UI. Graphics quality can reduce or disable the effect, and very close objects such as first-person models can also soften outside the window.
+
+Vitra skips the camera effect in VR and whenever Lighting or the current camera already has a depth-of-field effect. Contrast themes and zero transparency disable it too. Hiding, minimizing or destroying the last participating window releases the parts, camera effect and render connection.
 
 Vitra follows the [Roblox accessibility preferences](https://create.roblox.com/docs/production/publishing/accessibility) as they change. `ReducedMotionEnabled` selects Reduced motion and `PreferredTransparency` scales the material transparency from opaque to full effect. Explicit motion and transparency settings take precedence. `GetTransparencyEffects()` reports the preference even when a solid or contrast surface suppresses the effect. Missing preferences fall back to Full motion and normal transparency. Roblox already scales text and text measurements for `PreferredTextSize`. Vitra remeasures wrapping rows when it changes. Interface scale remains independent.
 
@@ -542,7 +546,7 @@ Transitions follow [WinUI timing](https://learn.microsoft.com/en-us/windows/apps
 
 ### Engine feature detection
 
-At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/4636263), [inner strokes](https://devforum.roblox.com/t/3958036), and [conical gradients](https://devforum.roblox.com/t/4846594) by writing properties on a temporary instance and destroying it. Each check degrades independently. Set `Acrylic = true` on a window to preview [UIBlur](https://devforum.roblox.com/t/5025072) on flyouts and overlay navigation in Studio with the beta enabled. Studio may expose the class without rendering blur, leaving a slight tint. Published clients use layered fills for Acrylic and Mica.
+At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/4636263), [inner strokes](https://devforum.roblox.com/t/3958036), and [conical gradients](https://devforum.roblox.com/t/4846594) by writing properties on a temporary instance and destroying it. Each check degrades independently. Set `Acrylic = true` on a window to preview [UIBlur](https://devforum.roblox.com/t/5025072) on flyouts and overlay navigation in Studio with the beta enabled. Studio may expose the class without rendering blur, leaving a slight tint. The optional [glass effect](#backdrops-and-player-preferences) works independently of this beta.
 
 - **`UIShadow`** — Native window, flyout, dialog, toast, tooltip/teaching-tip, slider thumb, and active-segment elevation shadows (with frame/`EditableImage` fallback for older engines and offline tests).
 - **`UIStroke.BorderStrokePosition = Inner`** — Flush inner borders on cards, buttons, inputs, tabs, and progress rings.

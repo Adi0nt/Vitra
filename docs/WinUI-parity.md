@@ -6,7 +6,7 @@ Compared with the [Gallery control catalog](https://github.com/microsoft/WinUI-G
 | --- | --- |
 | Settings | SettingsCard and SettingsExpander follow the Windows Community Toolkit pattern. They reuse the responsive row and expander layouts, support trailing controls and indent expanded content. |
 | Personalization | Six selectable theme previews, checked accent swatches, six recent colors, a custom color preview with hex entry, an accent title bar and border, and reset. Appearance snapshots work with Config. Windows theme and accent discovery are unavailable to experiences. |
-| Materials | Solid, Mica and Acrylic use layered fills. Live Roblox clients cannot blur behind windows. A supported Studio beta can preview blur on overlay navigation and flyouts. |
+| Materials | Solid, Mica and Acrylic use layered fills. Opt-in `GlassBlur` for Acrylic can soften the 3D scene on supported graphics settings. It cannot blur other UI. A supported Studio beta can preview blur on overlay navigation and flyouts. |
 | Accessibility | Aquatic, Desert, Dusk and Night sky are approximations with fixed brushes, opaque surfaces and a 7:1 text contrast target. Custom accents resume in Light and Dark. Vitra follows [Roblox motion, transparency and text preferences](https://create.roblox.com/docs/production/publishing/accessibility). |
 | Collections | DataGrid covers the table use case. Fixed-height virtualization supports indexed data. Rows support keyed selection, icons and status colours. Headings have a menu for sorting, sizing, moving and visibility. Columns, list rows and grid tiles can be dragged into a new order, or moved with the column menu and Alt+Shift+arrows. Items cannot be dragged from one control to another. |
 | Commands | CommandBar has disabled and toggle commands, icon-only buttons and an overflow menu that keeps their state. Toolbar combines search, dropdowns and commands in one wrapping strip. It is a Vitra control with no direct WinUI equivalent. |
@@ -18,9 +18,11 @@ Compared with the [Gallery control catalog](https://github.com/microsoft/WinUI-G
 
 The demo uses generated local records. Lune checks source reads, instance and connection counts, input dispatch and teardown. It cannot establish a frame rate, exact Fluent rendering or Studio text selection behavior.
 
-The appearance tests check palette completeness, contrast ratios, repainting of open controls and recycled cells, Config JSON round trips and teardown. Studio still needs a visual pass for text at each preferred size, narrow layouts, material tints, focus rings, selection marks, touch targets and keyboard and gamepad traversal.
+The appearance tests check palette completeness, contrast ratios, repainting of open controls and recycled cells, Config JSON round trips and teardown. The glass tests cover sharing, camera changes, conflicts with existing effects, VR fallback and cleanup.
 
 ## Studio verification
+
+Appearance was checked on desktop and in Studio phone and tablet simulations. The custom color draft survived all six theme changes before confirmation. Arrow keys and Enter selected a theme. The glass pane tracked the window within a pixel at five interface scales and in both phone orientations. Two windows shared one effect, including cleanup when hidden or destroyed. Studio sent simulated controller keys as keyboard input. Physical controller navigation, touch, player text-size settings and graphics quality on live clients still need device testing.
 
 The Data page was checked at 850 × 540 in dark and light themes and at 490 × 540 in dark mode. All 46 populated result labels and 14 inspector labels fit their cells in the sample. The narrower layout uses horizontal scrolling for the results. Scrolling to record 100,000 retained 14 slots and 154 descendants in the results viewport. These checks do not measure frame rate.
 

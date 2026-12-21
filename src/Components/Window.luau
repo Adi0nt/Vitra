@@ -18,6 +18,7 @@ local Shortcuts = require(Core.Shortcuts)
 local Flux = require(Core.Flux)
 local Theme = require(Core.Theme)
 local Appearance = require(Core.Appearance)
+local Glass = require(Core.Glass)
 export type AppearanceSettings = Appearance.Settings
 export type Backdrop = Appearance.Backdrop
 local Layout = require(Core.WindowLayout)
@@ -40,6 +41,7 @@ export type Options = {
 	Accent: Theme.Accent?,
 	AccentTitleBar: boolean?,
 	Acrylic: boolean?,
+	GlassBlur: boolean?,
 	Backdrop: Appearance.Backdrop?,
 	TransparencyEffects: boolean?,
 	AppearanceChanged: ((Appearance.Settings) -> ())?,
@@ -152,6 +154,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local customAccent: Theme.FrozenAccent? = Theme.snapshotAccent(options.Accent)
 	local backdrop: Appearance.Backdrop = options.Backdrop or (if options.Acrylic then "Acrylic" else "Solid")
 	local transparency = options.TransparencyEffects
+	local glassEnabled, setGlassEnabled = Flux.signal(options.GlassBlur == true)
 	local requestedMotion = options.Motion
 	local prefersReduced = false
 	local preferredAlpha = 1
@@ -521,8 +524,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end))
 	bind(function(p)
 		navSurface.BackgroundColor3 = p.FlyoutFillDefault
-		-- Tint the frame and layer the page over it. The client never samples
-		-- or blurs pixels behind the window.
+		-- Keep the tint and page layer independent of camera effects.
 		local alpha = amount()
 		shell.BackgroundColor3 = p.LayerFillAlt:Lerp(p.AccentFillDefault, alpha)
 		shell.BackgroundTransparency = alpha
@@ -552,6 +554,20 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local origin: Vector2? = nil
 	local position, full = Vector2.zero, requested
 	local minimized = false
+	local glass: Maid.Maid? = nil
+	local function updateGlass()
+		local enabled = glassEnabled() and acrylicAmount() > 0 and gui.Enabled and not minimized
+		if enabled and not glass then
+			local mount = owner:Fork()
+			glass = mount
+			Glass.attach(mount, shell)
+		elseif not enabled and glass then
+			glass:Destroy()
+			glass = nil
+		end
+	end
+	Flux.effect(owner, updateGlass)
+	owner:Give(gui:GetPropertyChangedSignal("Enabled"):Connect(updateGlass))
 	local maximized = false
 	local collapsed = options.SidebarCollapsed == true
 	local compact: boolean? = nil
@@ -1067,6 +1083,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 			Accent = Appearance.encode(customAccent),
 			AccentTitleBar = accented(),
 			Backdrop = backdrop,
+			GlassBlur = glassEnabled(),
 			TransparencyEffects = transparency,
 			Scale = scaleOverride(),
 			Motion = requestedMotion,
@@ -1223,6 +1240,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 				settings.Theme == themeName
 				and settings.AccentTitleBar == accented()
 				and settings.Backdrop == backdrop
+				and (settings.GlassBlur == true) == glassEnabled()
 				and settings.TransparencyEffects == transparency
 				and settings.Motion == requestedMotion
 				and settings.Scale == scaleOverride()
@@ -1233,6 +1251,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 			end
 			themeName, customAccent, recent = settings.Theme, accent, history
 			backdrop, transparency, requestedMotion = settings.Backdrop, settings.TransparencyEffects, settings.Motion
+			setGlassEnabled(settings.GlassBlur == true)
 			setAccented(settings.AccentTitleBar)
 			if scaleOverride() ~= settings.Scale then
 				resize(settings.Scale)
@@ -1340,6 +1359,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 				dismissNavigation()
 			end
 			minimized = value
+			updateGlass()
 			restoreBar.Visible = value
 			minimize.Name = if value then "Restore" else "Minimize"
 			grip.Visible = false

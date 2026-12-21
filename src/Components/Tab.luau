@@ -77,7 +77,7 @@ type GroupEntry = {
 	chevron: Frame,
 	closed: Frame,
 	opened: Frame,
-	move: (number, number) -> (),
+	move: (number, number, number?) -> (),
 }
 type Entry = {
 	button: TextButton,
@@ -361,12 +361,13 @@ local function attach(
 					if group and group.page and #group.children == 0 then
 						entry, group = group.page, nil
 					end
+					local target: Entry? = entry
 					table.insert(overflow, {
 						Title = v.title,
 						Items = if group then childItems(group) else nil,
-						Callback = if entry
+						Callback = if target
 							then function()
-								entry.handle:Select()
+								target.handle:Select()
 								onInvoke()
 							end
 							else nil,
@@ -1272,14 +1273,11 @@ local function attach(
 				table.insert(names, 1, group.title)
 				group = group.parent
 			end
-			table.insert(
-				result,
-				{
-					Title = entry.title,
-					Group = if #names > 0 then table.concat(names, " › ") else nil,
-					Tab = entry.handle,
-				}
-			)
+			table.insert(result, {
+				Title = entry.title,
+				Group = if #names > 0 then table.concat(names, " › ") else nil,
+				Tab = entry.handle,
+			})
 		end
 		return result
 	end

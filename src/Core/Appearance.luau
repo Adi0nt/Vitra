@@ -12,6 +12,7 @@ export type Settings = {
 	Accent: (Channels | { [string]: Channels })?,
 	AccentTitleBar: boolean,
 	Backdrop: Backdrop,
+	GlassBlur: boolean?,
 	TransparencyEffects: boolean?,
 	Motion: Motion?,
 	Scale: number?,
@@ -57,6 +58,7 @@ end
 local function validate(s: Settings): (Theme.FrozenAccent?, { string })
 	assert(Theme.Palettes[s.Theme] and type(s.AccentTitleBar) == "boolean", "Invalid theme or title bar")
 	assert(s.Backdrop == "Mica" or s.Backdrop == "Acrylic" or s.Backdrop == "Solid", "Invalid backdrop")
+	assert(s.GlassBlur == nil or type(s.GlassBlur) == "boolean", "Invalid glass option")
 	assert(s.TransparencyEffects == nil or type(s.TransparencyEffects) == "boolean", "Invalid transparency")
 	assert(s.Motion == nil or s.Motion == "Full" or s.Motion == "Reduced" or s.Motion == "Off", "Invalid motion mode")
 	assert(s.Scale == nil or (type(s.Scale) == "number" and math.abs(s.Scale) < math.huge), "Invalid scale")

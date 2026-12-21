@@ -868,9 +868,11 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 					if missing == 0 then
 						break
 					end
-					local key = if groups[i] then nil else o.Key(get(i))
-					if key ~= nil and wanted[key] then
-						place(i, key)
+					if not groups[i] then
+						local key = o.Key(get(i))
+						if key ~= nil and wanted[key] then
+							place(i, key)
+						end
 					end
 				end
 			end

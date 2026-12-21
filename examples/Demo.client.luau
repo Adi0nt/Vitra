@@ -23,6 +23,7 @@ local window = Vitra:CreateWindow({
 	},
 	Subtitle = "Workspace settings",
 	Theme = "Dark",
+	GlassBlur = true,
 	Size = Vector2.new(850, 540),
 	Resizable = true,
 	Search = { Placeholder = "Search pages" },
@@ -86,7 +87,7 @@ options:AddSlider({
 		summary:SetDesc(string.format("Volume: %.1f%%", value))
 	end,
 })
-options:AddDropdown({
+local regionOptions: Vitra.SingleDropdownOptions & Vitra.ControlOptions = {
 	Title = "Region",
 	Icon = "globe",
 	Values = { "Automatic", "Americas", "Europe", "Asia" },
@@ -96,9 +97,10 @@ options:AddDropdown({
 	Callback = function(value: string)
 		summary:SetDesc("Region: " .. value)
 	end,
-})
+}
+options:AddDropdown(regionOptions)
 local alertCount = profile:AddInfoBadge({ Title = "Active alert categories", Icon = "bell", Value = 1 })
-local alerts: Vitra.MultiDropdownOptions = {
+local alerts: Vitra.MultiDropdownOptions & Vitra.ControlOptions = {
 	Title = "Alerts",
 	Icon = "bell",
 	Values = { "Friends", "Party", "Events" },
@@ -110,7 +112,7 @@ local alerts: Vitra.MultiDropdownOptions = {
 	end,
 }
 options:AddDropdown(alerts)
-options:AddDropdown({
+local statusOptions: Vitra.SingleDropdownOptions & Vitra.ControlOptions = {
 	Title = "Status",
 	Description = "Pick one or type your own",
 	Icon = "edit",
@@ -120,7 +122,8 @@ options:AddDropdown({
 	Callback = function(value: string)
 		summary:SetDesc("Status: " .. value)
 	end,
-})
+}
+options:AddDropdown(statusOptions)
 -- These work from any page.
 window:AddAccelerator("Ctrl+1", function()
 	tab:Select()
@@ -287,7 +290,7 @@ local backdrop = effects:AddDropdown({
 	Title = "Backdrop",
 	Icon = "monitor",
 	Default = defaults.Backdrop,
-	Description = "Mica and Acrylic use layered colors. Live Roblox clients cannot blur behind windows.",
+	Description = "Acrylic can soften the 3D scene on supported graphics settings. It cannot blur other UI.",
 	Values = { "Solid", "Mica", "Acrylic" },
 	Callback = function(value: string)
 		if not syncing and (value == "Solid" or value == "Mica" or value == "Acrylic") then
@@ -391,7 +394,7 @@ local tint = notices:AddToggle({
 })
 local previews = notices:AddExpander({ Title = "Preview notifications", Icon = "info" })
 local palette = previews.Content
-local function preview(kind: "Info" | "Success" | "Warning" | "Error", message: string)
+local function previewNotification(kind: "Info" | "Success" | "Warning" | "Error", message: string)
 	palette:AddButton({
 		Title = kind,
 		Label = kind .. " notification",
@@ -408,10 +411,10 @@ local function preview(kind: "Info" | "Success" | "Warning" | "Error", message: 
 		end,
 	})
 end
-preview("Info", "Your settings are stored for this session.")
-preview("Success", "The theme has been applied.")
-preview("Warning", "You have unsaved changes.")
-preview("Error", "The example could not connect.")
+previewNotification("Info", "Your settings are stored for this session.")
+previewNotification("Success", "The theme has been applied.")
+previewNotification("Warning", "You have unsaved changes.")
+previewNotification("Error", "The example could not connect.")
 notices:AddHyperlinkButton({
 	Title = "Back to General",
 	Callback = function()
@@ -729,14 +732,14 @@ favorites
 	:AddParagraph({ Title = "Nothing pinned yet", Description = "This page sits two groups deep." })
 local libTab = collections:AddTab({ Title = "Library", Icon = "vitra:folder" })
 local gallery = libTab:AddSection({ Title = "Workspace gallery" })
-local presets = {
+local presets: { Vitra.GalleryItem } = {
 	{ Id = "focus", Title = "Focus", Icon = "monitor", Description = "A quiet workspace for individual sessions." },
 	{ Id = "practice", Title = "Practice", Icon = "star", Description = "Track rounds and rate your progress." },
 	{ Id = "plan", Title = "Planning", Icon = "calendar", Description = "Organize sessions by date and time." },
 	{ Id = "design", Title = "Design", Icon = "color", Description = "Explore themes and accent colors." },
 }
 local preview: typeof(gallery:AddFlipView({ Title = "", Items = presets }))
-local grid = gallery:AddGridView({
+local templateGrid = gallery:AddGridView({
 	Title = "Session templates",
 	Items = presets,
 	CanReorder = true,
@@ -748,7 +751,7 @@ preview = gallery:AddFlipView({
 	Title = "Preview",
 	Items = presets,
 	Callback = function(id)
-		grid:SetValue(id)
+		templateGrid:SetValue(id)
 	end,
 })
 local docs = libTab:AddSection({ Title = "Document tabs" })
@@ -814,7 +817,7 @@ editor:AddJsonEditor({
 	end,
 })
 local layoutSec = libTab:AddSection({ Title = "Inspector, repeater, and flyouts" })
-local inspector = layoutSec:AddSplitView({
+local inspectorLayout = layoutSec:AddSplitView({
 	Title = "Inline SplitView",
 	PaneTitle = "Inspector",
 	PaneWidth = 176,
@@ -832,7 +835,7 @@ inspectorInfo.TextSize = Vitra.Theme.Typography.CaptionSize + 1
 inspectorInfo.Font = Vitra.Theme.Typography.Body
 inspectorInfo.Text = "Pane stays inline on wide cards and overlays below 380 px."
 inspectorInfo.TextColor3 = Vitra.Theme.Dark.TextSecondary
-inspectorInfo.Parent = inspector.Pane
+inspectorInfo.Parent = inspectorLayout.Pane
 local contentInfo = Instance.new("TextLabel")
 contentInfo.Name = "SplitMainText"
 contentInfo.BackgroundTransparency = 1
@@ -843,7 +846,7 @@ contentInfo.TextYAlignment = Enum.TextYAlignment.Top
 contentInfo.TextSize = Vitra.Theme.Typography.BodySize - 1
 contentInfo.Font = Vitra.Theme.Typography.Body
 contentInfo.Text = "Toggle the navigation icon to collapse or expand the inspector pane."
-contentInfo.Parent = inspector.Content
+contentInfo.Parent = inspectorLayout.Content
 local function activePalette()
 	return window:GetPalette()
 end
