@@ -19,6 +19,7 @@ export type Options = {
 	BadgeKind: BadgeKind?,
 	Columns: number?,
 	Footer: boolean?,
+	FullWidth: boolean?,
 }
 export type Tab = {
 	Content: ScrollingFrame,
@@ -358,6 +359,14 @@ local function attach(
 			p.PaddingRight = UDim.new(0, 17)
 			p.PaddingBottom = UDim.new(0, 20)
 		end)
+		local pageInfo: UI.Page = {
+			view = page,
+			list = page:FindFirstChildOfClass("UIListLayout") :: UIListLayout,
+			inset = function()
+				return pagePad.PaddingTop.Offset + pagePad.PaddingBottom.Offset
+			end,
+			wide = options.FullWidth,
+		}
 		local heading = UI.label(scope, content, options.Title, false, "PageTitle")
 		heading.Visible = false
 		heading.FontFace = Theme.Typography.SemiBoldFace
@@ -393,7 +402,8 @@ local function attach(
 			local compact = cw > 0 and cw < 420
 			local short = content.AbsoluteSize.Y / ctx.scale() < 340
 			-- Keep the title and cards on the same center line at the 1000px card cap.
-			local margin = math.max(if compact then 14 else 24, math.floor((cw - 1000) / 2))
+			local gutter = if compact then 14 else 24
+			local margin = if options.FullWidth then gutter else math.max(gutter, math.floor((cw - 1000) / 2))
 			if setWide then
 				setWide(cw - 2 * margin >= 816)
 			end
@@ -556,7 +566,7 @@ local function attach(
 			AddSection = function(_self: Tab, config: Section.Options?)
 				sectionCount += 1
 				local column = if sectionCount % 2 == 0 then secondHost else nil
-				return Section.new({ owner = owner, host = sectionHost, ctx = ctx }, config, column)
+				return Section.new({ owner = owner, host = sectionHost, ctx = ctx, page = pageInfo }, config, column)
 			end,
 			SetBadge = function(_self: Tab, value: BadgeValue, kind: BadgeKind?)
 				if owner:IsDestroyed() then

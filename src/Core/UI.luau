@@ -24,17 +24,23 @@ export type Context = {
 	tabViews: { Frame },
 	popup: Maid.Maid?,
 	popupAnchor: GuiObject?,
+	-- A list that was clicked, not navigated to. It keeps arrow keys without showing focus.
+	pointerFocus: GuiObject?,
 	capturedInput: InputObject?,
 	capture: (() -> ())?,
 	stack: Frame,
 	sequence: number,
 }
 export type DividerEntry = { row: Frame, line: Frame }
+-- The scrolling page or splitter pane that a Height = "Fill" control stretches into.
+export type Page = { view: GuiObject, list: UIListLayout, inset: () -> number, wide: boolean?, minimum: number? }
+export type Tone = "Accent" | "Secondary" | "Info" | "Success" | "Warning" | "Error"
 export type RowVisibility = { setVisible: (boolean) -> (), isVisible: () -> boolean }
 export type Scope = {
 	owner: Maid.Maid,
 	ctx: Context,
 	host: GuiObject,
+	page: Page?,
 	surface: ("Dialog" | "Flyout")?,
 	overlay: Frame?,
 	resizePopup: ((number, number) -> ())?,
@@ -199,7 +205,68 @@ function UI.trapFocus(
 	redirect()
 end
 function UI.child(s: Scope, host: GuiObject?): Scope
-	return { owner = s.owner:Fork(), ctx = s.ctx, host = host or s.host, surface = s.surface }
+	return { owner = s.owner:Fork(), ctx = s.ctx, host = host or s.host, surface = s.surface, page = s.page }
+end
+function UI.toneColor(p: Palette, tone: Tone?): Color3
+	return if tone == "Accent"
+		then p.AccentText
+		elseif tone == "Secondary" then p.TextSecondary
+		elseif tone == "Info" then p.StatusInfo
+		elseif tone == "Success" then p.StatusSuccess
+		elseif tone == "Warning" then p.StatusWarning
+		elseif tone == "Error" then p.StatusError
+		else p.TextPrimary
+end
+function UI.textWidth(text: string, size: number?): number
+	return math.ceil(
+		textService:GetTextSize(text, size or Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(10000, 40)).X
+	)
+end
+-- Give a row whatever height its page or pane has left. Subtract the row's own
+-- measured height from the content so both numbers come from the same layout pass.
+function UI.fillHeight(s: Scope, requested: number?, apply: (number) -> ())
+	local page = s.page
+	local minimum = requested or (if page then page.minimum else nil) or 240
+	if not page then
+		apply(minimum)
+		return
+	end
+	local view, content = page.view, page.list
+	local last = -1
+	local function update()
+		if s.owner:IsDestroyed() then
+			return
+		end
+		local scale = s.ctx.scale()
+		local others = ((content.AbsoluteContentSize or Vector2.zero).Y - s.host.AbsoluteSize.Y) / scale
+		local height = math.max(
+			minimum,
+			math.floor(view.AbsoluteSize.Y / scale - page.inset() - math.max(0, others))
+		)
+		-- Roblox rounds sizes to whole pixels, so at a fractional scale each result can nudge the
+		-- next measurement. Skip growth within one pixel, or the two never agree.
+		if height < last or height > last + math.ceil(1 / scale) then
+			last = height
+			apply(height)
+		end
+	end
+	-- Resizing inside a size event nests every descendant's own size events until
+	-- Roblox drops them. Wait for the pass to finish and settle once.
+	local queued = false
+	local function queue()
+		if queued then
+			return
+		end
+		queued = true
+		task.defer(function()
+			queued = false
+			update()
+		end)
+	end
+	Flux.effect(s.owner, update)
+	s.owner:Give(view:GetPropertyChangedSignal("AbsoluteSize"):Connect(queue))
+	s.owner:Give(view:GetPropertyChangedSignal("Visible"):Connect(queue))
+	s.owner:Give(content:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(queue))
 end
 function UI.paint(s: Scope, fn: Painter)
 	Flux.effect(s.owner, function()
@@ -487,8 +554,15 @@ function UI.label(s: Scope, parent: GuiObject, value: string, muted: boolean, na
 		l.TextSize = if muted then Theme.Typography.CaptionSize else Theme.Typography.BodySize
 		l.TextTruncate = Enum.TextTruncate.AtEnd
 	end)
+	-- Effects have no guaranteed order. Once another painter has set the ink, a theme change
+	-- must not put the default back over it.
+	local applied: Color3? = nil
 	UI.paint(s, function(p)
+		if applied and label.TextColor3 ~= applied then
+			return
+		end
 		label.TextColor3 = if muted then p.TextSecondary else p.TextPrimary
+		applied = label.TextColor3
 	end)
 	return label
 end
@@ -696,6 +770,75 @@ function UI.ghostButton(s: Scope, parent: GuiObject, name: string, size: UDim2, 
 		update(s.ctx.palette())
 	end))
 	return b
+end
+export type CommandButton = {
+	button: TextButton,
+	width: number,
+	isEnabled: () -> boolean,
+	setEnabled: (boolean) -> (),
+	isChecked: () -> boolean,
+	setChecked: (boolean) -> (),
+}
+-- WinUI AppBarButton: a borderless command that can be disabled or stay checked.
+function UI.commandButton(
+	s: Scope,
+	parent: GuiObject,
+	name: string,
+	title: string,
+	icon: string?,
+	iconOnly: boolean?,
+	initial: { Disabled: boolean?, Checked: boolean?, Tooltip: string? }
+): CommandButton
+	local hasIcon = icon ~= nil and icon ~= ""
+	local compact = hasIcon and iconOnly == true
+	local textSize = Theme.Typography.BodySize - 1
+	local width = if compact then 36 else (if hasIcon then 30 else 10) + UI.textWidth(title, textSize) + 12
+	local enabled, writeEnabled = Flux.signal(initial.Disabled ~= true)
+	local checked, writeChecked = Flux.signal(initial.Checked == true)
+	local button = UI.ghostButton(s, parent, name, UDim2.fromOffset(width, 36))
+	-- The accent plate sits under the content so hover and press remain visible.
+	local plate = UI.frame(s, button, "CheckedPlate", UDim2.fromScale(1, 1))
+	plate.BackgroundTransparency = 0
+	UI.round(s, plate, Theme.Radius.Control)
+	local function ink(p: Palette): Color3
+		if not enabled() then
+			return p.TextDisabled
+		end
+		return if checked() then p.TextOnAccent else p.TextPrimary
+	end
+	UI.icon(s, button, icon, if compact then 9 else 8, 9, ink, 18)
+	local label: TextLabel? = nil
+	if not compact then
+		local text = UI.label(s, button, title, false)
+		text.TextSize = textSize
+		text.Position = UDim2.fromOffset(if hasIcon then 30 else 10, 0)
+		text.Size = UDim2.new(1, if hasIcon then -38 else -20, 1, 0)
+		label = text
+	end
+	UI.paint(s, function(p)
+		plate.BackgroundColor3 = if enabled() then p.AccentFillDefault else p.ControlFillDisabled
+		plate.Visible = checked()
+		if label then
+			label.TextColor3 = ink(p)
+		end
+		button.Interactable = enabled()
+		button.Selectable = enabled()
+		if not enabled() then
+			button.BackgroundTransparency = 1
+		end
+	end)
+	local tip = initial.Tooltip or (if compact then title else nil)
+	if tip then
+		UI.tooltip(s, button, tip)
+	end
+	return {
+		button = button,
+		width = width,
+		isEnabled = enabled,
+		setEnabled = writeEnabled,
+		isChecked = checked,
+		setChecked = writeChecked,
+	}
 end
 -- WinUI 3 TextBox wrapped in an unpadded Frame so the bottom accent bar
 -- aligns crisply inside the 4px corner radius without UIPadding offset hacks.
@@ -1750,7 +1893,7 @@ function UI.popup(
 	s.host = UI.frame(s, panel, "Inner", UDim2.new(1, -2 * pad, 1, -2 * pad))
 	s.host.Position = UDim2.fromOffset(pad, pad)
 	s.host.ZIndex = 2
-	if lightDismiss and guiService.SelectedObject then
+	if lightDismiss and guiService.SelectedObject and guiService.SelectedObject ~= ctx.pointerFocus then
 		-- Callers populate the flyout after popup returns. Prefer its current
 		-- value, then the first enabled action, once the contents are mounted.
 		task.defer(function()
@@ -1802,6 +1945,7 @@ local function ensureTooltip(s: Scope): SharedTip
 	UI.tooltipShadow(tipScope, tip)
 	UI.acrylic(tipOwner, tip, s.ctx.acrylic)
 	tip.TextTruncate = Enum.TextTruncate.AtEnd
+	tip.TextWrapped = true
 	local stroke = UI.hairline(tipOwner, tip, s.ctx.scale)
 	UI.paint(tipScope, function(p)
 		UI.paintFlyout(p, tip, stroke)
@@ -1891,27 +2035,30 @@ function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string
 			local tip = state.label
 			tip.Text = labelText
 			local f = s.ctx.scale()
-			local bounds = textService:GetTextSize(labelText, tip.TextSize, tip.Font, Vector2.new(320, 26))
-			local w = math.max(40, math.ceil(bounds.X) + 16)
+			-- Long values wrap at the WinUI 320px limit instead of losing their tail.
 			local viewSize = s.ctx.view.AbsoluteSize / f
+			local wrapWidth = math.max(1, math.min(320, viewSize.X - 24))
+			local bounds = textService:GetTextSize(labelText, tip.TextSize, tip.Font, Vector2.new(wrapWidth, 10000))
+			local w = math.max(40, math.ceil(bounds.X) + 18)
+			local h = math.clamp(math.ceil(bounds.Y) + 12, 26, 220)
 			local pos = (target.AbsolutePosition - s.ctx.view.AbsolutePosition) / f
 			local tw, th = target.AbsoluteSize.X / f, target.AbsoluteSize.Y / f
-			w = math.min(w, math.max(1, viewSize.X - 8), 336)
+			w = math.min(w, math.max(1, viewSize.X - 8), 338)
 			local x = pos.X + (tw - w) * 0.5
 			local y = pos.Y + th + 6
 			if placement == "Right" or placement == "Left" then
-				y = pos.Y + (th - 26) / 2
+				y = pos.Y + (th - h) / 2
 				local left = pos.X - w - 6
 				local right = pos.X + tw + 6
 				x = if (placement == "Left" and left >= 4) or right + w > viewSize.X - 4 then left else right
-			elseif (placement == "Top" or y + 26 > viewSize.Y - 4) and pos.Y - 32 >= 4 then
-				y = pos.Y - 32
+			elseif (placement == "Top" or y + h > viewSize.Y - 4) and pos.Y - h - 6 >= 4 then
+				y = pos.Y - h - 6
 			end
-			tip.Size = UDim2.fromOffset(w, 26)
+			tip.Size = UDim2.fromOffset(w, h)
 			tip.Position = Layout.pixels(
 				Vector2.new(
 					math.clamp(x, 4, math.max(4, viewSize.X - w - 4)),
-					math.clamp(y, 4, math.max(4, viewSize.Y - 30))
+					math.clamp(y, 4, math.max(4, viewSize.Y - h - 4))
 				),
 				s.ctx.view.AbsoluteSize,
 				f

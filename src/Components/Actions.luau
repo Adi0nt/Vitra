@@ -433,7 +433,8 @@ local function menuFlyout(parent: UI.Scope, o: MenuFlyoutOptions): UI.Handle
 	end
 	local pop = UI.popup(parent, anchor, o.Width or 212, menuHeight(items), {
 		pad = 6,
-		alignLeft = o.AlignLeft,
+		-- A context menu grows right and down from the pointer.
+		alignLeft = if o.AlignLeft == nil then o.Anchor == nil else o.AlignLeft,
 		lightDismiss = true,
 	})
 	local temporary = tempOwner

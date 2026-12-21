@@ -11,8 +11,10 @@ export type Options = {
 	Id: string?,
 	Config: Config.Config?,
 	Horizontal: boolean?,
-	Height: number?,
+	Height: (number | "Fill")?,
+	MinHeight: number?,
 	Size: number?,
+	SecondSize: number?,
 	Min: number?,
 	Max: number?,
 	SecondMin: number?,
@@ -30,7 +32,10 @@ export type Handle = {
 }
 local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (), inside: Frame?)
 	local horizontal = o.Horizontal == true
-	local initial = o.Size or 176
+	-- `size` measures the pane that keeps its size when the host resizes.
+	local trailing = o.SecondSize ~= nil
+	local direction = if trailing then -1 else 1
+	local initial = o.SecondSize or o.Size or 176
 	local wanted, size = initial, initial
 	local hit = UI.ghostButton(
 		s,
@@ -63,14 +68,16 @@ local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (
 		local span = (if horizontal then host.AbsoluteSize.Y else host.AbsoluteSize.X) / s.ctx.scale()
 		local limit =
 			math.max(0, math.min(o.Max or math.huge, if span > 0 then span - (o.SecondMin or 48) else math.huge))
-		local value = math.clamp(math.round(wanted), math.min(o.Min or 48, limit), limit)
+		local target = if not trailing then wanted elseif span > 0 then span - wanted else o.Size or 176
+		local first = math.clamp(math.round(target), math.min(o.Min or 48, limit), limit)
+		local value = if not trailing then first elseif span > 0 then math.round(span) - first else size
 		local changed = size ~= value
 		size = value
 		hit.Position = if inside
 			then UDim2.new(1, -10, 0, 0)
-			elseif horizontal then UDim2.fromOffset(0, size - 5)
-			else UDim2.fromOffset(size - 5, 0)
-		apply(size)
+			elseif horizontal then UDim2.fromOffset(0, first - 5)
+			else UDim2.fromOffset(first - 5, 0)
+		apply(first)
 		if changed and o.Resized then
 			o.Resized(size)
 		end
@@ -121,7 +128,7 @@ local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (
 				)
 			)
 		then
-			set(base + (axis(e) - start) / s.ctx.scale())
+			set(base + direction * (axis(e) - start) / s.ctx.scale())
 		end
 	end))
 	s.owner:Give(input.InputEnded:Connect(function(e)
@@ -137,11 +144,11 @@ local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (
 		local k = e.KeyCode
 		local K = Enum.KeyCode
 		if k == (if horizontal then K.Up else K.Left) or k == (if horizontal then K.DPadUp else K.DPadLeft) then
-			set(size - 8)
+			set(size - 8 * direction)
 		elseif
 			k == (if horizontal then K.Down else K.Right) or k == (if horizontal then K.DPadDown else K.DPadRight)
 		then
-			set(size + 8)
+			set(size + 8 * direction)
 		end
 	end))
 	s.owner:Give(host:GetPropertyChangedSignal("AbsoluteSize"):Connect(update))
@@ -151,13 +158,39 @@ local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (
 		return size
 	end
 end
-local function new(parent: UI.Scope, o: Options): Handle
+local function new(parent: UI.Scope, o: Options): (Handle, (Frame) -> UI.Scope)
 	local s = UI.row(parent, "Split", 0)
-	s.host.Size = UDim2.new(1, 0, 0, o.Height or 300)
+	s.host.Size = UDim2.new(1, 0, 0, if type(o.Height) == "number" then o.Height else 300)
+	if o.Height == "Fill" then
+		UI.fillHeight(s, o.MinHeight, function(height)
+			s.host.Size = UDim2.new(1, 0, 0, height)
+		end)
+	end
 	local a = UI.frame(s, s.host, "First", UDim2.new())
 	local b = UI.frame(s, s.host, "Second", UDim2.new())
 	a.ClipsDescendants = true
 	b.ClipsDescendants = true
+	-- Panes stack their controls, and Height = "Fill" resolves against the pane.
+	local scopes: { [Frame]: UI.Scope } = {}
+	local function paneScope(pane: Frame): UI.Scope
+		assert(pane == a or pane == b, "Expected the First or Second pane of this splitter")
+		local existing = scopes[pane]
+		if existing and not existing.owner:IsDestroyed() then
+			return existing
+		end
+		local scope = UI.child(s, pane)
+		scope.dividers = {}
+		scope.page = {
+			view = pane,
+			list = UI.list(scope, pane, 0),
+			inset = function()
+				return 0
+			end,
+			minimum = 96,
+		}
+		scopes[pane] = scope
+		return scope
+	end
 	local set, get = attach(s, s.host :: Frame, o, function(v)
 		a.Size = if o.Horizontal then UDim2.new(1, 0, 0, v - 5) else UDim2.new(0, v - 5, 1, 0)
 		b.Position = if o.Horizontal then UDim2.fromOffset(0, v + 5) else UDim2.fromOffset(v + 5, 0)
@@ -181,12 +214,10 @@ local function new(parent: UI.Scope, o: Options): Handle
 	end
 	return {
 		AddDataGrid = function(_, pane, o)
-			assert(pane == a or pane == b)
-			return DataGrid.new(UI.child(s, pane), o)
+			return DataGrid.new(paneScope(pane), o)
 		end,
 		AddPropertyGrid = function(_, pane, o)
-			assert(pane == a or pane == b)
-			return PropertyGrid.new(UI.child(s, pane), o)
+			return PropertyGrid.new(paneScope(pane), o)
 		end,
 		First = a,
 		Second = b,
@@ -197,11 +228,12 @@ local function new(parent: UI.Scope, o: Options): Handle
 			return get()
 		end,
 		Reset = function(_)
-			set(o.Size or 176)
+			set(o.SecondSize or o.Size or 176)
 		end,
 		Destroy = function(_)
 			s.owner:Destroy()
 		end,
-	}
+	},
+		paneScope
 end
 return table.freeze({ new = new, attach = attach })

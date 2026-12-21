@@ -34,9 +34,13 @@ grid:ScrollIntoView(50000)
 
 Each column reads the field matching its `Id`. Set `Header`, numeric `Width`, `"Auto"` to measure the header and up to `AutoSizeSample` rows (default 32, zero for headers only), or `"*"` for an equal share of spare width. The default `MinWidth` is 48. Use `Align = Enum.TextXAlignment.Right` for numbers. Set `Sortable` or `Resizable` to false to disable a header interaction. `Format(value)` returns text. `Render(cell, value, row)` receives a recycled TextLabel after formatting. Overwrite all custom state on every bind and avoid adding persistent connections or children per call.
 
-Click a header or call `:Sort(id)` to cycle Ascending, Descending, None. The grid refreshes after `SortChanged(id, direction)`. For an array use `Items` and optionally `ClientSort = true` to sort a separate index without mutating the array. Client sorting runs synchronously. Selection tracks display positions across sorts. `:GetRow(i)`, `:GetColumnWidth(id)` and `:SetColumnWidth(id, pixels)` use the current view.
+Click a header or call `:Sort(id)` to cycle Ascending, Descending, None. The grid refreshes after `SortChanged(id, direction)`. For an array use `Items` and optionally `ClientSort = true` to sort a separate index without mutating the array. Client sorting runs synchronously. Selection keeps its display position across sorts unless you supply `Key`. `:SetSort(id, direction)` sets an exact order and `:GetSort()` reads it. `:GetRow(i)`, `:GetColumnWidth(id)` and `:SetColumnWidth(id, pixels)` use the current view.
 
-Use `FrozenColumns = 1` to keep the first column visible during horizontal scrolling. The grid suspends pinning when less than 72 px would remain for scrolling. The resize grip follows the pointer without changing the host mouse icon.
+Use `FrozenColumns = 1` to keep the first column visible during horizontal scrolling. The grid suspends pinning when less than 72 px would remain for scrolling. The resize grip follows the pointer without changing the host mouse icon. Double-click it, or call `:FitColumn(id)`, to size a column to its sampled content.
+
+`Icon(value, row)` returns a built-in icon name for the leading edge of a cell. `Tone(value, row)` returns `"Secondary"`, `"Accent"`, `"Info"`, `"Success"`, `"Warning"`, `"Error"` or nil and follows theme changes. Prefer it to setting colours in `Render`.
+
+Right-click a heading to sort, size, hide or choose columns. Set `HeaderMenu = false` to remove the menu. Start a column hidden with `Hidden = true`, then use `:SetColumnVisible(id, visible)` and `:IsColumnVisible(id)`.
 
 ## Groups and editing
 
@@ -52,8 +56,16 @@ end }
 
 ## Selection and input
 
-Single selection is the default. Extended mode adds Ctrl-toggle, Shift-range, mouse drag selection (disable with `DragSelect = false`) and Ctrl+A. Use arrows, Page Up/Down, Home/End, Space and Enter when the viewport has focus. `Disabled(index, row)` excludes a row. `SelectionChanged(indices)` and `:GetSelected()` return sorted index arrays. Pass `Config` and `Id` together to persist selection. `RowClicked(index, row)` handles a click, `RowInvoked(index, row)` handles double-click or Enter. Right-click calls `RowContextRequested(index, position)` and can open the items returned by `RowMenu(index, row)`.
+Single selection is the default. Extended mode adds Ctrl-toggle, Shift-range, mouse drag selection (disable with `DragSelect = false`) and Ctrl+A. Use arrows, Page Up/Down, Home/End, Space and Enter when the viewport has focus. `Disabled(index, row)` excludes a row. `SelectionChanged(indices)` and `:GetSelected()` return sorted index arrays. Pass `Config` and `Id` together to persist selection.
+
+Return a stable identifier from `Key(row)` to make selection follow its rows when the source is sorted, filtered or extended. A `DataSource` also needs `IndexOf(self, key)`, which returns the current index or nil once the row is gone. Up to 1000 selected rows are tracked. `SelectionChanged` does not fire when a selected row only moves.
+
+Ctrl+C and `:CopySelection()` pass the selected rows to `Copy(text)`, with tabs between visible columns and a new line per row. `CellClicked(index, row, columnId)` reports the clicked cell. `RowExpand(index, row, open)` receives Left and Right for tree-like rows. `RowClicked(index, row)` handles a click, `RowInvoked(index, row)` handles double-click or Enter. Right-click calls `RowContextRequested(index, position)` and can open the items returned by `RowMenu(index, row)`.
+
+## Filling the page
+
+Set `Height = "Fill"` to use the space left on the page or in a splitter pane. `MinHeight` sets the smallest size before the page scrolls. Give the tab `FullWidth = true` so the section spans a wide window. Use one filling control per page or pane.
 
 ## Updating
 
-The 32 px header stays pinned. Rows use 40 px or 32 px with `Compact`. Options include `AlternatingRows`, `Dividers`, `CellTooltip`, `Loading` and `EmptyText`. Call `:SetLoading(boolean)` during a query. `:Refresh()` reads the count and rebinds the viewport plus five overscan slots. A count-only source change preserves existing bindings. Call again if existing values also changed. Rebinding yields between rows after roughly 3 ms. Individual callbacks, selection enumeration and client sorting can take longer. Call `:Destroy()` to release the pool.
+The 32 px header stays pinned. Rows use 40 px or 32 px with `Compact`. Options include `AlternatingRows`, `Dividers`, `CellTooltip`, `Loading`, `EmptyTitle`, `EmptyIcon` and `EmptyText`. Call `:SetLoading(boolean)` during a query. `:Refresh()` reads the count and rebinds the viewport plus five overscan slots. A count-only source change preserves existing bindings. Call `:Refresh(true)` if existing values also changed. Rebinding yields between rows after roughly 3 ms. Individual callbacks, selection enumeration and client sorting can take longer. Call `:Destroy()` to release the pool.

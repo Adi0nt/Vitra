@@ -25,10 +25,15 @@ export type Multi = {
 	Callback: (({ string }) -> ())?,
 }
 export type Options = Multi | Single
-local function new(parent: UI.Scope, o: Options)
-	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
+-- With a mount the button fills that frame instead of trailing a settings row.
+local function new(parent: UI.Scope, o: Options, mount: Frame?)
+	local s = if mount then UI.child(parent, mount) else UI.row(parent, o.Title, 60, o.Icon, o.Description)
 	local b = UI.button(s, s.host, "Choose", false, 10, 30)
-	UI.trailing(s, b)
+	if mount then
+		b.Size = UDim2.fromScale(1, 1)
+	else
+		UI.trailing(s, b)
+	end
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	local arrow = UI.glyph(s, b, "down", 0, 0, function(p)
 		return p.TextSecondary
@@ -304,6 +309,7 @@ local function new(parent: UI.Scope, o: Options)
 		Destroy = function(_self: unknown)
 			s.owner:Destroy()
 		end,
-	}
+	},
+		b
 end
 return table.freeze({ new = new })

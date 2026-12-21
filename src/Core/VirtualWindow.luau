@@ -96,6 +96,7 @@ local function new(s: UI.Scope, host: GuiObject, height: number, pitch: number, 
 			end
 		end
 	end
+	-- Without a width, rows span the view and never scroll sideways.
 	local function refresh(n: number, w: number?, extentOnly: boolean?, budget: boolean?, measured: { number }?)
 		offsets = measured
 		count = n
@@ -115,9 +116,17 @@ local function new(s: UI.Scope, host: GuiObject, height: number, pitch: number, 
 		)
 		draw(false)
 	end
+	local function resize(h: number)
+		if h == height or s.owner:IsDestroyed() then
+			return
+		end
+		height = h
+		view.Size = UDim2.new(1, 0, 0, h)
+		draw(false)
+	end
 	s.owner:Give(view:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		draw(false)
 	end))
-	return { view = view, refresh = refresh, scroll = scroll }
+	return { view = view, refresh = refresh, scroll = scroll, resize = resize }
 end
 return table.freeze({ new = new })

@@ -1,6 +1,7 @@
 --!strict
 local DataGrid = require(script.Parent.DataGrid)
 local Splitter = require(script.Parent.Splitter)
+local Toolbar = require(script.Parent.Toolbar)
 local TextBlock = require(script.Parent.TextBlock)
 local PropertyGrid = require(script.Parent.PropertyGrid)
 local Gestures = require(script.Parent.Gestures)
@@ -110,11 +111,8 @@ local function controls(s: UI.Scope)
 		AddSelectableTextBlock = function(_, o: TextBlock.Options & ControlOptions)
 			return TextBlock.new(s, o, true)
 		end,
-		AddSplitter = function(_, o: Splitter.Options & ControlOptions)
-			return Splitter.new(s, o)
-		end,
-		AddGridSplitter = function(_, o: Splitter.Options & ControlOptions)
-			return Splitter.new(s, o)
+		AddToolbar = function(_, o: Toolbar.Options & ControlOptions)
+			return Toolbar.new(s, o)
 		end,
 		AddDataGrid = function(_, o: DataGrid.Options & ControlOptions)
 			return DataGrid.new(s, o)
@@ -246,7 +244,7 @@ local function controls(s: UI.Scope)
 			return Slider.new(s, options)
 		end,
 		AddDropdown = function(_self: unknown, options: Dropdown.Options & ControlOptions)
-			return Dropdown.new(s, options)
+			return (Dropdown.new(s, options))
 		end,
 		AddInput = function(_, options: Input.Options & ControlOptions)
 			return Input.new(s, options)
@@ -276,6 +274,32 @@ local function controls(s: UI.Scope)
 		end
 	end
 	return result
+end
+
+-- Splitter panes hold any control except another splitter or expander.
+local function splitter(s: UI.Scope, o: Splitter.Options & ControlOptions)
+	s.lastRow = nil
+	local handle, pane = Splitter.new(s, o)
+	decorate(s, o)
+	return withVisibility(
+		s,
+		setmetatable({
+			Controls = function(_: unknown, frame: Frame)
+				return controls(pane(frame))
+			end,
+		}, { __index = handle })
+	)
+end
+export type SplitterHandle = typeof(splitter(nil :: any, nil :: any))
+local function withSplitters(s: UI.Scope)
+	return setmetatable({
+		AddSplitter = function(_: unknown, o: Splitter.Options & ControlOptions)
+			return splitter(s, o)
+		end,
+		AddGridSplitter = function(_: unknown, o: Splitter.Options & ControlOptions)
+			return splitter(s, o)
+		end,
+	}, { __index = controls(s) })
 end
 
 local function expander(parent: UI.Scope, o: ExpanderOptions)
@@ -351,7 +375,7 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 		set(not opened)
 	end))
 	return {
-		Content = controls(child),
+		Content = withSplitters(child),
 		GetValue = function(_: unknown)
 			return opened
 		end,
@@ -363,25 +387,6 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 		end,
 	}
 end
--- Cached WinUI 3 directional card elevation strokes (wraps smoothly around rounded corners).
-local darkCardEdgeColor = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-	ColorSequenceKeypoint.new(0.12, Color3.new(1, 1, 1)),
-	ColorSequenceKeypoint.new(0.30, Color3.new(0, 0, 0)),
-	ColorSequenceKeypoint.new(1, Color3.new(0, 0, 0)),
-})
-local darkCardEdgeTrans = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.88),
-	NumberSequenceKeypoint.new(0.12, 0.94),
-	NumberSequenceKeypoint.new(0.30, 0.84),
-	NumberSequenceKeypoint.new(1, 0.72),
-})
-local lightCardEdgeColor = ColorSequence.new(Color3.new(0, 0, 0))
-local lightCardEdgeTrans = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.93),
-	NumberSequenceKeypoint.new(0.84, 0.92),
-	NumberSequenceKeypoint.new(1, 0.83),
-})
 local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	local s = UI.child(parent)
 	s.ctx.sequence += 1
@@ -394,7 +399,7 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	group.AutomaticSize = Enum.AutomaticSize.Y
 	group.LayoutOrder = s.ctx.sequence
 	Flux.create(s.owner, "UISizeConstraint", group, function(c: UISizeConstraint)
-		c.MaxSize = Vector2.new(1000, 100000)
+		c.MaxSize = Vector2.new(if s.page and s.page.wide then 100000 else 1000, 100000)
 	end)
 	UI.list(s, group, 8)
 	local title = if o then o.Title else nil
@@ -433,30 +438,21 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	border.ZIndex = 2
 	UI.round(s, border, Theme.Radius.Surface)
 	local stroke = UI.hairline(s.owner, border, s.ctx.scale)
-	local edge = Flux.create(s.owner, "UIGradient", stroke, function(g: UIGradient)
-		g.Name = "CardEdge"
-		g.Rotation = 90
-	end)
 	s.dividers = {}
 	UI.paint(s, function(p)
 		card.BackgroundColor3 = p.CardFillDefault
-		stroke.Color = Color3.new(1, 1, 1)
-		stroke.Transparency = 0
-		edge.Color = if p.IsDark then darkCardEdgeColor else lightCardEdgeColor
-		edge.Transparency = if p.IsDark then darkCardEdgeTrans else lightCardEdgeTrans
+		-- CardStrokeColorDefault is uniform. A gradient fades partway down tall cards.
+		stroke.Color = p.CardStroke
 	end)
 	s.host = rows
-	local result = controls(s)
-	return setmetatable(result, {
-		__index = {
-			AddExpander = function(_, options: ExpanderOptions & ControlOptions)
-				s.lastRow = nil
-				local handle = expander(s, options)
-				decorate(s, options)
-				return withVisibility(s, handle)
-			end,
-		},
-	})
+	return setmetatable({
+		AddExpander = function(_: unknown, options: ExpanderOptions & ControlOptions)
+			s.lastRow = nil
+			local handle = expander(s, options)
+			decorate(s, options)
+			return withVisibility(s, handle)
+		end,
+	}, { __index = withSplitters(s) })
 end
 export type Section = typeof(new(nil :: any, nil))
 return table.freeze({ new = new })

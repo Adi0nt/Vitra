@@ -4,7 +4,25 @@ local Actions = require(script.Parent.Actions)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 
-export type Command = { Title: string, Icon: string?, Callback: () -> () }
+export type Command = {
+	Title: string,
+	Icon: string?,
+	Callback: () -> (),
+	Id: string?,
+	IconOnly: boolean?,
+	Disabled: boolean?,
+	Toggle: boolean?,
+	Checked: boolean?,
+	Accelerator: string?,
+	Tooltip: string?,
+}
+export type Handle = {
+	SetEnabled: (unknown, string, boolean) -> (),
+	IsEnabled: (unknown, string) -> boolean,
+	SetChecked: (unknown, string, boolean) -> (),
+	IsChecked: (unknown, string) -> boolean,
+	Destroy: (unknown) -> (),
+}
 export type Options = { Title: string?, Primary: { Command }, Secondary: { Command }? }
 export type FlyoutOptions = { Anchor: GuiObject?, Primary: { Command }, Secondary: { Command }? }
 
@@ -16,7 +34,7 @@ local function commandWidth(cmd: Command): number
 	return (if hasIcon then 30 else 10) + textW + 12
 end
 
-local function new(parent: UI.Scope, o: Options)
+local function new(parent: UI.Scope, o: Options): Handle
 	local primary = table.clone(o.Primary)
 	local secondary = if o.Secondary then table.clone(o.Secondary) else {}
 	assert(#primary > 0 or #secondary > 0, "CommandBar requires at least one command")
@@ -39,24 +57,48 @@ local function new(parent: UI.Scope, o: Options)
 	end, 18)
 	UI.tooltip(s, moreBtn, "More commands")
 
+	-- Overflow entries read this state too, so a command keeps it when it moves.
+	local disabled: { [Command]: boolean } = {}
+	local checked: { [Command]: boolean } = {}
+	local byId: { [string]: Command } = {}
+	local parts: { [Command]: UI.CommandButton } = {}
+	for _, list in { primary, secondary } do
+		for _, cmd in list do
+			disabled[cmd] = cmd.Disabled == true
+			checked[cmd] = cmd.Checked == true
+			if cmd.Id then
+				assert(not byId[cmd.Id], "Duplicate command " .. cmd.Id)
+				byId[cmd.Id] = cmd
+			end
+		end
+	end
+	local function setChecked(cmd: Command, on: boolean)
+		checked[cmd] = on
+		local part = parts[cmd]
+		if part then
+			part.setChecked(on)
+		end
+	end
+	local function invoke(cmd: Command)
+		if disabled[cmd] then
+			return
+		end
+		if cmd.Toggle then
+			setChecked(cmd, not checked[cmd])
+		end
+		cmd.Callback()
+	end
 	local overflow: { Command } = {}
 	local widths: { number } = {}
 	local buttons: { TextButton } = {}
 	for i, cmd in primary do
-		local w = commandWidth(cmd)
-		widths[i] = w
-		local btn = UI.ghostButton(s, bar, "Cmd_" .. cmd.Title, UDim2.fromOffset(w, 36))
-		local hasIcon = cmd.Icon ~= nil and cmd.Icon ~= ""
-		if hasIcon then
-			UI.icon(s, btn, cmd.Icon, 8, 9, nil, 18)
-		end
-		local lbl = UI.label(s, btn, cmd.Title, false)
-		lbl.TextSize = Theme.Typography.BodySize - 1
-		lbl.Position = UDim2.fromOffset(if hasIcon then 30 else 10, 0)
-		lbl.Size = UDim2.new(1, if hasIcon then -38 else -20, 1, 0)
+		local part = UI.commandButton(s, bar, "Cmd_" .. cmd.Title, cmd.Title, cmd.Icon, cmd.IconOnly, cmd)
+		local btn = part.button
+		parts[cmd] = part
+		widths[i] = part.width
 		s.owner:Give(btn.Activated:Connect(function()
 			UI.dismiss(s.ctx)
-			cmd.Callback()
+			invoke(cmd)
 		end))
 		buttons[i] = btn
 	end
@@ -115,22 +157,58 @@ local function new(parent: UI.Scope, o: Options)
 		for i, cmd in overflow do
 			local row = UI.ghostButton(pop, scroll, "Overflow_" .. cmd.Title, UDim2.new(1, 0, 0, 34))
 			row.LayoutOrder = i
-			local hasIcon = cmd.Icon ~= nil and cmd.Icon ~= ""
+			local off = disabled[cmd]
+			row.Interactable = not off
+			row.Selectable = not off
+			local iconName = if checked[cmd] then "check" else cmd.Icon
+			local hasIcon = iconName ~= nil and iconName ~= ""
 			if hasIcon then
-				UI.icon(pop, row, cmd.Icon, 10, 8, nil, 18)
+				UI.icon(pop, row, iconName, 10, 8, function(p)
+					return if off then p.TextDisabled else p.TextPrimary
+				end, 18)
 			end
 			local lbl = UI.label(pop, row, cmd.Title, false)
 			lbl.Position = UDim2.fromOffset(if hasIcon then 38 else 12, 0)
 			lbl.Size = UDim2.new(1, if hasIcon then -46 else -20, 1, 0)
+			if off then
+				UI.paint(pop, function(p)
+					lbl.TextColor3 = p.TextDisabled
+				end)
+			end
 			pop.owner:Give(row.Activated:Connect(function()
 				pop.owner:Destroy()
-				cmd.Callback()
+				invoke(cmd)
 			end))
 		end
 	end))
 	s.owner:Give(bar:GetPropertyChangedSignal("AbsoluteSize"):Connect(rebuild))
 	rebuild()
+	local function find(id: string): Command
+		return assert(byId[id], "Unknown command " .. id)
+	end
 	return {
+		SetEnabled = function(_, id, on)
+			local cmd = find(id)
+			if s.owner:IsDestroyed() or disabled[cmd] == not on then
+				return
+			end
+			disabled[cmd] = not on
+			local part = parts[cmd]
+			if part then
+				part.setEnabled(on)
+			end
+		end,
+		IsEnabled = function(_, id)
+			return not disabled[find(id)]
+		end,
+		SetChecked = function(_, id, on)
+			if not s.owner:IsDestroyed() then
+				setChecked(find(id), on)
+			end
+		end,
+		IsChecked = function(_, id)
+			return checked[find(id)]
+		end,
 		Destroy = function(_: unknown)
 			s.owner:Destroy()
 		end,
@@ -143,7 +221,15 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 	local items: { Actions.MenuItem } = {}
 	for _, commands in { primary, secondary } do
 		for _, cmd in commands do
-			table.insert(items, { Title = cmd.Title, Icon = cmd.Icon, Callback = cmd.Callback })
+			table.insert(items, {
+				Title = cmd.Title,
+				Icon = cmd.Icon,
+				Disabled = cmd.Disabled,
+				Toggle = cmd.Toggle,
+				Checked = cmd.Checked,
+				Accelerator = cmd.Accelerator,
+				Callback = cmd.Callback,
+			})
 		end
 	end
 	if #primary == 0 then

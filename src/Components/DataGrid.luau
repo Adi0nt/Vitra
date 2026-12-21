@@ -8,7 +8,12 @@ local Actions = require(script.Parent.Actions)
 local input = game:GetService("UserInputService")
 local gui = game:GetService("GuiService")
 export type Row = { [string]: unknown }
-export type Source = { Count: (Source) -> number, Get: (Source, number) -> Row }
+export type Key = string | number
+export type Source = {
+	Count: (Source) -> number,
+	Get: (Source, number) -> Row,
+	IndexOf: ((Source, Key) -> number?)?,
+}
 export type Direction = "Ascending" | "Descending" | "None"
 export type Column = {
 	Id: string,
@@ -18,6 +23,9 @@ export type Column = {
 	Align: Enum.TextXAlignment?,
 	Sortable: boolean?,
 	Resizable: boolean?,
+	Hidden: boolean?,
+	Icon: ((unknown, Row) -> string?)?,
+	Tone: ((unknown, Row) -> UI.Tone?)?,
 	Render: ((TextLabel, unknown, Row) -> ())?,
 	Format: ((unknown) -> string)?,
 	CommitEdit: ((Row, string, number) -> ())?,
@@ -28,12 +36,18 @@ export type Options = {
 	Columns: { Column },
 	Items: { Row }?,
 	DataSource: Source?,
-	Height: number?,
+	Height: (number | "Fill")?,
+	MinHeight: number?,
 	Compact: boolean?,
 	AlternatingRows: boolean?,
 	Dividers: boolean?,
 	Loading: boolean?,
 	EmptyText: string?,
+	EmptyTitle: string?,
+	EmptyIcon: string?,
+	Key: ((Row) -> Key?)?,
+	Copy: ((string) -> ())?,
+	HeaderMenu: boolean?,
 	ClientSort: boolean?,
 	FrozenColumns: number?,
 	GroupBy: ((Row) -> string)?,
@@ -44,14 +58,16 @@ export type Options = {
 	SortChanged: ((string, Direction) -> ())?,
 	SelectionChanged: (({ number }) -> ())?,
 	RowClicked: ((number, Row) -> ())?,
+	CellClicked: ((number, Row, string) -> ())?,
 	RowInvoked: ((number, Row) -> ())?,
+	RowExpand: ((number, Row, boolean) -> ())?,
 	RowContextRequested: ((number, Vector2) -> ())?,
 	RowMenu: ((number, Row) -> { Actions.MenuItem })?,
 	CellTooltip: boolean?,
 }
 export type Handle = {
 	Destroy: (unknown) -> (),
-	Refresh: (unknown) -> (),
+	Refresh: (unknown, boolean?) -> (),
 	ScrollIntoView: (unknown, number) -> (),
 	GetSelected: (unknown) -> { number },
 	SetSelected: (unknown, { number }) -> (),
@@ -59,23 +75,80 @@ export type Handle = {
 	SetColumnWidth: (unknown, string, number) -> (),
 	GetColumnWidth: (unknown, string) -> number?,
 	Sort: (unknown, string) -> (),
+	SetSort: (unknown, string, Direction) -> (),
+	GetSort: (unknown) -> (string?, Direction),
+	SetColumnVisible: (unknown, string, boolean) -> (),
+	IsColumnVisible: (unknown, string) -> boolean,
+	FitColumn: (unknown, string) -> (),
+	CopySelection: (unknown) -> string,
 	GetRow: (unknown, number) -> Row,
 	BeginEdit: (unknown, number, string) -> boolean,
 	SetGroupExpanded: (unknown, string, boolean) -> (),
 }
+local navigationKeys: { [Enum.KeyCode]: boolean } = {}
+for _, key in
+	{
+		Enum.KeyCode.Up,
+		Enum.KeyCode.Down,
+		Enum.KeyCode.Left,
+		Enum.KeyCode.Right,
+		Enum.KeyCode.DPadUp,
+		Enum.KeyCode.DPadDown,
+		Enum.KeyCode.DPadLeft,
+		Enum.KeyCode.DPadRight,
+		Enum.KeyCode.PageUp,
+		Enum.KeyCode.PageDown,
+		Enum.KeyCode.Home,
+		Enum.KeyCode.End,
+		Enum.KeyCode.Tab,
+		Enum.KeyCode.Space,
+		Enum.KeyCode.Return,
+		Enum.KeyCode.ButtonA,
+	}
+do
+	navigationKeys[key] = true
+end
+-- Remembering keys costs one read per row, so very large selections stay positional.
+local MAX_TRACKED = 1000
 type Decorator = (UI.Scope, TextButton) -> (Row) -> ()
 local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 	local pitch = if o.Compact then 32 else 40
-	local height = math.max(pitch, (o.Height or 320) - 32)
+	local height = math.max(pitch, (if type(o.Height) == "number" then o.Height else 320) - 32)
 	local s = UI.row(parent, "DataGrid", 0)
 	s.host.Size = UDim2.new(1, 0, 0, height + 32)
 	local header = UI.frame(s, s.host, "Headers", UDim2.new(1, 0, 0, 32))
 	header.ClipsDescendants = true
 	local strip = UI.frame(s, header, "Columns", UDim2.new())
-	local empty = UI.label(s, s.host, o.EmptyText or "No items", true)
-	empty.Size = UDim2.new(1, 0, 0, height)
+	local empty = UI.frame(s, s.host, "EmptyState", UDim2.new(1, 0, 0, height))
 	empty.Position = UDim2.fromOffset(0, 32)
-	empty.TextXAlignment = Enum.TextXAlignment.Center
+	do
+		local stack = UI.list(s, empty, 4)
+		stack.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		stack.VerticalAlignment = Enum.VerticalAlignment.Center
+		local icon = UI.icon(s, empty, o.EmptyIcon, 0, 0, function(p)
+			return p.TextSecondary
+		end, 32)
+		if icon then
+			icon.LayoutOrder = 1
+		end
+		if o.EmptyTitle then
+			local title = UI.label(s, empty, o.EmptyTitle, false, "EmptyTitle")
+			title.LayoutOrder = 2
+			title.FontFace = Theme.Typography.SemiBoldFace
+			title.TextXAlignment = Enum.TextXAlignment.Center
+			title.Size = UDim2.new(1, -24, 0, 22)
+		end
+		local text = UI.label(s, empty, o.EmptyText or "No items", true, "EmptyText")
+		text.LayoutOrder = 3
+		text.TextXAlignment = Enum.TextXAlignment.Center
+		text.TextWrapped = true
+		text.TextTruncate = Enum.TextTruncate.None
+		text.AutomaticSize = Enum.AutomaticSize.Y
+		text.Size = UDim2.new(1, -24, 0, 18)
+		Flux.create(s.owner, "UISizeConstraint", text, function(c: UISizeConstraint)
+			c.MaxSize = Vector2.new(360, 10000)
+		end)
+	end
 	local bar = UI.frame(s, s.host, "Loading", UDim2.new(1, 0, 0, 3))
 	bar.ZIndex = 5
 	bar.ClipsDescendants = true
@@ -83,8 +156,6 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 	fill.BackgroundTransparency = 0
 	UI.paint(s, function(p)
 		fill.BackgroundColor3 = p.AccentFillDefault
-		header.BackgroundColor3 = p.LayerFillDefault
-		header.BackgroundTransparency = 0
 	end)
 	UI.round(s, fill, "Pill")
 	local rule = UI.frame(s, header, "HeaderRule", UDim2.new(1, 0, 0, 1))
@@ -103,7 +174,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end
 	end
 	s.owner:Give(stop)
-	local items = o.Items or {}
+	local items: { Row } = o.Items or {}
 	local source = o.DataSource
 	local count = 0
 	local order: { number } = {}
@@ -130,9 +201,34 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 	local headers: { TextButton } = {}
 	local headings: { TextLabel } = {}
 	local arrows: { GuiObject } = {}
+	local hidden: { [string]: boolean } = {}
+	for _, c in o.Columns do
+		hidden[c.Id] = c.Hidden == true or nil
+	end
 	local selected, set = Flux.signal({} :: { [number]: boolean })
 	local anchor, cursor = 1, 1
 	local extended = o.SelectionMode == "Extended"
+	-- Row identity lets a selection follow its rows through sorting and new results.
+	local remembered: { [number]: Key } = {}
+	local function remember()
+		table.clear(remembered)
+		local keyOf = o.Key
+		if not keyOf then
+			return
+		end
+		local tracked = 0
+		for i in selected() do
+			tracked += 1
+			if tracked > MAX_TRACKED then
+				table.clear(remembered)
+				return
+			end
+			local key = keyOf(get(i))
+			if key ~= nil then
+				remembered[i] = key
+			end
+		end
+	end
 	local function read(): { number }
 		local result: { number } = {}
 		for i in selected() do
@@ -165,6 +261,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			return
 		end
 		set(nextSet)
+		remember()
 		if o.SelectionChanged then
 			o.SelectionChanged(read())
 		end
@@ -256,6 +353,26 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 	local lastColumn = 1
 	local last, time = 0, 0
 	local viewport: ScrollingFrame
+	-- WinUI only draws focus for keyboard and gamepad input, around the current row.
+	local rowFocus: Frame? = nil
+	local keyboard = false
+	local function placeFocus()
+		local ring = rowFocus
+		if not ring then
+			return
+		end
+		ring.Visible = keyboard and gui.SelectedObject == viewport and count > 0
+		if ring.Visible then
+			ring.Position = UDim2.fromOffset(offset + 1, (cursor - 1) * pitch + 1)
+			ring.Size = UDim2.fromOffset(math.floor(viewport.AbsoluteSize.X / s.ctx.scale()) - 2, pitch - 2)
+		end
+	end
+	local function focusPointer()
+		keyboard = false
+		s.ctx.pointerFocus = viewport
+		gui.SelectedObject = viewport
+		placeFocus()
+	end
 	local window = Virtual.new(s, s.host, height, pitch, function(sub, frame)
 		local row = UI.ghostButton(sub, frame, "GridRow", UDim2.fromScale(1, 1))
 		row.Selectable = false
@@ -275,6 +392,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			groupArrow = UI.glyph(sub, row, "chevronRight", 12, (pitch - 14) / 2, nil, 14)
 		end
 		local cells: { TextLabel } = {}
+		local tones: { [number]: UI.Tone } = {}
+		local glyphs: { [number]: { scope: UI.Scope, key: string, icon: GuiObject? } } = {}
 		for j, c in o.Columns do
 			local cell = UI.label(sub, if j <= frozen then fixed else moving, "", false, c.Id)
 			cell.TextXAlignment = c.Align or Enum.TextXAlignment.Left
@@ -305,7 +424,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				if start and enabled(index) and (index ~= start or dragged) then
 					anchor = start
 					dragged = true
-					gui.SelectedObject = viewport
+					focusPointer()
 					selectRow(index, false, true)
 				end
 			end))
@@ -313,8 +432,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		local function paint(snap: boolean)
 			local p = s.ctx.palette()
 			selection(selected()[index] == true, o.AlternatingRows == true and index % 2 == 0, snap)
-			for _, cell in cells do
-				cell.TextColor3 = if disabled then p.TextDisabled else p.TextPrimary
+			for j, cell in cells do
+				cell.TextColor3 = if disabled then p.TextDisabled else UI.toneColor(p, tones[j])
 			end
 		end
 		Flux.effect(sub.owner, function()
@@ -328,14 +447,14 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			local group = groups[index]
 			if group then
 				cursor = index
-				gui.SelectedObject = viewport
+				focusPointer()
 				expand(nil, group, collapsed[group] == true)
 				return
 			end
 			if disabled then
 				return
 			end
-			gui.SelectedObject = viewport
+			focusPointer()
 			selectRow(index, control(), shift())
 			if o.RowClicked then
 				o.RowClicked(index, get(index))
@@ -354,6 +473,9 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 						break
 					end
 				end
+			end
+			if o.CellClicked and o.Columns[col] then
+				o.CellClicked(index, get(index), o.Columns[col].Id)
 			end
 			if last == index and lastColumn == col and now - time < 0.4 then
 				if not o.Columns[col] or not beginEdit(nil, index, o.Columns[col].Id) then
@@ -395,8 +517,12 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				groupArrow.Visible = group ~= nil
 				groupTitle.Text = group or ""
 				groupArrow.Rotation = if group and not collapsed[group] then 90 else 0
-				for _, cell in cells do
+				for j, cell in cells do
 					cell.Visible = group == nil
+					local glyph = glyphs[j]
+					if glyph and glyph.icon then
+						glyph.icon.Visible = group == nil
+					end
 				end
 			end
 			disabled = group == nil and o.Disabled ~= nil and o.Disabled(i, data)
@@ -404,8 +530,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			if bindDecoration then
 				bindDecoration(data)
 			end
-			paint(true)
 			if group then
+				paint(true)
 				return
 			end
 			local x = 0
@@ -413,14 +539,44 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				local cell = cells[j]
 				local w = widths[c.Id]
 				local value = data[c.Id]
-				cell.Position = UDim2.fromOffset(x + 12, 0)
-				cell.Size = UDim2.fromOffset(w - 24, pitch)
+				local shown = not hidden[c.Id]
+				local tone = if c.Tone then c.Tone(value, data) else nil
+				tones[j] = tone :: UI.Tone
+				local inset = 0
+				if c.Icon then
+					local name = if shown then c.Icon(value, data) else nil
+					local key = (name or "") .. "/" .. (tone or "")
+					local glyph = glyphs[j]
+					if not glyph or glyph.key ~= key then
+						if glyph then
+							glyph.scope.owner:Destroy()
+						end
+						local scope = UI.child(sub, cell.Parent :: GuiObject)
+						glyph = {
+							scope = scope,
+							key = key,
+							icon = UI.icon(scope, scope.host, name, 0, 0, function(p)
+								return UI.toneColor(p, tone or "Secondary")
+							end, 16),
+						}
+						glyphs[j] = glyph
+					end
+					if glyph.icon then
+						glyph.icon.Visible = true
+						glyph.icon.Position = UDim2.fromOffset(x + 12, (pitch - 16) / 2)
+						inset = 24
+					end
+				end
+				cell.Visible = shown
+				cell.Position = UDim2.fromOffset(x + 12 + inset, 0)
+				cell.Size = UDim2.fromOffset(math.max(0, w - 24 - inset), pitch)
 				cell.Text = if c.Format then c.Format(value) elseif value == nil then "" else tostring(value)
 				if c.Render then
 					c.Render(cell, value, data)
 				end
 				x += w
 			end
+			paint(true)
 		end
 	end)
 	viewport = window.view
@@ -473,11 +629,26 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 	end
 	viewport.Selectable = true
 	viewport.Position = UDim2.fromOffset(0, 32)
-	UI.focusRing(s, viewport, 4)
+	-- An empty selection image hides the default Roblox outline around the whole list.
+	viewport.SelectionImageObject = UI.frame(s, viewport, "NoFocusOutline", UDim2.new())
+	do
+		local ring = UI.frame(s, viewport, "RowFocus", UDim2.new())
+		ring.ZIndex = 6
+		ring.Visible = false
+		UI.round(s, ring, Theme.Radius.Control)
+		local stroke = UI.hairline(s.owner, ring, s.ctx.scale)
+		UI.paint(s, function(p)
+			stroke.Color = p.TextPrimary
+			stroke.Thickness = 2 / s.ctx.scale()
+		end)
+		rowFocus = ring
+	end
+	s.owner:Give(gui:GetPropertyChangedSignal("SelectedObject"):Connect(placeFocus))
 	local function pin()
 		offset = viewport.CanvasPosition.X / s.ctx.scale()
 		strip.Position = UDim2.fromOffset(-offset, 0)
 		alignLayers()
+		placeFocus()
 	end
 	s.owner:Give(viewport:GetPropertyChangedSignal("CanvasPosition"):Connect(pin))
 	local budget = false
@@ -492,16 +663,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		local stars = 0
 		local samples: { Row } = {}
 		local function measure(c: Column): number
-			local service = game:GetService("TextService")
-			local function textWidth(text: string): number
-				return service:GetTextSize(
-					text,
-					Theme.Typography.BodySize,
-					Theme.Typography.Body,
-					Vector2.new(10000, 32)
-				).X
-			end
-			local w = textWidth(c.Header) + 42
+			local w = UI.textWidth(c.Header) + 42
+			local extra = if c.Icon then 48 else 24
 			for i = 1, math.min(count, o.AutoSizeSample or 32) do
 				if groups[i] then
 					continue
@@ -509,11 +672,18 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				local data = samples[i] or get(i)
 				samples[i] = data
 				local v = data[c.Id]
-				w = math.max(w, textWidth(if c.Format then c.Format(v) elseif v == nil then "" else tostring(v)) + 24)
+				w = math.max(
+					w,
+					UI.textWidth(if c.Format then c.Format(v) elseif v == nil then "" else tostring(v)) + extra
+				)
 			end
 			return w
 		end
 		for _, c in o.Columns do
+			if hidden[c.Id] then
+				widths[c.Id] = 0
+				continue
+			end
 			local w = manual[c.Id] or c.Width or "*"
 			local min = math.max(28, c.MinWidth or 48)
 			if type(w) == "number" then
@@ -531,7 +701,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		local x = 0
 		for j, c in o.Columns do
 			if
-				not manual[c.Id]
+				not hidden[c.Id]
+				and not manual[c.Id]
 				and (c.Width == nil or (type(c.Width) == "string" and string.lower(c.Width) ~= "auto"))
 			then
 				local extra = math.floor(math.max(available, 0) / math.max(1, stars))
@@ -539,11 +710,15 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				available -= extra
 				stars -= 1
 			end
+			headers[j].Visible = not hidden[c.Id]
 			headers[j].Position = UDim2.fromOffset(x, 0)
 			headers[j].Size = UDim2.fromOffset(widths[c.Id], 32)
 			arrows[j].Visible = sortId == c.Id and direction ~= "None"
 			headings[j].Size = UDim2.new(1, if arrows[j].Visible then -40 else -24, 1, 0)
 			arrows[j].Rotation = if direction == "Ascending" then 180 else 0
+			headings[j].TextColor3 = if arrows[j].Visible
+				then s.ctx.palette().TextPrimary
+				else s.ctx.palette().TextSecondary
 			x += widths[c.Id]
 			if j == frozen then
 				-- Keep at least one usable cell accessible on narrow screens.
@@ -552,7 +727,9 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end
 		strip.Size = UDim2.fromOffset(x, 32)
 		empty.Visible = count == 0 and not loading()
-		window.refresh(count, x, extentOnly, budget)
+		-- The vertical scroll bar narrows the window, so columns that exactly fill it must not
+		-- count as overflow and bring up a second scroll bar.
+		window.refresh(count, if x > viewportWidth then x else nil, extentOnly, budget)
 		pin()
 		budget = false
 		extentOnly = false
@@ -611,6 +788,60 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				end
 			end
 		end
+		if o.Key and not extentOnly and next(remembered) then
+			local moved: { [number]: boolean } = {}
+			local cursorKey, anchorKey = remembered[cursor], remembered[anchor]
+			local wanted: { [Key]: boolean? } = {}
+			local missing = 0
+			for _, key in remembered do
+				wanted[key] = true
+				missing += 1
+			end
+			local function place(i: number, key: Key)
+				wanted[key] = nil
+				missing -= 1
+				moved[i] = true
+				if key == cursorKey then
+					cursor = i
+				end
+				if key == anchorKey then
+					anchor = i
+				end
+			end
+			local find = if source then source.IndexOf else nil
+			if source and find then
+				for _, key in table.clone(remembered) do
+					local i = find(source, key)
+					if i and i >= 1 and i <= count then
+						place(i, key)
+					end
+				end
+			elseif source then
+				-- Without IndexOf only an unmoved row can be recognised cheaply.
+				for i, key in table.clone(remembered) do
+					if i <= count and o.Key(get(i)) == key then
+						place(i, key)
+					end
+				end
+			else
+				for i = 1, count do
+					if missing == 0 then
+						break
+					end
+					local key = if groups[i] then nil else o.Key(get(i))
+					if key ~= nil and wanted[key] then
+						place(i, key)
+					end
+				end
+			end
+			if missing == 0 then
+				-- The same rows are selected, only their positions changed.
+				set(moved)
+				remember()
+			else
+				commit(moved)
+			end
+		end
 		cursor = math.clamp(cursor, 1, math.max(count, 1))
 		anchor = math.min(anchor, math.max(count, 1))
 		local trimmed: { [number]: boolean }? = nil
@@ -625,16 +856,13 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end
 		layout()
 	end
-	local function sort(_: unknown, id: string)
-		if s.owner:IsDestroyed() then
+	local function setSort(_: unknown, id: string, order: Direction)
+		if s.owner:IsDestroyed() or (sortId == id and direction == order) then
 			return
 		end
 		for _, c in o.Columns do
 			if c.Id == id and c.Sortable ~= false then
-				direction = if sortId ~= id or direction == "None"
-					then "Ascending"
-					elseif direction == "Ascending" then "Descending"
-					else "None"
+				direction = order
 				sortId = id
 				local changed = o.SortChanged
 				if changed then
@@ -645,10 +873,123 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			end
 		end
 	end
+	local function sort(_: unknown, id: string)
+		setSort(
+			nil,
+			id,
+			if sortId ~= id or direction == "None"
+				then "Ascending"
+				elseif direction == "Ascending" then "Descending"
+				else "None"
+		)
+	end
 	local function resize(_: unknown, id: string, w: number)
 		manual[id] = math.round(w)
 		layout()
 	end
+	-- Size to the rows on screen. A full scan would read every record in the source.
+	local function fit(_: unknown, id: string)
+		for j, c in o.Columns do
+			if c.Id ~= id or hidden[id] then
+				continue
+			end
+			local w = UI.textWidth(c.Header) + 42
+			for i, cells in mounted do
+				if not groups[i] then
+					w = math.max(w, UI.textWidth(cells[j].Text) + (if c.Icon then 50 else 26))
+				end
+			end
+			resize(nil, id, math.min(w, 600))
+			return
+		end
+	end
+	local function visibleColumns(): number
+		local n = 0
+		for _, c in o.Columns do
+			if not hidden[c.Id] then
+				n += 1
+			end
+		end
+		return n
+	end
+	local function setVisible(_: unknown, id: string, visible: boolean)
+		if s.owner:IsDestroyed() or (hidden[id] == nil) == visible or (not visible and visibleColumns() <= 1) then
+			return
+		end
+		hidden[id] = if visible then nil else true
+		layout()
+	end
+	local function copySelection(_: unknown): string
+		local lines: { string } = {}
+		for _, i in read() do
+			local data = get(i)
+			local fields: { string } = {}
+			for _, c in o.Columns do
+				if not hidden[c.Id] then
+					local v = data[c.Id]
+					table.insert(fields, if c.Format then c.Format(v) elseif v == nil then "" else tostring(v))
+				end
+			end
+			table.insert(lines, table.concat(fields, "\t"))
+		end
+		local text = table.concat(lines, "\n")
+		if o.Copy and #lines > 0 then
+			o.Copy(text)
+		end
+		return text
+	end
+	local function headerMenu(c: Column, position: Vector2)
+		local items: { Actions.MenuItem } = {}
+		if c.Sortable ~= false then
+			local current: Direction = if sortId == c.Id then direction else "None"
+			for _, order in { "Ascending", "Descending" } :: { Direction } do
+				table.insert(items, {
+					Title = "Sort " .. string.lower(order),
+					Checked = current == order,
+					Callback = function()
+						setSort(nil, c.Id, order)
+					end,
+				})
+			end
+			table.insert(items, {
+				Title = "Clear sort",
+				Disabled = current == "None",
+				Callback = function()
+					setSort(nil, c.Id, "None")
+				end,
+			})
+			table.insert(items, { Separator = true })
+		end
+		if c.Resizable ~= false then
+			table.insert(items, {
+				Title = "Size to fit",
+				Callback = function()
+					fit(nil, c.Id)
+				end,
+			})
+		end
+		table.insert(items, {
+			Title = "Hide column",
+			Disabled = visibleColumns() <= 1,
+			Callback = function()
+				setVisible(nil, c.Id, false)
+			end,
+		})
+		local columns: { Actions.MenuItem } = {}
+		for _, column in o.Columns do
+			table.insert(columns, {
+				Title = column.Header,
+				Toggle = true,
+				Checked = not hidden[column.Id],
+				CheckedChanged = function(on: boolean)
+					setVisible(nil, column.Id, on)
+				end,
+			})
+		end
+		table.insert(items, { Title = "Columns", Items = columns })
+		Actions.menuFlyout(s, { Position = position, Items = items, AlignLeft = true })
+	end
+	local gripId, gripTime = "", 0
 	local drag: { id: string, x: number, width: number, event: InputObject }? = nil
 	for j, c in o.Columns do
 		local button =
@@ -667,6 +1008,13 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		s.owner:Give(button.Activated:Connect(function()
 			sort(nil, c.Id)
 		end))
+		if o.HeaderMenu ~= false then
+			s.owner:Give(button.InputBegan:Connect(function(e)
+				if e.UserInputType == Enum.UserInputType.MouseButton2 then
+					headerMenu(c, Vector2.new(e.Position.X, e.Position.Y))
+				end
+			end))
+		end
 		if c.Resizable ~= false then
 			local grip = UI.ghostButton(s, button, "Resize_" .. c.Id, UDim2.new(0, 9, 1, 0))
 			grip.Selectable = false
@@ -700,6 +1048,14 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 					e.UserInputType == Enum.UserInputType.MouseButton1
 					or e.UserInputType == Enum.UserInputType.Touch
 				then
+					local now = os.clock()
+					if gripId == c.Id and now - gripTime < 0.4 then
+						gripId = ""
+						drag = nil
+						fit(nil, c.Id)
+						return
+					end
+					gripId, gripTime = c.Id, now
 					drag = { id = c.Id, x = e.Position.X, width = widths[c.Id], event = e }
 				end
 			end))
@@ -733,7 +1089,24 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			drag = nil
 		end
 	end))
+	-- Header ink follows the theme and the sorted column.
+	Flux.effect(s.owner, function()
+		local p = s.ctx.palette()
+		for j, heading in headings do
+			heading.TextColor3 = if arrows[j].Visible then p.TextPrimary else p.TextSecondary
+		end
+	end)
 	s.owner:Give(input.InputBegan:Connect(function(e)
+		if e.UserInputType == Enum.UserInputType.MouseButton1 or e.UserInputType == Enum.UserInputType.Touch then
+			keyboard = false
+			placeFocus()
+		elseif navigationKeys[e.KeyCode] then
+			keyboard = true
+			if s.ctx.pointerFocus == viewport then
+				s.ctx.pointerFocus = nil
+			end
+			placeFocus()
+		end
 		if
 			gui.SelectedObject ~= viewport
 			or s.ctx.popup
@@ -746,7 +1119,10 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		local K = Enum.KeyCode
 		local target = cursor
 		local page = math.floor(height / pitch)
-		if k == K.A and control() and extended then
+		if k == K.C and control() then
+			copySelection(nil)
+			return
+		elseif k == K.A and control() and extended then
 			local all = {}
 			for i = 1, count do
 				if enabled(i) then
@@ -768,6 +1144,11 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 					expand(nil, name, open)
 					window.scroll(i)
 				end
+			end
+			return
+		elseif o.RowExpand and (k == K.Left or k == K.DPadLeft or k == K.Right or k == K.DPadRight) then
+			if cursor <= count then
+				o.RowExpand(cursor, get(cursor), k == K.Right or k == K.DPadRight)
 			end
 			return
 		elseif k == K.F2 then
@@ -815,9 +1196,13 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			if not control() or shift() then
 				selectRow(target, control(), shift())
 			end
+			placeFocus()
 		end
 	end))
 	s.owner:Give(function()
+		if s.ctx.pointerFocus == viewport then
+			s.ctx.pointerFocus = nil
+		end
 		if gui.SelectedObject == viewport then
 			gui.SelectedObject = nil
 		end
@@ -840,6 +1225,14 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end
 	end)
 	refresh()
+	if o.Height == "Fill" then
+		UI.fillHeight(s, o.MinHeight, function(total)
+			height = math.max(pitch, total - 32)
+			s.host.Size = UDim2.new(1, 0, 0, height + 32)
+			empty.Size = UDim2.new(1, 0, 0, height)
+			window.resize(height)
+		end)
+	end
 	local function assign(_: unknown, list: { number })
 		if s.owner:IsDestroyed() then
 			return
@@ -882,11 +1275,21 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		SetLoading = function(_, v)
 			setLoading(v)
 		end,
-		Refresh = function(_)
+		Refresh = function(_, force)
 			budget = true
-			refresh()
+			refresh(force)
 		end,
 		Sort = sort,
+		SetSort = setSort,
+		GetSort = function(_)
+			return if direction == "None" then nil else sortId, direction
+		end,
+		SetColumnVisible = setVisible,
+		IsColumnVisible = function(_, key)
+			return hidden[key] == nil
+		end,
+		FitColumn = fit,
+		CopySelection = copySelection,
 		GetRow = function(_, i)
 			return get(i)
 		end,

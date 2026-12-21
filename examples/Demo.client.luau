@@ -959,70 +959,198 @@ layoutSec:AddButton({
 
 -- Data inspection uses an indexed source. Neither the rows nor their instances are prebuilt.
 do
-	local page = window:AddTab({ Title = "Data", Icon = "list" })
-	local group = page:AddSection({ Title = "Runtime inspection" })
-	local status = window:AddStatusBar({
-		Segments = { { Text = "Ready", Icon = "check" }, { Separator = true }, { Text = "100,000 records" } },
-	})
-	local function report(message: string)
+	local TOTAL = 100000
+	local page = window:AddTab({ Title = "Data", Icon = "database", FullWidth = true })
+	local group = page:AddSection()
+	local status = window:AddStatusBar({ Segments = { { Text = "Ready", Kind = "Success" } } })
+	local category, message = "Objects", "Ready"
+	local function report(text: string)
+		message = text
 		status:SetSegments({
-			{ Text = message },
+			{ Text = message, Kind = "Success", Tooltip = "Last action" },
 			{ Separator = true },
-			{ Text = "100,000 records" },
-			{
-				Text = "Local data",
-				Icon = "info",
-			},
+			{ Text = "100,000 records", Width = "Auto" },
+			{ Separator = true },
+			{ Text = "Local data", Icon = "database", Width = "Auto" },
 		})
 	end
-	local category = "Objects"
 	local descending = false
-	local function record(i: number)
-		local n = if descending then 100001 - i else i
-		return { Id = n, Name = string.format("%s %06d", category, n), Bytes = n * 16 }
+	local function position(id: number): number
+		return if descending then TOTAL + 1 - id else id
 	end
-	local split = group:AddSplitter({ Size = 420, Min = 120, SecondMin = 245, Height = 320 })
-	local output = group:AddSelectableTextBlock({
-		Text = "Select a row to inspect it.",
-		Monospace = true,
-		Tooltip = "Copy actions write here for manual selection.",
-	})
-	local inspector = split:AddPropertyGrid(split.Second, {
-		Properties = {},
-		Copy = function(value)
-			output:SetText(value)
-			report("Value ready to select")
-		end,
-	})
-	local function inspect(i: number)
-		local row = record(i)
-		inspector:SetProperties({
-			{ Name = "ID", Value = row.Id, Category = "Identity" },
-			{ Name = "Name", Value = row.Name, Category = "Identity" },
-			{ Name = "Bytes", Value = row.Bytes, Category = "Memory" },
-		})
-		output:SetText(row.Name)
+	local function record(i: number): Vitra.DataGridRow
+		local id = position(i)
+		return {
+			Id = id,
+			Name = string.format("%s %06d", category, id),
+			Bytes = id * 16,
+			State = if id % 9 == 0 then "Stale" else "Live",
+			Path = string.format("Workspace.%s.Group%d", category, id % 12),
+		}
 	end
-	local grid = split:AddDataGrid(split.First, {
-		Height = 320,
-		FrozenColumns = 1,
+
+	local split: Vitra.SplitterHandle
+	local grid: Vitra.DataGridHandle
+	local commands: Vitra.CommandBarHandle
+	local inspector: Vitra.PropertyGridHandle
+	local toolbar: Vitra.ToolbarHandle
+	-- Visited records, so links in the inspector can be followed back.
+	local history: { number }, at = {}, 0
+	local current = 0
+	local expanded = true
+	local bookmarks: { [number]: boolean } = {}
+	local function describe(id: number)
+		current = id
+		local row = record(position(id))
+		commands:SetEnabled("back", at > 1)
+		commands:SetEnabled("forward", at < #history)
+		commands:SetChecked("pin", bookmarks[id] == true)
+		local properties: { Vitra.Property } = {
+			{ Id = "name", Name = "Name", Value = row.Name, Category = "Identity" },
+			{ Id = "id", Name = "ID", Value = row.Id, Category = "Identity" },
+			{
+				Id = "state",
+				Name = "State",
+				Value = row.State,
+				Category = "Identity",
+				Tone = if row.State == "Stale" then "Warning" else "Success",
+			},
+			{ Id = "bytes", Name = "Bytes", Value = row.Bytes, Category = "Memory" },
+			{
+				Id = "bounds",
+				Name = "Bounds",
+				Value = "{ 2 fields }",
+				Type = "table",
+				Category = "Memory",
+				Expanded = expanded,
+			},
+		}
+		if expanded then
+			table.insert(properties, { Name = "Width", Value = id % 40 + 1, Category = "Memory", Depth = 1 })
+			table.insert(properties, { Name = "Height", Value = id % 25 + 1, Category = "Memory", Depth = 1 })
+		end
+		if id < TOTAL then
+			table.insert(properties, {
+				Id = "next",
+				Name = "Next",
+				Value = string.format("%s %06d", category, id + 1),
+				Type = "Instance",
+				Category = "Links",
+				Invoked = function()
+					local target = position(id + 1)
+					grid:ScrollIntoView(target)
+					grid:SetSelected({ target })
+				end,
+			})
+		end
+		inspector:SetProperties(properties)
+	end
+	local function visit(id: number)
+		if id == current then
+			return
+		end
+		for i = #history, at + 1, -1 do
+			history[i] = nil
+		end
+		table.insert(history, id)
+		at = #history
+		describe(id)
+	end
+	local function step(by: number)
+		at += by
+		describe(history[at])
+	end
+	local function goTo(text: string)
+		local id = tonumber(string.match(text, "%d+"))
+		if id and id >= 1 and id <= TOTAL then
+			local target = position(id)
+			grid:ScrollIntoView(target)
+			grid:SetSelected({ target })
+		else
+			report("Enter a record number from 1 to 100,000")
+		end
+	end
+
+	toolbar = group:AddToolbar({
+		Items = {
+			{ Kind = "Search", Id = "record", Placeholder = "Go to record number", Submitted = goTo },
+			{
+				Kind = "Dropdown",
+				Id = "category",
+				Title = "Category",
+				Values = { "Objects", "Parts", "Scripts" },
+				Changed = function(value)
+					category = value
+					grid:Refresh(true)
+					describe(math.max(1, current))
+				end,
+			},
+			{
+				Kind = "Toggle",
+				Id = "path",
+				Title = "Show path column",
+				Icon = "folder",
+				IconOnly = true,
+				Toggled = function(on)
+					grid:SetColumnVisible("Path", on)
+				end,
+			},
+			{ Kind = "Separator" },
+			{
+				Kind = "Button",
+				Title = "Go",
+				Icon = "arrowRight",
+				Style = "Accent",
+				Callback = function()
+					goTo(toolbar:GetText("record"))
+				end,
+			},
+		},
+	})
+	split = group:AddSplitter({ Height = "Fill", MinHeight = 240, SecondSize = 290, Min = 200, SecondMin = 245 })
+	grid = split:AddDataGrid(split.First, {
+		Height = "Fill",
 		Compact = true,
-		AlternatingRows = true,
-		Dividers = true,
 		SelectionMode = "Extended",
 		Columns = {
-			{ Id = "Id", Header = "ID", Width = 80 },
+			{
+				Id = "Id",
+				Header = "ID",
+				Width = 90,
+				Icon = function()
+					return "cube"
+				end,
+			},
 			{ Id = "Name", Header = "Name", Width = "*", MinWidth = 132 },
-			{ Id = "Bytes", Header = "Bytes", Width = 96, Align = Enum.TextXAlignment.Right },
+			{
+				Id = "State",
+				Header = "State",
+				Width = 72,
+				Tone = function(value)
+					return if value == "Stale" then "Warning" else "Secondary"
+				end,
+			},
+			{ Id = "Bytes", Header = "Bytes", Width = 90, Align = Enum.TextXAlignment.Right },
+			{ Id = "Path", Header = "Path", Width = 190, Hidden = true },
 		},
+		Key = function(row)
+			return row.Id :: number
+		end,
 		DataSource = {
 			Count = function()
-				return 100000
+				return TOTAL
 			end,
 			Get = function(_, i)
 				return record(i)
 			end,
+			IndexOf = function(_, key)
+				return position(key :: number)
+			end,
 		},
+		Copy = function(text)
+			toolbar:SetText("record", string.match(text, "^%d+") or "")
+			report("Record number placed in the search box")
+		end,
 		SortChanged = function(id, direction)
 			descending = direction == "Descending"
 			report(id .. " · " .. direction)
@@ -1030,49 +1158,105 @@ do
 		SelectionChanged = function(ids)
 			report(string.format("%d selected", #ids))
 			if ids[1] then
-				inspect(ids[1])
+				visit(position(ids[1]))
 			end
-		end,
-		RowInvoked = function(i)
-			inspect(i)
 		end,
 		RowMenu = function(i)
 			return {
 				{
 					Title = "Inspect",
+					Icon = "open",
 					Accelerator = "Enter",
 					Callback = function()
-						inspect(i)
+						grid:SetSelected({ i })
 					end,
 				},
 				{ Separator = true },
 				{
-					Title = "Show ID",
+					Title = "Use as search",
+					Icon = "search",
 					Callback = function()
-						output:SetText(tostring(record(i).Id))
+						toolbar:SetText("record", tostring(position(i)))
 					end,
 				},
 			}
 		end,
 	})
-	grid:SetSelected({ 1 })
-	group:AddTreeView({
-		Title = "Categories",
-		Nodes = { { Title = "Objects", HasChildren = true } },
-		LoadChildren = function()
-			return { { Title = "Parts" }, { Title = "Scripts" } }
+	local side = split:Controls(split.Second)
+	commands = side:AddCommandBar({
+		Primary = {
+			{
+				Id = "back",
+				Title = "Back",
+				Icon = "arrowLeft",
+				IconOnly = true,
+				Disabled = true,
+				Callback = function()
+					step(-1)
+				end,
+			},
+			{
+				Id = "forward",
+				Title = "Forward",
+				Icon = "arrowRight",
+				IconOnly = true,
+				Disabled = true,
+				Callback = function()
+					step(1)
+				end,
+			},
+			{
+				Id = "pin",
+				Title = "Bookmark",
+				Icon = "bookmark",
+				Toggle = true,
+				Callback = function()
+					bookmarks[current] = commands:IsChecked("pin")
+					report(if bookmarks[current] then "Bookmark added" else "Bookmark removed")
+				end,
+			},
+		},
+	})
+	side:AddToolbar({
+		Items = {
+			{
+				Kind = "Input",
+				Icon = "filter",
+				Placeholder = "Filter properties",
+				Changed = function(text)
+					inspector:SetFilter(text)
+				end,
+			},
+		},
+	})
+	inspector = side:AddPropertyGrid({
+		Height = "Fill",
+		Properties = {},
+		EmptyIcon = "document",
+		EmptyTitle = "Nothing selected",
+		EmptyText = "Select a record to inspect it.",
+		Copy = function(value)
+			report("Value: " .. value)
 		end,
-		Callback = function(id)
-			category = id
-			grid:Refresh()
-			grid:ScrollIntoView(1)
-			grid:SetSelected({ 1 })
-			inspect(1)
+		Toggled = function(_, open)
+			expanded = open
+			describe(current)
 		end,
 	})
+	grid:SetSelected({ 1 })
+	visit(1)
+	report("Ready")
+end
 
-	local extras = page:AddSection({ Title = "Editing and gestures" })
-	extras:AddDataGrid({
+do
+	local page = window:AddTab({ Title = "Editing", Icon = "edit" })
+	local group = page:AddSection({ Title = "Grouping and lazy data" })
+	local output = group:AddSelectableTextBlock({
+		Text = "Edit a label or choose a category.",
+		Monospace = true,
+		Tooltip = "Select this text to copy it.",
+	})
+	group:AddDataGrid({
 		Height = 232,
 		Items = {
 			{ Kind = "Audio", Label = "Background music" },
@@ -1090,35 +1274,47 @@ do
 				Sortable = false,
 				CommitEdit = function(row, value)
 					row.Label = value
-					report("Label updated")
+					output:SetText("Label updated to " .. value)
 				end,
 			},
 		},
 		Tooltip = "Double-click a label or press F2 to edit. Press Enter to save.",
 	})
-	local function selectRecord(i: number)
-		grid:ScrollIntoView(i)
-		grid:SetSelected({ i })
-		report("Selected record " .. i)
-	end
-	extras:AddRepeatButton({
-		Title = "Next record",
-		Callback = function()
-			selectRecord((grid:GetSelected()[1] or 0) % 100000 + 1)
+	group:AddTreeView({
+		Title = "Categories",
+		Nodes = { { Title = "Objects", HasChildren = true } },
+		LoadChildren = function()
+			return { { Title = "Parts" }, { Title = "Scripts" } }
+		end,
+		Callback = function(id)
+			output:SetText("Category: " .. id)
 		end,
 	})
-	extras:AddSwipeControl({
-		Title = "Swipe to move through results",
+
+	local gestures = page:AddSection({ Title = "Gestures" })
+	local step = 1
+	local function show(i: number)
+		step = i
+		output:SetText("Step " .. i .. " of 20")
+	end
+	gestures:AddRepeatButton({
+		Title = "Next step",
+		Callback = function()
+			show(step % 20 + 1)
+		end,
+	})
+	gestures:AddSwipeControl({
+		Title = "Swipe to move through steps",
 		Left = {
 			Title = "First",
 			Callback = function()
-				selectRecord(1)
+				show(1)
 			end,
 		},
 		Right = {
 			Title = "Last",
 			Callback = function()
-				selectRecord(100000)
+				show(20)
 			end,
 		},
 	})

@@ -1,6 +1,6 @@
 # Vitra
 
-A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark and Light themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 66 components.
+A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark and Light themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 67 components.
 
 **Version:** `0.1.0` · **License:** [MIT](LICENSE)
 
@@ -20,9 +20,9 @@ More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus r
 
 ## Highlights
 
-- **66 components** — 57 section controls (58 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, and `CommandBarFlyout`.
+- **67 components** — 58 section controls (59 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, and `CommandBarFlyout`.
 - **WinUI 3 theming & accents** — Frozen Dark and Light palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
-- **Zero-upload Fluent icons** — 56 embedded Microsoft Fluent System Icons masks (41 distinct symbols, including 15 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
+- **Zero-upload Fluent icons** — 88 embedded Microsoft Fluent System Icons masks (64 distinct symbols and 24 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
 - **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with optional Studio acrylic previews.
 - **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), compact and minimal navigation modes, touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
 - **Reactive, lightweight core** — Uses the Flux 0.6.0 reactive graph for effects while `Maid` owns UI instances, connections, and timers directly.
@@ -120,7 +120,7 @@ Only `Title` is required. Key options:
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
 - **Methods:** `AddStatusBar`, `AddTab`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Destroy`.
 - **Mount frames:** `window.Content` and `window.Navigation`. Closing destroys the window and its descendants.
-- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
+- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
 
 ## Tabs
 
@@ -134,6 +134,7 @@ palette:Destroy()
 
 - The first tab opens automatically.
 - Use `window:AddTab({ Title = "Settings", Columns = 2 })` for dense pages. Sections alternate between two independent stacks when the page has at least 816 logical pixels available after margins. Narrower pages return to one column in creation order. The default is one column.
+- Set `FullWidth = true` for tool pages. Sections then span the page instead of stopping at `1000 px`, and a control with `Height = "Fill"` takes the remaining height.
 - `Icon` accepts a built-in name, `vitra:<name>`, or a Roblox image string; omitting it shows the title's initial.
 - Supports WinUI-style InfoBadges via `Badge` (`number | "dot"`) and `BadgeKind` (`"Accent" | "Info" | "Success" | "Warning" | "Error"`), or `tab:SetBadge(value, kind)` / `tab:GetBadge()`. Badges sit on the right when expanded and overlay the icon when collapsed.
 - `tab.Content` is a vertical `ScrollingFrame` sorted by `LayoutOrder` that preserves scroll position across selections.
@@ -155,8 +156,8 @@ Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device 
 
 Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names, `vitra:<name>`, or Roblox image strings (`rbxassetid://`, `rbxthumb://`, `rbxasset://`, `http://`, `https://`). Empty strings render no icon.
 
-- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock` (plus filled variants for `star`, `monitor`, `keyboard`, `brush`, `calendar`, `search`, `folder`, `settings`, `home`, `person`, `bell`, `globe`, `grid`, `music`, and `shield`). Append `Filled` to request one explicitly.
-- **Vector glyphs:** `bug`, `sword`, `wind`.
+- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock`, `arrowLeft`, `arrowRight`, `play`, `stop`, `filter`, `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `tag`, `braces`, `text`, `number`, `checkbox`, `table`, `pin`, `plug`, `open`, `checkCircle`, `errorCircle` (plus filled variants for `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `plug`, `pin`, `star`, `monitor`, `keyboard`, `brush`, `calendar`, `search`, `folder`, `settings`, `home`, `person`, `bell`, `globe`, `grid`, `music`, and `shield`). Append `Filled` to request one explicitly.
+- **Vector glyphs:** `sword`, `wind`.
 - **Aliases:** `user` → `person`, `earth` / `world` → `globe`.
 
 ### Section control reference
@@ -203,7 +204,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddSplitButton` | `Label`, `Items`, `Icon`, `Description`, `Style` | Primary action + per-item `Callback` |
 | `AddToggleSplitButton` | `Label`, `Title`, `Items`, `Icon`, `Description`, `Default` | `boolean` via `GetValue`, `SetValue`, and `Callback`. Menu actions run independently. |
 | `AddMenuBar` | `Menus` (each has `Title` and nonempty `Items` with `Title`, optional `Icon`, `Callback`) | Each action runs after its menu closes |
-| `AddCommandBar` | Optional `Title`, `Primary`, `Secondary` | Each command item has its own `Callback` |
+| `AddCommandBar` | Optional `Title`, `Primary`, `Secondary` (`{ Id, Title, Icon, IconOnly, Disabled, Toggle, Checked, Accelerator, Tooltip, Callback }`) | Each command has its own `Callback`. `:SetEnabled(id, enabled)`, `:IsEnabled(id)`, `:SetChecked(id, checked)`, `:IsChecked(id)`. |
 | `AddExpander` | `HeaderBuilder(frame)`, `Description`, `Icon`, `Default` (expanded when `true`) | `boolean`. Exposes `Content` for nested section controls (excluding nested expanders). |
 | `AddSplitView` | Optional `Title`, `PaneTitle`, `PaneWidth`, `Resizable`, `MinWidth`, `MaxWidth`, `Resized`, `Height`, `DefaultOpen`, `DisplayMode` (`"Inline" \| "Overlay"`) | Pane open `boolean`. Auto-overlays and collapses below `380 px`. Exposes `Pane`, `Content`, `:IsOpen()`, `:SetOpen()`. |
 | `AddParagraph` | `Icon`, `Description`, `RichText`, `Alignment` (`"Left" \| "Center" \| "Right"`) | Display only (`:SetTitle()`, `:SetDesc()`) |
@@ -232,10 +233,11 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 
 | Method | Options | Handle |
 | --- | --- | --- |
-| [AddDataGrid](docs/DataGrid.md) | `Columns`, `Items` or `DataSource`, `Height`, `SelectionMode`, `SortChanged`, `RowMenu`, `FrozenColumns`, `GroupBy`, `DragSelect` | Sort, select, resize, scroll, refresh |
-| [AddSplitter / AddGridSplitter](docs/Splitter.md) | `Horizontal`, `Size`, `Min`, `Max`, `SecondMin`, `Resized` | First and second panes, reset and resize |
-| [AddPropertyGrid](docs/PropertyGrid.md) | `Properties`, `Height`, `Copy` | Set properties, expand categories, copy values |
-| [Window:AddStatusBar](docs/StatusBar.md) | `Segments` with text, icon, progress or separator | Replace segments or remove footer |
+| [AddToolbar](docs/Toolbar.md) | `Items` with search, input, dropdown, button, toggle, separator or spacer | Read and set text, checked and enabled state |
+| [AddDataGrid](docs/DataGrid.md) | `Columns`, `Items` or `DataSource`, `Height`, `Key`, `SelectionMode`, `SortChanged`, `RowMenu`, `Copy`, `FrozenColumns`, `GroupBy`, `DragSelect` | Sort, select, resize, hide columns, copy, scroll, refresh |
+| [AddSplitter / AddGridSplitter](docs/Splitter.md) | `Horizontal`, `Height`, `Size` or `SecondSize`, `Min`, `Max`, `SecondMin`, `Resized` | Controls in either pane, reset and resize |
+| [AddPropertyGrid](docs/PropertyGrid.md) | `Properties`, `Height`, `Copy`, `Toggled`, `PropertyMenu` | Set and filter properties, expand categories, copy values |
+| [Window:AddStatusBar](docs/StatusBar.md) | `Segments` with text, icon, kind, progress, busy state or separator | Replace segments or remove footer |
 | AddTextBlock / AddSelectableTextBlock | `Text`, `Height`, `Copy`, `Monospace`, `Selectable` | Get, set and copy text |
 | AddScrollViewer | `Height`, `Direction`, `CanvasSize`, `Annotations`, `RefreshRequested`, `PullThreshold` | `View`, `Content`, `:ScrollTo(Vector2)`, `:SetAnnotations(marks)`, `:Refresh()`, `:IsRefreshing()` |
 | AddRepeatButton | `Title`, `Callback`, `Accent`, `Delay`, `Interval` | Fires on press, then every 0.08 seconds after a 0.4 second delay by default |
@@ -250,7 +252,7 @@ ListView and ItemsRepeater use a recycled viewport with explicit height or more 
 
 Window accepts `NavigationMode = "Top"` for horizontal tabs with an overflow menu. Set `Footer = true` on a tab to pin it in a separate navigation area. Top mode reserves space for the profile avatar. TeachingTip accepts `Placement` (Auto, Center, a side or a side and alignment such as TopLeft or LeftTop). Set `TailVisible = false` to hide the pointer. ProgressBar supports `:SetState("Normal" | "Paused" | "Error")`.
 
-The [Gallery audit](docs/WinUI-parity.md) records remaining limitations. New exports include `ControlOptions`, `DataSource`, `DataGridRow`, `DataGridColumn`, `SortDirection`, `Property`, `StatusSegment`, `ListViewOptions`, `ExpanderOptions`, `ProgressBarOptions`, `ProgressState`, `TeachingTipOptions` and the Options and Handle types for DataGrid, TreeView, Splitter, GridSplitter, PropertyGrid, StatusBar, TextBlock, SelectableTextBlock, ScrollViewer, RepeatButton, SwipeControl and SemanticZoom. Gesture and scrolling helpers include `SwipeAction` and `ScrollAnnotation`.
+The [Gallery audit](docs/WinUI-parity.md) records remaining limitations. New exports include `ControlOptions`, `DataSource`, `DataGridRow`, `DataGridColumn`, `SortDirection`, `Property`, `StatusSegment`, `ToolbarItem`, `ListViewOptions`, `ExpanderOptions`, `ProgressBarOptions`, `ProgressState`, `TeachingTipOptions` and the Options and Handle types for Toolbar, DataGrid, TreeView, Splitter, GridSplitter, PropertyGrid, StatusBar, TextBlock, SelectableTextBlock, ScrollViewer, RepeatButton, SwipeControl and SemanticZoom. Gesture and scrolling helpers include `SwipeAction` and `ScrollAnnotation`.
 
 ### Actions & expander example
 
@@ -477,7 +479,8 @@ Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and pres
 - **Practice:** Progress bar, progress ring, navigation badge, difficulty selection, and star ratings.
 - **Schedule:** Synchronized `DatePicker`, inline `CalendarView`, and `CalendarDatePicker` flyout with `SelectorBar`, `TimePicker`, and dropdown button for in-memory session planning.
 - **Explore:** `BreadcrumbBar`, `Segmented`, `PipsPager`, `CommandBar` with overflow menu and `TeachingTip`, live `AutoSuggestBox`, masked `PasswordBox`, indeterminate `ProgressRing`, `RangeSlider`, `TagBox`, and `TreeView`.
-- **Data** shows a generated 100,000-row source, sorting, resizing, extended selection, a context menu, split inspector, selectable output, lazy categories and a window status bar. A second section demonstrates grouped editing, press-and-hold and swipe actions.
+- **Data:** A full-width tool page over a generated 100,000-row source, with a `Toolbar`, a `DataGrid` and inspector that fill the window, back and forward links, property filtering and a status bar.
+- **Editing:** Grouped row editing, lazily loaded categories, press-and-hold and swipe actions.
 - **Library:** Responsive `GridView` linked to `FlipView`, closable/addable `TabView`, selectable `ListView` with detail text, multiline `TextArea` with counter, `JsonEditor` with Format/Revert/Apply, inline `SplitView` inspector, wrapping `ItemsRepeater` chip strip, and `MenuFlyout` / `CommandBarFlyout` triggers.
 
 ## Project Layout
@@ -538,7 +541,7 @@ Vitra/
       Collection.luau           DataGrid.luau             PropertyGrid.luau
       Gestures.luau
       ScrollViewer.luau         Splitter.luau             StatusBar.luau
-      TextBlock.luau
+      TextBlock.luau            Toolbar.luau
       TreeView.luau             Window.luau
 ```
 

@@ -210,7 +210,7 @@ core.Flux.create = function(...)
 	elseif obj.Name == "Toggle" then
 		table.insert(createdToggles, obj)
 	end
-	if obj.Parent and (obj.Name == "UICorner" or obj.Name == "UIStroke") then
+	if obj.Parent and (obj.Name == "UICorner" or obj.Name == "UIStroke" or obj.Name == "UIListLayout") then
 		obj.Parent[obj.Name] = obj
 	end
 	return obj
@@ -296,6 +296,7 @@ for _, name in
 		"Splitter",
 		"SplitView",
 		"ItemsRepeater",
+		"Toolbar",
 		"StatusBar",
 		"TextBlock",
 		"Gestures",
@@ -761,12 +762,12 @@ do
 	-- A narrow inspector scrolls instead of squeezing its labels away.
 	objects.Headers.AbsoluteSize = rb.Vector2.new(145, 32)
 	objects.Headers.Changed.fire()
-	assert(objects.Header_Name.Size.X.Offset == 96)
-	assert(objects.Header_Value.Size.X.Offset == 136)
-	assert(objects.Viewport.CanvasSize.X.Offset == 232)
+	assert(objects.Header_Name.Size.X.Offset == 128)
+	assert(objects.Header_Value.Size.X.Offset == 100)
+	assert(objects.Viewport.CanvasSize.X.Offset == 228)
 	objects.Headers.AbsoluteSize = rb.Vector2.new(240, 32)
 	objects.Headers.Changed.fire()
-	assert(objects.Header_Name.Size.X.Offset == 100 and objects.Header_Value.Size.X.Offset == 140)
+	assert(objects.Header_Name.Size.X.Offset == 134 and objects.Header_Value.Size.X.Offset == 106)
 	local chevron
 	for _, obj in registry do
 		if obj.Name == "CategoryChevron" and obj.Visible and not obj.disposed then
@@ -842,6 +843,317 @@ do
 	)
 	progress:Destroy()
 	print("100k data controls and teardown passed")
+end
+do
+	-- Inspector pages: toolbar, stateful commands, keyed rows, columns, tree properties and Fill sizing.
+	-- Hold the clock still so the 3 ms bind budget cannot split a refresh on a busy machine.
+	simulatedTime = 0
+	local before, connections = liveObjects, liveConnections
+	local log = {}
+	local function note(...)
+		table.insert(log, table.concat({ ... }, ":"))
+	end
+	local function live(name, count)
+		local found = {}
+		for _, obj in registry do
+			if obj.Name == name and not obj.disposed then
+				table.insert(found, obj)
+			end
+		end
+		assert(count == nil or #found == count, `{name}: expected {count}, found {#found}`)
+		return found
+	end
+	local toolbar = section:AddToolbar({
+		Items = {
+			{
+				Kind = "Search",
+				Id = "query",
+				Placeholder = "Find",
+				Changed = function(v)
+					note("changed", v)
+				end,
+				Submitted = function(v)
+					note("submit", v)
+				end,
+			},
+			{ Kind = "Dropdown", Id = "mode", Title = "Mode", Values = { "Contains", "Exact" } },
+			{
+				Kind = "Toggle",
+				Id = "case",
+				Title = "ToolCase",
+				Toggled = function(on)
+					note("case", tostring(on))
+				end,
+			},
+			{ Kind = "Separator" },
+			{
+				Kind = "Button",
+				Id = "go",
+				Title = "ToolGo",
+				Style = "Accent",
+				Callback = function()
+					note("go")
+				end,
+			},
+		},
+	})
+	toolbar:SetText("query", "part")
+	live("ToolbarText", 1)[1].Changed.fire()
+	live("ToolbarText", 1)[1].FocusLost.fire(false)
+	live("ToolbarText", 1)[1].FocusLost.fire(true)
+	assert(table.concat(log, ",") == "changed:part,submit:part" and toolbar:GetText("query") == "part")
+	assert(toolbar:GetText("mode") == "Contains")
+	toolbar:SetText("mode", "Exact")
+	assert(toolbar:GetText("mode") == "Exact")
+	table.clear(log)
+	live("ToolCase", 1)[1].Activated.fire()
+	toolbar:SetChecked("case", true)
+	assert(toolbar:IsChecked("case") and table.concat(log, ",") == "case:true")
+	toolbar:SetEnabled("go", false)
+	assert(not toolbar:IsEnabled("go") and not live("ToolGo", 1)[1].Interactable)
+	toolbar:SetEnabled("go", true)
+	live("ToolGo", 1)[1].Activated.fire()
+	assert(log[2] == "go")
+	-- One line when it fits, more lines when it does not, without passing either edge.
+	local host = objects.Toolbar
+	local wide = host.Size.Y.Offset
+	host.AbsoluteSize = rb.Vector2.new(320, 54)
+	host.Changed.fire()
+	assert(host.Size.Y.Offset > wide)
+	for _, item in live("ToolbarItem", 5) do
+		assert(not item.Visible or item.Position.X.Offset + item.Size.X.Offset <= 320 - 12)
+	end
+	toolbar:SetItemVisible("mode", false)
+	assert(not live("ToolbarItem")[2].Visible)
+	assert(not pcall(toolbar.SetText, toolbar, "missing", ""))
+	toolbar:Destroy()
+	assert(liveObjects == before and liveConnections == connections)
+
+	local hits = 0
+	local bar = section:AddCommandBar({
+		Primary = {
+			{
+				Id = "back",
+				Title = "CmdBack",
+				Disabled = true,
+				Callback = function()
+					hits += 1
+				end,
+			},
+			{
+				Id = "pin",
+				Title = "CmdPin",
+				Toggle = true,
+				Callback = function()
+					hits += 10
+				end,
+			},
+		},
+	})
+	assert(not bar:IsEnabled("back") and not bar:IsChecked("pin"))
+	bar:SetEnabled("back", true)
+	bar:SetChecked("pin", true)
+	assert(bar:IsEnabled("back") and bar:IsChecked("pin") and hits == 0)
+	bar:Destroy()
+
+	-- A footer that reports progress every frame must not rebuild its cells.
+	local footer = w:AddStatusBar({ Segments = { { Text = "0" }, { Separator = true }, { Progress = 0 } } })
+	local size, links = liveObjects, liveConnections
+	for i = 1, 50 do
+		footer:SetSegments({ { Text = tostring(i) }, { Separator = true }, { Progress = i / 50 } })
+	end
+	assert(liveObjects == size and liveConnections == links and live("Segment", 3)[1])
+	footer:SetSegments({ { Text = "Done", Kind = "Success" } })
+	live("Segment", 1)
+	footer:Destroy()
+
+	-- Keyed selection follows its row. Unkeyed selection keeps its display position.
+	local order = { "a", "b", "c", "d" }
+	local changes, clipboard = 0, ""
+	local source = {
+		Count = function()
+			return #order
+		end,
+		Get = function(_, i)
+			return { id = order[i], kind = "k" }
+		end,
+		IndexOf = function(_, key)
+			return table.find(order, key)
+		end,
+	}
+	local grid = section:AddDataGrid({
+		Height = 200,
+		SelectionMode = "Extended",
+		Columns = {
+			{ Id = "id", Header = "ID", Width = 100 },
+			{
+				Id = "kind",
+				Header = "Kind",
+				Width = 100,
+				Tone = function()
+					return "Secondary"
+				end,
+			},
+			{ Id = "path", Header = "Path", Width = 80, Hidden = true },
+		},
+		Key = function(row)
+			return row.id
+		end,
+		DataSource = source,
+		SelectionChanged = function()
+			changes += 1
+		end,
+		Copy = function(text)
+			clipboard = text
+		end,
+	})
+	grid:SetSelected({ 1 })
+	local base = changes
+	order = { "d", "c", "b", "a" }
+	grid:Refresh()
+	assert(grid:GetSelected()[1] == 4 and changes == base)
+	grid:CopySelection()
+	assert(clipboard == "a\tk")
+	order = { "d", "c" }
+	grid:Refresh()
+	assert(#grid:GetSelected() == 0)
+	assert(not grid:IsColumnVisible("path") and not objects.Header_path.Visible)
+	grid:SetColumnVisible("path", true)
+	assert(grid:IsColumnVisible("path") and objects.Header_path.Size.X.Offset == 80)
+	grid:SetColumnVisible("kind", false)
+	assert(objects.Header_path.Position.X.Offset == 100)
+	grid:SetColumnVisible("kind", true)
+	grid:FitColumn("id")
+	assert(grid:GetColumnWidth("id") ~= 100)
+	grid:SetSort("id", "Descending")
+	local sorted, direction = grid:GetSort()
+	assert(sorted == "id" and direction == "Descending")
+	-- Columns that fit never leave a horizontal scroll bar behind.
+	objects.Headers.AbsoluteSize = rb.Vector2.new(600, 32)
+	objects.Headers.Changed.fire()
+	assert(objects.Viewport.CanvasSize.X.Offset == 0)
+	objects.Headers.AbsoluteSize = rb.Vector2.new(120, 32)
+	objects.Headers.Changed.fire()
+	assert(objects.Viewport.CanvasSize.X.Offset > 120)
+	-- Effects have no fixed order, so a toned cell has to survive every theme change.
+	local theme = w:GetTheme()
+	for _ = 1, 6 do
+		w:SetTheme(if w:GetTheme() == "Dark" then "Light" else "Dark")
+		local palette = core.Theme[w:GetTheme()]
+		for _, cell in live("kind") do
+			assert(cell.TextColor3 == palette.TextSecondary)
+		end
+		for _, cell in live("id") do
+			assert(cell.TextColor3 == palette.TextPrimary)
+		end
+	end
+	w:SetTheme(theme)
+	grid:Destroy()
+
+	-- The second pane keeps its size as the splitter grows, and any control can go in a pane.
+	local resized = {}
+	local split = section:AddSplitter({
+		SecondSize = 260,
+		Min = 200,
+		SecondMin = 120,
+		Resized = function(n)
+			table.insert(resized, n)
+		end,
+	})
+	local frame = objects.Split
+	for _, width in { 900, 1400 } do
+		frame.AbsoluteSize = rb.Vector2.new(width, 300)
+		frame.Changed.fire()
+		assert(split:GetSize() == 260 and objects.First.Size.X.Offset == width - 260 - 5)
+	end
+	assert(#resized == 0)
+	split:SetSize(300)
+	assert(split:GetSize() == 300 and resized[1] == 300)
+	split:SetSize(5)
+	assert(split:GetSize() == 120)
+	split:Reset()
+	assert(split:GetSize() == 260)
+	frame.AbsoluteSize = rb.Vector2.new(400, 300)
+	frame.Changed.fire()
+	assert(split:GetSize() == 200)
+	assert(not pcall(split.Controls, split, frame))
+
+	local pane = split:Controls(split.Second)
+	pane:AddToolbar({ Items = { { Kind = "Input", Id = "filter" } } })
+	local toggled, opened, properties = "", 0, {}
+	local inspector = pane:AddPropertyGrid({
+		Height = "Fill",
+		Properties = {},
+		Toggled = function(p, open)
+			toggled = p.Name .. tostring(open)
+		end,
+	})
+	properties = {
+		{ Id = "config", Name = "config", Value = "{ 1 }", Type = "table", Category = "Nested", Expanded = false },
+		{
+			Id = "script",
+			Name = "script",
+			Value = "Main",
+			Category = "Links",
+			Invoked = function()
+				opened += 1
+			end,
+		},
+	}
+	inspector:SetProperties(properties)
+	local branch
+	for _, obj in live("ExpandProperty") do
+		if obj.Visible then
+			assert(not branch)
+			branch = obj
+		end
+	end
+	branch.Activated.fire()
+	assert(toggled == "configtrue")
+	local function shown()
+		local names = {}
+		for _, slot in live("Name") do
+			if slot.Text ~= "" and slot.Parent then
+				names[slot.Text] = true
+			end
+		end
+		return names
+	end
+	assert(shown().config and shown().script)
+	inspector:SetFilter("MAIN")
+	assert(shown().script and not shown().config)
+	inspector:SetFilter("")
+	assert(shown().config)
+
+	-- Fill waits for the layout pass, then settles once.
+	local deferred = {}
+	local defer = env.task.defer
+	env.task.defer = function(fn)
+		table.insert(deferred, fn)
+	end
+	split.Second.AbsoluteSize = rb.Vector2.new(260, 700)
+	split.Second.Changed.fire()
+	split.Second.Changed.fire()
+	assert(#deferred == 1)
+	deferred[1]()
+	-- Rounding can report one pixel more after every resize. Following it would never settle.
+	local filled = objects.DataGrid
+	local settled = filled.Size.Y.Offset
+	local function paneHeight(height)
+		table.clear(deferred)
+		split.Second.AbsoluteSize = rb.Vector2.new(260, height)
+		split.Second.Changed.fire()
+		deferred[1]()
+		return filled.Size.Y.Offset
+	end
+	assert(settled > 0 and paneHeight(701) == settled)
+	assert(paneHeight(710) == settled + 10)
+	assert(paneHeight(709) == settled + 9)
+	env.task.defer = defer
+	split:Destroy()
+	assert(liveObjects == before and liveConnections == connections)
+	simulatedTime = nil
+	print("Inspector controls and teardown passed")
 end
 do
 	-- Simulate an expensive renderer without relying on wall-clock timing.
@@ -1925,6 +2237,8 @@ services.Players = { LocalPlayer = {
 env.script = { Destroying = signal() }
 table.clear(createdLabels)
 table.clear(createdToggles)
+-- The frame budget must not depend on how busy the test machine is.
+simulatedTime = 0
 loadModule("examples/Demo.client.luau", env)
 objects.Data.Activated.fire()
 objects.Header_Id.Activated.fire()
@@ -2223,12 +2537,10 @@ assert(cardBorder.Size == rb.UDim2.fromScale(1, 1) and cardBorder.ZIndex > 1)
 assert(not cardBorder.Active and cardBorder.BackgroundTransparency == 1)
 assert(cardBorder.UICorner.CornerRadius.Offset == 8 and not objects.Card.UIStroke)
 dynamic:SetTheme("Light")
-local cardEdge = objects.CardEdge
-assert(cardEdge ~= nil and cardEdge.Parent == cardBorder.UIStroke and cardEdge.Rotation == 90)
-local lightEdgeColor = cardEdge.Color
-assert(cardBorder.UIStroke.Color == rb.Color3.new(1, 1, 1) and divider.BackgroundColor3 == core.Theme.Light.Divider)
+assert(objects.CardEdge == nil and cardBorder.UIStroke.Color == core.Theme.Light.CardStroke)
+assert(divider.BackgroundColor3 == core.Theme.Light.Divider)
 dynamic:SetTheme("Dark")
-assert(cardEdge.Color ~= lightEdgeColor and divider.BackgroundColor3 == core.Theme.Dark.Divider)
+assert(cardBorder.UIStroke.Color == core.Theme.Dark.CardStroke and divider.BackgroundColor3 == core.Theme.Dark.Divider)
 assert(objects.Switch.UICorner.CornerRadius.Scale == 0.5 and objects.Thumb.UICorner.CornerRadius.Scale == 0.5)
 assert(dynamic.Content.UICorner.TopRightRadius.Offset == 0 and dynamic.Content.UICorner.BottomLeftRadius.Offset == 0)
 for _, size in
