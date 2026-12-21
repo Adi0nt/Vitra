@@ -340,7 +340,7 @@ window:CommandBarFlyout({
 
 - `Dialog` and `Notify` return destroyable handles. `Secondary` and `SubContent` are optional.
 - `TeachingTip` is non-blocking (no modal scrim); Escape or the close button dismisses without invoking either action.
-- `MenuFlyout` and `CommandBarFlyout` support light-dismiss on outside click and Escape.
+- `MenuFlyout` and `CommandBarFlyout` support light-dismiss on outside click and Escape. A menu widens to fit its commands and shortcuts unless `Width` is set.
 - `CommandBarFlyout` moves excess primary commands into **More** ahead of secondary commands. Expanding keeps the toolbar visible. When the toolbar cannot fit, all commands appear in one scrollable menu.
 - Dialogs and overlay navigation move existing keyboard or gamepad selection inside the overlay. Closing returns selection to the previous control when it is still available.
 

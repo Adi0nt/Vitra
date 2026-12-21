@@ -2853,6 +2853,31 @@ do
 	assert(focusBtn.SelectionImageObject.UIStroke.Color == core.Theme.Light.TextPrimary)
 	dynamic:SetTheme("Dark")
 	assert(focusBtn.SelectionImageObject.UIStroke.Color == core.Theme.Dark.TextPrimary)
+	-- Leaving a page drops the selection a click made there, but keeps one made by keyboard.
+	local home = dynamic:GetSelectedTab()
+	local away = dynamic:AddTab({ Title = "Away" })
+	local clicked = dynamic:AddTab({ Title = "Clicked" })
+	clicked:AddSection():AddDataGrid({ Columns = { { Id = "c", Header = "C" } }, Items = { { c = 1 } } })
+	clicked:Select()
+	objects.GridRow.Activated.fire()
+	assert(services.GuiService.SelectedObject == objects.Viewport)
+	away:Select()
+	assert(services.GuiService.SelectedObject == nil)
+	clicked:Select()
+	services.GuiService.SelectedObject = objects.Viewport
+	away:Select()
+	assert(services.GuiService.SelectedObject == objects.Viewport)
+	services.GuiService.SelectedObject = nil
+	home:Select()
+	clicked:Destroy()
+	away:Destroy()
+	-- A menu grows to fit a command beside its shortcut and keeps the usual width otherwise.
+	local narrow = dynamic:MenuFlyout({ Items = { { Title = "Copy" } } })
+	assert(objects.Flyout.Size.X.Offset == 212)
+	narrow:Destroy()
+	local roomy = dynamic:MenuFlyout({ Items = { { Title = "Copy selected rows", Icon = "copy", Accelerator = "Ctrl+C" } } })
+	assert(objects.Flyout.Size.X.Offset == 242)
+	roomy:Destroy()
 	services.GuiService.SelectedObject = focusBtn
 	local fDlg = dynamic:Dialog({ Title = "FocusDlg", Content = "Trap check", Primary = { Title = "OK" } })
 	assert(objects.Backdrop.Selectable == false and objects.Flyout.Selectable == false)

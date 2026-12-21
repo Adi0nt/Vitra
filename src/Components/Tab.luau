@@ -309,6 +309,13 @@ local function attach(
 		travel = if previous
 			then (previous.button.AbsolutePosition.Y - item.button.AbsolutePosition.Y) / ctx.scale() + offset
 			else 0
+		-- A clicked list holds the selection for its arrow keys. Once its page hides, Roblox would
+		-- pass that selection to a neighbour and draw a focus ring for a mouse user.
+		local guiService = game:GetService("GuiService")
+		if ctx.pointerFocus and guiService.SelectedObject == ctx.pointerFocus then
+			guiService.SelectedObject = nil
+			ctx.pointerFocus = nil
+		end
 		choose(item)
 		moveIndicator(1, if travel ~= 0 then motion.Slide else 0, 0)
 		reveal()

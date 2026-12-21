@@ -134,6 +134,43 @@ local function menuHeight(items: { MenuItem }, start: number?): number
 	return math.min(264, h)
 end
 
+local textService = game:GetService("TextService")
+local MENU_WIDTH, MENU_MAX_WIDTH = 212, 380
+local function suffixWidth(accelerator: string): number
+	local size =
+		textService:GetTextSize(accelerator, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(300, 20))
+	return math.clamp(size.X + 4, 32, 96)
+end
+-- Commands at one level share a leading gutter once any of them needs it.
+local function menuInset(items: { MenuItem }): number
+	for _, item in items do
+		if item.Checked ~= nil or item.Toggle or item.RadioGroup or item.Swatch or (item.Icon and item.Icon ~= "") then
+			return 38
+		end
+	end
+	return 12
+end
+-- Grow past the usual width so a command is not cut off by its shortcut.
+local function menuWidth(items: { MenuItem }): number
+	local inset, widest = menuInset(items), MENU_WIDTH
+	for _, item in items do
+		if item.Title then
+			local title = textService:GetTextSize(
+				item.Title,
+				Theme.Typography.BodySize,
+				Theme.Typography.Body,
+				Vector2.new(MENU_MAX_WIDTH, 20)
+			).X
+			local trailing = if item.Items
+				then 36
+				elseif item.Accelerator then suffixWidth(item.Accelerator) + 24
+				else 8
+			widest = math.max(widest, inset + math.ceil(title) + 4 + trailing + 12)
+		end
+	end
+	return math.min(widest, MENU_MAX_WIDTH)
+end
+
 local input = game:GetService("UserInputService")
 local gui = game:GetService("GuiService")
 local function matches(chord: string, key: Enum.KeyCode): boolean
@@ -232,14 +269,7 @@ local function fillMenu(
 			back()
 		end))
 	end
-	-- Reserve the same leading gutter for all commands at a menu level.
-	local inset = 12
-	for _, item in items do
-		if item.Checked ~= nil or item.Toggle or item.RadioGroup or item.Swatch or (item.Icon and item.Icon ~= "") then
-			inset = 38
-			break
-		end
-	end
+	local inset = menuInset(items)
 	for i, item in items do
 		if item.Separator then
 			local wrap = UI.frame(pop, list, "MenuSeparator", UDim2.new(1, 0, 0, 9))
@@ -293,16 +323,7 @@ local function fillMenu(
 			label.Size = UDim2.new(1, -inset - 36, 1, 0)
 		elseif item.Accelerator then
 			local suffix = UI.label(pop, row, item.Accelerator, true)
-			local width = math.clamp(
-				game:GetService("TextService"):GetTextSize(
-					item.Accelerator,
-					Theme.Typography.CaptionSize,
-					Theme.Typography.Body,
-					Vector2.new(300, 20)
-				).X + 4,
-				32,
-				96
-			)
+			local width = suffixWidth(item.Accelerator)
 			suffix.TextSize = Theme.Typography.CaptionSize
 			suffix.TextXAlignment = Enum.TextXAlignment.Right
 			suffix.Position = UDim2.new(1, -width - 12, 0, 0)
@@ -328,14 +349,17 @@ local function fillMenu(
 			local bounds = pop.ctx.view.AbsoluteSize / scale
 			local pos = (row.AbsolutePosition - pop.ctx.view.AbsolutePosition) / scale
 			local right = pos.X + row.AbsoluteSize.X / scale + 4
-			local side = overlay ~= nil and not UI.isTouchOnly() and (right + 220 <= bounds.X or pos.X >= 220)
+			local width = menuWidth(nested)
+			local side = overlay ~= nil
+				and not UI.isTouchOnly()
+				and (right + width + 8 <= bounds.X or pos.X >= width + 8)
 			if side and overlay then
 				local h = math.min(menuHeight(nested), math.max(36, bounds.Y - 16))
-				local panel = UI.frame(sub, overlay, "SubMenu", UDim2.fromOffset(212, h))
+				local panel = UI.frame(sub, overlay, "SubMenu", UDim2.fromOffset(width, h))
 				panel.ZIndex = pop.host.ZIndex + 5
 				panel.Active = true
 				panel.Position = UDim2.fromOffset(
-					if right + 220 <= bounds.X then right else pos.X - 216,
+					if right + width + 8 <= bounds.X then right else pos.X - width - 4,
 					math.clamp(pos.Y - 6, 8, math.max(8, bounds.Y - h - 8))
 				)
 				local stroke = UI.surface(sub, panel, Theme.Radius.Surface)
@@ -431,7 +455,7 @@ local function menuFlyout(parent: UI.Scope, o: MenuFlyoutOptions): UI.Handle
 			dot.Position = UDim2.fromOffset(math.round((pos.X - origin.X) / f), math.round((pos.Y - origin.Y) / f))
 		end)
 	end
-	local pop = UI.popup(parent, anchor, o.Width or 212, menuHeight(items), {
+	local pop = UI.popup(parent, anchor, o.Width or menuWidth(items), menuHeight(items), {
 		pad = 6,
 		-- A context menu grows right and down from the pointer.
 		alignLeft = if o.AlignLeft == nil then o.Anchor == nil else o.AlignLeft,

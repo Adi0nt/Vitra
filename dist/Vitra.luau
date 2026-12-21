@@ -2940,17 +2940,30 @@ Connect(function()o.Callback()end))return{Destroy=function(_:unknown)s.owner:
 Destroy()end}end local function menuHeight(items:{MenuItem__DARKLUA_TYPE_E},
 start:number?):number local h=12 for i=start or 1,#items do local item=items[i]h
 +=(if item.Separator then 9 else 34)+(if i<#items then 2 else 0)end return math.
-min(264,h)end local input=game:GetService('UserInputService')local gui=game:
-GetService('GuiService')local function matches(chord:string,key:Enum.KeyCode):
-boolean local parts=string.split(string.lower((chord:gsub('%s+',''))),'+')local
-name=table.remove(parts)if name=='enter'then name='return'end if name~=string.
-lower(key.Name)then return false end local K=Enum.KeyCode local function held(a:
-Enum.KeyCode,b:Enum.KeyCode):boolean return input:IsKeyDown(a)or input:
-IsKeyDown(b)end for _,part in parts do if part~='ctrl'and part~='shift'and part
-~='alt'then return false end end return(table.find(parts,'ctrl')~=nil)==held(K.
-LeftControl,K.RightControl)and(table.find(parts,'shift')~=nil)==held(K.LeftShift
-,K.RightShift)and(table.find(parts,'alt')~=nil)==held(K.LeftAlt,K.RightAlt)end
-local function fillMenu(pop:Scope__DARKLUA_TYPE_w,items:{
+min(264,h)end local textService=game:GetService('TextService')local MENU_WIDTH,
+MENU_MAX_WIDTH=212,380 local function suffixWidth(accelerator:string):number
+local size=textService:GetTextSize(accelerator,Theme.Typography.CaptionSize,
+Theme.Typography.Body,Vector2.new(300,20))return math.clamp(size.X+4,32,96)end
+local function menuInset(items:{MenuItem__DARKLUA_TYPE_E}):number for _,item in
+items do if item.Checked~=nil or item.Toggle or item.RadioGroup or item.Swatch
+or(item.Icon and item.Icon~='')then return 38 end end return 12 end local
+function menuWidth(items:{MenuItem__DARKLUA_TYPE_E}):number local inset,widest=
+menuInset(items),MENU_WIDTH for _,item in items do if item.Title then local
+title=textService:GetTextSize(item.Title,Theme.Typography.BodySize,Theme.
+Typography.Body,Vector2.new(MENU_MAX_WIDTH,20)).X local trailing=if item.Items
+then 36 elseif item.Accelerator then suffixWidth(item.Accelerator)+24 else 8
+widest=math.max(widest,inset+math.ceil(title)+4+trailing+12)end end return math.
+min(widest,MENU_MAX_WIDTH)end local input=game:GetService('UserInputService')
+local gui=game:GetService('GuiService')local function matches(chord:string,key:
+Enum.KeyCode):boolean local parts=string.split(string.lower((chord:gsub('%s+',''
+))),'+')local name=table.remove(parts)if name=='enter'then name='return'end if
+name~=string.lower(key.Name)then return false end local K=Enum.KeyCode local
+function held(a:Enum.KeyCode,b:Enum.KeyCode):boolean return input:IsKeyDown(a)or
+input:IsKeyDown(b)end for _,part in parts do if part~='ctrl'and part~='shift'and
+part~='alt'then return false end end return(table.find(parts,'ctrl')~=nil)==
+held(K.LeftControl,K.RightControl)and(table.find(parts,'shift')~=nil)==held(K.
+LeftShift,K.RightShift)and(table.find(parts,'alt')~=nil)==held(K.LeftAlt,K.
+RightAlt)end local function fillMenu(pop:Scope__DARKLUA_TYPE_w,items:{
 MenuItem__DARKLUA_TYPE_E},root:Scope__DARKLUA_TYPE_w?,back:(()->())?,cascade:
 boolean?):(ScrollingFrame,{TextButton})local top=root or pop local list=UI.
 scroll(pop,pop.host)local rows:{TextButton}={}local layout=list:
@@ -2971,18 +2984,16 @@ end))if back and not cascade then local previous=UI.ghostButton(pop,list,
 'MenuBack',UDim2.new(1,0,0,32))previous.LayoutOrder=0 UI.glyph(pop,previous,
 'chevronLeft',10,9,nil,14)local caption=UI.label(pop,previous,'Back',false)
 caption.Position=UDim2.fromOffset(36,0)caption.Size=UDim2.new(1,-48,1,0)pop.
-owner:Give(previous.Activated:Connect(function()back()end))end local inset=12
-for _,item in items do if item.Checked~=nil or item.Toggle or item.RadioGroup or
-item.Swatch or(item.Icon and item.Icon~='')then inset=38 break end end for i,
-item in items do if item.Separator then local wrap=UI.frame(pop,list,
-'MenuSeparator',UDim2.new(1,0,0,9))wrap.LayoutOrder=i local rule=UI.frame(pop,
-wrap,'Rule',UDim2.new(1,-16,0,1))rule.Position=UDim2.fromOffset(8,4)rule.
-BackgroundTransparency=0 UI.paint(pop,function(p)rule.BackgroundColor3=p.Divider
-end)continue end local titleText=item.Title or''local disabled=item.Disabled==
-true local row=UI.ghostButton(pop,list,titleText,UDim2.new(1,0,0,34))rows[i]=row
-row.LayoutOrder=i row.Interactable=not disabled row.Selectable=not disabled
-local hasIcon=item.Icon~=nil and item.Icon~=''if item.RadioGroup and item.
-Checked then local dot=UI.frame(pop,row,'Radio',UDim2.fromOffset(8,8))dot.
+owner:Give(previous.Activated:Connect(function()back()end))end local inset=
+menuInset(items)for i,item in items do if item.Separator then local wrap=UI.
+frame(pop,list,'MenuSeparator',UDim2.new(1,0,0,9))wrap.LayoutOrder=i local rule=
+UI.frame(pop,wrap,'Rule',UDim2.new(1,-16,0,1))rule.Position=UDim2.fromOffset(8,4
+)rule.BackgroundTransparency=0 UI.paint(pop,function(p)rule.BackgroundColor3=p.
+Divider end)continue end local titleText=item.Title or''local disabled=item.
+Disabled==true local row=UI.ghostButton(pop,list,titleText,UDim2.new(1,0,0,34))
+rows[i]=row row.LayoutOrder=i row.Interactable=not disabled row.Selectable=not
+disabled local hasIcon=item.Icon~=nil and item.Icon~=''if item.RadioGroup and
+item.Checked then local dot=UI.frame(pop,row,'Radio',UDim2.fromOffset(8,8))dot.
 Position=UDim2.fromOffset(14,13)dot.BackgroundTransparency=0 UI.round(pop,dot,
 'Pill')UI.paint(pop,function(p)dot.BackgroundColor3=p.AccentFillDefault end)
 elseif item.Checked then UI.glyph(pop,row,'check',11,10,function(p)return if
@@ -2996,28 +3007,27 @@ inset,0)label.Size=UDim2.new(1,-inset-8,1,0)if item.Items then local arrow=UI.
 glyph(pop,row,'chevronRight',0,0,function(p)return if disabled then p.
 TextDisabled else p.TextSecondary end,14)arrow.Position=UDim2.new(1,-26,0.5,-7)
 label.Size=UDim2.new(1,-inset-36,1,0)elseif item.Accelerator then local suffix=
-UI.label(pop,row,item.Accelerator,true)local width=math.clamp(game:GetService(
-'TextService'):GetTextSize(item.Accelerator,Theme.Typography.CaptionSize,Theme.
-Typography.Body,Vector2.new(300,20)).X+4,32,96)suffix.TextSize=Theme.Typography.
-CaptionSize suffix.TextXAlignment=Enum.TextXAlignment.Right suffix.Position=
-UDim2.new(1,-width-12,0,0)suffix.Size=UDim2.new(0,width,1,0)label.Size=UDim2.
-new(1,-inset-width-24,1,0)end if disabled then UI.paint(pop,function(p)label.
-TextColor3=p.TextDisabled end)end local function openSub(focus:boolean)local
-nested=item.Items if disabled or not nested or current==row then return end
-closeChild()local sub=UI.child(pop)current=row child=sub local overlay=top.
-overlay local scale=pop.ctx.scale()local bounds=pop.ctx.view.AbsoluteSize/scale
-local pos=(row.AbsolutePosition-pop.ctx.view.AbsolutePosition)/scale local right
-=pos.X+row.AbsoluteSize.X/scale+4 local side=overlay~=nil and not UI.
-isTouchOnly()and(right+220<=bounds.X or pos.X>=220)if side and overlay then
-local h=math.min(menuHeight(nested),math.max(36,bounds.Y-16))local panel=UI.
-frame(sub,overlay,'SubMenu',UDim2.fromOffset(212,h))panel.ZIndex=pop.host.ZIndex
-+5 panel.Active=true panel.Position=UDim2.fromOffset(if right+220<=bounds.X then
-right else pos.X-216,math.clamp(pos.Y-6,8,math.max(8,bounds.Y-h-8)))local stroke
-=UI.surface(sub,panel,Theme.Radius.Surface)UI.paint(sub,function(p)UI.
-paintFlyout(p,panel,stroke)end)UI.shadow(sub,overlay,panel,Theme.Radius.Surface,
-panel.ZIndex-1)UI.acrylic(sub.owner,panel,pop.ctx.acrylic)sub.host=UI.frame(sub,
-panel,'SubMenuInner',UDim2.new(1,-12,1,-12))sub.host.Position=UDim2.fromOffset(6
-,6)sub.host.ZIndex=panel.ZIndex+1 else list.Visible=false end local _,buttons=
+UI.label(pop,row,item.Accelerator,true)local width=suffixWidth(item.Accelerator)
+suffix.TextSize=Theme.Typography.CaptionSize suffix.TextXAlignment=Enum.
+TextXAlignment.Right suffix.Position=UDim2.new(1,-width-12,0,0)suffix.Size=UDim2
+.new(0,width,1,0)label.Size=UDim2.new(1,-inset-width-24,1,0)end if disabled then
+UI.paint(pop,function(p)label.TextColor3=p.TextDisabled end)end local function
+openSub(focus:boolean)local nested=item.Items if disabled or not nested or
+current==row then return end closeChild()local sub=UI.child(pop)current=row
+child=sub local overlay=top.overlay local scale=pop.ctx.scale()local bounds=pop.
+ctx.view.AbsoluteSize/scale local pos=(row.AbsolutePosition-pop.ctx.view.
+AbsolutePosition)/scale local right=pos.X+row.AbsoluteSize.X/scale+4 local width
+=menuWidth(nested)local side=overlay~=nil and not UI.isTouchOnly()and(right+
+width+8<=bounds.X or pos.X>=width+8)if side and overlay then local h=math.min(
+menuHeight(nested),math.max(36,bounds.Y-16))local panel=UI.frame(sub,overlay,
+'SubMenu',UDim2.fromOffset(width,h))panel.ZIndex=pop.host.ZIndex+5 panel.Active=
+true panel.Position=UDim2.fromOffset(if right+width+8<=bounds.X then right else
+pos.X-width-4,math.clamp(pos.Y-6,8,math.max(8,bounds.Y-h-8)))local stroke=UI.
+surface(sub,panel,Theme.Radius.Surface)UI.paint(sub,function(p)UI.paintFlyout(p,
+panel,stroke)end)UI.shadow(sub,overlay,panel,Theme.Radius.Surface,panel.ZIndex-1
+)UI.acrylic(sub.owner,panel,pop.ctx.acrylic)sub.host=UI.frame(sub,panel,
+'SubMenuInner',UDim2.new(1,-12,1,-12))sub.host.Position=UDim2.fromOffset(6,6)sub
+.host.ZIndex=panel.ZIndex+1 else list.Visible=false end local _,buttons=
 fillMenu(sub,nested,top,function()closeChild()gui.SelectedObject=row end,side)if
 focus then for j,entry in nested do if buttons[j]and not entry.Disabled then gui
 .SelectedObject=buttons[j]break end end end end pop.owner:Give(row.MouseEnter:
@@ -3041,13 +3051,13 @@ parent.owner:Fork()tempOwner=fork anchor=Flux.create(fork,'Frame',parent.ctx.
 view,function(dot:Frame)dot.Name='MenuAnchor'dot.BackgroundTransparency=1 dot.
 BorderSizePixel=0 dot.Size=UDim2.fromOffset(1,1)dot.Position=UDim2.fromOffset(
 math.round((pos.X-origin.X)/f),math.round((pos.Y-origin.Y)/f))end)end local pop=
-UI.popup(parent,anchor,o.Width or 212,menuHeight(items),{pad=6,alignLeft=if o.
-AlignLeft==nil then o.Anchor==nil else o.AlignLeft,lightDismiss=true})local
-temporary=tempOwner if temporary then if pop.owner:IsDestroyed()then temporary:
-Destroy()else pop.owner:Give(function()temporary:Destroy()end)end end if not pop
-.owner:IsDestroyed()then fillMenu(pop,items,nil,nil)end return{Destroy=function(
-_self:unknown)pop.owner:Destroy()end}end local function actionItems(actions:{
-Action__DARKLUA_TYPE_D}):{MenuItem__DARKLUA_TYPE_E}local result:{
+UI.popup(parent,anchor,o.Width or menuWidth(items),menuHeight(items),{pad=6,
+alignLeft=if o.AlignLeft==nil then o.Anchor==nil else o.AlignLeft,lightDismiss=
+true})local temporary=tempOwner if temporary then if pop.owner:IsDestroyed()then
+temporary:Destroy()else pop.owner:Give(function()temporary:Destroy()end)end end
+if not pop.owner:IsDestroyed()then fillMenu(pop,items,nil,nil)end return{Destroy
+=function(_self:unknown)pop.owner:Destroy()end}end local function actionItems(
+actions:{Action__DARKLUA_TYPE_D}):{MenuItem__DARKLUA_TYPE_E}local result:{
 MenuItem__DARKLUA_TYPE_E}={}for i,v in actions do result[i]={Title=v.Title,Icon=
 v.Icon,Swatch=v.Swatch,Callback=v.Callback}end return result end local function
 menu(s:Scope__DARKLUA_TYPE_w,host:GuiObject,more:TextButton,arrow:Frame,items:{
@@ -6908,10 +6918,12 @@ then top else bottom-height)end end local function selectEntry(item:
 Entry__DARKLUA_TYPE_bo)if current()==item or parent:IsDestroyed()or item.owner:
 IsDestroyed()then return end if current()then UI.dismiss(ctx)end local previous=
 current()travel=if previous then(previous.button.AbsolutePosition.Y-item.button.
-AbsolutePosition.Y)/ctx.scale()+offset else 0 choose(item)moveIndicator(1,if
-travel~=0 then motion.Slide else 0,0)reveal()end parent:Give(footer:
-GetPropertyChangedSignal('AbsoluteSize'):Connect(reveal))parent:Give(rail:
-GetPropertyChangedSignal('AbsoluteSize'):Connect(reveal))parent:Give(rail:
+AbsolutePosition.Y)/ctx.scale()+offset else 0 local guiService=game:GetService(
+'GuiService')if ctx.pointerFocus and guiService.SelectedObject==ctx.pointerFocus
+then guiService.SelectedObject=nil ctx.pointerFocus=nil end choose(item)
+moveIndicator(1,if travel~=0 then motion.Slide else 0,0)reveal()end parent:Give(
+footer:GetPropertyChangedSignal('AbsoluteSize'):Connect(reveal))parent:Give(rail
+:GetPropertyChangedSignal('AbsoluteSize'):Connect(reveal))parent:Give(rail:
 GetPropertyChangedSignal('AbsoluteCanvasSize'):Connect(reveal))parent:Give(
 function()choose(nil)table.clear(entries)end)local function build(owner:
 Maid__DARKLUA_TYPE_l,options:Options__DARKLUA_TYPE_bm):Entry__DARKLUA_TYPE_bo
