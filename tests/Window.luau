@@ -6,12 +6,15 @@ local rb = require("@lune/roblox")
 local function loadModule(path: string, env: any)
 	return luau.load(fs.readFile(path), { environment = env, injectGlobals = true, debugName = path })()
 end
+local liveConnections, liveObjects = 0, 0
 local function signal()
 	local listeners = {}
 	return {
 		Connect = function(_, callback)
+			liveConnections += 1
 			listeners[callback] = true
 			return function()
+				liveConnections -= 1
 				listeners[callback] = nil
 			end
 		end,
@@ -39,15 +42,33 @@ local input = {
 	InputEnded = signal(),
 	WindowFocusReleased = signal(),
 }
-local objects: any = {}
+local registry: any = {}
+local objects: any = setmetatable({}, {
+	__index = function(_, key)
+		if not key:match("^Tree_") and not key:match("^Toggle_") and not key:match("^Item_") then
+			return nil
+		end
+		for i = #registry, 1, -1 do
+			local obj = registry[i]
+			if obj.Name == key and not obj.disposed then
+				return obj
+			end
+		end
+		return nil
+	end,
+})
 local tweenCount = 0
 local function instance(class: string): any
+	liveObjects += 1
 	local object: any = {
 		Enabled = true,
 		IsA = function(_, name)
 			return class == name or (name == "GuiObject" and class ~= "ScreenGui")
 		end,
 		Destroy = function(self)
+			if not self.disposed then
+				liveObjects -= 1
+			end
 			self.disposed = true
 		end,
 		IsDescendantOf = function(self, ancestor)
@@ -78,6 +99,8 @@ local function instance(class: string): any
 	}
 	for _, event in
 		{
+			"TouchPinch",
+			"InputChanged",
 			"InputBegan",
 			"Activated",
 			"Focused",
@@ -180,6 +203,7 @@ local createdLabels: { any } = {}
 local createdToggles: { any } = {}
 core.Flux.create = function(...)
 	local obj = originalCreate(...)
+	table.insert(registry, obj)
 	objects[obj.Name] = obj
 	if obj.Name == "Label" then
 		table.insert(createdLabels, obj)
@@ -193,6 +217,14 @@ core.Flux.create = function(...)
 end
 core.IconMasks = loadModule("src/Core/IconMasks.luau", env)
 core.UI = loadModule("src/Core/UI.luau", env)
+local virtualEnv = table.clone(env)
+local simulatedTime: number? = nil
+virtualEnv.os = {
+	clock = function()
+		return simulatedTime or os.clock()
+	end,
+}
+core.VirtualWindow = loadModule("src/Core/VirtualWindow.luau", virtualEnv)
 core.JsonText = loadModule("src/Core/JsonText.luau", env)
 -- A partially rolled-out property must only disable its own feature.
 do
@@ -202,14 +234,20 @@ do
 		GradientType = { Conical = "Conical" },
 		GradientTileMode = { Clamp = "Clamp" },
 		BorderStrokePosition = { Inner = "Inner" },
-	}, { __index = function(_, key) return env.Enum[key] end })
+	}, {
+		__index = function(_, key)
+			return env.Enum[key]
+		end,
+	})
 	probeEnv.Instance = {
 		new = function(class)
 			local probe = instance(class)
 			probes[class] = probe
 			return setmetatable(probe, {
 				__newindex = function(self, key, value)
-					if key == "TileMode" then error("Property unavailable") end
+					if key == "TileMode" then
+						error("Property unavailable")
+					end
 					rawset(self, key, value)
 				end,
 			})
@@ -248,12 +286,20 @@ for _, name in
 		"NavigationExtras",
 		"TeachingTip",
 		"RangeSlider",
+		"Collection",
 		"TreeView",
 		"TagBox",
 		"ListView",
 		"TabView",
+		"DataGrid",
+		"PropertyGrid",
+		"Splitter",
 		"SplitView",
 		"ItemsRepeater",
+		"StatusBar",
+		"TextBlock",
+		"Gestures",
+		"ScrollViewer",
 		"Section",
 		"Tab",
 		"Dialog",
@@ -288,7 +334,7 @@ assert(border.Parent == shell and border.Size == rb.UDim2.fromScale(1, 1) and bo
 assert(not shell.UIStroke and not border.Active and border.BackgroundTransparency == 1)
 w:SetAccentTitleBar(true)
 assert(objects.TitleBar.BackgroundTransparency == 0)
-for _, color in {rb.Color3.new(1,1,1), rb.Color3.new(0,0,0)} do
+for _, color in { rb.Color3.new(1, 1, 1), rb.Color3.new(0, 0, 0) } do
 	w:SetAccent(color)
 	assert(objects.TitleBar.BackgroundColor3 == color and border.UIStroke.Color == color)
 	assert(objects.Title.TextColor3 == core.Theme.accentInk(color))
@@ -305,7 +351,11 @@ assert(shell.Position.X.Offset == 260)
 objects.Maximize.Activated.fire()
 assert(shell.Size.X.Offset == 1280 and shell.Size.Y.Offset == 720)
 assert(shell.Position == rb.UDim2.new() and shell.UICorner.CornerRadius.Offset == 0)
-assert(not objects.WindowBorder.Visible and not objects.Resize.Visible and objects.ElevationOuter.BackgroundTransparency == 1)
+assert(
+	not objects.WindowBorder.Visible
+		and not objects.Resize.Visible
+		and objects.ElevationOuter.BackgroundTransparency == 1
+)
 objects.Maximize.Activated.fire()
 assert(shell.Position.X.Offset == 260 and shell.Size.X.Offset == 760)
 objects.DragRegion.InputBegan.fire(pointer(kinds.MouseButton1, 300, 100))
@@ -409,10 +459,442 @@ local navBadge, navText = objects.InfoBadge, objects.BadgeText
 assert(last:IsSelected())
 local section = last:AddSection({ Title = "Test" })
 do
+	local base, links = liveObjects, liveConnections
+	local hits = 0
+	local swipe = section:AddSwipeControl({ Title = "Message", Left = {
+		Title = "Archive",
+		Callback = function()
+			hits += 1
+		end,
+	} })
+	objects.SwipeFace.InputBegan.fire(pointer(kinds.MouseButton1, 0, 0))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 70, 2))
+	input.InputEnded.fire(pointer(kinds.MouseButton1, 70, 2))
+	assert(objects.Archive.Visible)
+	objects.Archive.Activated.fire()
+	assert(hits == 1 and not objects.Archive.Visible)
+	swipe:Destroy()
+	local zoom = section:AddSemanticZoom({})
+	objects.SemanticZoom.TouchPinch.fire({}, 0.5)
+	assert(zoom:IsZoomedOut() and zoom.Overview.Visible)
+	objects.ZoomToggle.Activated.fire()
+	assert(zoom.Detail.Visible)
+	zoom:Destroy()
+	local done
+	local viewer = section:AddScrollViewer({
+		Annotations = { { Label = "A", Offset = 50 } },
+		RefreshRequested = function(finish)
+			hits += 1
+			done = finish
+		end,
+	})
+	objects.ScrollMark.Activated.fire()
+	assert(viewer.View.CanvasPosition.Y == 50)
+	viewer:ScrollTo(rb.Vector2.zero)
+	viewer.View.InputBegan.fire(pointer(kinds.MouseButton1, 0, 0))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 0, 90))
+	input.InputEnded.fire(pointer(kinds.MouseButton1, 0, 90))
+	assert(viewer:IsRefreshing() and hits == 2)
+	viewer:Refresh()
+	assert(hits == 2)
+	done()
+	assert(not viewer:IsRefreshing())
+	viewer:Destroy()
+	local repeatBtn = section:AddRepeatButton({
+		Title = "Repeat",
+		Delay = 0.51,
+		Callback = function()
+			hits += 1
+		end,
+	})
+	objects.Repeat.InputBegan.fire(pointer(kinds.MouseButton1, 0, 0))
+	assert(hits == 3)
+	for token in timers do
+		if token.seconds == 0.51 then
+			timers[token] = nil
+			token.run()
+			break
+		end
+	end
+	assert(hits == 4)
+	input.InputEnded.fire(pointer(kinds.MouseButton1, 0, 0))
+	repeatBtn:Destroy()
+	assert(liveObjects == base and liveConnections == links)
+end
+do
+	local measured = section:AddItemsRepeater({
+		Height = 100,
+		Gap = 4,
+		Items = { 20, 50, 80, 110 },
+		MeasureItem = function(v)
+			return v
+		end,
+		ItemBuilder = function()
+			return nil
+		end,
+	})
+	assert(objects.Viewport.CanvasSize.Y.Offset == 276)
+	measured:SetItems({ 90, 30 })
+	assert(objects.Viewport.CanvasSize.Y.Offset == 128)
+	measured:Destroy()
+end
+do
+	local base, links = liveObjects, liveConnections
+	local entries = { { name = "one", kind = "a" }, { name = "two", kind = "b" }, { name = "three", kind = "a" } }
+	local grid = section:AddDataGrid({
+		Items = entries,
+		FrozenColumns = 1,
+		GroupBy = function(item)
+			return item.kind
+		end,
+		Columns = {
+			{ Id = "kind", Header = "Kind", Width = 70 },
+			{
+				Id = "name",
+				Header = "Name",
+				Width = "auto",
+				CommitEdit = function(row, value)
+					row.name = value
+				end,
+			},
+		},
+	})
+	assert(grid:GetRow(1).Group == "a" and grid:GetRow(3).name == "three")
+	assert(not grid:BeginEdit(1, "name") and grid:BeginEdit(2, "name"))
+	objects.CellEditor.Text = "edited"
+	objects.CellEditor.FocusLost.fire(true)
+	assert(entries[1].name == "edited")
+	objects.Viewport.CanvasPosition = rb.Vector2.new(42, 0)
+	objects.Viewport.Changed.fire()
+	assert(objects.Frozen.Position.X.Offset == 42)
+	objects.Headers.AbsoluteSize = rb.Vector2.new(80, 32)
+	objects.Headers.Changed.fire()
+	assert(objects.Frozen.Position.X.Offset == 0)
+	services.GuiService.SelectedObject = objects.Viewport
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Left }, false)
+	assert(grid:GetRow(1).Expanded == false)
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Right }, false)
+	assert(grid:GetRow(1).Expanded == true)
+	grid:SetGroupExpanded("a", false)
+	assert(grid:GetRow(3).name == "two")
+	grid:Destroy()
+	assert(liveObjects == base and liveConnections == links)
+	local activated = 0
+	w:MenuFlyout({
+		Items = {
+			{
+				Title = "OptionsSub",
+				Items = { {
+					Title = "TestShortcut",
+					Accelerator = "Ctrl+K",
+					Callback = function()
+						activated += 1
+					end,
+				} },
+			},
+		},
+	})
+	objects.OptionsSub.Activated.fire()
+	heldKeys[rb.Enum.KeyCode.LeftControl] = true
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.K, UserInputType = kinds.Keyboard }, false)
+	heldKeys[rb.Enum.KeyCode.LeftControl] = nil
+	assert(activated == 1 and objects.Flyout.disposed)
+	local tip = w:TeachingTip({ Title = "Help", Content = "Test", Anchor = objects.Last, Placement = "TopRight" })
+	assert(objects.TeachingTipTail.Visible)
+	tip:Destroy()
+end
+do
+	local before, connections = liveObjects, liveConnections
+	local reads, n = 0, 100000
+	local cols = { { Id = "x", Header = "X", MinWidth = 65 } }
+	local registered = {}
+	local config = {
+		Register = function(_, id, handle)
+			registered[id] = handle
+		end,
+		Unregister = function(_, id)
+			registered[id] = nil
+		end,
+	}
+	local grid = section:AddDataGrid({
+		Config = config,
+		Id = "picks",
+		Height = 232,
+		Columns = cols,
+		SelectionMode = "Extended",
+		DataSource = {
+			Count = function()
+				return n
+			end,
+			Get = function(_, i)
+				reads += 1
+				return { x = i }
+			end,
+		},
+	})
+	assert(reads == 10 and objects.DataGrid.Size.Y.Offset == 232)
+	local size, links = liveObjects, liveConnections
+	for i = 1, 100000, 997 do
+		grid:ScrollIntoView(i)
+	end
+	assert(liveObjects == size and liveConnections == links and reads < 1100)
+	grid:SetColumnWidth("x", 12)
+	assert(grid:GetColumnWidth("x") == 65)
+	objects.Resize_x.MouseMoved.fire(20, 10)
+	assert(objects.ResizeHint and not objects.ResizeHint.disposed)
+	objects.Resize_x.MouseLeave.fire()
+	assert(objects.ResizeHint.disposed)
+	objects.Resize_x.InputBegan.fire(pointer(kinds.MouseButton1, 20, 10))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 54, 10))
+	input.InputEnded.fire(pointer(kinds.MouseButton1, 54, 10))
+	assert(grid:GetColumnWidth("x") == 99)
+	registered.picks:SetValue({ 2, 3 })
+	assert(registered.picks:GetValue()[1] == 2)
+	services.GuiService.SelectedObject = objects.Viewport
+	local function key(k)
+		input.InputBegan.fire({ KeyCode = k }, false)
+	end
+	local K = rb.Enum.KeyCode
+	heldKeys[K.LeftShift] = true
+	key(K.Down)
+	heldKeys[K.LeftShift] = nil
+	assert(#grid:GetSelected() == 2 and grid:GetSelected()[2] == 4)
+	heldKeys[K.LeftControl] = true
+	key(K.A)
+	heldKeys[K.LeftControl] = nil
+	assert(#grid:GetSelected() == n)
+	key(K.End)
+	assert(grid:GetSelected()[1] == n)
+	key(K.Home)
+	key(K.PageDown)
+	assert(grid:GetSelected()[1] == 6)
+	services.GuiService.SelectedObject = nil
+	local prior = reads
+	n += 1
+	grid:Refresh()
+	assert(reads == prior)
+	grid:SetLoading(true)
+	assert(objects.Loading.Visible)
+	grid:SetLoading(false)
+	n = 1
+	grid:Refresh()
+	assert(#grid:GetSelected() == 0)
+	grid:Destroy()
+	assert(registered.picks == nil)
+	assert(liveObjects == before and liveConnections == connections)
+	local cycle = {}
+	local g = section:AddDataGrid({
+		Columns = cols,
+		Items = { { x = 2 }, { x = 1 } },
+		ClientSort = true,
+		SortChanged = function(_, d)
+			table.insert(cycle, d)
+		end,
+	})
+	g:SetSelected({ 1, 2 })
+	assert(#g:GetSelected() == 1)
+	g:Sort("x")
+	assert(g:GetRow(1).x == 1)
+	g:Sort("x")
+	assert(g:GetRow(1).x == 2)
+	g:Sort("x")
+	assert(table.concat(cycle, ",") == "Ascending,Descending,None")
+	g:Destroy()
+	local big = table.create(100000, { Title = "Test" })
+	local list = section:AddListView({ Items = big, Height = 160 })
+	assert(liveObjects - before < 500)
+	list:Destroy()
+	local builds = 0
+	local rep = section:AddItemsRepeater({
+		Items = big,
+		Height = 160,
+		ItemBuilder = function()
+			builds += 1
+			return nil
+		end,
+	})
+	assert(builds < 12)
+	rep:Destroy()
+	assert(before == liveObjects)
+	local calls = 0
+	local tree = section:AddTreeView({
+		Multi = true,
+		Nodes = { { Title = "lazy", HasChildren = true } },
+		LoadChildren = function()
+			calls += 1
+			return { { Title = "leaf" } }
+		end,
+	})
+	assert(calls == 0)
+	tree:SetExpanded("lazy", true)
+	tree:SetExpanded("lazy", false)
+	tree:SetExpanded("lazy", true)
+	objects.Tree_lazy.Activated.fire()
+	objects.Tree_leaf.Activated.fire()
+	objects.Tree_leaf.MouseEnter.fire()
+	objects.Tree_leaf.MouseButton1Down.fire()
+	assert(objects.Indicator.Size.Y.Offset == 10)
+	objects.Tree_leaf.MouseLeave.fire()
+	assert(objects.Indicator.Size.Y.Offset == 16)
+	assert(objects.Selection.BackgroundTransparency < 1)
+	assert(calls == 1 and #tree:GetSelectedIds() == 2)
+	tree:Destroy()
+	local split = section:AddSplitter({ Min = 90, Max = 300, Size = 160 })
+	assert(objects.Split.Size.Y.Offset == 300)
+	assert(objects.Grip.Size.X.Offset == 1)
+	objects.Splitter.MouseEnter.fire()
+	assert(objects.Grip.Size.X.Offset == 2)
+	objects.Splitter.MouseLeave.fire()
+	split:SetSize(-1)
+	assert(split:GetSize() == 90)
+	split:SetSize(999)
+	assert(split:GetSize() == 300)
+	split:Reset()
+	assert(split:GetSize() == 160)
+	local copied = ""
+	local inspector = split:AddPropertyGrid(split.Second, {
+		Properties = { { Name = "Size", Value = 123, Category = "Layout" } },
+		Copy = function(v)
+			copied = v
+		end,
+	})
+	-- A narrow inspector scrolls instead of squeezing its labels away.
+	objects.Headers.AbsoluteSize = rb.Vector2.new(145, 32)
+	objects.Headers.Changed.fire()
+	assert(objects.Header_Name.Size.X.Offset == 96)
+	assert(objects.Header_Value.Size.X.Offset == 136)
+	assert(objects.Viewport.CanvasSize.X.Offset == 232)
+	objects.Headers.AbsoluteSize = rb.Vector2.new(240, 32)
+	objects.Headers.Changed.fire()
+	assert(objects.Header_Name.Size.X.Offset == 100 and objects.Header_Value.Size.X.Offset == 140)
+	local chevron
+	for _, obj in registry do
+		if obj.Name == "CategoryChevron" and obj.Visible and not obj.disposed then
+			chevron = obj
+		end
+	end
+	assert(chevron and chevron.Rotation == 180)
+	inspector:SetExpanded("Layout", false)
+	assert(chevron.Rotation == 0)
+	inspector:SetExpanded("Layout", true)
+	assert(chevron.Rotation == 180)
+	inspector:CopyValue(1)
+	assert(copied == "123")
+	local paneGrid = split:AddDataGrid(
+		split.First,
+		{ Height = 100, Columns = { { Id = "name", Header = "Name" } }, Items = { { name = "A" } } }
+	)
+	for i = 1, 100 do
+		inspector:SetProperties({ { Name = "Next", Value = i } })
+		paneGrid:Refresh()
+	end
+	split:Destroy()
+	assert(liveObjects == before and liveConnections == connections)
+	local footer = w:AddStatusBar({ Segments = { { Text = "Ready" }, { Separator = true }, { Progress = 0.6 } } })
+	footer:SetSegments({ { Text = "OK" } })
+	footer:Destroy()
+	local block = section:AddSelectableTextBlock({
+		Text = "value",
+		Copy = function(v)
+			copied = v
+		end,
+		Tooltip = "Full value",
+		TooltipPlacement = "Right",
+	})
+	block:SetText("changed")
+	block:Copy()
+	assert(copied == "changed" and not objects.SelectableTextBlock.TextEditable)
+	objects.TextBlock.MouseEnter.fire()
+	for token in timers do
+		if token.seconds == 0.4 then
+			timers[token] = nil
+			token.run()
+		end
+	end
+	assert(objects.HoverTooltip.Visible and objects.HoverTooltip.Text == "Full value")
+	objects.TextBlock.MouseLeave.fire()
+	assert(not objects.HoverTooltip.Visible)
+	block:Destroy()
+	local item = { Title = "NestedToggle", Toggle = true }
+	local ctrl = section:AddParagraph({
+		Title = "ContextTarget",
+		ContextFlyout = { { Title = "MoreActions", Items = {
+			item,
+		} } },
+	})
+	objects.ContextTarget.InputBegan.fire({
+		UserInputType = rb.Enum.UserInputType.MouseButton2,
+		Position = rb.Vector2.new(100, 100),
+	})
+	objects.MoreActions.Activated.fire()
+	objects.NestedToggle.Activated.fire()
+	assert(item.Checked)
+	ctrl:Destroy()
+	local viewer = section:AddScrollViewer({ CanvasSize = rb.UDim2.fromOffset(600, 600) })
+	viewer:ScrollTo(rb.Vector2.new(0, 100))
+	assert(viewer.View.CanvasPosition.Y == 100)
+	viewer:Destroy()
+	local progress = section:AddProgressBar({ Title = "Work", State = "Paused" })
+	progress:SetState("Error")
+	assert(
+		objects.ProgressFill.BackgroundColor3 == core.Theme.Dark.StatusError
+			or objects.ProgressFill.BackgroundColor3 == core.Theme.Light.StatusError
+	)
+	progress:Destroy()
+	print("100k data controls and teardown passed")
+end
+do
+	-- Simulate an expensive renderer without relying on wall-clock timing.
+	local binds = 0
+	simulatedTime = 0
+	local g = section:AddDataGrid({
+		Height = 232,
+		Items = table.create(100, { id = 1 }),
+		Columns = {
+			{
+				Id = "id",
+				Header = "ID",
+				Render = function()
+					binds += 1
+					simulatedTime = (simulatedTime or 0) + 0.004
+				end,
+			},
+		},
+	})
+	assert(binds == 10)
+	g:Refresh()
+	assert(binds == 11)
+	local pending
+	for token in timers do
+		if token.seconds == 0 then
+			pending = token
+		end
+	end
+	assert(pending)
+	timers[pending] = nil
+	pending.run()
+	assert(binds == 12)
+	g:Destroy()
+	for token in timers do
+		assert(token.seconds ~= 0)
+	end
+	simulatedTime = nil
+end
+do
 	local changes, commands = 0, 0
-	local items = { { Title = "Preset", Callback = function() commands += 1 end } }
+	local items = { {
+		Title = "Preset",
+		Callback = function()
+			commands += 1
+		end,
+	} }
 	local split = section:AddToggleSplitButton({
-		Label = "Accent", Title = "Use color", Items = items, Callback = function() changes += 1 end,
+		Label = "Accent",
+		Title = "Use color",
+		Items = items,
+		Callback = function()
+			changes += 1
+		end,
 	})
 	objects["Use color"].Activated.fire()
 	assert(split:GetValue() and changes == 1)
@@ -592,8 +1074,20 @@ do
 	do
 		local items = { { Id = "one", Title = "First" }, { Id = "two", Title = "Second" } }
 		local calls = 0
-		local grid = section:AddGridView({ Title = "Grid", Items = items, Callback = function() calls += 1 end })
-		local flip = section:AddFlipView({ Title = "Preview", Items = items, Callback = function(id) grid:SetValue(id) end })
+		local grid = section:AddGridView({
+			Title = "Grid",
+			Items = items,
+			Callback = function()
+				calls += 1
+			end,
+		})
+		local flip = section:AddFlipView({
+			Title = "Preview",
+			Items = items,
+			Callback = function(id)
+				grid:SetValue(id)
+			end,
+		})
 		assert(not objects.FlipPrevious.Visible and objects.FlipNext.Visible)
 		objects.FlipNext.Activated.fire()
 		assert(grid:GetValue() == "two" and objects.Page_two.Visible and not objects.FlipNext.Visible)
@@ -961,10 +1455,13 @@ do
 	assert(brightPal.IsDark and brightPal.TextOnAccent == rb.Color3.new(0, 0, 0))
 	assert(not deepPal.IsDark and deepPal.TextOnAccent == rb.Color3.new(1, 1, 1))
 	local ramp = {
-		AccentDark3 = rb.Color3.fromRGB(9,29,78), AccentDark2 = rb.Color3.fromRGB(25,66,118),
-		AccentDark1 = rb.Color3.fromRGB(38,98,153), Accent = rb.Color3.fromRGB(49,124,181),
-		AccentLight1 = rb.Color3.fromRGB(63,147,203), AccentLight2 = rb.Color3.fromRGB(136,200,224),
-		AccentLight3 = rb.Color3.fromRGB(172,231,242),
+		AccentDark3 = rb.Color3.fromRGB(9, 29, 78),
+		AccentDark2 = rb.Color3.fromRGB(25, 66, 118),
+		AccentDark1 = rb.Color3.fromRGB(38, 98, 153),
+		Accent = rb.Color3.fromRGB(49, 124, 181),
+		AccentLight1 = rb.Color3.fromRGB(63, 147, 203),
+		AccentLight2 = rb.Color3.fromRGB(136, 200, 224),
+		AccentLight3 = rb.Color3.fromRGB(172, 231, 242),
 	}
 	local night = core.Theme.withAccent(core.Theme.Dark, ramp)
 	local day = core.Theme.withAccent(core.Theme.Light, ramp)
@@ -975,7 +1472,9 @@ do
 	ramp.AccentDark1 = bright
 	w:SetTheme("Light")
 	assert(w:GetResolvedAccent() == day.AccentFillDefault)
-	assert(not pcall(function() w:SetAccent({}) end))
+	assert(not pcall(function()
+		w:SetAccent({})
+	end))
 	assert(w:GetAccent() == ramp.Accent)
 	w:SetTheme("Dark")
 	w:SetAccent(deep)
@@ -1025,7 +1524,7 @@ do
 			treePicked = id
 		end,
 	})
-	assert(not objects.Tree_Child.Visible)
+	assert(not objects.Tree_Child or not objects.Tree_Child.Visible)
 	objects.Toggle_Root.Activated.fire()
 	assert(objects.Tree_Child.Visible)
 	objects.Tree_Child.Activated.fire()
@@ -1055,11 +1554,11 @@ do
 	assert(objects.RangeSlider.disposed and objects.TreeView.disposed and objects.TagBox.disposed)
 end
 do
-	-- Delayed hover tooltip appears after 0.45s and clears on MouseLeave.
+	-- Delayed hover tooltip appears after 0.4s and clears on MouseLeave.
 	objects.Close.MouseEnter.fire()
 	local tipTimer: any = nil
 	for tok in timers do
-		if tok.seconds == 0.45 then
+		if tok.seconds == 0.4 then
 			tipTimer = tok
 			break
 		end
@@ -1203,7 +1702,11 @@ section:AddButton({
 })
 objects.Run.MouseEnter.fire()
 objects.Run.MouseButton1Down.fire()
-assert(not objects.ButtonEdge.Enabled and objects.Run.TextTransparency == 0 and objects.Run.BackgroundColor3 == core.Theme.Dark.AccentFillPressed)
+assert(
+	not objects.ButtonEdge.Enabled
+		and objects.Run.TextTransparency == 0
+		and objects.Run.BackgroundColor3 == core.Theme.Dark.AccentFillPressed
+)
 objects.Run.MouseButton1Up.fire()
 assert(objects.ButtonEdge.Enabled and objects.Run.TextTransparency == 0)
 objects.Run.Activated.fire()
@@ -1374,11 +1877,41 @@ assert(not pcall(function()
 end))
 w:Destroy()
 assert(shell.disposed and input.InputChanged.empty() and input.InputEnded.empty() and input.WindowFocusReleased.empty())
+local topWindow = Window.new({ Parent = {}, Title = "Navigation", NavigationMode = "Top" })
+topWindow:AddTab({ Title = "Home" })
+local settings = topWindow:AddTab({ Title = "Settings", Footer = true })
+assert(
+	objects.Settings.Parent == objects.FooterItems
+		and objects.TabList.ScrollingDirection == rb.Enum.ScrollingDirection.X
+)
+assert(topWindow:SelectTab(settings))
+for i = 1, 12 do
+	topWindow:AddTab({ Title = "Overflow" .. i })
+end
+assert(objects.NavigationOverflow.Visible)
+objects.NavigationOverflow.Activated.fire()
+objects.Overflow12.Activated.fire()
+assert(topWindow:GetSelectedTab().Content.Name == "Overflow12")
+topWindow:Destroy()
 print("Window interaction simulation passed")
 -- Run the shipped example through its real entry point using the same engine doubles.
 components.Window = Window
 env.script = { Core = core, Components = components }
 local library = loadModule("src/init.luau", env)
+if fs.isFile("dist/Vitra.luau") then
+	local bundleEnv = table.clone(env)
+	bundleEnv.typeof = mockTypeof
+	local bundle = loadModule("dist/Vitra.luau", bundleEnv)
+	assert(bundle.Version == library.Version and type(bundle.CreateWindow) == "function")
+	local mounted = bundle:CreateWindow({ Title = "Bundle", Parent = {} })
+	local testGrid = mounted
+		:AddTab({ Title = "Data" })
+		:AddSection()
+		:AddDataGrid({ Columns = { { Id = "x", Header = "X" } }, Items = { { x = 1 } } })
+	assert(testGrid:GetRow(1).x == 1)
+	mounted:Destroy()
+	print("Standalone bundle loaded")
+end
 services.ReplicatedStorage = {
 	WaitForChild = function()
 		return library
@@ -1393,6 +1926,10 @@ env.script = { Destroying = signal() }
 table.clear(createdLabels)
 table.clear(createdToggles)
 loadModule("examples/Demo.client.luau", env)
+objects.Data.Activated.fire()
+objects.Header_Id.Activated.fire()
+objects.Header_Id.Activated.fire()
+assert(objects.StatusBar and objects.Splitter and objects.Tree_Objects)
 objects.Practice.Activated.fire()
 objects.Decrement.Activated.fire()
 objects["Finish round"].Activated.fire()
@@ -1418,7 +1955,10 @@ assert(objects.ResolvedHex.Text == "#88C8E0")
 objects.Swatch_Marigold.Activated.fire()
 local chosen = objects.ResolvedAccent.BackgroundColor3
 assert(objects.ResolvedHex.Text == "#" .. string.upper(chosen:ToHex()))
-assert(objects["Use custom color"].BackgroundColor3 == core.Theme.withAccent(core.Theme.Dark, rb.Color3.fromRGB(255, 185, 0)).AccentFillDefault)
+assert(
+	objects["Use custom color"].BackgroundColor3
+		== core.Theme.withAccent(core.Theme.Dark, rb.Color3.fromRGB(255, 185, 0)).AccentFillDefault
+)
 objects.Menu_Theme.Activated.fire()
 objects.Light.Activated.fire()
 assert(objects.ResolvedAccent.BackgroundColor3 ~= chosen)
@@ -1427,7 +1967,10 @@ objects.Menu_Theme.Activated.fire()
 objects.Dark.Activated.fire()
 objects.ToggleSplitMenu.Activated.fire()
 objects.Orchid.Activated.fire()
-assert(objects["Use custom color"].BackgroundColor3 == core.Theme.withAccent(core.Theme.Dark, rb.Color3.fromRGB(177, 102, 232)).AccentFillDefault)
+assert(
+	objects["Use custom color"].BackgroundColor3
+		== core.Theme.withAccent(core.Theme.Dark, rb.Color3.fromRGB(177, 102, 232)).AccentFillDefault
+)
 objects["Use custom color"].Activated.fire()
 createdToggles[2].Activated.fire()
 assert(objects.Content.BackgroundColor3 == core.Theme.Light.LayerFillDefault)
@@ -1795,9 +2338,21 @@ do
 	local mf = dynamic:MenuFlyout({
 		Position = rb.Vector2.new(120, 140),
 		Items = {
-			{ Title = "Alpha", Checked = true, Callback = function() pickedMenu = "Alpha" end },
+			{
+				Title = "Alpha",
+				Checked = true,
+				Callback = function()
+					pickedMenu = "Alpha"
+				end,
+			},
 			{ Separator = true },
-			{ Title = "Blocked", Disabled = true, Callback = function() pickedMenu = "Blocked" end },
+			{
+				Title = "Blocked",
+				Disabled = true,
+				Callback = function()
+					pickedMenu = "Blocked"
+				end,
+			},
 		},
 	})
 	assert(objects.MenuSeparator ~= nil and objects.MenuAnchor ~= nil)
@@ -1819,10 +2374,22 @@ do
 	local flyAction = ""
 	local cbf = dynamic:CommandBarFlyout({
 		Primary = {
-			{ Title = "Copy", Icon = "copy", Callback = function() flyAction = "Copy" end },
+			{
+				Title = "Copy",
+				Icon = "copy",
+				Callback = function()
+					flyAction = "Copy"
+				end,
+			},
 		},
 		Secondary = {
-			{ Title = "Save", Icon = "save", Callback = function() flyAction = "Save" end },
+			{
+				Title = "Save",
+				Icon = "save",
+				Callback = function()
+					flyAction = "Save"
+				end,
+			},
 		},
 	})
 	local panel = objects.Flyout
@@ -1839,7 +2406,12 @@ do
 	local originalSize = canvas.AbsoluteSize
 	local commands = {}
 	for _, name in { "Copy", "Cut", "Paste", "Rename", "Export", "Delete" } do
-		table.insert(commands, { Title = name, Callback = function() flyAction = name end })
+		table.insert(commands, {
+			Title = name,
+			Callback = function()
+				flyAction = name
+			end,
+		})
 	end
 	canvas.AbsoluteSize = rb.Vector2.new(300, 320) * dynamic:GetScale()
 	local compact = dynamic:CommandBarFlyout({ Primary = commands })
@@ -1867,7 +2439,9 @@ do
 		Title = "PaneTest",
 		PaneTitle = "Side",
 		DefaultOpen = true,
-		Callback = function(v) splitOpen = v end,
+		Callback = function(v)
+			splitOpen = v
+		end,
 	})
 	assert(sv:IsOpen() and objects.SplitPane.Visible)
 	objects.SplitViewToggle.Activated.fire()
@@ -1902,7 +2476,9 @@ do
 		Items = { "A", "B" },
 		ItemBuilder = function(scope, value)
 			built += 1
-			scope.owner:Give(function() cleaned += 1 end)
+			scope.owner:Give(function()
+				cleaned += 1
+			end)
 			local lbl = env.Instance.new("TextLabel")
 			lbl.Name = "Rep_" .. value
 			lbl.Text = value
@@ -1967,7 +2543,9 @@ do
 		Title = "DynamicSingle",
 		Values = { "One", "Two" },
 		Default = "Two",
-		Callback = function(v) ddPick = v end,
+		Callback = function(v)
+			ddPick = v
+		end,
 	})
 	assert(ddSingle:GetValue() == "Two" and #ddSingle:GetValues() == 2)
 	ddSingle:SetValues({ "Two", "Three" })
@@ -2007,10 +2585,17 @@ do
 	assert(objects.RuleLine ~= nil)
 	divRule:Destroy()
 	local divSub = visSec:AddDivider({ Title = "Subgroup", RichText = true, Alignment = "Center" })
-	assert(objects.DividerTitle.RichText == true and objects.DividerTitle.TextXAlignment == rb.Enum.TextXAlignment.Center)
+	assert(
+		objects.DividerTitle.RichText == true and objects.DividerTitle.TextXAlignment == rb.Enum.TextXAlignment.Center
+	)
 	divSub:SetTitle("Updated")
 	assert(objects.DividerTitle.Text == "Updated")
-	local richPara = visSec:AddParagraph({ Title = "<b>Bold</b>", Description = "<i>Note</i>", RichText = true, Alignment = "Right" })
+	local richPara = visSec:AddParagraph({
+		Title = "<b>Bold</b>",
+		Description = "<i>Note</i>",
+		RichText = true,
+		Alignment = "Right",
+	})
 	assert(richPara:IsVisible())
 	richPara:Destroy()
 
@@ -2033,7 +2618,12 @@ do
 
 	-- RangeSlider dynamically widens RangeValue to prevent truncation.
 	local charge = descSec:AddRangeSlider({
-		Title = "Charge", Min = 0, Max = 1000, DefaultLow = 1000, DefaultHigh = 1000, Rounding = 1,
+		Title = "Charge",
+		Min = 0,
+		Max = 1000,
+		DefaultLow = 1000,
+		DefaultHigh = 1000,
+		Rounding = 1,
 	})
 	assert(objects.RangeLow.Text == "1000.0" and objects.RangeHigh.Text == "1000.0")
 	local dragWidth = objects.RangeDrag.Size.X.Offset
@@ -2057,8 +2647,13 @@ do
 	do
 		local calls = 0
 		local gain = descSec:AddSlider({
-			Title = "Typed gain", Min = -5, Max = 5, Rounding = 2,
-			Callback = function() calls += 1 end,
+			Title = "Typed gain",
+			Min = -5,
+			Max = 5,
+			Rounding = 2,
+			Callback = function()
+				calls += 1
+			end,
 		})
 		local box = objects.SliderNumber
 		box.Focused.fire()
@@ -2080,7 +2675,12 @@ do
 	end
 	do
 		local calls = 0
-		local editor = descSec:AddJsonEditor({ Title = "JSON", Callback = function() calls += 1 end })
+		local editor = descSec:AddJsonEditor({
+			Title = "JSON",
+			Callback = function()
+				calls += 1
+			end,
+		})
 		local raw = [[{"z":[null,{},[],false,9.1e-2],"a":"\"\\\u1234","id":9007199254740993}]]
 		objects.JsonApply.Changed.fire()
 		assert(objects.JsonApply.BackgroundColor3 == core.Theme.Light.ControlFillDisabled)
@@ -2123,7 +2723,10 @@ do
 
 	-- Multi-select Dropdown falls back to "<N> selected" when text overflows button width.
 	local narrowDd = descSec:AddDropdown({
-		Title = "Flags", Values = { "Alpha", "Beta", "Gamma" }, Default = { "Alpha", "Beta" }, Multi = true,
+		Title = "Flags",
+		Values = { "Alpha", "Beta", "Gamma" },
+		Default = { "Alpha", "Beta" },
+		Multi = true,
 	})
 	objects.Choose.Size = rb.UDim2.fromOffset(100, 34)
 	objects.Choose.Changed.fire()

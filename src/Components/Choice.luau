@@ -87,7 +87,9 @@ local function choice(
 		pressed = false
 		paint()
 	end))
-	s.owner:Give(b.Activated:Connect(selectValue))
+	s.owner:Give(b.Activated:Connect(function()
+		selectValue()
+	end))
 end
 
 local function check(parent: UI.Scope, o: CheckOptions)

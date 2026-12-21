@@ -1,4 +1,5 @@
 --!strict
+local requireMaid = require(script.Parent.Parent.Core.Maid)
 local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local Flux = require(script.Parent.Parent.Core.Flux)
@@ -19,6 +20,11 @@ export type MenuItem = {
 	Swatch: Color3?,
 	Separator: boolean?,
 	Checked: boolean?,
+	Toggle: boolean?,
+	RadioGroup: string?,
+	Accelerator: string?,
+	Items: { MenuItem }?,
+	CheckedChanged: ((boolean) -> ())?,
 	Disabled: boolean?,
 	Callback: (() -> ())?,
 }
@@ -119,12 +125,120 @@ local function link(parent: UI.Scope, o: LinkOptions)
 	}
 end
 
-local function fillMenu(pop: UI.Scope, items: { MenuItem })
+local function menuHeight(items: { MenuItem }, start: number?): number
+	local h = 12
+	for i = start or 1, #items do
+		local item = items[i]
+		h += (if item.Separator then 9 else 34) + (if i < #items then 2 else 0)
+	end
+	return math.min(264, h)
+end
+
+local input = game:GetService("UserInputService")
+local gui = game:GetService("GuiService")
+local function matches(chord: string, key: Enum.KeyCode): boolean
+	local parts = string.split(string.lower((chord:gsub("%s+", ""))), "+")
+	local name = table.remove(parts)
+	if name == "enter" then
+		name = "return"
+	end
+	if name ~= string.lower(key.Name) then
+		return false
+	end
+	local K = Enum.KeyCode
+	local function held(a: Enum.KeyCode, b: Enum.KeyCode): boolean
+		return input:IsKeyDown(a) or input:IsKeyDown(b)
+	end
+	for _, part in parts do
+		if part ~= "ctrl" and part ~= "shift" and part ~= "alt" then
+			return false
+		end
+	end
+	return (table.find(parts, "ctrl") ~= nil) == held(K.LeftControl, K.RightControl)
+		and (table.find(parts, "shift") ~= nil) == held(K.LeftShift, K.RightShift)
+		and (table.find(parts, "alt") ~= nil) == held(K.LeftAlt, K.RightAlt)
+end
+
+local function fillMenu(
+	pop: UI.Scope,
+	items: { MenuItem },
+	root: UI.Scope?,
+	back: (() -> ())?,
+	cascade: boolean?
+): (ScrollingFrame, { TextButton })
+	local top = root or pop
 	local list = UI.scroll(pop, pop.host)
 	local rows: { TextButton } = {}
 	local layout = list:FindFirstChildOfClass("UIListLayout")
 	if layout then
 		layout.Padding = UDim.new(0, 2)
+	end
+	local child: UI.Scope? = nil
+	local current: TextButton? = nil
+	local pending: thread? = nil
+	local function cancel()
+		if pending then
+			task.cancel(pending)
+			pending = nil
+		end
+	end
+	pop.owner:Give(cancel)
+	local function closeChild()
+		cancel()
+		if child then
+			child.owner:Destroy()
+			child = nil
+		end
+		current = nil
+		list.Visible = true
+	end
+	local commands: { [number]: () -> () } = {}
+	pop.owner:Give(input.InputBegan:Connect(function(e, processed)
+		if processed or child or input:GetFocusedTextBox() or top.owner:IsDestroyed() or not e.KeyCode then
+			return
+		end
+		if back and (e.KeyCode == Enum.KeyCode.Left or e.KeyCode == Enum.KeyCode.DPadLeft) then
+			back()
+			return
+		end
+		for i, item in items do
+			if item.Disabled or item.Separator then
+				continue
+			end
+			local k = e.KeyCode
+			if
+				(item.Accelerator and matches(item.Accelerator, k))
+				or (
+					gui.SelectedObject == rows[i]
+					and (
+						(item.Items and (k == Enum.KeyCode.Right or k == Enum.KeyCode.DPadRight))
+						or k == Enum.KeyCode.Return
+					)
+				)
+			then
+				commands[i]()
+				return
+			end
+		end
+	end))
+	if back and not cascade then
+		local previous = UI.ghostButton(pop, list, "MenuBack", UDim2.new(1, 0, 0, 32))
+		previous.LayoutOrder = 0
+		UI.glyph(pop, previous, "chevronLeft", 10, 9, nil, 14)
+		local caption = UI.label(pop, previous, "Back", false)
+		caption.Position = UDim2.fromOffset(36, 0)
+		caption.Size = UDim2.new(1, -48, 1, 0)
+		pop.owner:Give(previous.Activated:Connect(function()
+			back()
+		end))
+	end
+	-- Reserve the same leading gutter for all commands at a menu level.
+	local inset = 12
+	for _, item in items do
+		if item.Checked ~= nil or item.Toggle or item.RadioGroup or item.Swatch or (item.Icon and item.Icon ~= "") then
+			inset = 38
+			break
+		end
 	end
 	for i, item in items do
 		if item.Separator then
@@ -144,10 +258,17 @@ local function fillMenu(pop: UI.Scope, items: { MenuItem })
 		rows[i] = row
 		row.LayoutOrder = i
 		row.Interactable = not disabled
+		row.Selectable = not disabled
 		local hasIcon = item.Icon ~= nil and item.Icon ~= ""
-		local hasCheck = item.Checked ~= nil
-		local inset = if hasCheck or hasIcon or item.Swatch then 38 else 12
-		if item.Checked then
+		if item.RadioGroup and item.Checked then
+			local dot = UI.frame(pop, row, "Radio", UDim2.fromOffset(8, 8))
+			dot.Position = UDim2.fromOffset(14, 13)
+			dot.BackgroundTransparency = 0
+			UI.round(pop, dot, "Pill")
+			UI.paint(pop, function(p)
+				dot.BackgroundColor3 = p.AccentFillDefault
+			end)
+		elseif item.Checked then
 			UI.glyph(pop, row, "check", 11, 10, function(p)
 				return if disabled then p.TextDisabled else p.TextPrimary
 			end, 14)
@@ -164,37 +285,137 @@ local function fillMenu(pop: UI.Scope, items: { MenuItem })
 		local label = UI.label(pop, row, titleText, false)
 		label.Position = UDim2.fromOffset(inset, 0)
 		label.Size = UDim2.new(1, -inset - 8, 1, 0)
+		if item.Items then
+			local arrow = UI.glyph(pop, row, "chevronRight", 0, 0, function(p)
+				return if disabled then p.TextDisabled else p.TextSecondary
+			end, 14)
+			arrow.Position = UDim2.new(1, -26, 0.5, -7)
+			label.Size = UDim2.new(1, -inset - 36, 1, 0)
+		elseif item.Accelerator then
+			local suffix = UI.label(pop, row, item.Accelerator, true)
+			local width = math.clamp(
+				game:GetService("TextService"):GetTextSize(
+					item.Accelerator,
+					Theme.Typography.CaptionSize,
+					Theme.Typography.Body,
+					Vector2.new(300, 20)
+				).X + 4,
+				32,
+				96
+			)
+			suffix.TextSize = Theme.Typography.CaptionSize
+			suffix.TextXAlignment = Enum.TextXAlignment.Right
+			suffix.Position = UDim2.new(1, -width - 12, 0, 0)
+			suffix.Size = UDim2.new(0, width, 1, 0)
+			label.Size = UDim2.new(1, -inset - width - 24, 1, 0)
+		end
 		if disabled then
 			UI.paint(pop, function(p)
 				label.TextColor3 = p.TextDisabled
 			end)
 		end
-		pop.owner:Give(row.Activated:Connect(function()
+		local function openSub(focus: boolean)
+			local nested = item.Items
+			if disabled or not nested or current == row then
+				return
+			end
+			closeChild()
+			local sub = UI.child(pop)
+			current = row
+			child = sub
+			local overlay = top.overlay
+			local scale = pop.ctx.scale()
+			local bounds = pop.ctx.view.AbsoluteSize / scale
+			local pos = (row.AbsolutePosition - pop.ctx.view.AbsolutePosition) / scale
+			local right = pos.X + row.AbsoluteSize.X / scale + 4
+			local side = overlay ~= nil and not UI.isTouchOnly() and (right + 220 <= bounds.X or pos.X >= 220)
+			if side and overlay then
+				local h = math.min(menuHeight(nested), math.max(36, bounds.Y - 16))
+				local panel = UI.frame(sub, overlay, "SubMenu", UDim2.fromOffset(212, h))
+				panel.ZIndex = pop.host.ZIndex + 5
+				panel.Active = true
+				panel.Position = UDim2.fromOffset(
+					if right + 220 <= bounds.X then right else pos.X - 216,
+					math.clamp(pos.Y - 6, 8, math.max(8, bounds.Y - h - 8))
+				)
+				local stroke = UI.surface(sub, panel, Theme.Radius.Surface)
+				UI.paint(sub, function(p)
+					UI.paintFlyout(p, panel, stroke)
+				end)
+				UI.shadow(sub, overlay, panel, Theme.Radius.Surface, panel.ZIndex - 1)
+				UI.acrylic(sub.owner, panel, pop.ctx.acrylic)
+				sub.host = UI.frame(sub, panel, "SubMenuInner", UDim2.new(1, -12, 1, -12))
+				sub.host.Position = UDim2.fromOffset(6, 6)
+				sub.host.ZIndex = panel.ZIndex + 1
+			else
+				list.Visible = false
+			end
+			local _, buttons = fillMenu(sub, nested, top, function()
+				closeChild()
+				gui.SelectedObject = row
+			end, side)
+			if focus then
+				for j, entry in nested do
+					if buttons[j] and not entry.Disabled then
+						gui.SelectedObject = buttons[j]
+						break
+					end
+				end
+			end
+		end
+		pop.owner:Give(row.MouseEnter:Connect(function()
+			cancel()
+			if current == row or UI.isTouchOnly() then
+				return
+			end
+			if child or item.Items then
+				pending = task.delay(0.25, function()
+					pending = nil
+					closeChild()
+					if item.Items and top.overlay then
+						openSub(false)
+					end
+				end)
+			end
+		end))
+		pop.owner:Give(row.MouseLeave:Connect(cancel))
+		local function invoke()
 			if disabled then
 				return
 			end
-			pop.owner:Destroy()
+			if item.Items then
+				openSub(gui.SelectedObject == row)
+				return
+			end
+			if item.RadioGroup then
+				for _, peer in items do
+					if peer.RadioGroup == item.RadioGroup then
+						peer.Checked = peer == item
+					end
+				end
+			elseif item.Toggle then
+				item.Checked = not item.Checked
+			end
+			top.owner:Destroy()
+			if item.CheckedChanged then
+				item.CheckedChanged(item.Checked == true)
+			end
 			if item.Callback then
 				item.Callback()
 			end
+		end
+		commands[i] = invoke
+		pop.owner:Give(row.Activated:Connect(function()
+			invoke()
 		end))
 	end
 	return list, rows
 end
 
-local function menuHeight(items: { MenuItem }, start: number?): number
-	local h = 12
-	for i = start or 1, #items do
-		local item = items[i]
-		h += (if item.Separator then 9 else 34) + (if i < #items then 2 else 0)
-	end
-	return math.min(264, h)
-end
-
 local function menuFlyout(parent: UI.Scope, o: MenuFlyoutOptions): UI.Handle
 	assert(#o.Items > 0, "MenuFlyout requires at least one item")
 	local items = table.clone(o.Items)
-	local tempOwner: any = nil
+	local tempOwner: requireMaid.Maid? = nil
 	local anchor = o.Anchor
 	if not anchor and o.Position then
 		local pos = o.Position
@@ -215,17 +436,18 @@ local function menuFlyout(parent: UI.Scope, o: MenuFlyoutOptions): UI.Handle
 		alignLeft = o.AlignLeft,
 		lightDismiss = true,
 	})
-	if tempOwner then
+	local temporary = tempOwner
+	if temporary then
 		if pop.owner:IsDestroyed() then
-			tempOwner:Destroy()
+			temporary:Destroy()
 		else
 			pop.owner:Give(function()
-				tempOwner:Destroy()
+				temporary:Destroy()
 			end)
 		end
 	end
 	if not pop.owner:IsDestroyed() then
-		fillMenu(pop, items)
+		fillMenu(pop, items, nil, nil)
 	end
 	return {
 		Destroy = function(_self: unknown)
@@ -234,6 +456,13 @@ local function menuFlyout(parent: UI.Scope, o: MenuFlyoutOptions): UI.Handle
 	}
 end
 
+local function actionItems(actions: { Action }): { MenuItem }
+	local result: { MenuItem } = {}
+	for i, v in actions do
+		result[i] = { Title = v.Title, Icon = v.Icon, Swatch = v.Swatch, Callback = v.Callback }
+	end
+	return result
+end
 local function menu(s: UI.Scope, host: GuiObject, more: TextButton, arrow: Frame, items: { Action })
 	local turn = UI.tween(s, arrow)
 	s.owner:Give(more.Activated:Connect(function()
@@ -251,7 +480,7 @@ local function menu(s: UI.Scope, host: GuiObject, more: TextButton, arrow: Frame
 		pop.owner:Give(function()
 			turn({ Rotation = 0 }, Theme.Motion.Control)
 		end)
-		fillMenu(pop, items)
+		fillMenu(pop, actionItems(items), nil, nil)
 	end))
 end
 
@@ -280,7 +509,7 @@ local function bar(parent: UI.Scope, o: BarOptions)
 		if pop.owner:IsDestroyed() then
 			return
 		end
-		fillMenu(pop, items)
+		fillMenu(pop, actionItems(items), nil, nil)
 		-- The flyout backdrop blocks the original headers. Mirror their hit areas
 		-- above it so pointer movement can switch menus without a second click.
 		local overlay = pop.overlay :: Frame

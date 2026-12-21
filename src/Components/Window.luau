@@ -1,4 +1,5 @@
 --!strict
+local StatusBar = require(script.Parent.StatusBar)
 local Identity = require(script.Parent.Identity)
 local Players = game:GetService("Players")
 local Input = game:GetService("UserInputService")
@@ -32,6 +33,7 @@ export type Options = {
 	ToggleKey: Enum.KeyCode?,
 	Resizable: boolean?,
 	SidebarCollapsed: boolean?,
+	NavigationMode: ("Left" | "Top")?,
 	Profile: { Name: string, Detail: string, Image: string? }?,
 }
 export type Window = {
@@ -42,6 +44,7 @@ export type Window = {
 	MenuFlyout: (self: Window, config: Actions.MenuFlyoutOptions) -> UI.Handle,
 	CommandBarFlyout: (self: Window, config: CommandBar.FlyoutOptions) -> UI.Handle,
 	Navigation: Frame,
+	AddStatusBar: (Window, StatusBar.Options) -> StatusBar.Handle,
 	AddTab: (self: Window, options: Tab.Options) -> Tab.Tab,
 	SelectTab: (self: Window, target: number | string | Tab.Tab) -> boolean,
 	GetSelectedTab: (self: Window) -> Tab.Tab?,
@@ -116,7 +119,7 @@ end
 local function build(owner: Maid.Maid, options: Options): Window
 	local parent = options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
 	local themeName: Theme.Name = if options.Theme == "Light" then "Light" else "Dark"
-	local customAccent = Theme.snapshotAccent(options.Accent)
+	local customAccent: Theme.FrozenAccent? = Theme.snapshotAccent(options.Accent)
 	local function resolvePalette(): typeof(Theme.Dark)
 		local base = if themeName == "Light" then Theme.Light else Theme.Dark
 		return if customAccent then Theme.withAccent(base, customAccent) else base
@@ -198,7 +201,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local active, focus = trackFocus(owner, parent, shell, gui)
 	local isMaximized, setMaximized = Flux.signal(false)
 	local accented, setAccented = Flux.signal(options.AccentTitleBar == true)
-	local function captionInk(p: Theme.Palette)
+	local function captionInk(p: typeof(Theme.Dark))
 		local ink = if accented() then Theme.accentInk(p.AccentBase) else p.TextPrimary
 		return if active() then ink else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.38)
 	end
@@ -367,6 +370,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		return button, isHot
 	end
 	local capY = if isTouch then 4 else 6
+	local topNav = options.NavigationMode == "Top"
 	local menu = control("ToggleNavigation", UDim2.fromOffset(4, capY), false, true)
 	local minimize = control("Minimize", UDim2.new(1, -capW * 2, 0, 0))
 	local maximize = control("Maximize", UDim2.new(1, -capW * 2, 0, 0))
@@ -375,6 +379,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 		minimize.Position = UDim2.new(1, -capW * 3, 0, 0)
 	end
 	local close, closeHot = control("Close", UDim2.new(1, -capW, 0, 0), true)
+	menu.Visible = not topNav
+	local footer, setFooter = Flux.signal(0)
+	local status: StatusBar.Handle? = nil
 	local clip = frame(shell, "Body")
 	clip.Position = UDim2.fromOffset(0, Layout.Header)
 	clip.Size = UDim2.new(1, 0, 1, -Layout.Header)
@@ -491,8 +498,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 		local visible: Vector2
 		position, full, visible = Layout.fit(size, requested, origin, open, maximized)
-		local narrow = Layout.isCompact(full)
-		local hiddenRail = full.X < Layout.MinimalWidth
+		local narrow = not topNav and Layout.isCompact(full)
+		local hiddenRail = topNav or full.X < Layout.MinimalWidth
 		if compact ~= narrow or hiddenRail ~= minimal then
 			minimal = hiddenRail
 			collapsed = if compact == nil and options.SidebarCollapsed ~= nil then options.SidebarCollapsed else narrow
@@ -511,7 +518,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		dismissPane.Visible = overlay
 		dismissPane.BackgroundTransparency = 1 - 0.22 * expanded
 		navSurface.Visible = overlay
-		navigation.Visible = paneWidth > 0
+		navigation.Visible = topNav or paneWidth > 0
 		navigation.Active = overlay
 		local radius = UDim.new(0, if maximized then 0 else Theme.Radius.Surface)
 		shellCorner.CornerRadius = radius
@@ -535,24 +542,25 @@ local function build(owner: Maid.Maid, options: Options): Window
 		headerCorner.BottomLeftRadius = if maximized then radius else lowerRadius
 		headerCorner.BottomRightRadius = if maximized then radius else lowerRadius
 		-- Reveal a fixed layout so minimizing cannot reflow rows or reset scroll.
-		body.Size = UDim2.new(1, 0, 0, math.max(0, full.Y - Layout.Header))
+		body.Size = UDim2.new(1, 0, 0, math.max(0, full.Y - Layout.Header - footer()))
 		grip.Visible = options.Resizable ~= false and open == 1 and not minimized and not maximized
 		for _, edge in resizeEdges do
 			edge.Visible = grip.Visible
 		end
-		navigation.Size = UDim2.new(0, paneWidth, 1, 0)
+		navigation.Size = if topNav then UDim2.new(1, 0, 0, 48) else UDim2.new(0, paneWidth, 1, 0)
 		if overlay then
 			setPaneOpen(true)
 		end
-		content.Position = UDim2.fromOffset(width, 0)
-		content.Size = UDim2.new(1, -width, 1, 0)
+		local navHeight = if topNav then 48 else 0
+		content.Position = UDim2.fromOffset(width, navHeight)
+		content.Size = UDim2.new(1, -width, 1, -navHeight)
 		local hairline = Theme.StrokeWidth / factor
 		local r = if hiddenRail then 0 else Theme.Radius.Surface
 		contentCorner.TopLeftRadius = UDim.new(0, r)
 		contentLeftEdge.Visible = not hiddenRail
 		contentCornerClip.Visible = not hiddenRail
-		local bodyH = math.max(1, full.Y - Layout.Header)
-		contentTopEdge.Position = UDim2.fromOffset(width + r, 0)
+		local bodyH = math.max(1, full.Y - Layout.Header - footer())
+		contentTopEdge.Position = UDim2.fromOffset(width + r, navHeight)
 		contentTopEdge.Size = UDim2.new(1, -width - r, hairline / bodyH, 0)
 		contentLeftEdge.Position = UDim2.fromOffset(width, r)
 		contentLeftEdge.Size = UDim2.new(hairline / math.max(1, full.X), 0, 1, -r)
@@ -835,8 +843,18 @@ local function build(owner: Maid.Maid, options: Options): Window
 		name.FontFace = Theme.Typography.SemiBoldFace
 		name.TextSize = Theme.Typography.BodySize
 		detail.TextSize = Theme.Typography.CaptionSize
+		if topNav then
+			UI.tooltip(root, avatar, profile.Name .. " · " .. profile.Detail)
+		end
 		local function resizeProfile()
 			local width = navigation.AbsoluteSize.X / scale()
+			if topNav then
+				avatar.Position = UDim2.new(1, -44, 0, 6)
+				avatar.Visible = true
+				name.Visible = false
+				detail.Visible = false
+				return
+			end
 			local visible = width >= 140
 			local showAvatar = width >= 108
 			local avatarSize = 36
@@ -871,7 +889,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end
 	owner:Give(dismissPane.Activated:Connect(dismissNavigation))
 	local addTab, selectTab, getSelectedTab, getSelectedButton =
-		Tab.attach(owner, navigation, content, ctx, profile ~= nil, dismissNavigation)
+		Tab.attach(owner, navigation, content, ctx, profile ~= nil, dismissNavigation, topNav)
 	local paneKeys: Maid.Maid? = nil
 	Flux.effect(owner, function()
 		if paneKeys then
@@ -905,6 +923,20 @@ local function build(owner: Maid.Maid, options: Options): Window
 		CommandBarFlyout = function(_self: Window, config: CommandBar.FlyoutOptions)
 			return CommandBar.flyout(root, config)
 		end,
+		AddStatusBar = function(_: Window, o: StatusBar.Options)
+			if status then
+				status:Destroy()
+			end
+			setFooter(32)
+			local result = StatusBar.new({ owner = owner, ctx = ctx, host = clip }, o, function()
+				status = nil
+				if not owner:IsDestroyed() then
+					setFooter(0)
+				end
+			end)
+			status = result
+			return result
+		end,
 		AddTab = function(_self: Window, config: Tab.Options): Tab.Tab
 			return addTab(config)
 		end,
@@ -918,7 +950,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		Navigation = navigation,
 		GetMotion = getMotion,
 		SetMotion = function(_self: Window, nextMode: UI.MotionMode)
-			assert(nextMode == "Full" or nextMode == "Reduced" or nextMode == "Off", "Invalid motion mode")
+			local valid = nextMode == "Full" or nextMode == "Reduced" or nextMode == "Off"
+			assert(valid, "Invalid motion mode")
 			mode = nextMode
 			setContinuousMotion(mode == "Full")
 		end,

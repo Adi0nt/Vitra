@@ -54,7 +54,9 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 			o.Callback(value)
 		end
 	end
-	local display = UI.sliderNumber(s, host, "SliderNumber", digits, read, set)
+	local display = UI.sliderNumber(s, host, "SliderNumber", digits, read, function(value)
+		set(value)
+	end)
 	local textService = game:GetService("TextService")
 	local fmt = "%." .. digits .. "f"
 	local function measure(n: number)

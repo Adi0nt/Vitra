@@ -96,7 +96,7 @@ local function new(parent: UI.Scope, o: Options)
 	}
 end
 -- Lightweight WinUI 3 section hairline rule or subtle subheader inside a card.
-local function divider(parent: UI.Scope, o: DividerOptions?)
+local function divider(parent: UI.Scope, o: DividerOptions?): UI.Handle & { SetTitle: ((unknown, string) -> ())? }
 	local cfg: DividerOptions = o or {}
 	local hasTitle = cfg.Title ~= nil and cfg.Title ~= ""
 	local s = UI.row(parent, cfg.Title or "Rule", 0)

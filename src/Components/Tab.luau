@@ -1,4 +1,5 @@
 --!strict
+local Actions = require(script.Parent.Actions)
 local Identity = require(script.Parent.Identity)
 local Core = script.Parent.Parent.Core
 local Section = require(script.Parent.Section)
@@ -11,7 +12,14 @@ local Layout = require(Core.WindowLayout)
 type Palette = typeof(Theme.Dark)
 export type BadgeKind = Identity.BadgeKind
 export type BadgeValue = Identity.BadgeValue
-export type Options = { Title: string, Icon: string?, Badge: BadgeValue?, BadgeKind: BadgeKind?, Columns: number? }
+export type Options = {
+	Title: string,
+	Icon: string?,
+	Badge: BadgeValue?,
+	BadgeKind: BadgeKind?,
+	Columns: number?,
+	Footer: boolean?,
+}
 export type Tab = {
 	Content: ScrollingFrame,
 	AddSection: (self: Tab, options: Section.Options?) -> Section.Section,
@@ -59,9 +67,22 @@ local function attach(
 	content: Frame,
 	ctx: UI.Context,
 	profile: boolean,
-	onInvoke: () -> ()
+	onInvoke: () -> (),
+	horizontal: boolean?
 )
 	local rail = list(parent, navigation, "TabList", 4, ITEM_GAP)
+	local footer = list(parent, navigation, "FooterItems", 4, ITEM_GAP)
+	local footCount = 0
+	if horizontal then
+		for _, bar in { rail, footer } do
+			bar.ScrollingDirection = Enum.ScrollingDirection.X
+			bar.AutomaticCanvasSize = Enum.AutomaticSize.X
+			local layout = bar:FindFirstChildOfClass("UIListLayout")
+			if layout then
+				layout.FillDirection = Enum.FillDirection.Horizontal
+			end
+		end
+	end
 	local navScope: UI.Scope = { owner = parent, ctx = ctx, host = navigation }
 	local lane = UI.frame(navScope, navigation, "IndicatorLane", rail.Size)
 	lane.ClipsDescendants = true
@@ -119,6 +140,21 @@ local function attach(
 		)
 		tooltip.Visible = true
 	end
+	local entries: { Entry } = {}
+	local current, choose = Flux.signal(nil :: Entry?)
+	local overflow: { Actions.MenuItem } = {}
+	local more: TextButton? = nil
+	if horizontal then
+		local button = UI.ghostButton(navScope, navigation, "NavigationOverflow", UDim2.fromOffset(36, 36))
+		UI.glyph(navScope, button, "more", 9, 9, nil, 18)
+		UI.tooltip(navScope, button, "More pages")
+		parent:Give(button.Activated:Connect(function()
+			if #overflow > 0 then
+				Actions.menuFlyout(navScope, { Anchor = button, Items = overflow })
+			end
+		end))
+		more = button
+	end
 	local function positionRail()
 		local width = navigation.AbsoluteSize.X / ctx.scale()
 		local collapsed = width < 140
@@ -127,8 +163,57 @@ local function attach(
 		local edge = 4 + math.round(4 * fraction)
 		rail.Position = UDim2.fromOffset(edge, top)
 		rail.Size = UDim2.new(1, -edge * 2, 1, -top - 8)
+		footer.Visible = footCount > 0
+		local reserve = math.min(
+			footCount * (if horizontal then 152 + ITEM_GAP else ITEM_STRIDE),
+			math.floor((if horizontal then width else navigation.AbsoluteSize.Y / ctx.scale()) * 0.45)
+		)
+		if horizontal and more then
+			local endPad = if profile then 52 else 4
+			local space = math.max(0, width - endPad - reserve - 4)
+			local buttons: { Entry } = {}
+			for _, v in entries do
+				if v.button.Parent == rail then
+					table.insert(buttons, v)
+				end
+			end
+			local stride = 152 + ITEM_GAP
+			local clipped = #buttons * stride > space + ITEM_GAP
+			local usable = math.max(0, space - (if clipped then 40 else 0))
+			local capacity = math.max(1, math.floor((usable + ITEM_GAP) / stride))
+			local selected = current()
+			local active = if selected then table.find(buttons, selected) else nil
+			table.clear(overflow)
+			for i, v in buttons do
+				local shown = i <= capacity
+				if active and active > capacity then
+					shown = i < capacity or i == active
+				end
+				v.button.Visible = shown
+				v.button.Size = UDim2.fromOffset(math.min(152, usable), ITEM_HEIGHT)
+				if not shown then
+					table.insert(overflow, {
+						Title = v.handle.Content.Name,
+						Callback = function()
+							v.handle:Select()
+							onInvoke()
+						end,
+					})
+				end
+			end
+			more.Visible = #overflow > 0
+			more.Position = UDim2.fromOffset(usable + 6, 6)
+			rail.Position = UDim2.fromOffset(4, 4)
+			rail.Size = UDim2.new(0, usable, 1, -8)
+			footer.Position = UDim2.new(1, -reserve - endPad, 0, 4)
+			footer.Size = UDim2.new(0, reserve, 1, -8)
+		else
+			rail.Size = UDim2.new(1, -edge * 2, 1, -top - 8 - reserve)
+			footer.Position = UDim2.new(0, edge, 1, -reserve - 8)
+			footer.Size = UDim2.new(1, -edge * 2, 0, reserve)
+		end
 		lane.Position = rail.Position
-		lane.Size = rail.Size
+		lane.Size = if footCount > 0 then UDim2.new(1, -edge * 2, 1, if horizontal then -8 else -top - 8) else rail.Size
 		if not collapsed or width < Layout.Rail then
 			hideTooltip(nil)
 		end
@@ -137,9 +222,8 @@ local function attach(
 	parent:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(positionRail))
 	rail.Visible = true
 	UI.adaptiveScroll(navScope, rail, 2)
+	UI.adaptiveScroll(navScope, footer, 2)
 
-	local entries: { Entry } = {}
-	local current, choose = Flux.signal(nil :: Entry?)
 	local serial = 0
 	-- A single indicator can travel through intervening rows without being clipped.
 	local offset, travel = 0, 0
@@ -147,6 +231,14 @@ local function attach(
 		local item = current()
 		pill.Visible = item ~= nil
 		if item then
+			if horizontal then
+				pill.Size = UDim2.fromOffset(24, 3)
+				pill.Position = UDim2.fromOffset(
+					math.round((item.button.AbsolutePosition.X - rail.AbsolutePosition.X) / ctx.scale() + 64),
+					ITEM_HEIGHT - 2
+				)
+				return
+			end
 			local y = (item.button.AbsolutePosition.Y - rail.AbsolutePosition.Y) / ctx.scale()
 			pill.Position = UDim2.fromOffset(0, math.round(y + ITEM_HEIGHT / 2 + offset))
 		end
@@ -168,17 +260,41 @@ local function attach(
 		if not selected then
 			return
 		end
-		local index = table.find(entries, selected)
-		local height = rail.AbsoluteSize.Y
-		if not index or height <= 0 then
+		local target = if selected.button.Parent == footer then footer else rail
+		local index = 0
+		for _, v in entries do
+			if v.button.Parent == target then
+				index += 1
+			end
+			if v == selected then
+				break
+			end
+		end
+		if horizontal and target == rail then
+			positionRail()
+			rail.CanvasPosition = Vector2.zero
+			return
+		end
+		if horizontal then
+			local x = (index - 1) * (152 + ITEM_GAP) * ctx.scale()
+			local limit = x + 152 * ctx.scale() - target.AbsoluteSize.X
+			target.CanvasPosition =
+				Vector2.new(math.max(0, math.clamp(target.CanvasPosition.X, math.min(x, limit), x)), 0)
+			return
+		end
+		if index == 0 then
+			return
+		end
+		local height = target.AbsoluteSize.Y
+		if height <= 0 then
 			return
 		end
 		-- CanvasPosition and AbsoluteSize both use screen pixels under UIScale.
 		local top = (index - 1) * ITEM_STRIDE * ctx.scale()
 		local bottom = top + ITEM_HEIGHT * ctx.scale()
-		local y = rail.CanvasPosition.Y
+		local y = target.CanvasPosition.Y
 		if top < y or bottom > y + height then
-			rail.CanvasPosition = Vector2.new(0, if top < y then top else bottom - height)
+			target.CanvasPosition = Vector2.new(0, if top < y then top else bottom - height)
 		end
 	end
 	local function selectEntry(item: Entry)
@@ -196,6 +312,7 @@ local function attach(
 		moveIndicator(1, if travel ~= 0 then motion.Slide else 0, 0)
 		reveal()
 	end
+	parent:Give(footer:GetPropertyChangedSignal("AbsoluteSize"):Connect(reveal))
 	parent:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(reveal))
 	parent:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(reveal))
 	parent:Give(function()
@@ -296,9 +413,19 @@ local function attach(
 		end
 		layoutPage()
 		owner:Give(content:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPage))
-		local button = create(owner, "TextButton", rail, function(b: TextButton)
+		if options.Footer then
+			footCount += 1
+			positionRail()
+			owner:Give(function()
+				footCount -= 1
+				if not parent:IsDestroyed() then
+					positionRail()
+				end
+			end)
+		end
+		local button = create(owner, "TextButton", if options.Footer then footer else rail, function(b: TextButton)
 			b.Name = options.Title
-			b.Size = UDim2.new(1, 0, 0, ITEM_HEIGHT)
+			b.Size = if horizontal then UDim2.fromOffset(152, ITEM_HEIGHT) else UDim2.new(1, 0, 0, ITEM_HEIGHT)
 			b.LayoutOrder = serial
 			b.AutoButtonColor = false
 			b.BorderSizePixel = 0
@@ -463,6 +590,9 @@ local function attach(
 				end
 				hideTooltip(item)
 				owner:Destroy()
+				if horizontal then
+					positionRail()
+				end
 				if wasSelected and #entries > 0 then
 					selectEntry(entries[math.min(index, #entries)])
 				end
@@ -524,6 +654,9 @@ local function attach(
 			error(item, 2)
 		end
 		table.insert(entries, item)
+		if horizontal then
+			positionRail()
+		end
 		if not current() then
 			selectEntry(item)
 		end

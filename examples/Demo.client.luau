@@ -203,19 +203,53 @@ local colors = {
 local accentActions = {}
 for _, index in { 7, 11, 5, 9 } do
 	local entry = colors[index]
-	table.insert(accentActions, { Title = entry.Name, Swatch = entry.Color, Callback = function() applyAccent(entry.Color) end })
+	table.insert(accentActions, {
+		Title = entry.Name,
+		Swatch = entry.Color,
+		Callback = function()
+			applyAccent(entry.Color)
+		end,
+	})
 end
 display:AddMenuBar({
 	Menus = {
-		{ Title = "Theme", Items = {
-			{ Title = "Light", Callback = function() chooseTheme(true) end },
-			{ Title = "Dark", Callback = function() chooseTheme(false) end },
-		} },
+		{
+			Title = "Theme",
+			Items = {
+				{
+					Title = "Light",
+					Callback = function()
+						chooseTheme(true)
+					end,
+				},
+				{
+					Title = "Dark",
+					Callback = function()
+						chooseTheme(false)
+					end,
+				},
+			},
+		},
 		{ Title = "Accent", Items = accentActions },
-		{ Title = "View", Items = {
-			{ Title = "Icons only", Icon = "menu", Callback = function() navigation(true) end },
-			{ Title = "Icons and labels", Icon = "list", Callback = function() navigation(false) end },
-		} },
+		{
+			Title = "View",
+			Items = {
+				{
+					Title = "Icons only",
+					Icon = "menu",
+					Callback = function()
+						navigation(true)
+					end,
+				},
+				{
+					Title = "Icons and labels",
+					Icon = "list",
+					Callback = function()
+						navigation(false)
+					end,
+				},
+			},
+		},
 	},
 })
 local status = display:AddInfoBar({
@@ -245,12 +279,18 @@ local swatches = display:AddColorPalette({
 	Title = "Windows colors",
 	ShowAccent = true,
 	Colors = colors,
-	Callback = function(color) applyAccent(color) end,
+	Callback = function(color)
+		applyAccent(color)
+	end,
 })
 local function activateAccent(enabled: boolean)
 	window:SetAccent(if not enabled then nil elseif customColor == steelBlue.Accent then steelBlue else customColor)
 	swatches:SetValue(if enabled then customColor else nil, true)
-	status:SetContent(if enabled then "Custom color #" .. string.upper(customColor:ToHex()) .. " adapts to the active theme." else "Using the default theme accent.")
+	status:SetContent(
+		if enabled
+			then "Custom color #" .. string.upper(customColor:ToHex()) .. " adapts to the active theme."
+			else "Using the default theme accent."
+	)
 end
 display:AddToggle({
 	Title = "Accent title bar and window borders",
@@ -274,7 +314,11 @@ local accentPicker = display:AddColorPicker({
 	Default = customColor,
 	Callback = function(color: Color3)
 		customColor = color
-		if custom:GetValue() then activateAccent(true) else custom:SetValue(true) end
+		if custom:GetValue() then
+			activateAccent(true)
+		else
+			custom:SetValue(true)
+		end
 	end,
 })
 applyAccent = function(color: Color3)
@@ -464,7 +508,8 @@ local day = plan:AddDatePicker({ Title = "Session date", Callback = syncDate })
 local start = plan:AddTimePicker({ Title = "Start time", Default = "09:00" })
 local dates = schedule:AddSection({ Title = "Calendar" })
 local monthView = dates:AddCalendarView({ Title = "Choose a day", Default = day:GetValue(), Callback = syncDate })
-local quickDate = dates:AddCalendarDatePicker({ Title = "Quick selection", Default = day:GetValue(), Callback = syncDate })
+local quickDate =
+	dates:AddCalendarDatePicker({ Title = "Quick selection", Default = day:GetValue(), Callback = syncDate })
 dateViews = { day, monthView, quickDate }
 local saved = schedule:AddSection({ Title = "Saved session" })
 local description = saved:AddParagraph({
@@ -688,12 +733,16 @@ local preview: typeof(gallery:AddFlipView({ Title = "", Items = presets }))
 local grid = gallery:AddGridView({
 	Title = "Session templates",
 	Items = presets,
-	Callback = function(id) preview:SetValue(id) end,
+	Callback = function(id)
+		preview:SetValue(id)
+	end,
 })
 preview = gallery:AddFlipView({
 	Title = "Preview",
 	Items = presets,
-	Callback = function(id) grid:SetValue(id) end,
+	Callback = function(id)
+		grid:SetValue(id)
+	end,
 })
 local docs = libTab:AddSection({ Title = "Document tabs" })
 local noteCount = 0
@@ -907,3 +956,170 @@ layoutSec:AddButton({
 		})
 	end,
 })
+
+-- Data inspection uses an indexed source. Neither the rows nor their instances are prebuilt.
+do
+	local page = window:AddTab({ Title = "Data", Icon = "list" })
+	local group = page:AddSection({ Title = "Runtime inspection" })
+	local status = window:AddStatusBar({
+		Segments = { { Text = "Ready", Icon = "check" }, { Separator = true }, { Text = "100,000 records" } },
+	})
+	local function report(message: string)
+		status:SetSegments({
+			{ Text = message },
+			{ Separator = true },
+			{ Text = "100,000 records" },
+			{
+				Text = "Local data",
+				Icon = "info",
+			},
+		})
+	end
+	local category = "Objects"
+	local descending = false
+	local function record(i: number)
+		local n = if descending then 100001 - i else i
+		return { Id = n, Name = string.format("%s %06d", category, n), Bytes = n * 16 }
+	end
+	local split = group:AddSplitter({ Size = 420, Min = 120, SecondMin = 245, Height = 320 })
+	local output = group:AddSelectableTextBlock({
+		Text = "Select a row to inspect it.",
+		Monospace = true,
+		Tooltip = "Copy actions write here for manual selection.",
+	})
+	local inspector = split:AddPropertyGrid(split.Second, {
+		Properties = {},
+		Copy = function(value)
+			output:SetText(value)
+			report("Value ready to select")
+		end,
+	})
+	local function inspect(i: number)
+		local row = record(i)
+		inspector:SetProperties({
+			{ Name = "ID", Value = row.Id, Category = "Identity" },
+			{ Name = "Name", Value = row.Name, Category = "Identity" },
+			{ Name = "Bytes", Value = row.Bytes, Category = "Memory" },
+		})
+		output:SetText(row.Name)
+	end
+	local grid = split:AddDataGrid(split.First, {
+		Height = 320,
+		FrozenColumns = 1,
+		Compact = true,
+		AlternatingRows = true,
+		Dividers = true,
+		SelectionMode = "Extended",
+		Columns = {
+			{ Id = "Id", Header = "ID", Width = 80 },
+			{ Id = "Name", Header = "Name", Width = "*", MinWidth = 132 },
+			{ Id = "Bytes", Header = "Bytes", Width = 96, Align = Enum.TextXAlignment.Right },
+		},
+		DataSource = {
+			Count = function()
+				return 100000
+			end,
+			Get = function(_, i)
+				return record(i)
+			end,
+		},
+		SortChanged = function(id, direction)
+			descending = direction == "Descending"
+			report(id .. " · " .. direction)
+		end,
+		SelectionChanged = function(ids)
+			report(string.format("%d selected", #ids))
+			if ids[1] then
+				inspect(ids[1])
+			end
+		end,
+		RowInvoked = function(i)
+			inspect(i)
+		end,
+		RowMenu = function(i)
+			return {
+				{
+					Title = "Inspect",
+					Accelerator = "Enter",
+					Callback = function()
+						inspect(i)
+					end,
+				},
+				{ Separator = true },
+				{
+					Title = "Show ID",
+					Callback = function()
+						output:SetText(tostring(record(i).Id))
+					end,
+				},
+			}
+		end,
+	})
+	grid:SetSelected({ 1 })
+	group:AddTreeView({
+		Title = "Categories",
+		Nodes = { { Title = "Objects", HasChildren = true } },
+		LoadChildren = function()
+			return { { Title = "Parts" }, { Title = "Scripts" } }
+		end,
+		Callback = function(id)
+			category = id
+			grid:Refresh()
+			grid:ScrollIntoView(1)
+			grid:SetSelected({ 1 })
+			inspect(1)
+		end,
+	})
+
+	local extras = page:AddSection({ Title = "Editing and gestures" })
+	extras:AddDataGrid({
+		Height = 232,
+		Items = {
+			{ Kind = "Audio", Label = "Background music" },
+			{ Kind = "Audio", Label = "Sound effects" },
+			{ Kind = "Video", Label = "Display resolution" },
+		},
+		GroupBy = function(item)
+			return tostring(item.Kind)
+		end,
+		Columns = {
+			{ Id = "Kind", Header = "Category", Width = "Auto", Sortable = false },
+			{
+				Id = "Label",
+				Header = "Label",
+				Sortable = false,
+				CommitEdit = function(row, value)
+					row.Label = value
+					report("Label updated")
+				end,
+			},
+		},
+		Tooltip = "Double-click a label or press F2 to edit. Press Enter to save.",
+	})
+	local function selectRecord(i: number)
+		grid:ScrollIntoView(i)
+		grid:SetSelected({ i })
+		report("Selected record " .. i)
+	end
+	extras:AddRepeatButton({
+		Title = "Next record",
+		Callback = function()
+			selectRecord((grid:GetSelected()[1] or 0) % 100000 + 1)
+		end,
+	})
+	extras:AddSwipeControl({
+		Title = "Swipe to move through results",
+		Left = {
+			Title = "First",
+			Callback = function()
+				selectRecord(1)
+			end,
+		},
+		Right = {
+			Title = "Last",
+			Callback = function()
+				selectRecord(100000)
+			end,
+		},
+	})
+end

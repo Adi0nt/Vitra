@@ -1,4 +1,5 @@
 --!strict
+local Splitter = require(script.Parent.Splitter)
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -8,6 +9,10 @@ export type Options = {
 	Title: string?,
 	PaneTitle: string?,
 	PaneWidth: number?,
+	Resizable: boolean?,
+	MinWidth: number?,
+	MaxWidth: number?,
+	Resized: ((number) -> ())?,
 	Height: number?,
 	DefaultOpen: boolean?,
 	DisplayMode: DisplayMode?,
@@ -101,7 +106,7 @@ local function new(parent: UI.Scope, o: Options)
 	local amount = if isOpen then 1 else 0
 	local wasOverlay: boolean? = nil
 	local autoClosed = false
-	local animate: ((number, number) -> ())? = nil
+	local animate: ((number, number, number?) -> ())? = nil
 	local function layout()
 		local w = wrap.AbsoluteSize.X / s.ctx.scale()
 		local overlay = o.DisplayMode == "Overlay" or (w > 0 and w < 380)
@@ -167,6 +172,19 @@ local function new(parent: UI.Scope, o: Options)
 	end))
 	s.owner:Give(wrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
 	Flux.effect(s.owner, layout)
+	if o.Resizable then
+		divider.Visible = false
+		Splitter.attach(
+			s,
+			wrap,
+			{ Size = o.PaneWidth, Min = o.MinWidth or 120, Max = o.MaxWidth or 320, Resized = o.Resized },
+			function(w)
+				paneW = w
+				layout()
+			end,
+			pane
+		)
+	end
 
 	return {
 		Pane = paneContent,

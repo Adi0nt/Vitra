@@ -1,0 +1,116 @@
+--!strict
+local Flux = require(script.Parent.Parent.Core.Flux)
+local Theme = require(script.Parent.Parent.Core.Theme)
+local UI = require(script.Parent.Parent.Core.UI)
+local Virtual = require(script.Parent.Parent.Core.VirtualWindow)
+local gui = game:GetService("GuiService")
+local input = game:GetService("UserInputService")
+export type Entry = { Title: string, Icon: string?, Id: string?, Detail: string?, Description: string? }
+local function new(
+	s: UI.Scope,
+	top: number,
+	height: number,
+	pitch: number,
+	entry: (number) -> (Entry, number, boolean, boolean),
+	selected: (string) -> boolean,
+	activate: (number) -> (),
+	expand: ((number, boolean?) -> ())?
+)
+	local tree = expand ~= nil
+	local window = Virtual.new(s, s.host, height, pitch, function(sub, frame)
+		local row = UI.ghostButton(sub, frame, "Entry", UDim2.new(1, 0, 1, -2))
+		local selection = UI.rowSelection(sub, row)
+		local label = UI.label(sub, row, "", false)
+		local desc = UI.label(sub, row, "", true)
+		local detail = UI.label(sub, row, "", true)
+		detail.TextXAlignment = Enum.TextXAlignment.Right
+		detail.Position = UDim2.new(1, -90, 0, 0)
+		detail.Size = UDim2.new(0, 78, 1, 0)
+		local toggle = UI.ghostButton(sub, row, "Expand", UDim2.fromOffset(24, 24))
+		toggle.ZIndex = 2
+		local arrow = UI.glyph(sub, toggle, "chevronRight", 5, 5, nil, 14)
+		local turn = UI.tween(sub, arrow)
+		local id, index = "", 0
+		local iconOwner = UI.child(sub)
+		local previous: string? = nil
+		local icon: GuiObject? = nil
+		local function paint(snap: boolean)
+			local active = selected(id)
+			selection(active, false, snap)
+			label.FontFace = if active then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
+		end
+		Flux.effect(sub.owner, function()
+			paint(false)
+		end)
+		sub.owner:Give(row.Activated:Connect(function()
+			activate(index)
+		end))
+		sub.owner:Give(toggle.Activated:Connect(function()
+			if expand then
+				expand(index, nil)
+			end
+		end))
+		local change = expand
+		if change then
+			sub.owner:Give(input.InputBegan:Connect(function(e)
+				if
+					(gui.SelectedObject ~= row and gui.SelectedObject ~= toggle)
+					or s.ctx.popup
+					or not s.ctx.canUseShortcuts()
+					or input:GetFocusedTextBox()
+				then
+					return
+				end
+				local key = e.KeyCode
+				if key == Enum.KeyCode.Right or key == Enum.KeyCode.DPadRight then
+					change(index, true)
+				elseif key == Enum.KeyCode.Left or key == Enum.KeyCode.DPadLeft then
+					change(index, false)
+				end
+			end))
+		end
+		return function(i: number)
+			local item, depth, branch, open = entry(i)
+			local key = item.Id or item.Title
+			local same = id == key
+			id, index = key, i
+			row.Name = (if tree then "Tree_" else "Item_") .. id
+			row.Visible = true
+			toggle.Name = "Toggle_" .. id
+			toggle.Visible = branch
+			local x = 8 + depth * 18
+			toggle.Position = UDim2.fromOffset(x, (pitch - 24) / 2)
+			turn({ Rotation = if open then 90 else 0 }, if same then Theme.Motion.Control else 0)
+			if tree then
+				x += 24
+			end
+			if previous ~= item.Icon then
+				iconOwner.owner:Destroy()
+				iconOwner = UI.child(sub)
+				previous = item.Icon
+				icon = UI.icon(iconOwner, row, previous, x, (pitch - 18) / 2, nil, 18)
+			end
+			if icon then
+				icon.Position = UDim2.fromOffset(x, (pitch - 18) / 2)
+				x += 26
+			end
+			label.Text = item.Title
+			desc.Text = item.Description or ""
+			detail.Text = item.Detail or ""
+			local reserve = if detail.Text == "" then 12 else 96
+			label.Position = UDim2.fromOffset(x, if desc.Text == "" then (pitch - 22) / 2 else 6)
+			label.Size = UDim2.new(1, -x - reserve, 0, 20)
+			desc.Position = UDim2.fromOffset(x, 26)
+			desc.Size = UDim2.new(1, -x - reserve, 0, 18)
+			paint(true)
+		end
+	end)
+	window.view.Position = UDim2.fromOffset(8, top)
+	return function(n: number)
+		local h = math.min(height, math.max(pitch, n * pitch))
+		s.host.Size = UDim2.new(1, 0, 0, h + top + 6)
+		window.view.Size = UDim2.new(1, -16, 0, h)
+		window.refresh(n)
+	end
+end
+return table.freeze({ new = new })

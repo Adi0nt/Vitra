@@ -1,4 +1,10 @@
 --!strict
+local DataGrid = require(script.Parent.DataGrid)
+local Splitter = require(script.Parent.Splitter)
+local TextBlock = require(script.Parent.TextBlock)
+local PropertyGrid = require(script.Parent.PropertyGrid)
+local Gestures = require(script.Parent.Gestures)
+local ScrollViewer = require(script.Parent.ScrollViewer)
 local Identity = require(script.Parent.Identity)
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
@@ -32,7 +38,37 @@ local JsonEditor = require(script.Parent.JsonEditor)
 local Keybind = require(script.Parent.Keybind)
 local ColorPicker = require(script.Parent.ColorPicker)
 export type Options = { Title: string?, Description: string? }
-export type ExpanderOptions = { Title: string, Icon: string?, Default: boolean?, Callback: ((boolean) -> ())? }
+export type ExpanderOptions = {
+	HeaderBuilder: ((Frame) -> ())?,
+	Description: string?,
+	Title: string,
+	Icon: string?,
+	Default: boolean?,
+	Callback: ((boolean) -> ())?,
+}
+export type ControlOptions = {
+	Tooltip: (string | (() -> string))?,
+	TooltipPlacement: ("Top" | "Bottom" | "Left" | "Right")?,
+	ContextFlyout: { Actions.MenuItem }?,
+}
+local function decorate(s: UI.Scope, o: ControlOptions?)
+	local target = s.lastControl
+	s.lastControl = nil
+	if not target or not o then
+		return
+	end
+	if o.Tooltip then
+		UI.tooltip(target, target.host, o.Tooltip, o.TooltipPlacement)
+	end
+	local items = o.ContextFlyout
+	if items then
+		target.owner:Give(target.host.InputBegan:Connect(function(e)
+			if e.UserInputType == Enum.UserInputType.MouseButton2 then
+				Actions.menuFlyout(target, { Items = items, Position = Vector2.new(e.Position.X, e.Position.Y) })
+			end
+		end))
+	end
+end
 local function withVisibility<T>(s: UI.Scope, handle: T): T
 	local row = s.lastRow
 	s.lastRow = nil
@@ -53,145 +89,175 @@ local function withVisibility<T>(s: UI.Scope, handle: T): T
 end
 local function controls(s: UI.Scope)
 	local result = {
-		AddPersonPicture = function(_, o: Identity.PersonOptions)
+		AddSwipeControl = function(_, o: Gestures.SwipeOptions & ControlOptions)
+			return Gestures.swipe(s, o)
+		end,
+		AddSemanticZoom = function(_, o: Gestures.ZoomOptions & ControlOptions)
+			return Gestures.zoom(s, o)
+		end,
+		AddRepeatButton = function(_, o: Gestures.RepeatOptions & ControlOptions)
+			return Gestures.repeatButton(s, o)
+		end,
+		AddScrollViewer = function(_, o: ScrollViewer.Options & ControlOptions)
+			return ScrollViewer.new(s, o)
+		end,
+		AddPropertyGrid = function(_, o: PropertyGrid.Options & ControlOptions)
+			return PropertyGrid.new(s, o)
+		end,
+		AddTextBlock = function(_, o: TextBlock.Options & ControlOptions)
+			return TextBlock.new(s, o)
+		end,
+		AddSelectableTextBlock = function(_, o: TextBlock.Options & ControlOptions)
+			return TextBlock.new(s, o, true)
+		end,
+		AddSplitter = function(_, o: Splitter.Options & ControlOptions)
+			return Splitter.new(s, o)
+		end,
+		AddGridSplitter = function(_, o: Splitter.Options & ControlOptions)
+			return Splitter.new(s, o)
+		end,
+		AddDataGrid = function(_, o: DataGrid.Options & ControlOptions)
+			return DataGrid.new(s, o)
+		end,
+		AddPersonPicture = function(_, o: Identity.PersonOptions & ControlOptions)
 			return Identity.person(s, o)
 		end,
-		AddInfoBadge = function(_, o: Identity.BadgeOptions)
+		AddInfoBadge = function(_, o: Identity.BadgeOptions & ControlOptions)
 			return Identity.info(s, o)
 		end,
-		AddGridView = function(_, o: Gallery.Options)
+		AddGridView = function(_, o: Gallery.Options & ControlOptions)
 			return Gallery.new(s, o, false)
 		end,
-		AddFlipView = function(_, o: Gallery.Options)
+		AddFlipView = function(_, o: Gallery.Options & ControlOptions)
 			return Gallery.new(s, o, true)
 		end,
-		AddCalendarView = function(_, o: Pickers.Options)
+		AddCalendarView = function(_, o: Pickers.Options & ControlOptions)
 			return Pickers.inline(s, o)
 		end,
-		AddDatePicker = function(_, o: Pickers.Options)
+		AddDatePicker = function(_, o: Pickers.Options & ControlOptions)
 			return Pickers.new(s, o, true, true)
 		end,
-		AddCalendarDatePicker = function(_, o: Pickers.Options)
+		AddCalendarDatePicker = function(_, o: Pickers.Options & ControlOptions)
 			return Pickers.new(s, o, true)
 		end,
-		AddTimePicker = function(_, o: Pickers.Options)
+		AddTimePicker = function(_, o: Pickers.Options & ControlOptions)
 			return Pickers.new(s, o, false)
 		end,
-		AddSelectorBar = function(_, o: SelectorBar.Options)
+		AddSelectorBar = function(_, o: SelectorBar.Options & ControlOptions)
 			return SelectorBar.new(s, o)
 		end,
-		AddDropDownButton = function(_, o: Actions.MenuOptions)
+		AddDropDownButton = function(_, o: Actions.MenuOptions & ControlOptions)
 			return Actions.dropdown(s, o)
 		end,
-		AddToggleButton = function(_, options: Actions.ToggleOptions)
+		AddToggleButton = function(_, options: Actions.ToggleOptions & ControlOptions)
 			return Actions.toggle(s, options)
 		end,
-		AddMenuBar = function(_, options: Actions.BarOptions)
+		AddMenuBar = function(_, options: Actions.BarOptions & ControlOptions)
 			return Actions.bar(s, options)
 		end,
-		AddToggleSplitButton = function(_, options: Actions.ToggleSplitOptions)
+		AddToggleSplitButton = function(_, options: Actions.ToggleSplitOptions & ControlOptions)
 			return Actions.toggleSplit(s, options)
 		end,
-		AddSplitButton = function(_, options: Actions.SplitOptions)
+		AddSplitButton = function(_, options: Actions.SplitOptions & ControlOptions)
 			return Actions.split(s, options)
 		end,
-		AddHyperlinkButton = function(_, options: Actions.LinkOptions)
+		AddHyperlinkButton = function(_, options: Actions.LinkOptions & ControlOptions)
 			return Actions.link(s, options)
 		end,
-		AddInfoBar = function(_, options: InfoBar.Options)
+		AddInfoBar = function(_, options: InfoBar.Options & ControlOptions)
 			return InfoBar.new(s, options)
 		end,
-		AddCheckBox = function(_, options: Choice.CheckOptions)
+		AddCheckBox = function(_, options: Choice.CheckOptions & ControlOptions)
 			return Choice.check(s, options)
 		end,
-		AddRadioButtons = function(_, options: Choice.RadioOptions)
+		AddRadioButtons = function(_, options: Choice.RadioOptions & ControlOptions)
 			return Choice.radio(s, options)
 		end,
-		AddNumberBox = function(_, options: NumberBox.Options)
+		AddNumberBox = function(_, options: NumberBox.Options & ControlOptions)
 			return NumberBox.new(s, options)
 		end,
-		AddRatingControl = function(_, options: Feedback.RatingOptions)
+		AddRatingControl = function(_, options: Feedback.RatingOptions & ControlOptions)
 			return Feedback.rating(s, options)
 		end,
-		AddProgressBar = function(_, options: Feedback.ProgressOptions)
+		AddProgressBar = function(_, options: Feedback.ProgressOptions & ControlOptions)
 			return Feedback.progress(s, options)
 		end,
-		AddProgressRing = function(_, options: Feedback.RingOptions)
+		AddProgressRing = function(_, options: Feedback.RingOptions & ControlOptions)
 			return Feedback.progressRing(s, options)
 		end,
-		AddPasswordBox = function(_, options: Input.PasswordOptions)
+		AddPasswordBox = function(_, options: Input.PasswordOptions & ControlOptions)
 			return Input.password(s, options)
 		end,
-		AddJsonEditor = function(_, options: JsonEditor.Options)
+		AddJsonEditor = function(_, options: JsonEditor.Options & ControlOptions)
 			return JsonEditor.new(s, options)
 		end,
-		AddTextArea = function(_, options: Input.TextAreaOptions)
+		AddTextArea = function(_, options: Input.TextAreaOptions & ControlOptions)
 			return Input.textArea(s, options)
 		end,
-		AddListView = function(_, options: ListView.Options)
+		AddListView = function(_, options: ListView.Options & ControlOptions)
 			return ListView.new(s, options)
 		end,
-		AddTabView = function(_, options: TabView.Options)
+		AddTabView = function(_, options: TabView.Options & ControlOptions)
 			return TabView.new(s, options)
 		end,
-		AddSplitView = function(_, options: SplitView.Options)
+		AddSplitView = function(_, options: SplitView.Options & ControlOptions)
 			return SplitView.new(s, options)
 		end,
-		AddItemsRepeater = function(_, options: ItemsRepeater.Options<any>)
+		AddItemsRepeater = function(_, options: ItemsRepeater.Options<any> & ControlOptions)
 			return ItemsRepeater.new(s, options)
 		end,
-		AddAutoSuggestBox = function(_, options: AutoSuggest.Options)
+		AddAutoSuggestBox = function(_, options: AutoSuggest.Options & ControlOptions)
 			return AutoSuggest.new(s, options)
 		end,
-		AddBreadcrumbBar = function(_, options: BreadcrumbBar.Options)
+		AddBreadcrumbBar = function(_, options: BreadcrumbBar.Options & ControlOptions)
 			return BreadcrumbBar.new(s, options)
 		end,
-		AddCommandBar = function(_, options: CommandBar.Options)
+		AddCommandBar = function(_, options: CommandBar.Options & ControlOptions)
 			return CommandBar.new(s, options)
 		end,
-		AddPipsPager = function(_, options: NavigationExtras.PipsOptions)
+		AddPipsPager = function(_, options: NavigationExtras.PipsOptions & ControlOptions)
 			return NavigationExtras.pipsPager(s, options)
 		end,
-		AddSegmented = function(_, options: NavigationExtras.SegmentedOptions)
+		AddSegmented = function(_, options: NavigationExtras.SegmentedOptions & ControlOptions)
 			return NavigationExtras.segmented(s, options)
 		end,
-		AddRangeSlider = function(_, options: RangeSlider.Options)
+		AddRangeSlider = function(_, options: RangeSlider.Options & ControlOptions)
 			return RangeSlider.new(s, options)
 		end,
-		AddTreeView = function(_, options: TreeView.Options)
+		AddTreeView = function(_, options: TreeView.Options & ControlOptions)
 			return TreeView.new(s, options)
 		end,
-		AddTagBox = function(_, options: TagBox.Options)
+		AddTagBox = function(_, options: TagBox.Options & ControlOptions)
 			return TagBox.new(s, options)
 		end,
-		AddParagraph = function(_, options: Paragraph.Options)
+		AddParagraph = function(_, options: Paragraph.Options & ControlOptions)
 			return Paragraph.new(s, options)
 		end,
-		AddDivider = function(_, options: Paragraph.DividerOptions?)
+		AddDivider = function(_, options: (Paragraph.DividerOptions & ControlOptions)?)
 			return Paragraph.divider(s, options)
 		end,
-		AddButton = function(_, options: Button.Options)
+		AddButton = function(_, options: Button.Options & ControlOptions)
 			return Button.new(s, options)
 		end,
-		AddToggle = function(_, options: Toggle.Options)
+		AddToggle = function(_, options: Toggle.Options & ControlOptions)
 			return Toggle.new(s, options)
 		end,
-		AddSlider = function(_, options: Slider.Options)
+		AddSlider = function(_, options: Slider.Options & ControlOptions)
 			return Slider.new(s, options)
 		end,
-		AddDropdown = function(_self: unknown, options: Dropdown.Options)
+		AddDropdown = function(_self: unknown, options: Dropdown.Options & ControlOptions)
 			return Dropdown.new(s, options)
 		end,
-		AddInput = function(_, options: Input.Options)
+		AddInput = function(_, options: Input.Options & ControlOptions)
 			return Input.new(s, options)
 		end,
-		AddKeybind = function(_, options: Keybind.Options)
+		AddKeybind = function(_, options: Keybind.Options & ControlOptions)
 			return Keybind.new(s, options)
 		end,
-		AddColorPalette = function(_, options: ColorPicker.PaletteOptions)
+		AddColorPalette = function(_, options: ColorPicker.PaletteOptions & ControlOptions)
 			return ColorPicker.palette(s, options)
 		end,
-		AddColorPicker = function(_, options: ColorPicker.Options)
+		AddColorPicker = function(_, options: ColorPicker.Options & ControlOptions)
 			return ColorPicker.new(s, options)
 		end,
 		Destroy = function(_self: unknown)
@@ -200,10 +266,12 @@ local function controls(s: UI.Scope)
 	}
 	local raw: any = result
 	for key, fn in raw do
-		if type(key) == "string" and key:sub(1, 3) == "Add" then
+		if type(key) == "string" and string.sub(key, 1, 3) == "Add" then
 			raw[key] = function(self: unknown, ...: any)
 				s.lastRow = nil
-				return withVisibility(s, fn(self, ...))
+				local handle = (fn :: (unknown, ...unknown) -> unknown)(self, ...)
+				decorate(s, ...)
+				return withVisibility(s, handle)
 			end
 		end
 	end
@@ -214,13 +282,27 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 	local s = UI.row(parent, o.Title, 0)
 	local header = UI.ghostButton(s, s.host, "Expand_" .. o.Title, UDim2.new(1, -8, 0, 48))
 	header.Position = UDim2.fromOffset(4, 4)
-	local icon = UI.icon(s, header, o.Icon, 12, 15, nil, 18)
-	local inset = if icon then 46 else 12
-	local title = UI.label(s, header, o.Title, false)
-	title.Position = UDim2.fromOffset(inset, 0)
-	title.Size = UDim2.new(1, -inset - 42, 1, 0)
-	title.FontFace = Theme.Typography.MediumFace
-	title.TextWrapped = true
+	if o.HeaderBuilder then
+		local content = UI.frame(s, header, "CustomHeader", UDim2.new(1, -54, 1, 0))
+		content.Position = UDim2.fromOffset(12, 0)
+		o.HeaderBuilder(content)
+	else
+		local icon = UI.icon(s, header, o.Icon, 12, 15, nil, 18)
+		local inset = if icon then 46 else 12
+		local title = UI.label(s, header, o.Title, false)
+		title.Position = UDim2.fromOffset(inset, 0)
+		title.Size = UDim2.new(1, -inset - 42, 1, 0)
+		title.FontFace = Theme.Typography.MediumFace
+		title.TextWrapped = true
+		if o.Description then
+			title.Position = UDim2.fromOffset(inset, 4)
+			title.Size = UDim2.new(1, -inset - 42, 0, 20)
+			local caption = UI.label(s, header, o.Description, true)
+			caption.TextSize = Theme.Typography.CaptionSize
+			caption.Position = UDim2.fromOffset(inset, 24)
+			caption.Size = UDim2.new(1, -inset - 42, 0, 18)
+		end
+	end
 	local arrow = UI.glyph(s, header, "down", 0, 0, nil, 18)
 	arrow.Position = UDim2.new(1, -34, 0, 15)
 	local clip = UI.frame(s, s.host, "ExpanderClip", UDim2.new(1, 0, 0, 0))
@@ -367,9 +449,11 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	local result = controls(s)
 	return setmetatable(result, {
 		__index = {
-			AddExpander = function(_, options: ExpanderOptions)
+			AddExpander = function(_, options: ExpanderOptions & ControlOptions)
 				s.lastRow = nil
-				return withVisibility(s, expander(s, options))
+				local handle = expander(s, options)
+				decorate(s, options)
+				return withVisibility(s, handle)
 			end,
 		},
 	})

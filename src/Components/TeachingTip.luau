@@ -12,6 +12,23 @@ export type Options = {
 	Content: string,
 	Icon: string?,
 	Anchor: GuiObject?,
+	TailVisible: boolean?,
+	Placement: (
+		"Top"
+		| "Bottom"
+		| "Left"
+		| "Right"
+		| "Center"
+		| "Auto"
+		| "TopLeft"
+		| "TopRight"
+		| "BottomLeft"
+		| "BottomRight"
+		| "LeftTop"
+		| "LeftBottom"
+		| "RightTop"
+		| "RightBottom"
+	)?,
 	Primary: Action?,
 	Secondary: Action?,
 }
@@ -43,10 +60,16 @@ local function new(parent: UI.Scope, o: Options)
 	local card = UI.frame(s, overlay, "TeachingTip", UDim2.fromOffset(width, height))
 	card.Active = true
 	card.ZIndex = 2
+	local tail = UI.frame(s, card, "TeachingTipTail", UDim2.fromOffset(12, 12))
+	tail.AnchorPoint = Vector2.new(0.5, 0.5)
+	tail.Rotation = 45
+	tail.BackgroundTransparency = 0
+	tail.Visible = false
 	local stroke = UI.surface(s, card, Theme.Radius.Surface)
 	UI.shadow(s, overlay, card, Theme.Radius.Surface, 1)
 	UI.paint(s, function(p)
 		UI.paintFlyout(p, card, stroke)
+		tail.BackgroundColor3 = p.FlyoutFillDefault
 	end)
 
 	local headerTop = 14
@@ -110,28 +133,56 @@ local function new(parent: UI.Scope, o: Options)
 		local w = math.min(width, math.max(120, viewSize.X - 16))
 		local h = math.min(height, math.max(80, viewSize.Y - 16))
 		local x, y = (viewSize.X - w) / 2, viewSize.Y - h - 18
-		local travel = 12
+		local travel = Vector2.new(0, 12)
 		local anchor = o.Anchor
-		if anchor and anchor.AbsoluteSize.X > 0 and anchor.AbsoluteSize.Y > 0 then
+		local placement = o.Placement or "Auto"
+		local target = Vector2.zero
+		local side = ""
+		if placement == "Center" then
+			y = (viewSize.Y - h) / 2
+		elseif anchor and anchor.AbsoluteSize.X > 0 and anchor.AbsoluteSize.Y > 0 then
 			local pos = (anchor.AbsolutePosition - s.ctx.view.AbsolutePosition) / f
-			local aw, ah = anchor.AbsoluteSize.X / f, anchor.AbsoluteSize.Y / f
-			x = pos.X + aw - w
-			y = pos.Y + ah + 8
-			travel = -8
-			if y + h > viewSize.Y - 8 and pos.Y - h - 8 >= 8 then
-				y = pos.Y - h - 8
-				travel = 8
+			local size = anchor.AbsoluteSize / f
+			target = pos + size / 2
+			local left, right = pos.X - w - 12, pos.X + size.X + 12
+			local above, below = pos.Y - h - 12, pos.Y + size.Y + 12
+			local horizontal = placement:match("^Left") or placement:match("^Right")
+			if horizontal and (left >= 8 or right + w <= viewSize.X - 8) then
+				local before = (horizontal == "Left" and left >= 8) or right + w > viewSize.X - 8
+				x = if before then left else right
+				y = if placement:match("Top$")
+					then target.Y - h + 24
+					elseif placement:match("Bottom$") then target.Y - 24
+					else target.Y - h / 2
+				side = if before then "Left" else "Right"
+				travel = Vector2.new(if before then 8 else -8, 0)
+			else
+				local up = (placement:match("^Top") ~= nil or below + h > viewSize.Y - 8) and above >= 8
+				y = if up then above else below
+				x = if placement:match("Left$")
+					then target.X - w + 24
+					elseif placement:match("Right$") then target.X - 24
+					else target.X - w / 2
+				side = if up then "Top" else "Bottom"
+				travel = Vector2.new(0, if up then 8 else -8)
 			end
 		end
 		local goalPos = Vector2.new(
 			math.clamp(x, 8, math.max(8, viewSize.X - w - 8)),
 			math.clamp(y, 8, math.max(8, viewSize.Y - h - 8))
 		)
+		tail.Visible = side ~= "" and o.TailVisible ~= false
+		local relative = target - goalPos
+		if side == "Left" or side == "Right" then
+			tail.Position = UDim2.fromOffset(if side == "Left" then w else 0, math.clamp(relative.Y, 18, h - 18))
+		else
+			tail.Position = UDim2.fromOffset(math.clamp(relative.X, 18, w - 18), if side == "Top" then h else 0)
+		end
 		card.Size = Layout.pixels(Vector2.new(w, h), s.ctx.view.AbsoluteSize, f)
 		local goal = Layout.pixels(goalPos, s.ctx.view.AbsoluteSize, f)
 		if entering then
 			entering = false
-			card.Position = Layout.pixels(goalPos + Vector2.new(0, travel), s.ctx.view.AbsoluteSize, f)
+			card.Position = Layout.pixels(goalPos + travel, s.ctx.view.AbsoluteSize, f)
 			animate({ Position = goal }, Theme.Motion.Slide)
 		else
 			cancelAnimate()
@@ -142,6 +193,7 @@ local function new(parent: UI.Scope, o: Options)
 	s.owner:Give(s.ctx.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 	if o.Anchor then
 		s.owner:Give(o.Anchor:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
+		s.owner:Give(o.Anchor:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 	end
 	s.owner:Give(input.InputBegan:Connect(function(key)
 		if key.KeyCode == Enum.KeyCode.Escape then

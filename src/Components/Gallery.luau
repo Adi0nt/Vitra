@@ -107,7 +107,7 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			moves[current]({ Position = UDim2.fromOffset(0, 0) }, Theme.Motion.Slide)
 			previous = current
 		end)
-		local navButtons: { { btn: TextButton, right: boolean, glyph: GuiObject } } = {}
+		local navButtons: { { btn: TextButton, right: boolean, glyph: Frame } } = {}
 		for _, step in { -1, 1 } do
 			local right = step == 1
 			local b = UI.ghostButton(s, body, if right then "FlipNext" else "FlipPrevious", UDim2.fromOffset(32, 40))

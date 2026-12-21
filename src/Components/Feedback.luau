@@ -17,7 +17,9 @@ local function watchMotion(s: UI.Scope, refresh: () -> ())
 	end
 end
 
+export type ProgressState = "Normal" | "Error" | "Paused"
 export type ProgressOptions = {
+	State: ProgressState?,
 	Title: string,
 	Icon: string?,
 	Description: string?,
@@ -56,9 +58,13 @@ local function progress(parent: UI.Scope, o: ProgressOptions)
 	label.Size = UDim2.fromOffset(48, 34)
 	label.Position = UDim2.new(1, -48, 0, 0)
 	label.TextXAlignment = Enum.TextXAlignment.Right
+	local state, setState = Flux.signal(o.State or "Normal" :: ProgressState)
 	UI.paint(s, function(p)
 		track.BackgroundColor3 = p.SliderTrack
-		fill.BackgroundColor3 = p.AccentFillDefault
+		fill.BackgroundColor3 = if state() == "Paused"
+			then p.StatusWarning
+			elseif state() == "Error" then p.StatusError
+			else p.AccentFillDefault
 	end)
 	local value = 0
 	local indeterminate = o.Indeterminate == true
@@ -86,7 +92,7 @@ local function progress(parent: UI.Scope, o: ProgressOptions)
 		if indeterminate then
 			fill.Visible = true
 			fill.Size = UDim2.new(0.35, 0, 0, 4)
-			if s.ctx.motion and s.ctx.motion() ~= "Full" then
+			if state() ~= "Normal" or s.ctx.motion and s.ctx.motion() ~= "Full" then
 				fill.Position = UDim2.new(0.325, 0, 0, -1)
 				return
 			end
@@ -118,9 +124,17 @@ local function progress(parent: UI.Scope, o: ProgressOptions)
 	end
 	applyMode(indeterminate)
 	watchMotion(s, function()
-		if indeterminate then applyMode(true) end
+		if indeterminate then
+			applyMode(true)
+		end
 	end)
 	return {
+		SetState = function(_: unknown, v: ProgressState)
+			if not s.owner:IsDestroyed() then
+				setState(v)
+				applyMode(indeterminate)
+			end
+		end,
 		GetValue = function(_: unknown)
 			return value
 		end,
@@ -370,7 +384,9 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 	end
 	applyMode(indeterminate)
 	watchMotion(s, function()
-		if indeterminate then applyMode(true) end
+		if indeterminate then
+			applyMode(true)
+		end
 	end)
 	return {
 		GetValue = function(_: unknown)

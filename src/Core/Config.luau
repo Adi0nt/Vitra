@@ -119,10 +119,8 @@ local function new(options: Options?): Config
 			local out: { [string]: any } = {}
 			for id, control in registry do
 				if not ignored[id] then
-					local first, second = control:GetValue()
-					if first ~= nil then
-						out[id] = encodeValue(first, second)
-					end
+					-- Forward the complete return pack for ranges and color transparency.
+					out[id] = encodeValue(control:GetValue())
 				end
 			end
 			return out
@@ -153,7 +151,7 @@ local function new(options: Options?): Config
 			if not ok or type(decoded) ~= "table" then
 				return false, if ok then "Expected JSON object" else tostring(decoded)
 			end
-			self:Apply(decoded)
+			_self:Apply(decoded)
 			return true, nil
 		end,
 		Save = function(_self: Config, name: string?): (boolean, string?)

@@ -162,7 +162,8 @@ local function new(parent: UI.Scope, o: Options)
 			for _, item in nextTags do
 				local cleaned = trim(item)
 				if cleaned ~= "" and not table.find(tags, cleaned) then
-					if not o.MaxTags or #tags < o.MaxTags then
+					local limit = o.MaxTags
+					if not limit or #tags < limit then
 						table.insert(tags, cleaned)
 					end
 				end

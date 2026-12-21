@@ -41,12 +41,13 @@ export type Scope = {
 	initialSelection: GuiObject?,
 	dividers: { DividerEntry }?,
 	lastRow: RowVisibility?,
+	lastControl: Scope?,
 }
 export type Handle = { Destroy: (self: unknown) -> () }
 local UI = {}
 -- Test actual property writes once. An enum can exist before its property is usable.
 local function supports(className:string, configure:(any)->()):boolean
-	local ok, probe=pcall(Instance.new,className)
+	local ok, probe=pcall(Instance.new,className,nil)
 	if not ok then return false end
 	local supported = typeof(probe)=="Instance" and pcall(configure,probe)
 	probe:Destroy()
@@ -1253,6 +1254,49 @@ function UI.icon(
 	end
 	return UI.glyph(s, parent, icon, x, y, colorOverride, sizePx)
 end
+-- Keep persistent selection separate from the ghost button's transient input states.
+function UI.rowSelection(s: Scope, row: TextButton)
+	local plate = UI.frame(s, row, "Selection", UDim2.fromScale(1, 1))
+	UI.round(s, plate, Theme.Radius.Control)
+	local mark = UI.frame(s, row, "Indicator", UDim2.fromOffset(3, 16))
+	mark.AnchorPoint = Vector2.new(0, 0.5)
+	mark.Position = UDim2.fromScale(0, 0.5)
+	mark.BackgroundTransparency = 0
+	mark.Visible = false
+	UI.round(s, mark, "Pill")
+	local fade, stopFade = UI.tween(s, plate)
+	local stretch, stopStretch = UI.tween(s, mark)
+	local function press(down: boolean)
+		if mark.Visible then
+			stretch({ Size = UDim2.fromOffset(3, if down then 10 else 16) }, Theme.Motion.Press)
+		end
+	end
+	s.owner:Give(row.MouseButton1Down:Connect(function() press(true) end))
+	s.owner:Give(row.MouseButton1Up:Connect(function() press(false) end))
+	s.owner:Give(row.MouseLeave:Connect(function() press(false) end))
+	return function(active: boolean, alternating: boolean, snap: boolean)
+		local p = s.ctx.palette()
+		plate.BackgroundColor3 = p.SubtleFillHover
+		mark.BackgroundColor3 = p.AccentFillDefault
+		local alpha = if active then p.SubtleFillHoverTransparency
+			elseif alternating then 1 - (1 - p.SubtleFillHoverTransparency) * 0.4 else 1
+		if snap then
+			stopFade()
+			stopStretch()
+			plate.BackgroundTransparency = alpha
+			mark.Size = UDim2.fromOffset(3, 16)
+		elseif active ~= mark.Visible then
+			fade({ BackgroundTransparency = alpha }, Theme.Motion.Control)
+			if active then
+				mark.Size = UDim2.fromOffset(3, 8)
+				stretch({ Size = UDim2.fromOffset(3, 16) }, Theme.Motion.Control)
+			end
+		else
+			plate.BackgroundTransparency = alpha
+		end
+		mark.Visible = active
+	end
+end
 -- Align separators with the content gutter and keep them one screen pixel
 -- thick even when a row wraps or an expander changes height.
 function UI.cardDivider(s: Scope, row: Frame, name: string): Frame
@@ -1345,6 +1389,7 @@ function UI.row(
 		}
 	end
 	s.host = row
+	parent.lastControl = s
 	s.ctx.sequence += 1
 	row.LayoutOrder = s.ctx.sequence
 	if height > 0 then
@@ -1467,19 +1512,30 @@ function UI.trailing(s: Scope, v: GuiObject, preferredWidth: ((number, boolean) 
 	return layout
 end
 -- Reserve the same gutter while the thumb expands so wrapping stays stable.
-function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number)
+function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number, hide: boolean?)
 	local fade = UI.tween(s, scroll)
 	local hot, over = false, false
 	local timer: thread? = nil
 	local function cancel()
-		if timer then task.cancel(timer) end
+		if timer then
+			task.cancel(timer)
+		end
 		timer = nil
 	end
 	local function paint(scrolling: boolean)
-		fade({ ScrollBarImageTransparency = if hot then 0.05 elseif over or scrolling then 0.35 else 0.82 }, Theme.Motion.Control)
+		fade(
+			{
+				ScrollBarImageTransparency = if hot
+					then 0.05
+					elseif over or scrolling then 0.35
+					elseif hide then 1
+					else 0.82,
+			},
+			Theme.Motion.Control
+		)
 	end
 	scroll.ScrollBarThickness = thin
-	scroll.ScrollBarImageTransparency = 0.82
+	scroll.ScrollBarImageTransparency = if hide then 1 else 0.82
 	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.None
 	UI.paint(s, function(p)
 		scroll.ScrollBarImageColor3 = p.StrokeStrong
@@ -1490,10 +1546,14 @@ function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number)
 		cancel()
 		paint(false)
 	end))
-	s.owner:Give(scroll.MouseMoved:Connect(function(x)
+	s.owner:Give(scroll.MouseMoved:Connect(function(x, y)
 		local distance = scroll.AbsolutePosition.X + scroll.AbsoluteSize.X - x
-		local near = distance >= 0 and distance <= 10 * s.ctx.scale()
-		if hot == near then return end
+		local bottom = scroll.AbsolutePosition.Y + scroll.AbsoluteSize.Y - (y or 0)
+		local near = (hide and bottom >= 0 and bottom <= 10 * s.ctx.scale())
+			or distance >= 0 and distance <= 10 * s.ctx.scale()
+		if hot == near then
+			return
+		end
 		hot = near
 		scroll.ScrollBarThickness = if hot then 7 else thin
 		paint(false)
@@ -1504,8 +1564,18 @@ function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number)
 		paint(false)
 	end))
 	s.owner:Give(scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-		if over or scroll.AbsoluteCanvasSize.Y <= scroll.AbsoluteSize.Y then return end
-		if not timer then paint(true) end
+		if
+			over
+			or (
+				scroll.AbsoluteCanvasSize.Y <= scroll.AbsoluteSize.Y
+				and scroll.AbsoluteCanvasSize.X <= scroll.AbsoluteSize.X
+			)
+		then
+			return
+		end
+		if not timer then
+			paint(true)
+		end
 		cancel()
 		timer = task.delay(0.75, function()
 			timer = nil
@@ -1730,6 +1800,8 @@ local function ensureTooltip(s: Scope): SharedTip
 	local tipScope: Scope = { owner = tipOwner, ctx = s.ctx, host = s.ctx.view }
 	UI.round(tipScope, tip, Theme.Radius.Control)
 	UI.tooltipShadow(tipScope, tip)
+	UI.acrylic(tipOwner, tip, s.ctx.acrylic)
+	tip.TextTruncate = Enum.TextTruncate.AtEnd
 	local stroke = UI.hairline(tipOwner, tip, s.ctx.scale)
 	UI.paint(tipScope, function(p)
 		UI.paintFlyout(p, tip, stroke)
@@ -1751,7 +1823,35 @@ local function ensureTooltip(s: Scope): SharedTip
 	sharedTips[s.ctx] = state
 	return state
 end
-function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string)
+-- Keep cursor feedback inside the control so a host game's MouseIcon stays intact.
+function UI.resizeHint(s: Scope, grip: GuiObject, horizontal: boolean)
+	local hint: Scope? = nil
+	local function hide()
+		if hint then
+			hint.owner:Destroy()
+			hint = nil
+		end
+	end
+	s.owner:Give(grip.MouseLeave:Connect(hide))
+	s.owner:Give(input.WindowFocusReleased:Connect(hide))
+	s.owner:Give(grip.MouseMoved:Connect(function(x, y)
+		local sub = hint or UI.child(s)
+		if not hint then
+			local arrow = UI.frame(sub, grip, "ResizeHint", UDim2.fromOffset(28, 14))
+			sub.host = arrow
+			arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+			arrow.Rotation = if horizontal then 90 else 0
+			arrow.ZIndex = 8
+			UI.glyph(sub, arrow, "chevronRight", 0, 0, nil, 14).Rotation = 180
+			UI.glyph(sub, arrow, "chevronRight", 14, 0, nil, 14)
+			hint = sub
+		end
+		local pos = (Vector2.new(x, y) - grip.AbsolutePosition) / s.ctx.scale()
+		sub.host.Position = if horizontal then UDim2.new(0, pos.X, 0.5, 0) else UDim2.new(0.5, 0, 0, pos.Y)
+	end))
+end
+
+function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string, placement: string?)
 	if UI.isTouchOnly() then
 		return
 	end
@@ -1779,7 +1879,7 @@ function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string
 		end
 		state.owner = token
 		state.label.Visible = false
-		state.timer = task.delay(0.45, function()
+		state.timer = task.delay(0.4, function()
 			state.timer = nil
 			if state.owner ~= token or s.owner:IsDestroyed() or target.Visible == false then
 				return
@@ -1796,9 +1896,15 @@ function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string
 			local viewSize = s.ctx.view.AbsoluteSize / f
 			local pos = (target.AbsolutePosition - s.ctx.view.AbsolutePosition) / f
 			local tw, th = target.AbsoluteSize.X / f, target.AbsoluteSize.Y / f
+			w = math.min(w, math.max(1, viewSize.X - 8), 336)
 			local x = pos.X + (tw - w) * 0.5
 			local y = pos.Y + th + 6
-			if y + 26 > viewSize.Y - 4 and pos.Y - 32 >= 4 then
+			if placement == "Right" or placement == "Left" then
+				y = pos.Y + (th - 26) / 2
+				local left = pos.X - w - 6
+				local right = pos.X + tw + 6
+				x = if (placement == "Left" and left >= 4) or right + w > viewSize.X - 4 then left else right
+			elseif (placement == "Top" or y + 26 > viewSize.Y - 4) and pos.Y - 32 >= 4 then
 				y = pos.Y - 32
 			end
 			tip.Size = UDim2.fromOffset(w, 26)

@@ -1,4 +1,5 @@
 --!strict
+local Collection = require(script.Parent.Collection)
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -23,6 +24,7 @@ export type Options = {
 local function new(parent: UI.Scope, o: Options)
 	local hasTitle = o.Title ~= nil and o.Title ~= ""
 	local s = UI.row(parent, o.Title or "ListView", 0)
+	local virtual = o.Height ~= nil or #o.Items > 64
 	local bounded = o.Height ~= nil and o.Height > 0
 	s.host.AutomaticSize = if bounded then Enum.AutomaticSize.None else Enum.AutomaticSize.Y
 	if bounded then
@@ -36,12 +38,9 @@ local function new(parent: UI.Scope, o: Options)
 	end
 	local topPad = if hasTitle then 34 else 6
 	local container: GuiObject
-	if bounded then
-		local scroller = UI.scroll(s, s.host)
-		scroller.Name = "ListView"
-		scroller.Position = UDim2.fromOffset(8, topPad)
-		scroller.Size = UDim2.new(1, -16, 1, -topPad - 6)
-		container = scroller
+	if virtual then
+		container = s.host
+		s.host.AutomaticSize = Enum.AutomaticSize.None
 	else
 		local frame = UI.frame(s, s.host, "ListView", UDim2.new(1, -16, 0, 0))
 		frame.Position = UDim2.fromOffset(8, topPad)
@@ -95,7 +94,58 @@ local function new(parent: UI.Scope, o: Options)
 		end
 	end
 
+	local refresh: ((number) -> ())? = nil
+	local function mount()
+		itemOwner:Destroy()
+		if container ~= s.host then
+			container.Visible = false
+		end
+		s.host.AutomaticSize = Enum.AutomaticSize.None
+		local empty = UI.label(s, s.host, o.EmptyText or "No items", true)
+		empty.Position = UDim2.fromOffset(12, topPad)
+		local pitch = 40
+		for _, item in items do
+			if item.Description then
+				pitch = 54
+				break
+			end
+		end
+		local update = Collection.new(s, topPad, math.max(pitch, o.Height or 320), pitch, function(i)
+			return items[i], 0, false, false
+		end, function(id)
+			return table.find(selectedSig(), id) ~= nil
+		end, function(i)
+			local id = items[i].Id or items[i].Title
+			if not o.Multi then
+				applySelection(id)
+				return
+			end
+			local values = table.clone(selectedSig())
+			local index = table.find(values, id)
+			if index then
+				table.remove(values, index)
+			else
+				table.insert(values, id)
+			end
+			applySelection(values)
+		end, nil)
+		refresh = function(n)
+			empty.Visible = n == 0
+			update(n)
+		end
+	end
 	rebuild = function()
+		if not refresh and (virtual or #items > 64) then
+			mount()
+		end
+		if refresh then
+			table.clear(validIds)
+			for _, item in items do
+				validIds[item.Id or item.Title] = true
+			end
+			refresh(#items)
+			return
+		end
 		itemOwner:Destroy()
 		itemOwner = s.owner:Fork()
 		table.clear(validIds)

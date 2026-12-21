@@ -294,8 +294,12 @@ local function accentState(fill: Color3, surface: Color3, amount: number, ink: C
 	return fill:Lerp(surface, low)
 end
 
+-- Consumers only read palettes. The clone in withAccent is writable until publication.
+type FrozenPalette = typeof(table.freeze({} :: Palette))
+export type FrozenAccent = Color3 | typeof(table.freeze({} :: AccentRamp))
+
 -- Dialog footers and flyouts have different backplates from settings cards.
-local function buttonFill(p: Palette, surface: Color3, highlighted: boolean, hover: boolean, down: boolean): Color3
+local function buttonFill(p: FrozenPalette, surface: Color3, highlighted: boolean, hover: boolean, down: boolean): Color3
 	if highlighted then
 		if not down and not hover then return p.AccentFillDefault end
 		return accentState(p.AccentFillDefault, surface, if down then 0.2 else 0.1, p.TextOnAccent)
@@ -307,7 +311,7 @@ local function buttonFill(p: Palette, surface: Color3, highlighted: boolean, hov
 	return over(surface, rgb(249,249,249), if down then 0x4D else 0x80)
 end
 
-local function snapshotAccent(value: Accent?): Accent?
+local function snapshotAccent(value: Accent?): FrozenAccent?
 	if type(value) ~= "table" then
 		return value
 	end
@@ -333,7 +337,7 @@ local function ensureInkContrast(color: Color3): Color3
 	return shade(color, if ink == black then 0.19 else 0.17)
 end
 
-local function ensureSurfaceContrast(color: Color3, base: Palette): Color3
+local function ensureSurfaceContrast(color: Color3, base: FrozenPalette): Color3
 	local minL, maxL = 0, 1
 	for _, bg in { base.CardFillDefault, base.LayerFillDefault, base.FlyoutFillDefault, base.LayerFillAlt } do
 		local bl = luminance(bg)
@@ -352,8 +356,8 @@ local function ensureSurfaceContrast(color: Color3, base: Palette): Color3
 	return color
 end
 
-local function withAccent(base: Palette, accent: Accent): Palette
-	local copy = table.clone(base)
+local function withAccent(base: FrozenPalette, accent: FrozenAccent): FrozenPalette
+	local copy = table.clone(base) :: Palette
 	local darkMode = base.IsDark
 	local fill: Color3
 	if type(accent) == "table" then

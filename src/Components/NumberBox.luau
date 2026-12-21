@@ -1,6 +1,5 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
-local Theme = require(script.Parent.Parent.Core.Theme)
 local Flux = require(script.Parent.Parent.Core.Flux)
 
 export type Options = {

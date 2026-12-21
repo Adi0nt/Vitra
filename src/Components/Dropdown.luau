@@ -289,12 +289,12 @@ local function new(parent: UI.Scope, o: Options)
 			end
 			if not same then
 				write(filtered)
-				if o.Callback then
-					if o.Multi == true then
+				if o.Multi == true then
+					if o.Callback then
 						o.Callback(table.clone(filtered))
-					else
-						o.Callback(filtered[1])
 					end
+				elseif o.Callback then
+					o.Callback(filtered[1])
 				end
 			end
 		end,
