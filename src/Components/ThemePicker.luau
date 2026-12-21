@@ -64,7 +64,7 @@ local function miniature(s: UI.Scope, button: TextButton, name: Theme.Name, sele
 		if preview then
 			q, accented, alpha = preview(name)
 		end
-		panel.BackgroundColor3 = q.LayerFillAlt:Lerp(q.AccentFillDefault, alpha)
+		panel.BackgroundColor3 = q.LayerFillAlt
 		title.BackgroundColor3 = if accented then q.AccentBase else panel.BackgroundColor3
 		dot.BackgroundColor3 = if accented then Theme.accentInk(q.AccentBase) else q.TextPrimary
 		rim.Color = if accented then q.AccentBase else q.StrokeStrong

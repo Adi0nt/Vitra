@@ -284,6 +284,10 @@ do
 	glass.attach(a, frame)
 	local part = objects.AcrylicPane
 	assert(part and not part.CanQuery and not part.CanCollide and part.Parent.Parent == scene.CurrentCamera)
+	-- 13 px gutters at the sides, 7 px above and below, projected at 0.17 studs.
+	local view = frame.AbsoluteSize
+	assert(math.abs(part.Size.X - 0.17 * (view.X - 26) / 1000) < 1e-6)
+	assert(math.abs(part.Size.Y - 0.17 * (view.Y - 14) / 1000) < 1e-6)
 	local start = part.CFrame
 	frame.AbsolutePosition = rb.Vector2.new(100, 10)
 	render.fire()
@@ -4039,6 +4043,22 @@ do
 			and initial.TransparencyEffects == nil
 	)
 	assert(win:GetMotion() == "Reduced" and initial.Backdrop == "Acrylic" and shell.BackgroundTransparency == 0.06)
+	-- The material tints every neutral surface, not only the frame behind the blur.
+	local dark, tinted = core.Theme.Palettes.Dark, win:GetPalette()
+	for _, key in { "LayerFillAlt", "LayerFillDefault", "CardFillDefault", "FlyoutFillDefault", "ControlFillDefault" } do
+		assert(tinted[key] == dark[key]:Lerp(dark.AccentFillDefault, shell.BackgroundTransparency), key)
+		for _, base in { dark, core.Theme.Palettes.Light } do
+			for _, hex in { "0078D4", "C42B1C", "FFF100", "001F5C", "FFFFFF", "000000" } do
+				local q = core.Theme.withMaterial(base, rb.Color3.fromHex(hex), 0.12)
+				for _, ink in { "TextPrimary", "TextSecondary", "AccentText" } do
+					if ink ~= "AccentText" or key ~= "ControlFillDefault" then
+						assert(core.Theme.contrastRatio(q[ink], q[key]) >= 4.5, `{ink} on {key} with {hex}`)
+					end
+				end
+			end
+		end
+	end
+	assert(shell.BackgroundColor3 == tinted.LayerFillAlt and objects.TitleBar.BackgroundTransparency == 1)
 	local sec = win:AddTab({ Title = "Options" }):AddSection()
 	local painted
 	local card = sec:AddSettingsCard({

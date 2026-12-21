@@ -20,7 +20,9 @@ local function project(camera: Camera, frame: Frame, pane: Part)
 		return direction * (-depth / direction.Z)
 	end
 	local size = frame.AbsoluteSize
-	local inset = Vector2.one * math.min(12, math.min(size.X, size.Y) * 0.1)
+	-- The blur spills past the pane, about twice as far sideways as vertically.
+	-- These gutters were measured in Studio so the soft edge ends at the window.
+	local inset = Vector2.new(math.min(13, size.X * 0.1), math.min(7, size.Y * 0.1))
 	local a = point(frame.AbsolutePosition + inset)
 	local b = point(frame.AbsolutePosition + size - inset)
 	-- Project the near face, leaving a gutter for the blur kernel.

@@ -411,6 +411,45 @@ local function withAccent(base: FrozenPalette, accent: FrozenAccent): FrozenPale
 	return table.freeze(copy)
 end
 
+-- Every neutral surface takes the Mica or Acrylic tint, so no layer stays gray beside a tinted one.
+local surfaces = {
+	"LayerFillDefault",
+	"LayerFillAlt",
+	"CardFillDefault",
+	"CardStroke",
+	"FlyoutFillDefault",
+	"DialogFill",
+	"ControlFillDefault",
+	"ControlSolid",
+	"ControlAlt",
+	"ControlAltHover",
+	"ControlAltPressed",
+	"ControlFillHover",
+	"ControlFillFocused",
+	"ControlFillPressed",
+	"ControlFillDisabled",
+	"StrokeDefault",
+	"Divider",
+	"StatusInfoFill",
+}
+local function withMaterial(base: FrozenPalette, accent: FrozenAccent?, amount: number): FrozenPalette
+	local plain = if accent then withAccent(base, accent) else base
+	if amount <= 0 or base.IsContrast then
+		return plain
+	end
+	-- Very dark accents dim secondary text on light surfaces, so ease the tint until it still reads.
+	while contrastRatio(base.TextSecondary, base.LayerFillAlt:Lerp(plain.AccentFillDefault, amount)) < 4.5 do
+		amount *= 0.8
+	end
+	local copy = table.clone(base) :: any
+	for _, key in surfaces do
+		copy[key] = (base :: any)[key]:Lerp(plain.AccentFillDefault, amount)
+	end
+	local tinted = table.freeze(copy) :: FrozenPalette
+	-- Resolve the accent again so its contrast is checked against the tinted surfaces.
+	return if accent then withAccent(tinted, accent) else tinted
+end
+
 -- Windows contrast themes use a small set of semantic brushes. Keep every
 -- text-bearing surface near the canvas, even on hover and press.
 local function contrast(
@@ -524,6 +563,7 @@ return table.freeze({
 	Palettes = table.freeze(palettes),
 	contrastRatio = contrastRatio,
 	withAccent = withAccent,
+	withMaterial = withMaterial,
 	snapshotAccent = snapshotAccent,
 	luminance = luminance,
 	accentInk = accentInk,

@@ -174,16 +174,16 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end
 	local amount, setAmount = Flux.signal(material())
 	local acrylicAmount, setAcrylicAmount = Flux.signal(if backdrop == "Acrylic" then material() * 0.55 else 0)
+	local function resolvePalette(): typeof(Theme.Dark)
+		return Theme.withMaterial(Theme.Palettes[themeName], customAccent, material())
+	end
+	local palette, setPalette = Flux.signal(resolvePalette())
 	local function updateMaterials()
 		local alpha = material()
 		setAmount(alpha)
 		setAcrylicAmount(if backdrop == "Acrylic" then alpha * 0.55 else 0)
+		setPalette(resolvePalette())
 	end
-	local function resolvePalette(): typeof(Theme.Dark)
-		local base = Theme.Palettes[themeName]
-		return if customAccent then Theme.withAccent(base, customAccent) else base
-	end
-	local palette, setPalette = Flux.signal(resolvePalette())
 	local function bind(paint: (typeof(Theme.Dark)) -> ())
 		Flux.effect(owner, function()
 			paint(palette())
@@ -526,7 +526,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		navSurface.BackgroundColor3 = p.FlyoutFillDefault
 		-- Keep the tint and page layer independent of camera effects.
 		local alpha = amount()
-		shell.BackgroundColor3 = p.LayerFillAlt:Lerp(p.AccentFillDefault, alpha)
+		shell.BackgroundColor3 = p.LayerFillAlt
 		shell.BackgroundTransparency = alpha
 		content.BackgroundTransparency = alpha * 0.6
 		header.BackgroundColor3 = p.AccentBase
@@ -772,9 +772,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		preview = function(name: Theme.Name)
 			previewVersion()
 			local base = Theme.Palettes[name]
-			return if customAccent then Theme.withAccent(base, customAccent) else base,
-				accented(),
-				if base.IsContrast then 0 else amount()
+			local alpha = if base.IsContrast then 0 else amount()
+			return Theme.withMaterial(base, customAccent, alpha), accented(), alpha
 		end,
 		view = view,
 		shell = shell,
@@ -1099,7 +1098,6 @@ local function build(owner: Maid.Maid, options: Options): Window
 		mode = requestedMotion or (if prefersReduced then "Reduced" else "Full")
 		setContinuousMotion(mode == "Full")
 		updateMaterials()
-		setPalette(resolvePalette())
 		setPreviewVersion(previewVersion() + 1)
 		changed()
 	end
