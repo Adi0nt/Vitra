@@ -8148,25 +8148,39 @@ __DARKLUA_BUNDLE_MODULES.g()local Workspace=game:GetService('Workspace')local
 Lighting=game:GetService('Lighting')local RunService=game:GetService(
 'RunService')local UserInput=game:GetService('UserInputService')local surfaces:{
 [Frame]:boolean}={}local session:Maid__DARKLUA_TYPE_l?=nil local owned:{[
-Instance]:boolean}=setmetatable({},{__mode='k'})::any local depth=0.17 local
-function project(camera:Camera,frame:Frame,pane:Part)local basis=camera.CFrame
-local function point(pos:Vector2):Vector3 local direction=basis:
-VectorToObjectSpace(camera:ScreenPointToRay(pos.X,pos.Y).Direction)return
-direction*(-depth/direction.Z)end local size=frame.AbsoluteSize local inset=
-Vector2.new(math.min(13,size.X*0.1),math.min(7,size.Y*0.1))local a=point(frame.
-AbsolutePosition+inset)local b=point(frame.AbsolutePosition+size-inset)local
-extent=Vector3.new(b.X-a.X,a.Y-b.Y,0.01)if(pane.Size-extent).Magnitude>1e-5 then
-pane.Size=extent end pane.CFrame=basis*CFrame.new((a+b)*0.5-Vector3.new(0,0,
-0.005))end local function mount(owner:Maid__DARKLUA_TYPE_l,camera:Camera)local
-effect=Flux.create(owner,'DepthOfFieldEffect',camera,function(v:
-DepthOfFieldEffect)owned[v]=true v.Name='VitraGlass'v.FocusDistance=0.5 v.
-InFocusRadius=0.12 v.NearIntensity=1 v.FarIntensity=0 end)local panels:{[Frame]:
-Part}={}for frame in surfaces do panels[frame]=Flux.create(owner,'Part',effect,
-function(p:Part)p.Name='AcrylicPane'p.Anchored=true p.CanCollide=false p.
-CanTouch=false p.CanQuery=false p.CastShadow=false p.Material=Enum.Material.
-Glass p.Color=Color3.new(1,1,1)p.Transparency=0.999 project(camera,frame,p)end)
-end owner:Give(RunService.PreRender:Connect(function()for frame,pane in panels
-do project(camera,frame,pane)end end))end local function watch(owner:
+Instance]:boolean}=setmetatable({},{__mode='k'})::any local clearance=0.07 local
+far=4096 local deep=0.5 local falloff=0.5 local saturation=0.58 local spill=
+Vector2.new(13,7)local shortSpill=Vector2.new(5,5)local shortView=540 local
+grain=0.001 local tolerance=1e-5 local function fit(camera:Camera,basis:CFrame,
+depth:number,gutter:Vector2,frame:Frame,mesh:BlockMesh):number local function
+point(pos:Vector2):Vector3 local direction=basis:VectorToObjectSpace(camera:
+ScreenPointToRay(pos.X,pos.Y).Direction)return direction*(-depth/direction.Z)end
+local size=frame.AbsoluteSize local inset=Vector2.new(math.min(gutter.X,size.X*
+0.1),math.min(gutter.Y,size.Y*0.1))local a=point(frame.AbsolutePosition+inset)
+local b=point(frame.AbsolutePosition+size-inset)local scale=Vector3.new(b.X-a.X,
+a.Y-b.Y,0)/grain if(mesh.Scale-scale).Magnitude*grain>tolerance then mesh.Scale=
+scale end local offset=(a+b)/2 if(mesh.Offset-offset).Magnitude>tolerance then
+mesh.Offset=offset end return math.max(a.Magnitude,b.Magnitude,Vector3.new(a.X,b
+.Y,a.Z).Magnitude,Vector3.new(b.X,a.Y,a.Z).Magnitude)end local function mount(
+owner:Maid__DARKLUA_TYPE_l,camera:Camera)local effect=Flux.create(owner,
+'DepthOfFieldEffect',camera,function(v:DepthOfFieldEffect)owned[v]=true v.Name=
+'VitraGlass'v.InFocusRadius=0 v.NearIntensity=1 v.FarIntensity=0 end)local
+panels:{[Frame]:{part:Part,mesh:BlockMesh}}={}for frame in surfaces do local
+part=Flux.create(owner,'Part',effect,function(p:Part)p.Name='AcrylicPane'p.
+Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=
+false p.Material=Enum.Material.Glass p.Color=Color3.new(1,1,1)p.Transparency=
+0.999 p.Size=Vector3.one*grain end)local mesh=Flux.create(owner,'BlockMesh',part
+,function(m:BlockMesh)m.Name='AcrylicMesh'end)panels[frame]={part=part,mesh=mesh
+}end local focused=-1 local function place()if owner:IsDestroyed()then return
+end local basis=camera.CFrame local depth=clearance-camera.NearPlaneZ local at=
+basis.Position if math.max(math.abs(at.X),math.abs(at.Y),math.abs(at.Z))>far
+then depth=math.max(depth,deep)end local gutter=if camera.ViewportSize.Y<
+shortView then shortSpill else spill local reach=0 for frame,pane in panels do
+reach=math.max(reach,fit(camera,basis,depth,gutter,frame,pane.mesh))if pane.part
+.CFrame~=basis then pane.part.CFrame=basis end end local focus=math.max(0,reach/
+saturation-falloff)if math.abs(focus-focused)>0.001 then focused=focus effect.
+FocusDistance=focus end end place()owner:Give(RunService.PreRender:Connect(
+function()task.defer(place)end))end local function watch(owner:
 Maid__DARKLUA_TYPE_l)local active:Maid__DARKLUA_TYPE_l?=nil local function
 cameraChanged()if active then active:Destroy()active=nil end local camera=
 Workspace.CurrentCamera if not camera then return end local scope=owner:Fork()

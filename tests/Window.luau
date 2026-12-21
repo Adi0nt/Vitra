@@ -103,6 +103,8 @@ local function instance(class: string): any
 		end,
 		Name = class,
 		Size = if class == "Part" then rb.Vector3.one else nil,
+		Scale = if class == "BlockMesh" then rb.Vector3.one else nil,
+		Offset = if class == "BlockMesh" then rb.Vector3.zero else nil,
 		TextBounds = rb.Vector2.new(48, 18),
 		AbsolutePosition = rb.Vector2.zero,
 		CanvasPosition = rb.Vector2.zero,
@@ -247,9 +249,11 @@ do
 	local function camera()
 		local cam = instance("Camera")
 		cam.CFrame = rb.CFrame.new()
+		cam.NearPlaneZ = -0.1
+		cam.ViewportSize = rb.Vector2.new(2034, 1124)
 		cam.ChildAdded, cam.ChildRemoved = signal(), signal()
 		cam.ScreenPointToRay = function(_, x, y)
-			return { Direction = rb.Vector3.new(x / 1000, -y / 1000, -1) }
+			return { Direction = cam.CFrame:VectorToWorldSpace(rb.Vector3.new(x / 1000, -y / 1000, -1).Unit) }
 		end
 		return cam
 	end
@@ -273,6 +277,18 @@ do
 		},
 	}
 	local probe = table.clone(env)
+	local deferred = {}
+	probe.task = table.clone(env.task)
+	probe.task.defer = function(fn)
+		table.insert(deferred, fn)
+	end
+	local function frameStep()
+		render.fire()
+		for _, fn in deferred do
+			fn()
+		end
+		table.clear(deferred)
+	end
 	probe.game = {
 		GetService = function(_, name)
 			return glassServices[name]
@@ -282,18 +298,84 @@ do
 	local a, b = core.Maid.new(), core.Maid.new()
 	local frame, other = instance("Frame"), instance("Frame")
 	glass.attach(a, frame)
-	local part = objects.AcrylicPane
+	local part, mesh = objects.AcrylicPane, objects.AcrylicMesh
 	assert(part and not part.CanQuery and not part.CanCollide and part.Parent.Parent == scene.CurrentCamera)
-	-- 13 px gutters at the sides, 7 px above and below, projected at 0.17 studs.
 	local view = frame.AbsoluteSize
-	assert(math.abs(part.Size.X - 0.17 * (view.X - 26) / 1000) < 1e-6)
-	assert(math.abs(part.Size.Y - 0.17 * (view.Y - 14) / 1000) < 1e-6)
-	local start = part.CFrame
+	local start = mesh.Offset
 	frame.AbsolutePosition = rb.Vector2.new(100, 10)
 	render.fire()
-	assert(start ~= part.CFrame)
+	assert(start == mesh.Offset, "placement waits for later PreRender listeners")
+	frameStep()
+	assert(start ~= mesh.Offset)
+	-- No corner of the drawn pane may show past the gutters, on either side of the screen center.
+	assert(mesh.Parent == part and mesh.Scale.Z == 0)
+	local half = { -0.5, 0.5 }
+	-- Checks the drawn edges in pixels, 13 by 7 px inside the frame except on short views.
+	local function edges(where: string, inset: any?)
+		local cam = scene.CurrentCamera
+		assert(part.CFrame == cam.CFrame, `{where}: the pane stays at the camera`)
+		local gutter = inset or rb.Vector2.new(13, 7)
+		local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
+		for _, x in half do
+			for _, y in half do
+				for _, z in half do
+					local corner = mesh.Offset + part.Size * mesh.Scale * rb.Vector3.new(x, y, z)
+					assert(corner.Z < cam.NearPlaneZ, `{where}: clipped by the near plane`)
+					local reach = objects.VitraGlass.FocusDistance + 0.5
+					assert(corner.Magnitude < reach * 0.6, `{where}: past the full blur range`)
+					local px, py = corner.X * 1000 / -corner.Z, -corner.Y * 1000 / -corner.Z
+					left, top = math.min(left, px), math.min(top, py)
+					right, bottom = math.max(right, px), math.max(bottom, py)
+				end
+			end
+		end
+		local low, high = frame.AbsolutePosition + gutter, frame.AbsolutePosition + view - gutter
+		assert(math.abs(left - low.X) < 0.1 and math.abs(top - low.Y) < 0.1, `{where}: top left`)
+		assert(math.abs(right - high.X) < 0.1 and math.abs(bottom - high.Y) < 0.1, `{where}: bottom right`)
+	end
+	for _, at in { { -1600, -900 }, { 300, 200 }, { -1600, 200 }, { 300, -900 }, { -640, -360 } } do
+		frame.AbsolutePosition = rb.Vector2.new(at[1], at[2])
+		frameStep()
+		edges(`window at {at[1]}, {at[2]}`)
+	end
+	assert(math.abs(mesh.Offset.Z + 0.17) < 1e-6)
+	do
+		local cam = scene.CurrentCamera
+		for _, near in { -0.25, -0.5, -0.1 } do
+			cam.NearPlaneZ = near
+			frameStep()
+			edges(`near plane {near}`)
+		end
+		for _, tall in { 390, 539, 540, 1192 } do
+			cam.ViewportSize = rb.Vector2.new(2034, tall)
+			frameStep()
+			edges(`view {tall} px tall`, if tall < 540 then rb.Vector2.new(5, 5) else nil)
+		end
+		-- Far from the origin and rotated, where single precision world positions are coarse.
+		cam.CFrame = rb.CFrame.new(9000.123, 512.4, -7000.77) * rb.CFrame.Angles(0.4, 2.1, 0.2)
+		frameStep()
+		edges("far from the origin")
+		assert(math.abs(mesh.Offset.Z + 0.5) < 1e-6, "distant panes sit deeper to hide rounding")
+		local scale, offset = mesh.Scale, mesh.Offset
+		cam.CFrame *= rb.CFrame.Angles(0.3, -0.7, 0)
+		frameStep()
+		edges("turned camera")
+		assert(mesh.Scale == scale and mesh.Offset == offset, "turning the camera leaves the mesh alone")
+		-- Small windows keep most of their pane.
+		local size = frame.AbsoluteSize
+		frame.AbsoluteSize = rb.Vector2.new(60, 40)
+		frameStep()
+		local px = part.Size.X * mesh.Scale.X * 1000 / -mesh.Offset.Z
+		assert(math.abs(px - 48) < 0.1, "gutters are capped at a tenth of each side")
+		-- Near the origin, a small pane at the center needs no focus distance at all.
+		cam.CFrame = rb.CFrame.new()
+		frame.AbsolutePosition = rb.Vector2.new(-30, -20)
+		frameStep()
+		assert(objects.VitraGlass.FocusDistance == 0)
+		frame.AbsoluteSize = size
+	end
 	glass.attach(b, other)
-	assert(part.disposed and render.count() == 1)
+	assert(part.disposed and mesh.disposed and render.count() == 1)
 	local function panes()
 		local n = 0
 		for _, obj in registry do
