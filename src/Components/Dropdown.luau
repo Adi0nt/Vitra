@@ -195,7 +195,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 			local check, border = nil, nil
 			if o.Multi then
 				border = UI.hairline(pop.owner, pill, s.ctx.scale)
-				check = UI.glyph(pop, pill, "check", 2, 2, function(p)
+				check = UI.glyph(pop, pill, "checkFilled", 2, 2, function(p)
 					return p.TextOnAccent
 				end, 14)
 			end

@@ -15,7 +15,7 @@ const icons = {
     bookmark:"bookmark", code:"code", database:"database", document:"document", bug:"bug", cube:"cube", tag:"tag",
     braces:"braces", text:"text_t", number:"number_symbol", checkbox:"checkbox_checked", table:"table", pin:"pin", plug:"plug_connected", open:"open", checkCircle:"checkmark_circle", errorCircle:"error_circle",
 }
-for (const name of ["monitor", "keyboard", "brush", "calendar", "search", "folder", "settings", "home", "person", "bell", "globe", "grid", "music", "shield", "history", "bookmark", "code", "database", "document", "bug", "cube", "plug", "pin"]) {
+for (const name of ["monitor", "keyboard", "brush", "calendar", "search", "folder", "settings", "home", "person", "bell", "globe", "grid", "music", "shield", "history", "bookmark", "code", "database", "document", "bug", "cube", "plug", "pin", "check"]) {
     icons[name+"Filled"] = icons[name]
 }
 const license = fs.readFileSync("tools/FluentIcons.LICENSE","utf8")

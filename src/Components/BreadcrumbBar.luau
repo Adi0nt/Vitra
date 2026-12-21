@@ -63,7 +63,10 @@ local function new(parent: UI.Scope, o: Options)
 			)
 			local btn = UI.ghostButton(sub, rail, "Crumb_" .. text, UDim2.fromOffset(w, 28))
 			btn.Position = UDim2.fromOffset(x, 2)
-			local lbl = UI.label(sub, btn, text, not last)
+			local lbl = UI.label(sub, btn, text, false)
+			UI.paint(sub, function(p)
+				lbl.TextColor3 = if last then p.TextPrimary else p.TextSecondary
+			end)
 			lbl.Position = UDim2.fromOffset(6, 0)
 			lbl.Size = UDim2.new(1, -12, 1, 0)
 			lbl.TextXAlignment = Enum.TextXAlignment.Center

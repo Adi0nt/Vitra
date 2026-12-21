@@ -317,7 +317,7 @@ local kinds = rb.Enum.UserInputType
 assert(objects.Vitra.DisplayOrder == 1)
 local shell = objects.Window
 assert(w:GetScale() == 1 and w:GetMotion() == "Full")
-assert(core.UI.filledGlyph("vitra:folder") == "folderFilled" and core.UI.filledGlyph("check") == nil)
+assert(core.UI.filledGlyph("vitra:folder") == "folderFilled" and core.UI.filledGlyph("close") == nil)
 assert(objects.PaneSurface.BackgroundTransparency == 0)
 objects["ResizeEdge-1_0"].InputBegan.fire(pointer(kinds.MouseButton1, 260, 300))
 input.InputChanged.fire(pointer(kinds.MouseMovement, 280, 330))
@@ -1174,6 +1174,14 @@ do
 		},
 	})
 	assert(binds == 10)
+	assert(not objects.EmptyTitle.Visible and objects.EmptyText.Text == "No items")
+	g:SetEmpty("Nothing found", "Try another search")
+	assert(objects.EmptyTitle.Visible and objects.EmptyTitle.Text == "Nothing found")
+	assert(objects.EmptyText.Text == "Try another search")
+	g:SetEmpty("Nothing found")
+	assert(objects.EmptyTitle.Visible and not objects.EmptyText.Visible)
+	g:SetEmpty()
+	assert(not objects.EmptyTitle.Visible and objects.EmptyText.Visible and objects.EmptyText.Text == "No items")
 	g:Refresh()
 	assert(binds == 11)
 	local pending
@@ -1328,6 +1336,16 @@ do
 	assert(
 		objects.InfoMessage.Text == "After" and objects.WarningBar.BackgroundColor3 == core.Theme.Dark.StatusWarningFill
 	)
+	-- Severity changes in place, without leaving the previous badge or its theme effect behind.
+	local warningBadge = objects.Status
+	notice:SetTitle("Failed")
+	notice:SetType("Error")
+	assert(warningBadge.disposed and objects.Status ~= warningBadge and not objects.Status.disposed)
+	assert(objects.WarningBar.BackgroundColor3 == core.Theme.Dark.StatusErrorFill)
+	assert(objects.InfoTitle.Text == "Failed")
+	local errorBadge = objects.Status
+	notice:SetType("Error")
+	assert(objects.Status == errorBadge)
 	objects.CloseInfoBar.Activated.fire()
 	notice:Close()
 	assert(actions == 1 and objects.WarningBar.disposed)
@@ -1443,6 +1461,14 @@ do
 				view:SetValue(v)
 			end,
 		})
+		-- The field spells the month out when it fits and never pads the day.
+		local field = objects.DatePicker
+		local function fieldText(size: number)
+			field.Size = rb.UDim2.fromOffset(size, 34)
+			field.Changed.fire()
+			return `{objects.MonthField.Text} {objects.DayField.Text} {objects.YearField.Text}`
+		end
+		assert(fieldText(157) == "Jan 31 2024" and fieldText(220) == "January 31 2024")
 		objects.DatePicker.Activated.fire()
 		local inner = objects.Inner
 		for _, height in { 104, 188, 222, 294 } do
@@ -1718,6 +1744,15 @@ do
 	objects.NextPage.Activated.fire()
 	objects.Pip_3.Activated.fire()
 	assert(pager:GetValue() == 3 and pagerChanges == 2 and not objects.NextPage.Interactable)
+	-- The last pip is current: neutral ink, not accent, and it brightens on hover like the rest.
+	assert(objects.Dot.BackgroundColor3 == core.Theme.Dark.TextSecondary)
+	pager:SetValue(1)
+	assert(objects.Dot.BackgroundColor3 == core.Theme.Dark.StrokeStrong)
+	objects.Pip_3.MouseEnter.fire()
+	assert(objects.Dot.BackgroundColor3 == core.Theme.Dark.TextSecondary)
+	objects.Pip_3.MouseLeave.fire()
+	assert(objects.Dot.BackgroundColor3 == core.Theme.Dark.StrokeStrong)
+	pager:SetValue(3)
 	pager:SetCount(2)
 	assert(pager:GetValue() == 2)
 	local segChanges = 0
@@ -2103,6 +2138,7 @@ objects.Bind.Activated.fire()
 local mouse = pointer(kinds.MouseButton2, 20, 20)
 input.InputBegan.fire(mouse, false)
 assert(binding:GetValue() == kinds.MouseButton2 and not held)
+assert(objects.Bind.Text == "Right mouse button")
 input.InputEnded.fire(mouse)
 input.InputBegan.fire(mouse, false)
 assert(held)

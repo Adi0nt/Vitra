@@ -37,7 +37,6 @@ local function new(
 		local function paint(snap: boolean)
 			local active = selected(id)
 			selection(active, false, snap)
-			label.FontFace = if active then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
 		end
 		Flux.effect(sub.owner, function()
 			paint(false)

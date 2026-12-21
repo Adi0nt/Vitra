@@ -163,7 +163,7 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 				return s.ctx.scale() / (if i == index() then 2 else 1)
 			end)
 			local glyph = UI.icon(s, b, item.Icon or "folder", 0, 0, function(p)
-				return if i == index() then p.AccentText else p.TextPrimary
+				return p.TextPrimary
 			end, 24)
 			if glyph then
 				glyph.Position = UDim2.new(0.5, -12, 0, 13)
@@ -172,17 +172,8 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			caption.TextXAlignment = Enum.TextXAlignment.Center
 			caption.Size = UDim2.new(1, -12, 0, 20)
 			caption.Position = UDim2.fromOffset(6, 45)
-			local badge = UI.frame(s, b, "SelectedBadge", UDim2.fromOffset(16, 16))
-			badge.Position = UDim2.new(1, -22, 0, 6)
-			UI.round(s, badge, "Pill")
-			badge.BackgroundTransparency = 0
-			UI.glyph(s, badge, "check", 2, 2, function(p)
-				return p.TextOnAccent
-			end, 12)
 			UI.paint(s, function(p)
-				badge.Visible = i == index()
-				badge.BackgroundColor3 = p.AccentFillDefault
-				border.Color = if badge.Visible then p.AccentFillDefault else p.StrokeDefault
+				border.Color = if i == index() then p.AccentFillDefault else p.StrokeDefault
 			end)
 			s.owner:Give(b.Activated:Connect(function()
 				selectIndex(i)

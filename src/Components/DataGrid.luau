@@ -72,6 +72,7 @@ export type Handle = {
 	GetSelected: (unknown) -> { number },
 	SetSelected: (unknown, { number }) -> (),
 	SetLoading: (unknown, boolean) -> (),
+	SetEmpty: (unknown, string?, string?) -> (),
 	SetColumnWidth: (unknown, string, number) -> (),
 	GetColumnWidth: (unknown, string) -> number?,
 	Sort: (unknown, string) -> (),
@@ -121,6 +122,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 	local strip = UI.frame(s, header, "Columns", UDim2.new())
 	local empty = UI.frame(s, s.host, "EmptyState", UDim2.new(1, 0, 0, height))
 	empty.Position = UDim2.fromOffset(0, 32)
+	local setEmpty: (string?, string?) -> ()
 	do
 		local stack = UI.list(s, empty, 4)
 		stack.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -131,14 +133,12 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		if icon then
 			icon.LayoutOrder = 1
 		end
-		if o.EmptyTitle then
-			local title = UI.label(s, empty, o.EmptyTitle, false, "EmptyTitle")
-			title.LayoutOrder = 2
-			title.FontFace = Theme.Typography.SemiBoldFace
-			title.TextXAlignment = Enum.TextXAlignment.Center
-			title.Size = UDim2.new(1, -24, 0, 22)
-		end
-		local text = UI.label(s, empty, o.EmptyText or "No items", true, "EmptyText")
+		local title = UI.label(s, empty, "", false, "EmptyTitle")
+		title.LayoutOrder = 2
+		title.FontFace = Theme.Typography.SemiBoldFace
+		title.TextXAlignment = Enum.TextXAlignment.Center
+		title.Size = UDim2.new(1, -24, 0, 22)
+		local text = UI.label(s, empty, "", true, "EmptyText")
 		text.LayoutOrder = 3
 		text.TextXAlignment = Enum.TextXAlignment.Center
 		text.TextWrapped = true
@@ -148,6 +148,13 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		Flux.create(s.owner, "UISizeConstraint", text, function(c: UISizeConstraint)
 			c.MaxSize = Vector2.new(360, 10000)
 		end)
+		setEmpty = function(heading: string?, message: string?)
+			title.Text = heading or ""
+			title.Visible = title.Text ~= ""
+			text.Text = message or (if title.Visible then "" else "No items")
+			text.Visible = text.Text ~= ""
+		end
+		setEmpty(o.EmptyTitle, o.EmptyText or "No items")
 	end
 	local bar = UI.frame(s, s.host, "Loading", UDim2.new(1, 0, 0, 3))
 	bar.ZIndex = 5
@@ -1274,6 +1281,11 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end,
 		SetLoading = function(_, v)
 			setLoading(v)
+		end,
+		SetEmpty = function(_, title, message)
+			if not s.owner:IsDestroyed() then
+				setEmpty(title, message)
+			end
 		end,
 		Refresh = function(_, force)
 			budget = true

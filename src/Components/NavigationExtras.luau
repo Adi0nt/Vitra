@@ -58,7 +58,6 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 		l.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		l.VerticalAlignment = Enum.VerticalAlignment.Center
 		l.SortOrder = Enum.SortOrder.LayoutOrder
-		l.Padding = UDim.new(0, 4)
 	end)
 
 	local function set(nextIndex: number)
@@ -88,22 +87,26 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 		for i = 1, count do
 			local btn = UI.ghostButton(sub, strip, "Pip_" .. i, UDim2.fromOffset(16, 20))
 			btn.LayoutOrder = i
-			local dot = UI.frame(sub, btn, "Dot", UDim2.fromOffset(6, 6))
+			local dot = UI.frame(sub, btn, "Dot", UDim2.fromOffset(4, 4))
 			dot.AnchorPoint = Vector2.new(0.5, 0.5)
 			dot.Position = UDim2.fromScale(0.5, 0.5)
 			dot.BackgroundTransparency = 0
 			UI.round(sub, dot, "Pill")
 			local tween = UI.tween(sub, dot)
+			local hover, setHover = Flux.signal(false)
 			Flux.effect(pipOwner, function()
 				local active = read() == i
 				local p = s.ctx.palette()
-				dot.BackgroundColor3 = if active then p.AccentFillDefault else p.StrokeStrong
-				dot.BackgroundTransparency = if active then 0 else 0.35
-				tween(
-					{ Size = if active then UDim2.fromOffset(14, 6) else UDim2.fromOffset(6, 6) },
-					Theme.Motion.Control
-				)
+				dot.BackgroundColor3 = if active or hover() then p.TextSecondary else p.StrokeStrong
+				local d = if active then 6 elseif hover() then 5 else 4
+				tween({ Size = UDim2.fromOffset(d, d) }, Theme.Motion.Control)
 			end)
+			pipOwner:Give(btn.MouseEnter:Connect(function()
+				setHover(true)
+			end))
+			pipOwner:Give(btn.MouseLeave:Connect(function()
+				setHover(false)
+			end))
 			pipOwner:Give(btn.Activated:Connect(function()
 				set(i)
 			end))
@@ -181,9 +184,11 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 	thumb.BackgroundTransparency = 0
 	thumb.ZIndex = 1
 	local thumbStroke = UI.surface(s, thumb, Theme.Radius.Control - 1)
-	if UI.hasNativeShadow then
-		UI.shadow(s, track, thumb, Theme.Radius.Control - 1, 1, 4, 1, 0.72, 0.88)
-	end
+	local pill = UI.frame(s, thumb, "SegmentIndicator", UDim2.fromOffset(16, 3))
+	pill.AnchorPoint = Vector2.new(0.5, 1)
+	pill.Position = UDim2.fromScale(0.5, 1)
+	pill.BackgroundTransparency = 0
+	UI.round(s, pill, "Pill")
 	local read, write = Flux.signal(initial)
 	local slide, cancel = UI.tween(s, thumb)
 	local function placeThumb(snap: boolean)
@@ -211,10 +216,11 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 		end
 	end
 	UI.paint(s, function(p)
-		track.BackgroundColor3 = if p.IsDark then p.LayerFillAlt else p.ControlFillPressed
+		track.BackgroundColor3 = p.ControlAlt
 		trackStroke.Color = p.StrokeDefault
-		thumb.BackgroundColor3 = if p.IsDark then p.ControlFillHover else p.CardFillDefault
+		thumb.BackgroundColor3 = p.ControlFillDefault
 		thumbStroke.Color = p.StrokeDefault
+		pill.BackgroundColor3 = p.AccentFillDefault
 	end)
 	for i, name in names do
 		local btn = UI.ghostButton(s, track, "Seg_" .. name, UDim2.new(1 / #names, -6, 1, -6))
@@ -248,7 +254,6 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 			local active = read() == name
 			local p = s.ctx.palette()
 			lbl.TextColor3 = if active then p.TextPrimary else p.TextSecondary
-			lbl.FontFace = if active then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
 		end)
 		s.owner:Give(btn.Activated:Connect(function()
 			set(name)

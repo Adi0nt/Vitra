@@ -219,6 +219,9 @@ local function rating(parent: UI.Scope, o: RatingOptions)
 		end,
 	}
 end
+-- The clamped gradient blends its last texels. Ending the arc early leaves those fully clear,
+-- otherwise a faint full ring shows behind it.
+local ARC_END = 0.96
 local function progressRing(parent: UI.Scope, o: RingOptions)
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description, true)
 	local host = UI.frame(s, s.host, "ProgressRing", UDim2.fromOffset(80, 32))
@@ -261,7 +264,8 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 			g.Rotation = -90
 			g.Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0),
-				NumberSequenceKeypoint.new(0.995, 0),
+				NumberSequenceKeypoint.new(ARC_END - 0.01, 0),
+				NumberSequenceKeypoint.new(ARC_END + 0.01, 1),
 				NumberSequenceKeypoint.new(1, 1),
 			})
 		end)
@@ -275,7 +279,7 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 				grad.Enabled = false
 			elseif clamped > 0 then
 				grad.Enabled = true
-				grad.Scale = math.max(0.001, clamped)
+				grad.Scale = math.max(0.001, clamped / ARC_END)
 			end
 		end
 	else
@@ -342,6 +346,8 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 	local function applyMode(isIndeterminate: boolean)
 		indeterminate = isIndeterminate
 		label.Visible = not indeterminate
+		-- WinUI only shows the remaining track when there is a value to compare it with.
+		track.Visible = not indeterminate
 		stopSpin()
 		if indeterminate then
 			spinner.Rotation = 0

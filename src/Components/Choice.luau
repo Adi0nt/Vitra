@@ -34,7 +34,8 @@ local function choice(
 	local border = UI.hairline(s.owner, mark, s.ctx.scale)
 	local label = UI.label(s, b, text, false)
 	label.Position = UDim2.fromOffset(39, 8)
-	label.Size = UDim2.new(1, -47, 0, 20)
+	-- The bottom padding is part of the label, so the first line stays level with the mark.
+	label.Size = UDim2.new(1, -47, 0, 28)
 	UI.wrap(label)
 	Flux.create(s.owner, "UIPadding", label, function(p: UIPadding)
 		p.PaddingBottom = UDim.new(0, 8)
@@ -47,7 +48,7 @@ local function choice(
 		symbol.BackgroundTransparency = 0
 		UI.round(s, symbol, "Pill")
 	else
-		symbol = UI.glyph(s, mark, "check", 2, 2, function(p)
+		symbol = UI.glyph(s, mark, "checkFilled", 2, 2, function(p)
 			return p.TextOnAccent
 		end, 14)
 	end

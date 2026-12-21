@@ -74,6 +74,8 @@ local function new(parent: UI.Scope, o: Options)
 	pane.ZIndex = 3
 	pane.BackgroundTransparency = 0
 	pane.ClipsDescendants = true
+	-- The pane covers the frame's outline and clipping is rectangular, so it repeats both.
+	UI.surface(s, pane, Theme.Radius.Control)
 	local divider = UI.frame(s, pane, "PaneDivider", UDim2.new(0, 1, 1, 0))
 	divider.AnchorPoint = Vector2.new(1, 0)
 	divider.Position = UDim2.fromScale(1, 0)

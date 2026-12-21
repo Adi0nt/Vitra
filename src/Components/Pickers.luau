@@ -52,8 +52,8 @@ local function firstWeekday(year: number, month: number): number
 	end
 	return offset % 7
 end
-local function center(s: UI.Scope, parent: GuiObject, text: string)
-	local label = UI.label(s, parent, text, false)
+local function center(s: UI.Scope, parent: GuiObject, text: string, name: string?)
+	local label = UI.label(s, parent, text, false, name)
 	label.Size = UDim2.fromScale(1, 1)
 	label.TextXAlignment = Enum.TextXAlignment.Center
 	return label
@@ -507,7 +507,8 @@ local function new(parent: UI.Scope, o: Options, isDate: boolean, fields: boolea
 		button.Text = ""
 		local labels: { TextLabel } = {}
 		for i, x in { 0, 0.46, 0.68 } do
-			local label = center(s, button, "")
+			local label =
+				center(s, button, "", if i == 1 then "MonthField" elseif i == 2 then "DayField" else "YearField")
 			label.Position = UDim2.fromScale(x, 0)
 			label.Size = UDim2.fromScale(if i == 1 then 0.46 elseif i == 2 then 0.22 else 0.32, 1)
 			label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -517,10 +518,15 @@ local function new(parent: UI.Scope, o: Options, isDate: boolean, fields: boolea
 			end
 		end
 		display = function(v: string)
-			labels[1].Text = months[tonumber(v:sub(6, 7)) :: number]:sub(1, 3)
-			labels[2].Text = v:sub(9, 10)
+			local month = months[tonumber(v:sub(6, 7)) :: number]
+			-- "September" needs 84px. Shorten every month together so the field stays steady.
+			labels[1].Text = if button.Size.X.Offset * 0.46 >= 84 then month else month:sub(1, 3)
+			labels[2].Text = tostring(tonumber(v:sub(9, 10)))
 			labels[3].Text = v:sub(1, 4)
 		end
+		s.owner:Give(button:GetPropertyChangedSignal("Size"):Connect(function()
+			display(current)
+		end))
 	else
 		button.TextXAlignment = Enum.TextXAlignment.Left
 		local icon = UI.glyph(s, button, if isDate then "calendar" else "clock", 0, 0, nil, 18)

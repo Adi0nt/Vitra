@@ -177,9 +177,9 @@ local function new(parent: UI.Scope, o: Options)
 			local check: GuiObject? = nil
 			if o.Multi then
 				border = UI.hairline(itemOwner, pill, s.ctx.scale)
-				check = UI.glyph(sub, pill, "check", 1, 1, function(p)
+				check = UI.glyph(sub, pill, "checkFilled", 2, 2, function(p)
 					return p.TextOnAccent
-				end, 16)
+				end, 14)
 			end
 			local x = if o.Multi then 38 else 12
 			local icon = UI.icon(sub, row, item.Icon, x, math.round((rowH - 18) / 2), nil, 18)
@@ -225,7 +225,6 @@ local function new(parent: UI.Scope, o: Options)
 			local function paint()
 				local p = s.ctx.palette()
 				local isSel = table.find(selectedSig(), id) ~= nil
-				titleLbl.FontFace = if isSel then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
 				titleLbl.TextColor3 = if down then p.TextSecondary else p.TextPrimary
 				pill.BackgroundColor3 = if down then p.AccentFillPressed else p.AccentFillDefault
 				if border and check then

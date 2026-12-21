@@ -3,26 +3,42 @@ local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local Notification = require(script.Parent.Notification)
 
+export type Severity = "Info" | "Success" | "Warning" | "Error"
 export type Options = {
 	Title: string,
 	Content: string,
-	Type: ("Info" | "Success" | "Warning" | "Error")?,
+	Type: Severity?,
 	Closable: boolean?,
 	Closed: (() -> ())?,
 }
-local function new(parent: UI.Scope, o: Options)
+export type Handle = {
+	SetTitle: (unknown, string) -> (),
+	SetContent: (unknown, string) -> (),
+	SetType: (unknown, Severity) -> (),
+	Close: (unknown) -> (),
+	Destroy: (unknown) -> (),
+}
+local function new(parent: UI.Scope, o: Options): Handle
 	local s = UI.row(parent, o.Title, 0)
 	local card = s.host
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	UI.round(s, card, Theme.Radius.Surface)
 	card.BackgroundTransparency = 0
 	local stroke = UI.hairline(s.owner, card, s.ctx.scale)
-	Notification.status(s, card, stroke, o.Type or "Info")
+	-- The severity owns its badge and fill so SetType can swap them in place.
+	local severity: Severity = o.Type or "Info"
+	local statusOwner = s.owner:Fork()
+	local function paintStatus()
+		statusOwner:Destroy()
+		statusOwner = s.owner:Fork()
+		Notification.status({ owner = statusOwner, ctx = s.ctx, host = card }, card, stroke, severity)
+	end
+	paintStatus()
 	local text = UI.frame(s, card, "Message", UDim2.new(1, if o.Closable == false then -64 else -92, 0, 0))
 	text.Position = UDim2.fromOffset(48, 14)
 	text.AutomaticSize = Enum.AutomaticSize.Y
 	UI.list(s, text, 2)
-	local title = UI.label(s, text, o.Title, false)
+	local title = UI.label(s, text, o.Title, false, "InfoTitle")
 	title.FontFace = Theme.Typography.SemiBoldFace
 	UI.wrap(title)
 	local body = UI.label(s, text, o.Content, false, "InfoMessage")
@@ -49,7 +65,18 @@ local function new(parent: UI.Scope, o: Options)
 		s.owner:Give(button.Activated:Connect(close))
 	end
 	return {
-		SetContent = function(_, message: string)
+		SetTitle = function(_: unknown, v: string)
+			if not s.owner:IsDestroyed() then
+				title.Text = v
+			end
+		end,
+		SetType = function(_: unknown, v: Severity)
+			if not s.owner:IsDestroyed() and v ~= severity then
+				severity = v
+				paintStatus()
+			end
+		end,
+		SetContent = function(_: unknown, message: string)
 			if not s.owner:IsDestroyed() then
 				body.Text = message
 			end

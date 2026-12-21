@@ -12,6 +12,32 @@ export type Options = {
 	Mode: ("Toggle" | "Hold")?,
 	Callback: ((boolean) -> ())?,
 }
+local keyNames: { [string]: string } = {
+	MouseButton1 = "Left mouse button",
+	MouseButton2 = "Right mouse button",
+	MouseButton3 = "Middle mouse button",
+	Return = "Enter",
+	Escape = "Esc",
+	LeftControl = "Left Ctrl",
+	RightControl = "Right Ctrl",
+	LeftSuper = "Left Windows",
+	RightSuper = "Right Windows",
+	Zero = "0",
+	One = "1",
+	Two = "2",
+	Three = "3",
+	Four = "4",
+	Five = "5",
+	Six = "6",
+	Seven = "7",
+	Eight = "8",
+	Nine = "9",
+}
+-- Enum names read as code. Show what is printed on the key, or the name as separate words.
+local function describe(key: Key): string
+	local name = key.Name
+	return keyNames[name] or (name:gsub("(%l)(%u)", "%1 %2"))
+end
 local function identify(i: InputObject): Key?
 	local kind = i.UserInputType
 	if kind == Enum.UserInputType.Keyboard and i.KeyCode.Name ~= "Unknown" then
@@ -37,7 +63,7 @@ local function new(parent: UI.Scope, o: Options)
 	local function widthFor(maxW: number): number
 		local label = if capturingSig()
 			then "Press a key..."
-			else (if keySig() then (keySig() :: Key).Name else "Click to bind")
+			else (if keySig() then describe(keySig() :: Key) else "Click to bind")
 		local size = textService:GetTextSize(label, b.TextSize, b.Font, Vector2.new(1000, 34))
 		return math.clamp(math.ceil(size.X) + 28, 64, maxW)
 	end
@@ -47,7 +73,7 @@ local function new(parent: UI.Scope, o: Options)
 	Flux.effect(s.owner, function()
 		local listening = capturingSig()
 		local current = keySig()
-		b.Text = if listening then "Press a key..." else (if current then current.Name else "Click to bind")
+		b.Text = if listening then "Press a key..." else (if current then describe(current) else "Click to bind")
 		local p = s.ctx.palette()
 		if stroke then
 			stroke.Color = if listening then p.AccentFillDefault else p.StrokeDefault

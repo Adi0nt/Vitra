@@ -93,8 +93,10 @@ local function portrait(s: UI.Scope, host: GuiObject, size: number, name: string
 		i.ScaleType = Enum.ScaleType.Crop
 	end)
 	UI.round(s, photo, "Pill")
+	local outline = UI.hairline(s.owner, avatar, s.ctx.scale)
 	UI.paint(s, function(p)
-		avatar.BackgroundColor3 = p.ControlFillHover
+		avatar.BackgroundColor3 = p.ControlAltPressed
+		outline.Color = p.CardStroke
 	end)
 	local fade, cancel = UI.tween(s, photo)
 	local shown: string? = nil
@@ -212,19 +214,16 @@ local function info(parent: UI.Scope, o: BadgeOptions)
 	local s = UI.row(parent, o.Title, 0)
 	s.host.Size = UDim2.new(1, 0, 0, 48)
 	local icon = UI.icon(s, s.host, o.Icon, 16, 15, nil, 18)
-	local left = if icon then 48 else 16
+	local left = if icon then 50 else 16
 	local title = UI.label(s, s.host, o.Title, false, "BadgeTitle")
 	title.Position = UDim2.fromOffset(left, 14)
-	title.Size = UDim2.new(1, -left - 56, 0, 20)
-	title.TextWrapped = true
-	title.AutomaticSize = Enum.AutomaticSize.Y
+	-- Padding on the row would pull the centered badge upward, so the label carries it.
+	title.Size = UDim2.new(1, -left - 56, 0, 34)
+	UI.wrap(title)
+	Flux.create(s.owner, "UIPadding", title, function(p: UIPadding)
+		p.PaddingBottom = UDim.new(0, 14)
+	end)
 	s.host.AutomaticSize = Enum.AutomaticSize.Y
-	Flux.create(s.owner, "UISizeConstraint", s.host, function(c: UISizeConstraint)
-		c.MinSize = Vector2.new(0, 48)
-	end)
-	Flux.create(s.owner, "UIPadding", s.host, function(p: UIPadding)
-		p.PaddingBottom = UDim.new(0, 12)
-	end)
 	local set, get = status(s, s.host, o.Value, o.Kind, false)
 	return {
 		SetValue = set,

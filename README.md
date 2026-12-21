@@ -22,7 +22,7 @@ More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus r
 
 - **67 components** — 58 section controls (59 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, and `CommandBarFlyout`.
 - **WinUI 3 theming & accents** — Frozen Dark and Light palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
-- **Zero-upload Fluent icons** — 88 embedded Microsoft Fluent System Icons masks (64 distinct symbols and 24 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
+- **Zero-upload Fluent icons** — 89 embedded Microsoft Fluent System Icons masks (64 distinct symbols and 25 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
 - **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with optional Studio acrylic previews.
 - **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), compact and minimal navigation modes, touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
 - **Reactive, lightweight core** — Uses the Flux 0.6.0 reactive graph for effects while `Maid` owns UI instances, connections, and timers directly.
@@ -120,7 +120,7 @@ Only `Title` is required. Key options:
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
 - **Methods:** `AddStatusBar`, `AddTab`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Destroy`.
 - **Mount frames:** `window.Content` and `window.Navigation`. Closing destroys the window and its descendants.
-- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
+- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
 
 ## Tabs
 
@@ -156,7 +156,7 @@ Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device 
 
 Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names, `vitra:<name>`, or Roblox image strings (`rbxassetid://`, `rbxthumb://`, `rbxasset://`, `http://`, `https://`). Empty strings render no icon.
 
-- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock`, `arrowLeft`, `arrowRight`, `play`, `stop`, `filter`, `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `tag`, `braces`, `text`, `number`, `checkbox`, `table`, `pin`, `plug`, `open`, `checkCircle`, `errorCircle` (plus filled variants for `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `plug`, `pin`, `star`, `monitor`, `keyboard`, `brush`, `calendar`, `search`, `folder`, `settings`, `home`, `person`, `bell`, `globe`, `grid`, `music`, and `shield`). Append `Filled` to request one explicitly.
+- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock`, `arrowLeft`, `arrowRight`, `play`, `stop`, `filter`, `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `tag`, `braces`, `text`, `number`, `checkbox`, `table`, `pin`, `plug`, `open`, `checkCircle`, `errorCircle` (plus filled variants for `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `plug`, `pin`, `star`, `monitor`, `keyboard`, `brush`, `calendar`, `search`, `folder`, `settings`, `home`, `person`, `bell`, `globe`, `grid`, `music`, `shield`, and `check`). Append `Filled` to request one explicitly.
 - **Vector glyphs:** `sword`, `wind`.
 - **Aliases:** `user` → `person`, `earth` / `world` → `globe`.
 
@@ -225,9 +225,9 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddItemsRepeater` | Optional `Title`, `Items`, `Layout` (`"Stack" \| "Wrap"`), `Gap`, `Height`, `ItemHeight`, `ItemWidth`, `MeasureItem`, `EmptyText`, `ItemBuilder` (`(scope, item, index) -> GuiObject?`) | Managed per item via forked `Maid` (`:GetItems()`, `:SetItems()`) |
 | `AddPersonPicture` | `Title`, `Description`, `Image`, `Badge`, `BadgeKind` | Shows initials while loading or a person icon when blank. `:SetTitle`, `:SetDesc`, `:SetImage`, `:SetBadge`, `:GetBadge`. |
 | `AddInfoBadge` | `Title`, `Icon`, `Value` (`number \| "dot" \| nil`), `Kind` | Counts above 99 display as `99+`. `:SetValue(value, kind?)`, `:GetValue()`. |
-| `AddInfoBar` | `Content`, `Type`, `Closable`, `Closed` | `Closed` fires once on dismissal. `:SetContent(message)`, `:Close()`, `:Destroy()`. |
+| `AddInfoBar` | `Content`, `Type`, `Closable`, `Closed` | `Closed` fires once on dismissal. `:SetTitle(title)`, `:SetContent(message)`, `:SetType(type)`, `:Close()`, `:Destroy()`. |
 | `AddProgressBar` | `Default` (0–100), `Indeterminate`, `State` (Normal, Paused, Error) | Display only (`:SetIndeterminate()` / `:IsIndeterminate()`) |
-| `AddProgressRing` | `Default` (0–100), `Indeterminate`, `State` (Normal, Paused, Error) | Display only (`:SetIndeterminate()`) |
+| `AddProgressRing` | `Default` (0–100), `Indeterminate` | Display only (`:SetIndeterminate()`) |
 
 #### Data and inspection
 

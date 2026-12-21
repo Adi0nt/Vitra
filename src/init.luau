@@ -39,6 +39,9 @@ export type CommandBarFlyoutOptions = CommandBar.FlyoutOptions
 export type SplitViewOptions = SplitView.Options
 export type ItemsRepeaterOptions<T = any> = ItemsRepeater.Options<T>
 export type SegmentedItem = NavigationExtras.SegmentedItem
+local InfoBar = require(script.Components.InfoBar)
+export type InfoBarOptions = InfoBar.Options & ControlOptions
+export type InfoBarHandle = InfoBar.Handle
 local DataGrid = require(script.Components.DataGrid)
 export type DataGridOptions = DataGrid.Options & ControlOptions
 export type DataGridHandle = DataGrid.Handle
