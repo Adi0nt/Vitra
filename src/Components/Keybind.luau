@@ -65,19 +65,13 @@ local function new(parent: UI.Scope, o: Options)
 			then "Press a key..."
 			else (if keySig() then describe(keySig() :: Key) else "Click to bind")
 		local size = textService:GetTextSize(label, b.TextSize, b.Font, Vector2.new(1000, 34))
-		return math.clamp(math.ceil(size.X) + 28, 64, maxW)
+		return math.min(math.max(math.ceil(size.X) + 24, 64), maxW)
 	end
 	local refresh = UI.trailing(s, b, widthFor)
-	-- Keep a subtle accent border while listening for input (also preserved on hover/theme switch via borderOverride).
-	local stroke = b:FindFirstChildOfClass("UIStroke")
 	Flux.effect(s.owner, function()
 		local listening = capturingSig()
 		local current = keySig()
 		b.Text = if listening then "Press a key..." else (if current then describe(current) else "Click to bind")
-		local p = s.ctx.palette()
-		if stroke then
-			stroke.Color = if listening then p.AccentFillDefault else p.StrokeDefault
-		end
 		refresh()
 	end)
 	local function change(value: boolean)

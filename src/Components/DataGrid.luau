@@ -404,9 +404,9 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		task.defer(holdSelection)
 	end
 	local window = Virtual.new(s, s.host, height, pitch, function(sub, frame)
-		local row = UI.ghostButton(sub, frame, "GridRow", UDim2.fromScale(1, 1))
+		local row, select = UI.ghostButton(sub, frame, "GridRow", UDim2.fromScale(1, 1))
 		row.Selectable = false
-		local selection = UI.rowSelection(sub, row)
+		local selection = UI.rowSelection(sub, row, select)
 		local bindDecoration = if decorate then decorate(sub, row) else nil
 		if o.Dividers then
 			UI.cardDivider(sub, frame, "RowDivider")
@@ -419,7 +419,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			groupTitle.FontFace = Theme.Typography.SemiBoldFace
 			groupTitle.Size = UDim2.new(1, -44, 1, 0)
 			groupTitle.Position = UDim2.fromOffset(36, 0)
-			groupArrow = UI.glyph(sub, row, "chevronRight", 12, (pitch - 14) / 2, nil, 14)
+			groupArrow = UI.glyph(sub, row, "chevronRight", 13, math.round((pitch - 12) / 2), nil, 12)
 		end
 		local cells: { TextLabel } = {}
 		local tones: { [number]: UI.Tone } = {}
@@ -1180,13 +1180,17 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		headers[j] = button
 		local label = UI.label(s, button, c.Header, false)
 		headings[j] = label
-		label.FontFace = Theme.Typography.SemiBoldFace
+		UI.paint(s, function(p)
+			label.TextColor3 = p.TextSecondary
+		end)
 		label.TextXAlignment = c.Align or Enum.TextXAlignment.Left
 		button.Selectable = c.Sortable ~= false
 		label.Position = UDim2.fromOffset(12, 0)
 		label.Size = UDim2.new(1, -24, 1, 0)
-		local arrow = UI.glyph(s, button, "down", 0, 0, nil, 14)
-		arrow.Position = UDim2.new(1, -26, 0, 9)
+		local arrow = UI.glyph(s, button, "down", 0, 0, function(p)
+			return p.TextSecondary
+		end, 12)
+		arrow.Position = UDim2.new(1, -24, 0, 10)
 		arrows[j] = arrow
 		s.owner:Give(button.Activated:Connect(function(event)
 			if not reorder.suppressed(event) then

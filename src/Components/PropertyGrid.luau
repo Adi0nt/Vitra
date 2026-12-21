@@ -79,9 +79,9 @@ local function new(s: UI.Scope, o: Options): Handle
 		local rule = UI.cardDivider(sub, sub.host :: Frame, "CategoryRule")
 		local arrow = UI.glyph(sub, row, "down", 0, 0, function(p)
 			return p.TextSecondary
-		end, 14)
+		end, 12)
 		arrow.Name = "CategoryChevron"
-		arrow.Position = UDim2.new(1, -26, 0.5, -7)
+		arrow.Position = UDim2.new(1, -25, 0.5, -6)
 		local turn, cancel = UI.tween(sub, arrow)
 		local toggle = UI.ghostButton(sub, row, "ExpandProperty", UDim2.fromOffset(22, 22))
 		toggle.ZIndex = 2

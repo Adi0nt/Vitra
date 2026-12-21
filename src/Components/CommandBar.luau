@@ -30,7 +30,7 @@ export type FlyoutOptions = { Anchor: GuiObject?, Primary: { Command }, Secondar
 local function commandWidth(cmd: Command): number
 	local hasIcon = cmd.Icon ~= nil and cmd.Icon ~= ""
 	local textW = math.ceil(
-		textService:GetTextSize(cmd.Title, Theme.Typography.BodySize - 1, Theme.Typography.Body, Vector2.new(400, 34)).X
+		textService:GetTextSize(cmd.Title, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(400, 32)).X
 	)
 	return (if hasIcon then 30 else 10) + textW + 12
 end
@@ -53,9 +53,9 @@ local function new(parent: UI.Scope, o: Options): Handle
 	local moreBtn = UI.ghostButton(s, bar, "CommandMore", UDim2.fromOffset(36, 36))
 	moreBtn.AnchorPoint = Vector2.new(1, 0)
 	moreBtn.Position = UDim2.fromScale(1, 0)
-	UI.glyph(s, moreBtn, "more", 9, 9, function(p)
+	UI.glyph(s, moreBtn, "more", 10, 10, function(p)
 		return p.TextPrimary
-	end, 18)
+	end, 16)
 	UI.tooltip(s, moreBtn, "More commands")
 
 	-- Overflow entries read this state too, so a command keeps it when it moves.
@@ -161,37 +161,24 @@ local function new(parent: UI.Scope, o: Options): Handle
 		if #overflow == 0 then
 			return
 		end
-		local pop = UI.popup(s, moreBtn, 208, math.min(248, 38 * #overflow + 8), { pad = 6 })
-		if pop.owner:IsDestroyed() then
-			return
-		end
-		local scroll = UI.scroll(pop, pop.host)
+		local items: { Actions.MenuItem } = {}
 		for i, cmd in overflow do
-			local row = UI.ghostButton(pop, scroll, "Overflow_" .. cmd.Title, UDim2.new(1, 0, 0, 34))
-			row.LayoutOrder = i
-			local off = disabled[cmd]
-			row.Interactable = not off
-			row.Selectable = not off
-			local iconName = if checked[cmd] then "check" else cmd.Icon
-			local hasIcon = iconName ~= nil and iconName ~= ""
-			if hasIcon then
-				UI.icon(pop, row, iconName, 10, 8, function(p)
-					return if off then p.TextDisabled else p.TextPrimary
-				end, 18)
+			-- Commands that no longer fit come first, apart from the ones that always live here.
+			if i > 1 and i == #primary - lastFit + 1 then
+				table.insert(items, { Separator = true })
 			end
-			local lbl = UI.label(pop, row, cmd.Title, false)
-			lbl.Position = UDim2.fromOffset(if hasIcon then 38 else 12, 0)
-			lbl.Size = UDim2.new(1, if hasIcon then -46 else -20, 1, 0)
-			if off then
-				UI.paint(pop, function(p)
-					lbl.TextColor3 = p.TextDisabled
-				end)
-			end
-			pop.owner:Give(row.Activated:Connect(function()
-				pop.owner:Destroy()
-				invoke(cmd)
-			end))
+			table.insert(items, {
+				Title = cmd.Title,
+				Icon = cmd.Icon,
+				Accelerator = cmd.Accelerator,
+				Checked = if cmd.Toggle then checked[cmd] else nil,
+				Disabled = disabled[cmd],
+				Callback = function()
+					invoke(cmd)
+				end,
+			})
 		end
+		Actions.menuFlyout(s, { Anchor = moreBtn, Items = items })
 	end))
 	s.owner:Give(bar:GetPropertyChangedSignal("AbsoluteSize"):Connect(rebuild))
 	rebuild()
@@ -247,7 +234,7 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 	if #primary == 0 then
 		return Actions.menuFlyout(parent, { Anchor = o.Anchor, Items = items })
 	end
-	local totalW = 12
+	local totalW = 8
 	local widths: { number } = {}
 	for i, cmd in primary do
 		local hasIcon = cmd.Icon ~= nil and cmd.Icon ~= ""
@@ -258,7 +245,7 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 	if #secondary > 0 then
 		totalW += 9 + 36
 	end
-	local pop = UI.popup(parent, o.Anchor, totalW, 48, { pad = 6, lightDismiss = true })
+	local pop = UI.popup(parent, o.Anchor, totalW, 44, { pad = 4, lightDismiss = true })
 	if pop.owner:IsDestroyed() then
 		return {
 			Destroy = function(_self: unknown)
@@ -275,11 +262,11 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 		buttons[i] = btn
 		btn.Position = UDim2.fromOffset(x, 0)
 		if hasIcon then
-			UI.icon(pop, btn, cmd.Icon, 9, 9, nil, 18)
+			UI.icon(pop, btn, cmd.Icon, 10, 10, nil, 16)
 			UI.tooltip(pop, btn, cmd.Title)
 		else
 			local lbl = UI.label(pop, btn, cmd.Title, false)
-			lbl.TextSize = Theme.Typography.BodySize - 1
+			lbl.TextSize = Theme.Typography.CaptionSize
 			lbl.TextXAlignment = Enum.TextXAlignment.Center
 			lbl.Size = UDim2.fromScale(1, 1)
 		end
@@ -294,8 +281,8 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 	local sep = UI.frame(pop, pop.host, "CommandDivider", UDim2.fromOffset(1, 20))
 	sep.Position = UDim2.new(1, -42, 0, 8)
 	sep.BackgroundTransparency = 0
-	local rule = UI.frame(pop, pop.host, "OverflowDivider", UDim2.new(1, 0, 0, 1))
-	rule.Position = UDim2.fromOffset(0, 42)
+	local rule = UI.frame(pop, pop.host, "OverflowDivider", UDim2.new(1, 8, 0, 1))
+	rule.Position = UDim2.fromOffset(-4, 40)
 	rule.BackgroundTransparency = 0
 	UI.paint(pop, function(p)
 		sep.BackgroundColor3 = p.Divider
@@ -303,7 +290,7 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 	end)
 	local moreBtn = UI.ghostButton(pop, pop.host, "FlyoutMore", UDim2.fromOffset(36, 36))
 	moreBtn.Position = UDim2.new(1, -36, 0, 0)
-	UI.glyph(pop, moreBtn, "more", 9, 9, nil, 18)
+	UI.glyph(pop, moreBtn, "more", 10, 10, nil, 16)
 	UI.tooltip(pop, moreBtn, "More commands")
 	local list, rows = Actions.fillMenu(pop, items)
 	local expanded = false
@@ -313,7 +300,7 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 		local available = parent.ctx.view.AbsoluteSize / parent.ctx.scale() - Vector2.new(16, 16)
 		local count, width = #primary, totalW
 		if totalW > available.X then
-			count, width = 0, 12 + 9 + 36
+			count, width = 0, 8 + 9 + 36
 			for i, w in widths do
 				if width + w + 2 > available.X then
 					break
@@ -323,7 +310,7 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 			end
 		end
 		-- Fall back to a scrollable menu when even the first command cannot fit.
-		if available.Y < 94 and count < #items then
+		if available.Y < 85 and count < #items then
 			count = 0
 		end
 		if fit ~= count then
@@ -344,13 +331,13 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 		sep.Visible = hasMore
 		rule.Visible = expanded
 		list.Visible = expanded or fit == 0
-		local top = if fit == 0 then 0 else 48
-		list.Position = UDim2.fromOffset(0, top)
-		list.Size = UDim2.new(1, 0, 1, -top)
+		local top = if fit == 0 then 0 else 45
+		list.Position = UDim2.fromOffset(-4, top)
+		list.Size = UDim2.new(1, 8, 1, -top)
 		if list.Visible then
 			resize(if fit == 0 then 208 else math.max(width, 208), top + Actions.menuHeight(items, fit + 1))
 		else
-			resize(width, 48)
+			resize(width, 44)
 		end
 	end
 	pop.owner:Give(moreBtn.Activated:Connect(function()

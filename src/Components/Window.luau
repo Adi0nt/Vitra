@@ -291,8 +291,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		create(owner, "ImageLabel", drag, function(i: ImageLabel)
 			i.Name = "Icon"
 			i.BackgroundTransparency = 1
-			i.Size = UDim2.fromOffset(18, 18)
-			i.Position = UDim2.fromOffset(0, 15)
+			i.Size = UDim2.fromOffset(16, 16)
+			i.Position = UDim2.fromOffset(0, 16)
 			i.Image = icon
 			i.ScaleType = Enum.ScaleType.Fit
 		end)
@@ -814,12 +814,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end)
 	UI.tooltip(root, close, "Close")
 	if isGlyphWindowIcon then
-		UI.glyph(root, drag, options.Icon :: string, 0, 14, function(p)
+		UI.glyph(root, drag, options.Icon :: string, 0, 16, function(p)
 			return if accented() then captionInk(p) else p.AccentText
-		end, 20)
+		end, 16)
 	end
 	-- Crisp integer-aligned vector caption glyphs (never drop edges on fractional scaling).
-	UI.glyph(root, menu, "menu", 11, 9, captionInk, 18)
+	UI.glyph(root, menu, "menu", 12, 10, captionInk, 16)
 	local minBar = UI.frame(root, minimize, "Bar", UDim2.fromOffset(10, 1))
 	minBar.AnchorPoint = Vector2.new(0.5, 0.5)
 	minBar.Position = UDim2.fromScale(0.5, 0.5)
@@ -998,13 +998,13 @@ local function build(owner: Maid.Maid, options: Options): Window
 		local button = backButton
 		UI.focusRing(root, button, Theme.Radius.Control)
 		UI.tooltip(root, button, "Back")
-		UI.glyph(root, button, "arrowLeft", 11, 9, function(p)
+		UI.glyph(root, button, "arrowLeft", 12, 10, function(p)
 			local ink = captionInk(p)
 			return if tabs.canGoBack()
 				then ink
 				elseif p.IsContrast then (if accented() then ink else p.TextDisabled)
 				else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.64)
-		end, 18)
+		end, 16)
 		Flux.effect(owner, function()
 			local enabled = tabs.canGoBack()
 			button.Interactable = enabled

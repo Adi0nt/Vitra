@@ -17,6 +17,12 @@ export type Options = {
 	Callback: ((number, number) -> ())?,
 }
 
+-- The track runs past the thumb's center by this much at both ends, as in WinUI.
+local THUMB_INSET = 9
+local function thumbX(ratio: number): UDim
+	return UDim.new(ratio, THUMB_INSET * (1 - 2 * ratio))
+end
+
 local function new(parent: UI.Scope, o: Options)
 	assert(o.Max > o.Min, "RangeSlider Max must exceed Min")
 	local min, max = o.Min, o.Max
@@ -78,7 +84,12 @@ local function new(parent: UI.Scope, o: Options)
 	local formatPair = "%." .. digits .. "f – %." .. digits .. "f"
 	local function pairWidth(value: number)
 		local text = string.format(formatPair, value, value)
-		return textService:GetTextSize(text, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(10000, 34)).X
+		return textService:GetTextSize(
+			text,
+			Theme.Typography.CaptionSize,
+			Theme.Typography.Body,
+			Vector2.new(10000, 34)
+		).X
 	end
 	local valueWidth = math.max(76, math.ceil(math.max(pairWidth(min), pairWidth(max))) + 20)
 	local hit = UI.frame(s, host, "RangeDrag", UDim2.new())
@@ -98,9 +109,9 @@ local function new(parent: UI.Scope, o: Options)
 	layoutRange()
 	s.owner:Give(host:GetPropertyChangedSignal("Size"):Connect(layoutRange))
 	hit.Active = true
-	local bar = UI.frame(s, hit, "RangeTrack", UDim2.new(1, -20, 0, 4))
+	local bar = UI.frame(s, hit, "RangeTrack", UDim2.new(1, -4, 0, 4))
 	bar.AnchorPoint = Vector2.new(0, 0.5)
-	bar.Position = UDim2.new(0, 10, 0.5, 0)
+	bar.Position = UDim2.new(0, 2, 0.5, 0)
 	bar.BackgroundTransparency = 0
 	UI.round(s, bar, "Pill")
 	local fill = UI.frame(s, bar, "RangeFill", UDim2.fromScale(0, 1))
@@ -108,12 +119,12 @@ local function new(parent: UI.Scope, o: Options)
 	UI.round(s, fill, "Pill")
 
 	local function makeThumb(name: string)
-		local thumb = UI.frame(s, bar, name, UDim2.fromOffset(20, 20))
+		local thumb = UI.frame(s, bar, name, UDim2.fromOffset(22, 22))
 		thumb.AnchorPoint = Vector2.new(0.5, 0.5)
 		thumb.ZIndex = 2
 		UI.thumbShadow(s, thumb)
 		local stroke = UI.surface(s, thumb, "Pill")
-		local dot = UI.frame(s, thumb, "Dot", UDim2.fromOffset(12, 12))
+		local dot = UI.frame(s, thumb, "Dot", UDim2.fromOffset(10, 10))
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
 		dot.Position = UDim2.fromScale(0.5, 0.5)
 		dot.BackgroundTransparency = 0
@@ -174,11 +185,12 @@ local function new(parent: UI.Scope, o: Options)
 			end
 		end
 		tip.AnchorPoint = Vector2.new(0.5, if below then 0 else 1)
-		tip.Position = UDim2.new(ratio, shift, if below then 1 else 0, if below then 14 else -14)
+		local x = thumbX(ratio)
+		tip.Position = UDim2.new(x.Scale, x.Offset + shift, if below then 1 else 0, if below then 14 else -14)
 	end
 	local function updateDots()
-		local ld = if activeThumb == "low" then 10 elseif hoverThumb == "low" then 14 else 12
-		local hd = if activeThumb == "high" then 10 elseif hoverThumb == "high" then 14 else 12
+		local ld = if activeThumb == "low" then 8 elseif hoverThumb == "low" then 14 else 10
+		local hd = if activeThumb == "high" then 8 elseif hoverThumb == "high" then 14 else 10
 		lowZoom(
 			{ Size = UDim2.fromOffset(ld, ld) },
 			if activeThumb == "low" then Theme.Motion.Press else Theme.Motion.Control
@@ -196,17 +208,23 @@ local function new(parent: UI.Scope, o: Options)
 		local span = max - min
 		local r1 = if span > 0 then (lo - min) / span else 0
 		local r2 = if span > 0 then (hi - min) / span else 1
-		fill.Position = UDim2.fromScale(r1, 0)
-		fill.Size = UDim2.fromScale(math.max(0, r2 - r1), 1)
-		lowThumb.Position = UDim2.fromScale(r1, 0.5)
-		highThumb.Position = UDim2.fromScale(r2, 0.5)
+		local x1, x2 = thumbX(r1), thumbX(r2)
+		fill.Position = UDim2.new(x1, UDim.new())
+		fill.Size = UDim2.new(x2 - x1, UDim.new(1, 0))
+		lowThumb.Position = UDim2.new(x1, UDim.new(0.5, 0))
+		highThumb.Position = UDim2.new(x2, UDim.new(0.5, 0))
 		updateTip()
 	end)
+	local function pointerRatio(key: InputObject): number
+		local inset = THUMB_INSET * s.ctx.scale()
+		local travel = bar.AbsoluteSize.X - inset * 2
+		return if travel > 0 then math.clamp((key.Position.X - bar.AbsolutePosition.X - inset) / travel, 0, 1) else 0
+	end
 	local function move(key: InputObject)
 		if bar.AbsoluteSize.X <= 0 or not activeThumb then
 			return
 		end
-		local value = min + (max - min) * (key.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X
+		local value = min + (max - min) * pointerRatio(key)
 		if activeThumb == "low" then
 			set(math.min(value, highSig()), highSig())
 		else
@@ -230,11 +248,7 @@ local function new(parent: UI.Scope, o: Options)
 			not dragInput
 			and (key.UserInputType == Enum.UserInputType.Touch or key.UserInputType == Enum.UserInputType.MouseButton1)
 		then
-			local ratio = if bar.AbsoluteSize.X > 0
-				then math.clamp((key.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
-				else 0
-			local span = max - min
-			local val = min + span * ratio
+			local val = min + (max - min) * pointerRatio(key)
 			local distLow = math.abs(val - lowSig())
 			local distHigh = math.abs(val - highSig())
 			activeThumb = if distLow < distHigh

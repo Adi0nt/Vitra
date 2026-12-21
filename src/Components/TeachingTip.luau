@@ -37,18 +37,13 @@ local function new(parent: UI.Scope, o: Options)
 	local s = UI.child(parent)
 	local width = 320
 	local hasIcon = o.Icon ~= nil and o.Icon ~= ""
-	local titleW = width - (if hasIcon then 86 else 64)
-	local bodyW = width - 32
+	local titleW = width - (if hasIcon then 88 else 60)
+	local bodyW = width - 24
 	local titleH = math.ceil(
 		textService:GetTextSize(o.Title, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(titleW, 1000)).Y
 	)
 	local bodyH = math.ceil(
-		textService:GetTextSize(
-			o.Content,
-			Theme.Typography.BodySize - 1,
-			Theme.Typography.Body,
-			Vector2.new(bodyW, 2000)
-		).Y
+		textService:GetTextSize(o.Content, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(bodyW, 2000)).Y
 	)
 	local hasButtons = o.Primary ~= nil or o.Secondary ~= nil
 	local height = 16 + math.max(20, titleH) + 6 + bodyH + 14 + (if hasButtons then 44 else 0)
@@ -74,24 +69,24 @@ local function new(parent: UI.Scope, o: Options)
 
 	local headerTop = 14
 	if hasIcon then
-		UI.icon(s, card, o.Icon, 16, headerTop + 1, function(p)
+		UI.icon(s, card, o.Icon, 12, headerTop + 2, function(p)
 			return p.AccentText
-		end, 18)
+		end, 16)
 	end
 	local title = UI.label(s, card, o.Title, false, "TipTitle")
 	title.FontFace = Theme.Typography.SemiBoldFace
-	title.Position = UDim2.fromOffset(if hasIcon then 42 else 16, headerTop)
+	title.Position = UDim2.fromOffset(if hasIcon then 40 else 12, headerTop)
 	title.Size = UDim2.fromOffset(titleW, math.max(20, titleH))
 	UI.wrap(title)
 	local body = UI.label(s, card, o.Content, true, "TipBody")
-	body.TextSize = Theme.Typography.BodySize - 1
-	body.Position = UDim2.fromOffset(16, headerTop + math.max(20, titleH) + 6)
+	body.TextSize = Theme.Typography.BodySize
+	body.Position = UDim2.fromOffset(12, headerTop + math.max(20, titleH) + 6)
 	body.Size = UDim2.fromOffset(bodyW, bodyH)
 	UI.wrap(body)
 
-	local close = UI.ghostButton(s, card, "CloseTip", UDim2.fromOffset(28, 28))
-	close.Position = UDim2.new(1, -36, 0, 10)
-	UI.glyph(s, close, "close", 6, 6, function(p)
+	local close = UI.ghostButton(s, card, "CloseTip", UDim2.fromOffset(32, 32))
+	close.Position = UDim2.new(1, -36, 0, 4)
+	UI.glyph(s, close, "close", 8, 8, function(p)
 		return p.TextSecondary
 	end, 16)
 	UI.tooltip(s, close, "Close tip")
@@ -105,7 +100,7 @@ local function new(parent: UI.Scope, o: Options)
 		local both = primary ~= nil and secondary ~= nil
 		local function addBtn(cfg: Action, isPrimary: boolean, xScale: number, xOffset: number)
 			local btn = UI.button(s, card, cfg.Title, isPrimary, 8, 8)
-			btn.Size = if both then UDim2.new(0.5, -20, 0, 32) else UDim2.new(1, -32, 0, 32)
+			btn.Size = if both then UDim2.new(0.5, -16, 0, 32) else UDim2.new(1, -24, 0, 32)
 			btn.Position = UDim2.new(xScale, xOffset, 1, -44)
 			s.owner:Give(btn.Activated:Connect(function()
 				if s.owner:IsDestroyed() then
@@ -118,10 +113,10 @@ local function new(parent: UI.Scope, o: Options)
 			end))
 		end
 		if primary then
-			addBtn(primary, true, 0, 16)
+			addBtn(primary, true, 0, 12)
 		end
 		if secondary then
-			addBtn(secondary, false, if both then 0.5 else 0, if both then 4 else 16)
+			addBtn(secondary, false, if both then 0.5 else 0, if both then 4 else 12)
 		end
 	end
 

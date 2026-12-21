@@ -36,7 +36,8 @@ local function new(parent: UI.Scope, o: Options)
 	UI.trailing(s, shell, function(maxW: number, narrow: boolean)
 		return if narrow then maxW else 164
 	end)
-	box.Size = UDim2.new(1, -68, 1, 0)
+	-- Two 32px spin buttons with 4px margins, increase first as in WinUI's inline placement.
+	box.Size = UDim2.new(1, -76, 1, 0)
 	local read, write = Flux.signal(normalize(initial))
 	local function set(v: number)
 		if s.owner:IsDestroyed() then
@@ -66,16 +67,18 @@ local function new(parent: UI.Scope, o: Options)
 			spin(key.KeyCode == Enum.KeyCode.Up)
 		end
 	end))
-	for _, up in { false, true } do
-		local b = UI.ghostButton(s, shell, if up then "Increment" else "Decrement", UDim2.fromOffset(30, 28))
-		b.Position = UDim2.new(1, if up then -33 else -65, 0, 2)
+	for _, up in { true, false } do
+		local b = UI.ghostButton(s, shell, if up then "Increment" else "Decrement", UDim2.new(0, 32, 1, -8))
+		b.AnchorPoint = Vector2.new(0, 0.5)
+		b.Position = UDim2.new(1, if up then -72 else -36, 0.5, 0)
 		local function enabled()
 			return if up then read() < hi else read() > lo
 		end
-		local arrow = UI.glyph(s, b, "down", 7, 6, function(p)
-			return if enabled() then p.TextPrimary else p.TextDisabled
-		end, 16)
-		arrow.Rotation = if up then 180 else 0
+		local arrow = UI.glyph(s, b, if up then "up" else "down", 0, 0, function(p)
+			return if enabled() then p.TextSecondary else p.TextDisabled
+		end, 12)
+		arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+		arrow.Position = UDim2.fromScale(0.5, 0.5)
 		UI.tooltip(s, b, if up then "Increase" else "Decrease")
 		Flux.effect(s.owner, function()
 			b.Interactable = enabled()

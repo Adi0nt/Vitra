@@ -41,12 +41,16 @@ export type Palette = {
 	SubtleFillPressedTransparency: number,
 	StrokeDefault: Color3,
 	StrokeStrong: Color3,
+	StrokeStrongDisabled: Color3,
 	SliderTrack: Color3,
 	Divider: Color3,
 	TextPrimary: Color3,
 	TextSecondary: Color3,
+	TextTertiary: Color3,
 	TextDisabled: Color3,
 	TextOnAccent: Color3,
+	TextOnAccentSecondary: Color3,
+	TextOnAccentDisabled: Color3,
 	AccentBase: Color3,
 	AccentFillDefault: Color3,
 	AccentText: Color3,
@@ -54,6 +58,7 @@ export type Palette = {
 	AccentTextPressed: Color3,
 	AccentFillHover: Color3,
 	AccentFillPressed: Color3,
+	AccentFillDisabled: Color3,
 	CloseHover: Color3,
 	ClosePressed: Color3,
 	StatusInfo: Color3,
@@ -77,6 +82,10 @@ export type Name = "Dark" | "Light" | "Aquatic" | "Desert" | "Dusk" | "Night sky
 local white, black = rgb(255, 255, 255), rgb(0, 0, 0)
 local function over(bg: Color3, fg: Color3, alpha: number): Color3
 	return bg:Lerp(fg, alpha / 255)
+end
+-- TextOnAccentFillColorSecondary: the ink fades into the pressed accent fill.
+local function pressedInk(fill: Color3, ink: Color3): Color3
+	return over(fill, ink, if ink == black then 0x80 else 0xB3)
 end
 local darkBase, lightBase = rgb(32, 32, 32), rgb(243, 243, 243)
 local darkLayer = over(darkBase, rgb(58, 58, 58), 0x4C)
@@ -114,18 +123,23 @@ local dark: Palette = {
 	SubtleFillPressedTransparency = 1 - 0x0A / 255,
 	StrokeDefault = over(darkCard, white, 0x12),
 	StrokeStrong = over(darkCard, white, 0x8B),
+	StrokeStrongDisabled = over(darkCard, white, 0x28),
 	SliderTrack = over(darkCard, white, 0x8B),
 	Divider = over(darkCard, white, 0x15),
 	TextPrimary = rgb(255, 255, 255),
 	TextSecondary = over(darkCard, white, 0xC5),
+	TextTertiary = over(darkCard, white, 0x87),
 	TextDisabled = over(darkCard, white, 0x5D),
 	AccentBase = rgb(0, 120, 212),
 	TextOnAccent = rgb(0, 0, 0),
+	TextOnAccentSecondary = pressedInk(rgb(96, 205, 255):Lerp(darkCard, 0.2), black),
+	TextOnAccentDisabled = over(darkCard, white, 0x87),
 	AccentFillDefault = rgb(96, 205, 255),
 	AccentText = rgb(153, 235, 255),
 	AccentTextPressed = rgb(96, 205, 255),
 	AccentFillHover = rgb(96, 205, 255):Lerp(darkCard, 0.1),
 	AccentFillPressed = rgb(96, 205, 255):Lerp(darkCard, 0.2),
+	AccentFillDisabled = over(darkCard, white, 0x28),
 	CloseHover = rgb(196, 43, 28),
 	ClosePressed = rgb(176, 39, 26),
 	StatusInfoFill = rgb(46, 46, 46),
@@ -172,18 +186,23 @@ local light: Palette = {
 	SubtleFillPressedTransparency = 1 - 0x06 / 255,
 	StrokeDefault = over(lightCard, black, 0x0F),
 	StrokeStrong = over(lightCard, black, 0x72),
+	StrokeStrongDisabled = over(lightCard, black, 0x37),
 	SliderTrack = over(lightCard, black, 0x72),
 	Divider = over(lightCard, black, 0x0F),
 	TextPrimary = rgb(27, 27, 27),
 	TextSecondary = over(lightCard, black, 0x9E),
+	TextTertiary = over(lightCard, black, 0x72),
 	TextDisabled = over(lightCard, black, 0x5C),
 	AccentBase = rgb(0, 120, 212),
 	TextOnAccent = rgb(255, 255, 255),
+	TextOnAccentSecondary = pressedInk(rgb(42, 119, 193), white),
+	TextOnAccentDisabled = white,
 	AccentFillDefault = rgb(0, 95, 184),
 	AccentText = rgb(0, 62, 146),
 	AccentTextPressed = rgb(0, 95, 184),
 	AccentFillHover = rgb(25, 110, 191),
 	AccentFillPressed = rgb(42, 119, 193),
+	AccentFillDisabled = over(lightCard, black, 0x37),
 	CloseHover = rgb(196, 43, 28),
 	ClosePressed = rgb(176, 39, 26),
 	StatusInfoFill = rgb(247, 247, 247),
@@ -407,6 +426,7 @@ local function withAccent(base: FrozenPalette, accent: FrozenAccent): FrozenPale
 	copy.AccentFillDefault = fill
 	copy.AccentFillHover = accentState(fill, base.CardFillDefault, 0.1, copy.TextOnAccent)
 	copy.AccentFillPressed = accentState(fill, base.CardFillDefault, 0.2, copy.TextOnAccent)
+	copy.TextOnAccentSecondary = pressedInk(copy.AccentFillPressed, copy.TextOnAccent)
 	copy.StatusInfo = fill
 	return table.freeze(copy)
 end
@@ -428,6 +448,7 @@ local surfaces = {
 	"ControlFillFocused",
 	"ControlFillPressed",
 	"ControlFillDisabled",
+	"AccentFillDisabled",
 	"StrokeDefault",
 	"Divider",
 	"StatusInfoFill",
@@ -491,12 +512,17 @@ local function contrast(
 		SubtleFillPressedTransparency = 0.1,
 		StrokeDefault = muted,
 		StrokeStrong = ink,
+		StrokeStrongDisabled = muted,
 		SliderTrack = muted,
 		Divider = muted,
 		TextPrimary = ink,
 		TextSecondary = ink:Lerp(muted, 0.35),
+		TextTertiary = muted,
 		TextDisabled = muted,
 		TextOnAccent = on,
+		-- Contrast themes never dim text on press.
+		TextOnAccentSecondary = on,
+		TextOnAccentDisabled = muted,
 		AccentBase = selected,
 		AccentFillDefault = selected,
 		AccentText = link,
@@ -504,6 +530,7 @@ local function contrast(
 		AccentTextPressed = selected,
 		AccentFillHover = selected:Lerp(ink, 0.18),
 		AccentFillPressed = selected:Lerp(ink, 0.32),
+		AccentFillDisabled = bg,
 		CloseHover = rgb(104, 12, 28),
 		ClosePressed = rgb(72, 0, 14),
 		StatusInfo = link,
@@ -570,6 +597,7 @@ return table.freeze({
 	buttonFill = buttonFill,
 	Radius = table.freeze({ Control = 4, Surface = 8 }),
 	StrokeWidth = 1,
+	ControlHeight = 32,
 	Space = table.freeze({ Small = 4, Related = 8, Control = 12, Section = 16, Page = 24 }),
 	Typography = table.freeze({
 		Body = Enum.Font.BuilderSans,
@@ -577,11 +605,13 @@ return table.freeze({
 		BodyFace = Font.new(fontFamily, Enum.FontWeight.Regular, Enum.FontStyle.Normal),
 		MediumFace = Font.new(fontFamily, Enum.FontWeight.Medium, Enum.FontStyle.Normal),
 		SemiBoldFace = Font.new(fontFamily, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal),
-		CaptionSize = 13,
-		BodySize = 15,
+		-- Roblox draws Builder Sans at about 0.835 of its nominal size. These match the
+		-- x-height and line length of WinUI's 12, 14, 14, 20 and 28px Segoe UI styles.
+		CaptionSize = 14,
+		BodySize = 16,
 		SectionSize = 16,
-		HeadingSize = 20,
-		TitleSize = 28,
+		HeadingSize = 23,
+		TitleSize = 32,
 	}),
 	Motion = table.freeze({
 		-- WinUI cubic-bezier(0,0,0,1): x = t^3, y = 3t^2 - 2t^3.

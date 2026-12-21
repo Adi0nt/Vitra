@@ -20,7 +20,32 @@ The demo uses generated local records. Lune checks source reads, instance and co
 
 The appearance tests check palette completeness, contrast ratios, repainting of open controls and recycled cells, Config JSON round trips and teardown. The glass tests cover sharing, camera changes, conflicts with existing effects, VR fallback and cleanup.
 
+## Control metrics
+
+Sizes, states and type follow the numbers in the WinUI 3 control templates. Builder Sans and Fluent System Icons stand in for Segoe UI and Segoe Fluent Icons, so letter and icon shapes differ slightly.
+
+| Control | Metric |
+| --- | --- |
+| Text | Roblox draws Builder Sans at about 0.835 of its nominal size. Captions are 14, body 16, headings 23 and page titles 32, which match WinUI's 12, 14, 20 and 28 px styles. |
+| Icons | Sizes are Segoe Fluent Icons sizes: 16 px in navigation, title bars and menus, 20 px on settings rows, 12 px for chevrons and checks. Fluent System masks have a margin that the Segoe font lacks, so each one is drawn larger to match its ink. |
+| Buttons, fields, combo boxes, pickers | 32 px tall, or 40 px on touch-only devices |
+| Buttons in rows | Text plus 12 px at each side. Drop-down and split buttons also fit their label. |
+| Text fields | 11 px to the text. Search boxes keep a 12 px search icon at the right. |
+| Check boxes and radio buttons | 20 px marks |
+| Sliders | 4 px track that runs 9 px past the thumb at both ends, a 22 px thumb and a dot of 10 px at rest, 14 px on hover and 8 px when pressed |
+| Rating | 16 px stars with 8 px between them |
+| Info bars and notifications | 16 px status disc, 14 px gap to the text |
+| Navigation items | 36 px with 4 px gaps, 16 px icons and a 16 px selection pill. Selected items use the filled icon. Groups point down when closed and up when open. Top navigation items fit their label. |
+| Menus | 28 px rows, or 36 px on touch-only devices, inset by 4 px, with full-width separators |
+| List popups | 32 px rows inset by 4 px |
+| Document tabs | 32 px strip, 100 to 240 px wide, caption text, dividers between resting tabs |
+| Dialogs | 320 to 548 px wide with an 80 px command area. They open by settling from 105% to 100%. |
+| Date and time pickers | Looping columns with 40 px rows that move past a fixed accent band, check and close buttons |
+| Progress | 3 px indicator on a 1 px track. The ring is 32 px with a 4 px stroke. |
+
 ## Studio verification
+
+These checks predate the metrics above. Those have been through the Lune simulation and an offline renderer that draws the real layout with Roblox's own Builder Sans files, not through Studio.
 
 Appearance was checked on desktop and in Studio phone and tablet simulations. The custom color draft survived all six theme changes before confirmation. Arrow keys and Enter selected a theme. The glass pane tracked the window within a pixel at five interface scales and in both phone orientations. Pixel measurements put the blur's soft edge within about 6 px of each window edge on a 2034×1124 viewport, with straight edges at 70° and 110° field of view. With the window in each corner and a camera that moved 0.008 studs in a later `PreRender` listener, every edge stayed 1 to 4 px inside the window. A later Studio run on a checkerboard wall measured the spill at 13 by 7 px on views 544 to 1192 px tall and 5 by 5 px on views 432 to 532 px tall, whatever the width. With the matching insets, edges stayed within about 2 px of the frame in the center, in the corners and at five view heights, within about 4 px at 11,000 studs from the origin and 5 px at 75,000. Blur strength was unchanged for panes 0.12 to 0.57 studs out. Views taller than 1192 px, high pixel densities and devices with a near plane beyond 0.1 studs still need measuring. Two windows shared one effect, including cleanup when hidden or destroyed. Studio sent simulated controller keys as keyboard input. Physical controller navigation, touch, player text-size settings and graphics quality on live clients still need device testing.
 

@@ -66,7 +66,7 @@ local function textBox(s: UI.Scope, entry: Entry, item: Item)
 	box.Name = "ToolbarText"
 	box.TextTruncate = Enum.TextTruncate.AtEnd
 	local enabled, setEnabled = Flux.signal(item.Disabled ~= true)
-	local icon = UI.icon(s, shell, iconName, 10, 9, function(p)
+	local icon = UI.icon(s, shell, iconName, 10, 8, function(p)
 		return if enabled() then p.TextSecondary else p.TextDisabled
 	end, 16)
 	if icon then
@@ -76,9 +76,6 @@ local function textBox(s: UI.Scope, entry: Entry, item: Item)
 		local on = enabled()
 		box.TextEditable = on
 		box.Interactable = on
-		local p = s.ctx.palette()
-		box.TextTransparency = if on or p.IsContrast then 0 else 0.5
-		box.TextColor3 = if not on and p.IsContrast then p.TextDisabled else p.TextPrimary
 	end)
 	box.Text = item.Text or ""
 	s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(function()
@@ -145,19 +142,22 @@ local function filledButton(s: UI.Scope, entry: Entry, item: Item)
 	local title = item.Title or ""
 	local hasIcon = item.Icon ~= nil and item.Icon ~= ""
 	local compact = hasIcon and item.IconOnly == true
-	local left = if compact then 9 elseif hasIcon then 34 else 14
+	local left = if compact then 8 elseif hasIcon then 34 else 12
 	local enabled, writeEnabled = Flux.signal(item.Disabled ~= true)
-	local button = UI.button(s, entry.frame, if compact then "" else title, accent, left, if compact then 9 else 14)
+	local button = UI.button(s, entry.frame, if compact then "" else title, accent, left, if compact then 8 else 12)
 	button.Name = title
 	button.Size = UDim2.fromScale(1, 1)
 	if hasIcon then
 		button.TextXAlignment = Enum.TextXAlignment.Left
 		-- UIPadding also offsets children, so place the icon back inside the gutter.
-		UI.icon(s, button, item.Icon, if compact then 0 else 10 - left, 9, function(p)
-			return if not enabled() then p.TextDisabled elseif accent then p.TextOnAccent else p.TextPrimary
+		UI.icon(s, button, item.Icon, if compact then 0 else 10 - left, 8, function(p)
+			return if not enabled()
+				then (if accent then p.TextOnAccentDisabled else p.TextDisabled)
+				elseif accent then p.TextOnAccent
+				else p.TextPrimary
 		end, 16)
 	end
-	entry.width = item.Width or (if compact then 34 else UI.textWidth(title) + left + 16)
+	entry.width = item.Width or (if compact then 32 else UI.textWidth(title) + left + 14)
 	button.Interactable = enabled()
 	s.owner:Give(button.Activated:Connect(function()
 		if item.Callback then
@@ -227,7 +227,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 			for _, value in item.Values or {} do
 				widest = math.max(widest, UI.textWidth(value))
 			end
-			entry.width = item.Width or math.max(item.MinWidth or 0, math.min(widest + 48, 220))
+			entry.width = item.Width or math.max(item.MinWidth or 0, math.min(widest + 52, 220))
 			dropdown(sub, entry, item)
 		elseif kind == "Separator" then
 			entry.width = 1
@@ -253,7 +253,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 	local function layout()
 		local raw = s.host.AbsoluteSize.X / s.ctx.scale()
 		local available = math.max(1, (if raw > 0 then raw else 600) - PAD * 2)
-		local height = 34 + (if UI.isTouchOnly() then 6 else 0)
+		local height = UI.controlHeight()
 		local y = 10
 		local line: { Entry } = {}
 		local used = 0

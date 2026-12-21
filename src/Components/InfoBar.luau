@@ -1,6 +1,7 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
+local Flux = require(script.Parent.Parent.Core.Flux)
 local Notification = require(script.Parent.Notification)
 
 export type Severity = "Info" | "Success" | "Warning" | "Error"
@@ -34,18 +35,34 @@ local function new(parent: UI.Scope, o: Options): Handle
 		Notification.status({ owner = statusOwner, ctx = s.ctx, host = card }, card, stroke, severity)
 	end
 	paintStatus()
-	local text = UI.frame(s, card, "Message", UDim2.new(1, if o.Closable == false then -64 else -92, 0, 0))
-	text.Position = UDim2.fromOffset(48, 14)
+	local text = UI.frame(s, card, "Message", UDim2.new(1, if o.Closable == false then -62 else -94, 0, 0))
+	text.Position = UDim2.fromOffset(46, 0)
 	text.AutomaticSize = Enum.AutomaticSize.Y
-	UI.list(s, text, 2)
+	local flow = UI.list(s, text, 4)
+	Flux.create(s.owner, "UIPadding", text, function(p: UIPadding)
+		p.PaddingTop = UDim.new(0, 14)
+		p.PaddingBottom = UDim.new(0, 14)
+	end)
 	local title = UI.label(s, text, o.Title, false, "InfoTitle")
 	title.FontFace = Theme.Typography.SemiBoldFace
 	UI.wrap(title)
 	local body = UI.label(s, text, o.Content, false, "InfoMessage")
 	body.LayoutOrder = 1
 	UI.wrap(body)
-	local gap = UI.frame(s, text, "Inset", UDim2.fromOffset(1, 12))
-	gap.LayoutOrder = 2
+	-- WinUI keeps a short message on the title's line and drops it below once it no longer fits.
+	local function arrange()
+		local width = text.AbsoluteSize.X / s.ctx.scale()
+		local titleW, bodyW = UI.textWidth(title.Text) + 4, UI.textWidth(body.Text) + 4
+		local inline = body.Text == ""
+			or (width > 0 and titleW + 12 + bodyW <= width and not string.find(title.Text .. body.Text, "\n", 1, true))
+		flow.FillDirection = if inline then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
+		flow.Padding = UDim.new(0, if inline then 12 else 4)
+		title.Size = if inline and body.Text ~= "" then UDim2.fromOffset(titleW, 20) else UDim2.new(1, 0, 0, 20)
+		body.Size = if inline then UDim2.fromOffset(bodyW, 20) else UDim2.new(1, 0, 0, 20)
+		body.Visible = body.Text ~= ""
+	end
+	Flux.effect(s.owner, arrange)
+	s.owner:Give(text:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange))
 	local function close()
 		if s.owner:IsDestroyed() then
 			return
@@ -56,11 +73,9 @@ local function new(parent: UI.Scope, o: Options): Handle
 		end
 	end
 	if o.Closable ~= false then
-		local button = UI.ghostButton(s, card, "CloseInfoBar", UDim2.fromOffset(32, 32))
-		button.Position = UDim2.new(1, -40, 0, 8)
-		UI.glyph(s, button, "close", 7, 7, function(p)
-			return p.TextSecondary
-		end, 18)
+		local button = UI.ghostButton(s, card, "CloseInfoBar", UDim2.fromOffset(38, 38))
+		button.Position = UDim2.new(1, -43, 0, 5)
+		UI.glyph(s, button, "close", 11, 11, nil, 16)
 		UI.tooltip(s, button, "Dismiss")
 		s.owner:Give(button.Activated:Connect(close))
 	end
@@ -68,6 +83,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 		SetTitle = function(_: unknown, v: string)
 			if not s.owner:IsDestroyed() then
 				title.Text = v
+				arrange()
 			end
 		end,
 		SetType = function(_: unknown, v: Severity)
@@ -79,6 +95,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 		SetContent = function(_: unknown, message: string)
 			if not s.owner:IsDestroyed() then
 				body.Text = message
+				arrange()
 			end
 		end,
 		Close = function(_: unknown)

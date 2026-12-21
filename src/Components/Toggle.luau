@@ -51,7 +51,7 @@ local function new(parent: UI.Scope, o: Options)
 				then UDim2.fromOffset(17, 14)
 				elseif hover then UDim2.fromOffset(14, 14)
 				else UDim2.fromOffset(12, 12),
-			BackgroundColor3 = if value then p.TextOnAccent elseif hover or down then p.TextPrimary else p.TextSecondary,
+			BackgroundColor3 = if value then p.TextOnAccent else p.TextSecondary,
 		}
 		local trackColor = if value
 			then (if down then p.AccentFillPressed elseif hover then p.AccentFillHover else p.AccentFillDefault)

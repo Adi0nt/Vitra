@@ -25,10 +25,11 @@ local function new(parent: UI.Scope, o: Options)
 		f.BorderSizePixel = 0
 		f.ScrollingDirection = Enum.ScrollingDirection.X
 		f.ScrollBarThickness = 2
-		f.Size = UDim2.new(1, -24, 0, 44)
-		f.Position = UDim2.fromOffset(12, 32)
+		f.Size = UDim2.new(1, -8, 0, 44)
+		f.Position = UDim2.fromOffset(4, 32)
 	end)
-	local line = UI.frame(s, rail, "SelectionLine", UDim2.fromOffset(18, 3))
+	local line = UI.frame(s, rail, "SelectionLine", UDim2.fromOffset(16, 3))
+	line.AnchorPoint = Vector2.new(0.5, 0)
 	line.BackgroundTransparency = 0
 	line.ZIndex = 2
 	UI.round(s, line, "Pill")
@@ -37,17 +38,17 @@ local function new(parent: UI.Scope, o: Options)
 		rail.ScrollBarImageColor3 = p.StrokeStrong
 	end)
 	local read, write = Flux.signal(initial)
-	local slide, cancel = UI.tween(s, line)
+	local grow, cancel = UI.tween(s, line)
 	local offsets: { number } = {}
 	local function reveal(snap: boolean)
 		local i = indices[read()]
-		local l, r = offsets[i], offsets[i + 1] - 4
-		local goal = UDim2.fromOffset(math.round((l + r - 18) / 2), 33)
-		if snap then
-			cancel()
-			line.Position = goal
-		else
-			slide({ Position = goal }, Theme.Motion.Slide)
+		local l, r = offsets[i], offsets[i + 1]
+		-- The pill belongs to the item, so it grows in place instead of sliding across.
+		cancel()
+		line.Position = UDim2.fromOffset(math.round((l + r) / 2), 36)
+		line.Size = UDim2.fromOffset(if snap then 16 else 4, 3)
+		if not snap then
+			grow({ Size = UDim2.fromOffset(16, 3) }, Theme.Motion.Control)
 		end
 		local x = rail.CanvasPosition.X
 		local width = rail.AbsoluteSize.X
@@ -69,28 +70,27 @@ local function new(parent: UI.Scope, o: Options)
 	local x = 0
 	for i, text in items do
 		offsets[i] = x
-		local width = math.max(
-			64,
-			math.ceil(
-				game:GetService("TextService")
-					:GetTextSize(text, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(1000, 36)).X
-			) + 24
-		)
-		local b = UI.ghostButton(s, rail, "Select_" .. text, UDim2.fromOffset(width, 36))
+		local width = UI.textWidth(text) + 24
+		local b = UI.plainButton(s, rail, "Select_" .. text, UDim2.fromOffset(width, 40))
 		b.Position = UDim2.fromOffset(x, 0)
 		b.Text = text
 		b.TextSize = Theme.Typography.BodySize
+		b.FontFace = Theme.Typography.BodyFace
+		-- Leave room for the pill under the text.
+		Flux.create(s.owner, "UIPadding", b, function(p: UIPadding)
+			p.PaddingBottom = UDim.new(0, 3)
+		end)
+		local hover, down = UI.pointer(s, b)
 		UI.paint(s, function(p)
-			b.TextColor3 = if read() == text then p.TextPrimary else p.TextSecondary
-			b.FontFace = if read() == text then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
+			b.TextColor3 = if down() then p.TextTertiary elseif hover() then p.TextSecondary else p.TextPrimary
 		end)
 		s.owner:Give(b.Activated:Connect(function()
 			set(text)
 		end))
-		x += width + 4
+		x += width
 	end
 	offsets[#items + 1] = x
-	rail.CanvasSize = UDim2.fromOffset(x - 4, 0)
+	rail.CanvasSize = UDim2.fromOffset(x, 0)
 	reveal(true)
 	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		reveal(true)

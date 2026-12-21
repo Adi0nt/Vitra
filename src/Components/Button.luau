@@ -11,15 +11,14 @@ export type Options = {
 local function new(parent: UI.Scope, o: Options)
 	local s = UI.row(parent, o.Label or o.Title, if o.Label then 60 else 0, o.Icon, o.Description)
 	if not o.Label then
-		s.host.Size = UDim2.new(1, 0, 0, 54)
+		s.host.Size = UDim2.new(1, 0, 0, UI.controlHeight() + 20)
 	end
 	local b = UI.button(s, s.host, o.Title, o.Style == "Accent")
 	b.Position = UDim2.fromOffset(12, 10)
-	b.Size = UDim2.new(1, -24, 0, 34)
+	b.Size = UDim2.new(1, -24, 0, UI.controlHeight())
 	if o.Label then
-		local bounds = game:GetService("TextService"):GetTextSize(o.Title, b.TextSize, b.Font, Vector2.new(1000, 34))
 		UI.trailing(s, b, function()
-			return math.max(96, math.ceil(bounds.X) + 32)
+			return math.max(64, UI.textWidth(o.Title) + 24)
 		end)
 	end
 	s.owner:Give(b.Activated:Connect(function()

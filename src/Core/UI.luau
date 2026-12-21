@@ -117,6 +117,10 @@ UI.configureConical=configureConical
 function UI.isTouchOnly(): boolean
 	return input.TouchEnabled == true and input.MouseEnabled ~= true
 end
+-- WinUI controls are 32px tall. Touch-only devices get a 40px target.
+function UI.controlHeight(): number
+	return Theme.ControlHeight + (if UI.isTouchOnly() then 8 else 0)
+end
 -- Shared unparented WinUI 3 keyboard/gamepad focus visuals per window context and radius.
 type FocusCache = { owner: Maid.Maid, rings: { [number | "Pill"]: Frame } }
 local sharedFocusRings: { [Context]: FocusCache } = setmetatable({}, { __mode = "k" }) :: any
@@ -604,7 +608,7 @@ function UI.padText(s: Scope, object: GuiObject, left: number, right: number)
 	end)
 end
 -- WinUI elevation brushes transition over the first or last three pixels
--- of a standard 34px control. Cache the sequences across all buttons.
+-- of a standard 32px control. Cache the sequences across all buttons.
 local function elevation(lightEdge: boolean, edgeAlpha: number, faceAlpha: number, accent: boolean)
 	local edge = if lightEdge then Color3.new(1, 1, 1) else Color3.new()
 	local face = if accent then Color3.new(1, 1, 1) else edge
@@ -614,14 +618,14 @@ local function elevation(lightEdge: boolean, edgeAlpha: number, faceAlpha: numbe
 	return {
 		color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, edge),
-			ColorSequenceKeypoint.new(1 / 34, edge),
-			ColorSequenceKeypoint.new(3 / 34, face),
+			ColorSequenceKeypoint.new(1 / 32, edge),
+			ColorSequenceKeypoint.new(3 / 32, face),
 			ColorSequenceKeypoint.new(1, face),
 		}),
 		transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, opacity(edgeAlpha)),
-			NumberSequenceKeypoint.new(1 / 34, opacity(edgeAlpha)),
-			NumberSequenceKeypoint.new(3 / 34, opacity(faceAlpha)),
+			NumberSequenceKeypoint.new(1 / 32, opacity(edgeAlpha)),
+			NumberSequenceKeypoint.new(3 / 32, opacity(faceAlpha)),
 			NumberSequenceKeypoint.new(1, opacity(faceAlpha)),
 		}),
 	}
@@ -648,7 +652,7 @@ function UI.button(
 		v.Font = Theme.Typography.Body
 		v.FontFace = Theme.Typography.BodyFace
 		v.TextSize = Theme.Typography.BodySize
-		v.Size = UDim2.new(1, 0, 0, 34)
+		v.Size = UDim2.new(1, 0, 0, Theme.ControlHeight)
 		v.BorderSizePixel = 0
 		v.TextTruncate = Enum.TextTruncate.AtEnd
 	end)
@@ -664,20 +668,21 @@ function UI.button(
 	local lastPalette: Palette? = nil
 	local function update(p: Palette, snap: boolean?)
 		local disabled = b.Interactable == false
-		local highlighted = not disabled and (accent or (checked ~= nil and checked()))
+		local filled = accent or (checked ~= nil and checked())
+		local highlighted = filled and not disabled
 		local color = if disabled
-			then p.ControlFillDisabled
+			then (if filled then p.AccentFillDisabled else p.ControlFillDisabled)
 			elseif s.surface then Theme.buttonFill(p, if s.surface == "Dialog" then p.LayerFillAlt else p.FlyoutFillDefault, highlighted, hover, down)
 			elseif highlighted then (if down then p.AccentFillPressed elseif hover then p.AccentFillHover else p.AccentFillDefault)
 			else (if down then p.ControlFillPressed elseif hover then p.ControlFillHover else p.ControlFillDefault)
 		b.TextColor3 = if disabled
-			then p.TextDisabled
-			elseif highlighted then p.TextOnAccent
+			then (if filled then p.TextOnAccentDisabled else p.TextDisabled)
+			elseif highlighted then (if down then p.TextOnAccentSecondary else p.TextOnAccent)
 			elseif down then p.TextSecondary
 			else p.TextPrimary
 		b.TextTransparency = 0
 		local customBorder = if borderOverride then borderOverride(p) else nil
-		edge.Enabled = not p.IsContrast and not disabled and not down and borderOverride == nil
+		edge.Enabled = not p.IsContrast and not disabled and not down and customBorder == nil
 		if edge.Enabled then
 			local brush = if highlighted then (if p.IsDark then darkAccent else lightAccent)
 				else (if p.IsDark then darkControl else lightControl)
@@ -688,7 +693,7 @@ function UI.button(
 			stroke.Transparency = 0
 		else
 			stroke.Color = customBorder or p.StrokeDefault
-			stroke.Transparency = if highlighted then 1 else 0
+			stroke.Transparency = if highlighted or (filled and not p.IsContrast) then 1 else 0
 		end
 		if snap then
 			cancelAnimate()
@@ -731,7 +736,15 @@ function UI.button(
 	return b
 end
 -- Subtle ghost icon button (no border box), used for toast close & compact actions.
-function UI.ghostButton(s: Scope, parent: GuiObject, name: string, size: UDim2, destructive: boolean?): TextButton
+-- The second result keeps the button selected. As in WinUI, a selected item rests on the
+-- hover fill and steps back to the lighter pressed fill under the pointer.
+function UI.ghostButton(
+	s: Scope,
+	parent: GuiObject,
+	name: string,
+	size: UDim2,
+	destructive: boolean?
+): (TextButton, (active: boolean, snap: boolean?) -> ())
 	local b = create(s.owner, "TextButton", parent, function(v: TextButton)
 		v.Name = name
 		v.AutoButtonColor = false
@@ -743,15 +756,16 @@ function UI.ghostButton(s: Scope, parent: GuiObject, name: string, size: UDim2, 
 	UI.round(s, b, Theme.Radius.Control)
 	UI.focusRing(s, b, Theme.Radius.Control)
 	local animate, cancelAnimate = UI.tween(s, b)
-	local hover, down = false, false
+	local hover, down, selected = false, false, false
 	local function update(p: Palette, snap: boolean?)
+		local tertiary = if selected then hover and not down else down
 		local goalColor = if destructive
 			then (if down then p.ClosePressed else p.CloseHover)
-			else (if down then p.SubtleFillPressed else p.SubtleFillHover)
-		local goalTrans = if hover or down
+			else (if tertiary then p.SubtleFillPressed else p.SubtleFillHover)
+		local goalTrans = if hover or down or selected
 			then (if destructive
 				then 0
-				elseif down then p.SubtleFillPressedTransparency
+				elseif tertiary then p.SubtleFillPressedTransparency
 				else p.SubtleFillHoverTransparency)
 			else 1
 		if snap then
@@ -784,7 +798,93 @@ function UI.ghostButton(s: Scope, parent: GuiObject, name: string, size: UDim2, 
 		down = false
 		update(s.ctx.palette())
 	end))
+	return b, function(active: boolean, snap: boolean?)
+		if selected ~= active then
+			selected = active
+			update(s.ctx.palette(), snap)
+		end
+	end
+end
+-- Hover and press as signals, for content that changes color with its button.
+function UI.pointer(s: Scope, b: GuiButton): (() -> boolean, () -> boolean)
+	local hover, setHover = Flux.signal(false)
+	local down, setDown = Flux.signal(false)
+	s.owner:Give(b.MouseEnter:Connect(function()
+		setHover(true)
+	end))
+	s.owner:Give(b.MouseLeave:Connect(function()
+		setHover(false)
+		setDown(false)
+	end))
+	s.owner:Give(b.MouseButton1Down:Connect(function()
+		setDown(true)
+	end))
+	s.owner:Give(b.MouseButton1Up:Connect(function()
+		setDown(false)
+	end))
+	return hover, down
+end
+-- A hit area without a fill. WinUI check boxes, selector items and breadcrumbs only recolor their content.
+function UI.plainButton(s: Scope, parent: GuiObject, name: string, size: UDim2): TextButton
+	local b = create(s.owner, "TextButton", parent, function(v: TextButton)
+		v.Name = name
+		v.AutoButtonColor = false
+		v.Text = ""
+		v.BackgroundTransparency = 1
+		v.Size = size
+		v.BorderSizePixel = 0
+	end)
+	UI.round(s, b, Theme.Radius.Control)
+	UI.focusRing(s, b, Theme.Radius.Control)
 	return b
+end
+-- The 20px box shared by check boxes and multiple selection lists.
+function UI.checkBox(
+	s: Scope,
+	parent: GuiObject,
+	name: string,
+	radius: number,
+	checked: () -> boolean,
+	hover: () -> boolean,
+	down: () -> boolean
+): Frame
+	local box = UI.frame(s, parent, name, UDim2.fromOffset(20, 20))
+	box.BackgroundTransparency = 0
+	UI.round(s, box, radius)
+	local border = UI.hairline(s.owner, box, s.ctx.scale)
+	local mark = UI.glyph(s, box, "check", 4, 4, function(p)
+		return if down() then p.TextOnAccentSecondary else p.TextOnAccent
+	end, 12)
+	mark.Name = "CheckGlyph"
+	UI.paint(s, function(p)
+		local on = checked()
+		box.BackgroundColor3 = if on
+			then (if down() then p.AccentFillPressed elseif hover() then p.AccentFillHover else p.AccentFillDefault)
+			else (if down() then p.ControlAltPressed elseif hover() then p.ControlAltHover else p.ControlAlt)
+		border.Color = if on
+			then box.BackgroundColor3
+			elseif down() then p.StrokeStrongDisabled
+			else p.StrokeStrong
+		mark.Visible = on
+	end)
+	return box
+end
+-- WinUI's animated chevron dips while its button is held. It does not flip when the list opens.
+function UI.pressChevron(s: Scope, button: GuiButton, chevron: GuiObject)
+	local rest = chevron.Position
+	local move = UI.tween(s, chevron)
+	local function to(offset: number)
+		move({ Position = rest + UDim2.fromOffset(0, offset) }, Theme.Motion.Control)
+	end
+	s.owner:Give(button.MouseButton1Down:Connect(function()
+		to(2)
+	end))
+	s.owner:Give(button.MouseButton1Up:Connect(function()
+		to(0)
+	end))
+	s.owner:Give(button.MouseLeave:Connect(function()
+		to(0)
+	end))
 end
 export type CommandButton = {
 	button: TextButton,
@@ -806,22 +906,25 @@ function UI.commandButton(
 ): CommandButton
 	local hasIcon = icon ~= nil and icon ~= ""
 	local compact = hasIcon and iconOnly == true
-	local textSize = Theme.Typography.BodySize - 1
+	local textSize = Theme.Typography.CaptionSize
 	local width = if compact then 36 else (if hasIcon then 30 else 10) + UI.textWidth(title, textSize) + 12
 	local enabled, writeEnabled = Flux.signal(initial.Disabled ~= true)
 	local checked, writeChecked = Flux.signal(initial.Checked == true)
 	local button = UI.ghostButton(s, parent, name, UDim2.fromOffset(width, 36))
-	-- The accent plate sits under the content so hover and press remain visible.
+	local hover, down = UI.pointer(s, button)
+	-- The accent plate covers the subtle fill, so it carries its own hover and press colors.
 	local plate = UI.frame(s, button, "CheckedPlate", UDim2.fromScale(1, 1))
 	plate.BackgroundTransparency = 0
 	UI.round(s, plate, Theme.Radius.Control)
 	local function ink(p: Palette): Color3
 		if not enabled() then
-			return p.TextDisabled
+			return if checked() then p.TextOnAccentDisabled else p.TextDisabled
+		elseif checked() then
+			return if down() then p.TextOnAccentSecondary else p.TextOnAccent
 		end
-		return if checked() then p.TextOnAccent else p.TextPrimary
+		return if down() then p.TextSecondary else p.TextPrimary
 	end
-	UI.icon(s, button, icon, if compact then 9 else 8, 9, ink, 18)
+	UI.icon(s, button, icon, if compact then 10 else 8, 10, ink, 16)
 	local label: TextLabel? = nil
 	if not compact then
 		local text = UI.label(s, button, title, false)
@@ -831,7 +934,11 @@ function UI.commandButton(
 		label = text
 	end
 	UI.paint(s, function(p)
-		plate.BackgroundColor3 = if enabled() then p.AccentFillDefault else p.ControlFillDisabled
+		plate.BackgroundColor3 = if not enabled()
+			then p.AccentFillDisabled
+			elseif down() then p.AccentFillPressed
+			elseif hover() then p.AccentFillHover
+			else p.AccentFillDefault
 		plate.Visible = checked()
 		if label then
 			label.TextColor3 = ink(p)
@@ -855,17 +962,47 @@ function UI.commandButton(
 		setChecked = writeChecked,
 	}
 end
--- WinUI 3 TextBox wrapped in an unpadded Frame so the bottom accent bar
--- aligns crisply inside the 4px corner radius without UIPadding offset hacks.
+-- The strong lower edge of a text control. WinUI draws it as part of the border, so it runs the
+-- full width and bends with the corners. A strip that clips a rounded rectangle does the same.
+function UI.underline(s: Scope, shell: Frame): (Palette, boolean, boolean, boolean?) -> ()
+	local strip = UI.frame(s, shell, "Focus", UDim2.new(1, 0, 0, 1))
+	strip.AnchorPoint = Vector2.new(0, 1)
+	strip.Position = UDim2.fromScale(0, 1)
+	strip.ClipsDescendants = true
+	local edge = UI.frame(s, strip, "FocusEdge", UDim2.new(1, 0, 0, Theme.Radius.Control * 4))
+	edge.AnchorPoint = Vector2.new(0, 1)
+	edge.Position = UDim2.fromScale(0, 1)
+	edge.BackgroundTransparency = 0
+	UI.round(s, edge, Theme.Radius.Control)
+	local grow, stopGrow = UI.tween(s, strip)
+	local tint, stopTint = UI.tween(s, edge)
+	return function(p: Palette, focused: boolean, visible: boolean, snap: boolean?)
+		strip.Visible = visible
+		local color = if focused then (if p.IsContrast then p.FocusStroke else p.AccentFillDefault) else p.StrokeStrong
+		local size = UDim2.new(1, 0, 0, if focused then 2 else 1)
+		if snap then
+			stopGrow()
+			stopTint()
+			strip.Size = size
+			edge.BackgroundColor3 = color
+		else
+			grow({ Size = size }, Theme.Motion.Control)
+			tint({ BackgroundColor3 = color }, Theme.Motion.Control)
+		end
+	end
+end
+-- WinUI 3 TextBox wrapped in an unpadded Frame, so the lower edge
+-- follows the 4px corners without UIPadding offset hacks.
 function UI.field(
 	s: Scope,
 	parent: GuiObject,
 	placeholder: string,
 	leftPad: number?,
 	clearable: boolean?,
-	numberName: string?
+	numberName: string?,
+	trailingIcon: string?
 ): (TextBox, Frame)
-	local shell = UI.frame(s, parent, "Field", UDim2.new(1, 0, 0, 34))
+	local shell = UI.frame(s, parent, "Field", UDim2.new(1, 0, 0, Theme.ControlHeight))
 	local stroke = UI.surface(s, shell, Theme.Radius.Control)
 	local box = create(s.owner, "TextBox", shell, function(b: TextBox)
 		b.Name = numberName or "Input"
@@ -881,13 +1018,19 @@ function UI.field(
 		b.BorderSizePixel = 0
 		b.ClipsDescendants = true
 	end)
-	UI.padText(s, box, leftPad or 10, if numberName then 3 else 10)
-	local line = UI.frame(s, shell, "Focus", UDim2.new(1, -6, 0, 1))
-	line.BackgroundTransparency = 0
-	line.AnchorPoint = Vector2.new(0.5, 1)
-	line.Position = UDim2.fromScale(0.5, 1)
-	UI.round(s, line, "Pill")
-	local animate, cancelAnimate = UI.tween(s, line)
+	UI.padText(s, box, leftPad or 11, if numberName then 3 else 7)
+	-- AutoSuggestBox keeps its query icon in a 32px column at the end.
+	local reserved = if trailingIcon then 32 else 0
+	if trailingIcon then
+		local icon = UI.glyph(s, shell, trailingIcon, 0, 0, function(p)
+			return p.TextSecondary
+		end, 12)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.new(1, -17, 0.5, 0)
+		icon.ZIndex = 2
+		box.Size = UDim2.new(1, -reserved, 1, 0)
+	end
+	local underline = UI.underline(s, shell)
 	local tint, cancelTint = UI.tween(s, shell)
 	local focused, hover = false, false
 	local clear: TextButton? = nil
@@ -895,17 +1038,17 @@ function UI.field(
 		if clear then
 			local visible = box.Text ~= "" and (focused or hover or input.TouchEnabled == true)
 			clear.Visible = visible
-			box.Size = UDim2.new(1, if visible then -30 else 0, 1, 0)
+			box.Size = UDim2.new(1, -reserved - (if visible then 30 else 0), 1, 0)
 		end
 	end
 	if clearable then
-		local button = UI.ghostButton(s, shell, "ClearText", UDim2.fromOffset(28, 26))
+		local button = UI.ghostButton(s, shell, "ClearText", UDim2.fromOffset(26, 24))
 		button.AnchorPoint = Vector2.new(1, 0.5)
-		button.Position = UDim2.new(1, -3, 0.5, 0)
+		button.Position = UDim2.new(1, -4 - reserved, 0.5, 0)
 		button.ZIndex = 2
-		UI.glyph(s, button, "close", 6, 5, function(p)
+		UI.glyph(s, button, "close", 7, 6, function(p)
 			return p.TextSecondary
-		end, 16)
+		end, 12)
 		UI.tooltip(s, button, "Clear")
 		clear = button
 		s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(showClear))
@@ -916,29 +1059,26 @@ function UI.field(
 	end
 	local function paintFocus(p: Palette, snap: boolean?)
 		showClear()
+		local disabled = box.Interactable == false
+		local visible = numberName == nil or focused or hover
 		if numberName then
-			local visible = focused or hover
 			shell.BackgroundTransparency = if visible then 0 else 1
-			line.Visible = visible
 			stroke.Enabled = visible
-			box.TextColor3 = if visible then p.TextPrimary else p.TextSecondary
 		end
-		local fill = if focused then p.ControlFillFocused elseif hover then p.ControlFillHover else p.ControlFillDefault
+		box.TextColor3 = if disabled then p.TextDisabled elseif visible then p.TextPrimary else p.TextSecondary
+		box.PlaceholderColor3 = if disabled then p.TextDisabled else p.TextSecondary
+		local fill = if disabled
+			then p.ControlFillDisabled
+			elseif focused then p.ControlFillFocused
+			elseif hover then p.ControlFillHover
+			else p.ControlFillDefault
 		if snap then
 			cancelTint()
 			shell.BackgroundColor3 = fill
 		else
 			tint({ BackgroundColor3 = fill }, Theme.Motion.Hover)
 		end
-		local goalColor = if focused then (if p.IsContrast then p.FocusStroke else p.AccentFillDefault) else p.StrokeStrong
-		local goalSize = UDim2.new(1, -6, 0, if focused then 2 else 1)
-		if snap then
-			cancelAnimate()
-			line.BackgroundColor3 = goalColor
-			line.Size = goalSize
-		else
-			animate({ BackgroundColor3 = goalColor, Size = goalSize }, Theme.Motion.Control)
-		end
+		underline(p, focused, visible and not disabled, snap)
 	end
 	s.owner:Give(shell.MouseEnter:Connect(function()
 		hover = true
@@ -956,9 +1096,10 @@ function UI.field(
 		focused = false
 		paintFocus(s.ctx.palette())
 	end))
+	s.owner:Give(box:GetPropertyChangedSignal("Interactable"):Connect(function()
+		paintFocus(s.ctx.palette(), true)
+	end))
 	UI.paint(s, function(p)
-		box.TextColor3 = if box.Interactable == false and p.IsContrast then p.TextDisabled else p.TextPrimary
-		box.PlaceholderColor3 = p.TextSecondary
 		paintFocus(p, true)
 	end)
 	return box, shell
@@ -999,7 +1140,14 @@ end
 -- One small alpha mask per live symbol, shared across windows and themes.
 local images: { [string]: { image: EditableImage, count: number } } = {}
 local editableUnavailable = false
-local function decode(mask: string): EditableImage?
+-- Glyphs made from another mask. Rotated objects ignore clipping in scrolling panes, so "up"
+-- is a flipped copy of "down". The bold marks stay legible on a 16px status disc.
+local variants: { [string]: { from: string, bold: boolean? } } = {
+	checkBold = { from = "check", bold = true },
+	closeBold = { from = "close", bold = true },
+	up = { from = "down" },
+}
+local function decode(mask: string, variant: { from: string, bold: boolean? }?): EditableImage?
 	local pixels = buffer.create(40 * 40 * 4)
 	buffer.fill(pixels, 0, 255)
 	local offset = 3
@@ -1008,6 +1156,32 @@ local function decode(mask: string): EditableImage?
 		for _ = 0, math.floor(run / 16) do
 			buffer.writeu8(pixels, offset, (run % 16) * 17)
 			offset += 4
+		end
+	end
+	if variant then
+		local source = pixels
+		pixels = buffer.create(40 * 40 * 4)
+		for y = 0, 39 do
+			buffer.copy(pixels, y * 160, source, (if variant.bold then y else 39 - y) * 160, 160)
+		end
+		if variant.bold then
+			-- Spread each pixel to its neighbors, which adds a twentieth of the icon to every stroke.
+			for y = 1, 38 do
+				for x = 1, 38 do
+					local at = (y * 40 + x) * 4 + 3
+					buffer.writeu8(
+						pixels,
+						at,
+						math.max(
+							buffer.readu8(source, at),
+							buffer.readu8(source, at - 4),
+							buffer.readu8(source, at + 4),
+							buffer.readu8(source, at - 160),
+							buffer.readu8(source, at + 160)
+						)
+					)
+				end
+			end
 		end
 	end
 	local size = Vector2.new(40, 40)
@@ -1036,7 +1210,9 @@ end
 function UI.isGlyphName(name: string): boolean
 	local key = resolveGlyphName(name)
 	return masks[key] ~= nil
+		or variants[key] ~= nil
 		or key == "infoMark"
+		or key == "warningMark"
 		or key == "star"
 		or key == "starFilled"
 		or key == "bug"
@@ -1052,17 +1228,41 @@ function UI.isImageIcon(icon: string): boolean
 		or icon:sub(1, 8) == "https://"
 end
 
+-- Fluent System icons keep a margin inside their 20px grid. The Segoe Fluent Icons font that
+-- WinUI measures fills its em, so a 16px WinUI icon has the ink of a 20px mask.
+local inkScale: { [string]: number } = {
+	add = 1.08,
+	check = 0.96,
+	checkBold = 0.96,
+	checkFilled = 0.96,
+	chevronLeft = 1.15,
+	chevronRight = 1.15,
+	close = 1.15,
+	closeBold = 1.15,
+	down = 1.1,
+	eye = 1.21,
+	eyeOff = 1.21,
+	info = 1.17,
+	infoMark = 1,
+	more = 1.2,
+	search = 1.17,
+	settings = 1.18,
+	settingsFilled = 1.18,
+	up = 1.1,
+	warningMark = 1,
+}
 local function fluent(s: Scope, root: Frame, name: string, color: ((Palette) -> Color3)?): boolean
 	if editableUnavailable then
 		return false
 	end
-	local mask = masks[name]
+	local variant = variants[name]
+	local mask = masks[if variant then variant.from else name]
 	if not mask then
 		return false
 	end
 	local entry = images[name]
 	if not entry then
-		local ok, image = pcall(decode, mask)
+		local ok, image = pcall(decode, mask, variant)
 		if not ok or not image then
 			editableUnavailable = true
 			return false
@@ -1105,12 +1305,17 @@ function UI.glyph(
 	sizePx: number?
 ): Frame
 	name = resolveGlyphName(name)
-	local dim = sizePx or 20
+	local size = sizePx or 20
+	local glyph = UI.frame(s, parent, "Glyph", UDim2.fromOffset(size, size))
+	glyph.Position = UDim2.fromOffset(x, y)
+	-- Grow by whole pixels on each side so the ink stays centered and crisp.
+	local dim = size + 2 * math.round(size * ((inkScale[name] or 1.25) - 1) / 2)
 	local k = dim / 20
-	local root = UI.frame(s, parent, "Glyph", UDim2.fromOffset(dim, dim))
-	root.Position = UDim2.fromOffset(x, y)
+	local root = UI.frame(s, glyph, "Ink", UDim2.fromScale(dim / size, dim / size))
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Position = UDim2.fromScale(0.5, 0.5)
 	if fluent(s, root, name, colorOverride) then
-		return root
+		return glyph
 	end
 	if name ~= "starFilled" then
 		name = name:gsub("Filled$", "")
@@ -1125,7 +1330,7 @@ function UI.glyph(
 				fallback.TextColor3 = colorOverride(p)
 			end)
 		end
-		return root
+		return glyph
 	end
 	local strokes: { UIStroke } = {}
 	local fills: { Frame } = {}
@@ -1276,6 +1481,9 @@ function UI.glyph(
 	elseif name == "down" then
 		line(5, 8, 10, 13, 1.5)
 		line(10, 13, 15, 8, 1.5)
+	elseif name == "up" then
+		line(5, 13, 10, 8, 1.5)
+		line(10, 8, 15, 13, 1.5)
 	elseif name == "chevronRight" then
 		line(8, 5, 13, 10, 1.5)
 		line(13, 10, 8, 15, 1.5)
@@ -1315,21 +1523,24 @@ function UI.glyph(
 	elseif name == "check" then
 		line(4.5, 10.5, 8.5, 14.5, 1.9)
 		line(8.5, 14.5, 16, 6, 1.9)
-	elseif name == "close" then
-		line(5, 5, 15, 15, 1.4)
-		line(15, 5, 5, 15, 1.4)
+	elseif name == "close" or name == "closeBold" then
+		local weight = if name == "close" then 1.4 else 2.4
+		line(5, 5, 15, 15, weight)
+		line(15, 5, 5, 15, weight)
 	elseif name == "minimize" then
 		hline(5, 15, 10, 1.4)
-	elseif name == "infoMark" then
+	elseif name == "infoMark" or name == "warningMark" then
+		-- The exclamation mark is the letter turned upside down.
+		local flip = name == "warningMark"
 		local dot = UI.frame(s, root, "Fill", UDim2.fromScale(2.2 / 20, 2.2 / 20))
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
-		dot.Position = UDim2.fromScale(0.5, 5.6 / 20)
+		dot.Position = UDim2.fromScale(0.5, (if flip then 14.4 else 5.6) / 20)
 		dot.BackgroundTransparency = 0
 		UI.round(s, dot, "Pill")
 		table.insert(fills, dot)
 		local stem = UI.frame(s, root, "Path", UDim2.fromScale(math.max(1.25, 2 * k) / dim, 6.4 / 20))
 		stem.AnchorPoint = Vector2.new(0.5, 0)
-		stem.Position = UDim2.fromScale(0.5, 8.8 / 20)
+		stem.Position = UDim2.fromScale(0.5, (if flip then 4.8 else 8.8) / 20)
 		stem.BackgroundTransparency = 0
 		UI.round(s, stem, "Pill")
 		table.insert(fills, stem)
@@ -1377,7 +1588,7 @@ function UI.glyph(
 			fl.BackgroundColor3 = color
 		end
 	end)
-	return root
+	return glyph
 end
 -- Unified icon helper supporting built-in Fluent names, "vitra:<name>", and image URLs.
 function UI.icon(
@@ -1413,8 +1624,8 @@ function UI.icon(
 	return UI.glyph(s, parent, icon, x, y, colorOverride, sizePx)
 end
 -- Keep persistent selection separate from the ghost button's transient input states.
-function UI.rowSelection(s: Scope, row: TextButton)
-	local plate = UI.frame(s, row, "Selection", UDim2.fromScale(1, 1))
+function UI.rowSelection(s: Scope, row: TextButton, select: (boolean, boolean?) -> ())
+	local plate = UI.frame(s, row, "AlternatingRow", UDim2.fromScale(1, 1))
 	UI.round(s, plate, Theme.Radius.Control)
 	local mark = UI.frame(s, row, "Indicator", UDim2.fromOffset(3, 16))
 	mark.AnchorPoint = Vector2.new(0, 0.5)
@@ -1422,7 +1633,6 @@ function UI.rowSelection(s: Scope, row: TextButton)
 	mark.BackgroundTransparency = 0
 	mark.Visible = false
 	UI.round(s, mark, "Pill")
-	local fade, stopFade = UI.tween(s, plate)
 	local stretch, stopStretch = UI.tween(s, mark)
 	local function press(down: boolean)
 		if mark.Visible then
@@ -1434,23 +1644,16 @@ function UI.rowSelection(s: Scope, row: TextButton)
 	s.owner:Give(row.MouseLeave:Connect(function() press(false) end))
 	return function(active: boolean, alternating: boolean, snap: boolean)
 		local p = s.ctx.palette()
-		plate.BackgroundColor3 = p.SubtleFillHover
+		plate.BackgroundColor3 = p.SubtleFillPressed
+		plate.BackgroundTransparency = if alternating and not active then p.SubtleFillPressedTransparency else 1
 		mark.BackgroundColor3 = p.AccentFillDefault
-		local alpha = if active then p.SubtleFillHoverTransparency
-			elseif alternating then 1 - (1 - p.SubtleFillHoverTransparency) * 0.4 else 1
+		select(active, snap)
 		if snap then
-			stopFade()
 			stopStretch()
-			plate.BackgroundTransparency = alpha
 			mark.Size = UDim2.fromOffset(3, 16)
-		elseif active ~= mark.Visible then
-			fade({ BackgroundTransparency = alpha }, Theme.Motion.Control)
-			if active then
-				mark.Size = UDim2.fromOffset(3, 8)
-				stretch({ Size = UDim2.fromOffset(3, 16) }, Theme.Motion.Control)
-			end
-		else
-			plate.BackgroundTransparency = alpha
+		elseif active and not mark.Visible then
+			mark.Size = UDim2.fromOffset(3, 8)
+			stretch({ Size = UDim2.fromOffset(3, 16) }, Theme.Motion.Control)
 		end
 		mark.Visible = active
 	end
@@ -1554,7 +1757,7 @@ function UI.row(
 	if height > 0 then
 		local label = UI.label(s, row, title, false)
 		local detail = if description and description ~= "" then UI.label(s, row, description, true) else nil
-		local glyph = UI.icon(s, row, icon, 16, 20, nil, 18)
+		local glyph = UI.icon(s, row, icon, 16, 20, nil, 20)
 		local lastW, lastScale, lastRowH = -1, -1, -1
 		local revision = -1
 		local lastLabelW, lastLabelText, lastLabelExtra = -1, "", 0
@@ -1574,7 +1777,7 @@ function UI.row(
 			end
 			lastW, lastScale = w, sc
 			local narrow = w < 350 and not isInline
-			local left = if glyph and w >= 235 then 50 else 16
+			local left = if glyph and w >= 235 then 52 else 16
 			local below = isInline and inlineWidth == nil and w < 350 and detail ~= nil
 			local trailingW = if isInline then (inlineWidth or 104) else math.min(220, math.floor(w * 0.45)) + 32
 			local labelOffset = -left - (if narrow then 16 else trailingW)
@@ -1617,7 +1820,7 @@ function UI.row(
 			if glyph then
 				glyph.Visible = w >= 235
 				glyph.Position =
-					UDim2.fromOffset(16, if narrow then 11 elseif below then 20 else math.round((rowH - 18) / 2))
+					UDim2.fromOffset(16, if narrow then 11 elseif below then 20 else math.round((rowH - 20) / 2))
 			end
 			if narrow then
 				label.Position = UDim2.fromOffset(left, 10)
@@ -1666,7 +1869,7 @@ function UI.trailing(s: Scope, v: GuiObject, preferredWidth: ((number, boolean) 
 		local width = if preferredWidth
 			then math.clamp(preferredWidth(maxW, narrow), math.min(48, maxW), maxW)
 			else maxW
-		local controlH = 34 + (if UI.isTouchOnly() then 6 else 0)
+		local controlH = UI.controlHeight()
 		v.Size = UDim2.fromOffset(width, controlH)
 		v.Position =
 			UDim2.new(1, -width - 16, 0, if narrow then math.max(10, rowH - (controlH + 10)) else math.round((rowH - controlH) / 2))
@@ -1861,6 +2064,21 @@ function UI.popup(
 	local pad = if options and options.pad ~= nil then options.pad else 12
 	local animate, cancelAnimate = UI.tween(s, panel)
 	local entering = true
+	-- ContentDialog settles from 105% around its center.
+	local modal = options ~= nil and options.modal == true
+	local zoom = if modal
+		then create(s.owner, "UIScale", panel, function(v: UIScale)
+			v.Name = "DialogScale"
+		end)
+		else nil
+	local settle: ((number) -> ())? = nil
+	local shown = 0
+	local open = UI.transition(s.owner, 0, function(t)
+		shown = t
+		if settle then
+			settle(t)
+		end
+	end, false, ctx.motion)
 	local function place()
 		local size = modalHost.AbsoluteSize / ctx.scale()
 		local margin = if options and options.modal and ctx.shell then 12 else 8
@@ -1887,7 +2105,20 @@ function UI.popup(
 		)
 		panel.Size = Layout.pixels(Vector2.new(w, h), modalHost.AbsoluteSize, ctx.scale())
 		local goal = Layout.pixels(position, modalHost.AbsoluteSize, ctx.scale())
-		if entering then
+		if zoom then
+			local scaled = zoom
+			settle = function(t: number)
+				local extra = 0.05 * (1 - t)
+				scaled.Scale = 1 + extra
+				panel.Position = goal - UDim2.fromOffset(w * extra / 2, h * extra / 2)
+			end
+			if entering then
+				entering = false
+				open(1, Theme.Motion.Slide)
+			else
+				settle(shown)
+			end
+		elseif entering then
 			entering = false
 			panel.Position = Layout.pixels(position + Vector2.new(0, travel), modalHost.AbsoluteSize, ctx.scale())
 			animate({ Position = goal }, if anchor then Theme.Motion.Control else Theme.Motion.Slide)
@@ -2066,7 +2297,7 @@ function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string
 			local wrapWidth = math.max(1, math.min(320, viewSize.X - 24))
 			local bounds = textService:GetTextSize(labelText, tip.TextSize, tip.Font, Vector2.new(wrapWidth, 10000))
 			local w = math.max(40, math.ceil(bounds.X) + 18)
-			local h = math.clamp(math.ceil(bounds.Y) + 12, 26, 220)
+			local h = math.clamp(math.ceil(bounds.Y) + 14, 28, 220)
 			local pos = (target.AbsolutePosition - s.ctx.view.AbsolutePosition) / f
 			local tw, th = target.AbsoluteSize.X / f, target.AbsoluteSize.Y / f
 			w = math.min(w, math.max(1, viewSize.X - 8), 338)

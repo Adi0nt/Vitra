@@ -91,20 +91,24 @@ local function password(parent: UI.Scope, o: PasswordOptions)
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
 	local box, shell = UI.field(s, s.host, o.Placeholder or "Enter password")
 	UI.trailing(s, shell)
-	box.Size = UDim2.new(1, -34, 1, 0)
-	local maskLabel = UI.label(s, shell, "", false, "MaskLabel")
-	maskLabel.Position = UDim2.fromOffset(10, 0)
-	maskLabel.Size = UDim2.new(1, -44, 1, 0)
-	maskLabel.TextSize = Theme.Typography.BodySize
-	maskLabel.ClipsDescendants = true
-	local revealBtn = UI.ghostButton(s, shell, "RevealPassword", UDim2.fromOffset(28, 26))
+	box.Size = UDim2.new(1, -36, 1, 0)
+	local mask = UI.frame(s, shell, "Mask", UDim2.new(1, -45, 1, 0))
+	mask.Position = UDim2.fromOffset(11, 0)
+	mask.ClipsDescendants = true
+	local maskLabel = UI.label(s, mask, "", false, "MaskLabel")
+	maskLabel.Size = UDim2.fromScale(1, 1)
+	maskLabel.TextTruncate = Enum.TextTruncate.None
+	-- Builder Sans has square bullets. At this size, Source Sans draws the 6px dots of a PasswordBox.
+	maskLabel.Font = Enum.Font.SourceSans
+	maskLabel.TextSize = 34
+	local revealBtn = UI.ghostButton(s, shell, "RevealPassword", UDim2.fromOffset(30, 24))
 	revealBtn.AnchorPoint = Vector2.new(1, 0.5)
-	revealBtn.Position = UDim2.new(1, -3, 0.5, 0)
+	revealBtn.Position = UDim2.new(1, -4, 0.5, 0)
 	revealBtn.ZIndex = 2
-	local eyeShow = UI.glyph(s, revealBtn, "eye", 6, 5, function(p)
+	local eyeShow = UI.glyph(s, revealBtn, "eye", 7, 4, function(p)
 		return p.TextSecondary
 	end, 16)
-	local eyeHide = UI.glyph(s, revealBtn, "eyeOff", 6, 5, function(p)
+	local eyeHide = UI.glyph(s, revealBtn, "eyeOff", 7, 4, function(p)
 		return p.TextSecondary
 	end, 16)
 	local value = o.Default or ""
@@ -241,17 +245,12 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 		b.ClipsDescendants = true
 	end)
 	Flux.create(s.owner, "UIPadding", box, function(p: UIPadding)
-		p.PaddingLeft = UDim.new(0, 10)
+		p.PaddingLeft = UDim.new(0, 11)
 		p.PaddingRight = UDim.new(0, 10)
 		p.PaddingTop = UDim.new(0, 8)
 		p.PaddingBottom = UDim.new(0, 8)
 	end)
-	local line = UI.frame(s, shell, "Focus", UDim2.new(1, -6, 0, 1))
-	line.BackgroundTransparency = 0
-	line.AnchorPoint = Vector2.new(0.5, 1)
-	line.Position = UDim2.fromScale(0.5, 1)
-	UI.round(s, line, "Pill")
-	local animate, cancelAnimate = UI.tween(s, line)
+	local underline = UI.underline(s, shell)
 	local tint, cancelTint = UI.tween(s, shell)
 	local focused, hover = false, false
 	local function clampLen(text: string): string
@@ -277,18 +276,13 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 	updateCounter(value)
 	local function paintFocus(p: typeof(Theme.Dark), snap: boolean?)
 		local fill = if focused then p.ControlFillFocused elseif hover then p.ControlFillHover else p.ControlFillDefault
-		local goalColor = if focused then p.AccentFillDefault else p.StrokeStrong
-		local goalSize = UDim2.new(1, -6, 0, if focused then 2 else 1)
 		if snap then
 			cancelTint()
-			cancelAnimate()
 			shell.BackgroundColor3 = fill
-			line.BackgroundColor3 = goalColor
-			line.Size = goalSize
 		else
 			tint({ BackgroundColor3 = fill }, Theme.Motion.Hover)
-			animate({ BackgroundColor3 = goalColor, Size = goalSize }, Theme.Motion.Control)
 		end
+		underline(p, focused, true, snap)
 	end
 	local function commit(text: string)
 		if text == value then

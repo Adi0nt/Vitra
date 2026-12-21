@@ -41,8 +41,8 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 	local panelStroke = UI.surface(s, suggestionsPanel, Theme.Radius.Surface)
 	UI.shadow(s, overlay, suggestionsPanel, Theme.Radius.Surface, 1)
 	local scroll = UI.scroll(s, suggestionsPanel)
-	scroll.Position = UDim2.fromOffset(6, 6)
-	scroll.Size = UDim2.new(1, -12, 1, -12)
+	scroll.Position = UDim2.fromOffset(5, 5)
+	scroll.Size = UDim2.new(1, -10, 1, -10)
 	UI.paint(s, function(p)
 		UI.paintFlyout(p, suggestionsPanel, panelStroke)
 	end)
@@ -68,7 +68,8 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 		local pos = (shell.AbsolutePosition - s.ctx.view.AbsolutePosition) / f
 		local w = math.max(160, math.round(shell.AbsoluteSize.X / f))
 		local count = math.max(1, #matchesSig())
-		local h = math.clamp(count * 38 + 8, 44, 196)
+		-- 32px rows with a 4px gap, up to WinUI's 374px suggestion list.
+		local h = math.min(count * 36 + 6, 374, math.max(42, hostSize.Y - 16))
 		local y = pos.Y + shell.AbsoluteSize.Y / f + 4
 		if y + h > hostSize.Y - 8 and pos.Y - h - 4 >= 8 then
 			y = pos.Y - h - 4
@@ -110,46 +111,39 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 		return list
 	end
 	-- Arrow keys move a highlight while the text box keeps the keyboard.
-	local plates: { Frame } = {}
+	local marks: { (boolean, boolean?) -> () } = {}
 	local highlighted = 0
 	local function highlight(index: number)
 		highlighted = index
-		for i, plate in plates do
-			plate.Visible = i == index
+		for i, mark in marks do
+			mark(i == index)
 		end
 		if index > 0 then
 			local f = s.ctx.scale()
-			local top, height = (index - 1) * 38 * f, scroll.AbsoluteSize.Y
+			local top, height = (index - 1) * 36 * f, scroll.AbsoluteSize.Y
 			local y = scroll.CanvasPosition.Y
-			if top < y or top + 34 * f > y + height then
-				scroll.CanvasPosition = Vector2.new(0, math.max(0, if top < y then top else top + 34 * f - height))
+			if top < y or top + 32 * f > y + height then
+				scroll.CanvasPosition = Vector2.new(0, math.max(0, if top < y then top else top + 32 * f - height))
 			end
 		end
 	end
 	local function rebuildRows(list: { string })
 		rowOwner:Destroy()
 		rowOwner = s.owner:Fork()
-		table.clear(plates)
+		table.clear(marks)
 		highlighted = 0
 		scroll.CanvasPosition = Vector2.zero
 		local sub: UI.Scope = { owner = rowOwner, ctx = s.ctx, host = scroll }
 		if #list == 0 then
 			local empty = UI.label(sub, scroll, "No results found", true, "NoResults")
-			empty.Size = UDim2.new(1, 0, 0, 34)
+			empty.Size = UDim2.new(1, 0, 0, 32)
 			UI.padText(sub, empty, 10, 10)
 			return
 		end
 		for i, item in list do
-			local row = UI.ghostButton(sub, scroll, "Suggest_" .. item, UDim2.new(1, 0, 0, 34))
+			local row, select = UI.ghostButton(sub, scroll, "Suggest_" .. item, UDim2.new(1, 0, 0, 32))
 			row.LayoutOrder = i
-			local plate = UI.frame(sub, row, "Highlight", UDim2.fromScale(1, 1))
-			UI.round(sub, plate, Theme.Radius.Control)
-			plate.Visible = false
-			UI.paint(sub, function(p)
-				plate.BackgroundColor3 = p.SubtleFillHover
-				plate.BackgroundTransparency = p.SubtleFillHoverTransparency
-			end)
-			plates[i] = plate
+			marks[i] = select
 			local lbl = UI.label(sub, row, item, false)
 			lbl.Position = UDim2.fromOffset(10, 0)
 			lbl.Size = UDim2.new(1, -20, 1, 0)
@@ -247,12 +241,8 @@ end
 
 local function new(parent: UI.Scope, o: Options)
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
-	local box, shell = UI.field(s, s.host, o.Placeholder or "Search...", 30, true)
+	local box, shell = UI.field(s, s.host, o.Placeholder or "Search", nil, true, nil, "search")
 	UI.trailing(s, shell)
-	local icon = UI.glyph(s, shell, "search", 9, 10, function(p)
-		return p.TextSecondary
-	end, 14)
-	icon.ZIndex = 2
 	local items = table.clone(o.Suggestions)
 	local list = attach(s, box, shell, {
 		Items = function()

@@ -634,7 +634,7 @@ assert(generalRule.Visible and generalRule.BackgroundTransparency == 0)
 w:SetMotion("Reduced")
 assert(w:GetMotion() == "Reduced")
 second.Activated.fire()
-assert(pill.Position.Y.Offset == 61 and objects.Indicator == pill)
+assert(pill.Position.Y.Offset == 60 and objects.Indicator == pill)
 assert(aboutHeading.Visible and not generalHeading.Visible and not generalRule.Visible)
 assert(b:IsSelected() and not a.Content.Visible and pill.Size.Y.Offset == 16 and pill.Parent == objects.IndicatorLane)
 w:SetMotion("Off")
@@ -651,7 +651,7 @@ objects.TabList.AbsoluteSize = rb.Vector2.new(48, 48)
 w:SetMotion("Full")
 local c = w:AddTab({ Title = "More" })
 c:Select()
-assert(objects.TabList.CanvasPosition.Y == 74)
+assert(objects.TabList.CanvasPosition.Y == 68)
 c:Destroy()
 assert(b:IsSelected())
 b:Destroy()
@@ -962,7 +962,7 @@ do
 	assert(objects.Indicator.Size.Y.Offset == 10)
 	objects.Tree_leaf.MouseLeave.fire()
 	assert(objects.Indicator.Size.Y.Offset == 16)
-	assert(objects.Selection.BackgroundTransparency < 1)
+	assert(objects.Tree_leaf.BackgroundTransparency < 1)
 	assert(calls == 1 and #tree:GetSelectedIds() == 2)
 	tree:Destroy()
 	local split = section:AddSplitter({ Min = 90, Max = 300, Size = 160 })
@@ -1696,15 +1696,15 @@ do
 		assert(fieldText(157) == "Jan 31 2024" and fieldText(220) == "January 31 2024")
 		objects.DatePicker.Activated.fire()
 		local inner = objects.Inner
-		for _, height in { 104, 188, 222, 294 } do
+		for _, height in { 104, 188, 222, 321 } do
 			inner.AbsoluteSize = rb.Vector2.new(276, height)
 			inner.Changed.fire()
 			assert(objects.MonthStep1.Visible and objects["MonthStep-1"].Visible)
-			assert(objects.MonthStep3.Visible == (height == 294))
+			assert(objects.MonthStep3.Visible == (height == 321))
 			for offset = -3, 3 do
 				local row = objects["MonthStep" .. offset]
 				if row.Visible then
-					assert(row.Position.Y.Offset >= 0 and row.Position.Y.Offset + row.Size.Y.Offset <= height - 50)
+					assert(row.Position.Y.Offset >= 0 and row.Position.Y.Offset + row.Size.Y.Offset <= height - 41)
 				end
 			end
 		end
@@ -1712,11 +1712,11 @@ do
 		assert(objects.DayStep0.Text == "29")
 		objects.YearStep1.Activated.fire()
 		assert(objects.DayStep0.Text == "28")
-		objects.Cancel.Activated.fire()
+		objects.Dismiss.Activated.fire()
 		assert(fields:GetValue() == "2024-01-31" and changes == 0)
 		objects.DatePicker.Activated.fire()
 		objects.MonthStep1.Activated.fire()
-		objects["Set date"].Activated.fire()
+		objects.Accept.Activated.fire()
 		assert(fields:GetValue() == "2024-02-29" and changes == 1)
 		objects.NextMonth.Activated.fire()
 		assert(objects.MonthTitle.Text == "March 2024" and view:GetValue() == "2024-02-29")
@@ -1799,16 +1799,24 @@ do
 		end,
 	})
 	objects.TimePicker.Activated.fire()
-	assert(objects.TimeHeaderRule and objects.TimeColumnRule and objects.TimeFooterRule)
-	objects.Hour11.Activated.fire()
-	objects.Minute30.Activated.fire()
-	-- Cancel must discard staged edits.
-	objects.Cancel.Activated.fire()
+	assert(objects.PickerColumnRule and objects.PickerFooterRule)
+	assert(objects.HourStep0.Text == "09" and objects.MinuteStep0.Text == "15")
+	objects.HourStep2.Activated.fire()
+	-- Dismissing must discard staged edits.
+	objects.Dismiss.Activated.fire()
 	assert(objects.Flyout.disposed and timePicker:GetValue() == "09:15" and timeChanges == 0)
 	objects.TimePicker.Activated.fire()
-	objects.Hour11.Activated.fire()
-	objects.Minute30.Activated.fire()
-	objects["Set time"].Activated.fire()
+	objects.Inner.AbsoluteSize = rb.Vector2.new(234, 321)
+	objects.Inner.Changed.fire()
+	objects.HourStep2.Activated.fire()
+	-- Dragging a column moves one value per row, and the release is not a tap.
+	objects.MinuteStep0.InputBegan.fire(pointer(kinds.MouseButton1, 0, 700))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 0, 100))
+	input.InputEnded.fire(pointer(kinds.MouseButton1, 0, 100))
+	objects["MinuteStep-3"].Activated.fire()
+	assert(objects.HourStep0.Text == "11" and objects.MinuteStep0.Text == "30")
+	assert(objects["HourStep-3"].Text == "08" and objects.HourStep3.Text == "14")
+	objects.Accept.Activated.fire()
 	assert(objects.Flyout.disposed and timePicker:GetValue() == "11:30" and timeChanges == 1)
 	timePicker:SetValue("25:00")
 	assert(timePicker:GetValue() == "11:30")
@@ -1909,6 +1917,14 @@ do
 	assert(crumbClicked == "Docs" and crumbIdx == 2)
 	crumbs:SetItems({ "Home", "Settings" })
 	assert(#crumbs:GetItems() == 2 and objects.Crumb_Settings and objects.Crumb_Specs.disposed)
+	-- Crumbs that no longer fit move into a menu instead of scrolling away.
+	crumbs:SetItems({ "Workspace", "Projects", "Vitra", "Components", "Navigation" })
+	objects.BreadcrumbBar.AbsoluteSize = rb.Vector2.new(190, 40)
+	objects.BreadcrumbBar.Changed.fire()
+	assert(objects.CrumbOverflow and objects.Crumb_Navigation and objects.Crumb_Projects.disposed)
+	objects.CrumbOverflow.Activated.fire()
+	objects.Workspace.Activated.fire()
+	assert(crumbClicked == "Workspace" and crumbIdx == 1)
 	for _, handle in { ring, secret, suggest, crumbs } do
 		handle:Destroy()
 	end
@@ -1955,7 +1971,7 @@ do
 	objects.Cmd_One.Activated.fire()
 	assert(cmdHits == 1)
 	objects.CommandMore.Activated.fire()
-	objects.Overflow_Three.Activated.fire()
+	objects.Three.Activated.fire()
 	assert(cmdHits == 5 and objects.Flyout.disposed)
 	local pagerChanges = 0
 	local pager = section:AddPipsPager({
@@ -2073,8 +2089,9 @@ do
 			rangeHits += 1
 		end,
 	})
-	objects.RangeTrack.AbsoluteSize = rb.Vector2.new(100, 4)
-	objects.RangeDrag.InputBegan.fire(pointer(kinds.MouseButton1, 30, 0))
+	-- 9px of track sits past the thumb at each end.
+	objects.RangeTrack.AbsoluteSize = rb.Vector2.new(118, 4)
+	objects.RangeDrag.InputBegan.fire(pointer(kinds.MouseButton1, 39, 0))
 	input.InputEnded.fire(pointer(kinds.MouseButton1, 30, 0))
 	local rLo, rHi = range:GetValue()
 	assert(rLo == 30 and rHi == 80 and rangeHits == 1)
@@ -2303,8 +2320,8 @@ assert(toggle:GetValue() and calls == 2)
 local slider = section:AddSlider({ Title = "Gain", Min = -1, Max = 1, Rounding = 2 })
 slider:SetValue(0.126)
 assert(slider:GetValue() == 0.13)
-objects.Track.AbsoluteSize = rb.Vector2.new(100, 4)
-local slide = pointer(kinds.Touch, 75, 0)
+objects.Track.AbsoluteSize = rb.Vector2.new(118, 4)
+local slide = pointer(kinds.Touch, 84, 0)
 objects.Drag.InputBegan.fire(slide)
 assert(slider:GetValue() == 0.5)
 assert(objects.SliderValue.Visible and objects.SliderValue.Text == "0.50" and objects.SliderValue.AnchorPoint.Y == 0)
@@ -2329,12 +2346,11 @@ box.FocusLost.fire()
 assert(field:GetValue() == "" and objects.Focus.Size.Y.Offset == 1)
 local combo = section:AddDropdown({ Title = "Test", Values = { "North", "South" }, Search = true })
 local chooseBtn = objects.Choose
-local arrow = objects.Glyph
 chooseBtn.Activated.fire()
-assert(arrow.Rotation == 180)
+assert(not objects.Flyout.disposed)
 -- Clicking the same dropdown button toggles it closed.
 chooseBtn.Activated.fire()
-assert(objects.Flyout.disposed and arrow.Rotation == 0)
+assert(objects.Flyout.disposed)
 chooseBtn.Activated.fire()
 local search = objects.Input
 search.Text = "ou"
@@ -2344,9 +2360,9 @@ objects.South.Activated.fire()
 assert(combo:GetValue() == "South" and objects.Flyout.disposed)
 local multi = section:AddDropdown({ Title = "Many", Values = { "X", "Y" }, Multi = true, Default = { "X" } })
 objects.Choose.Activated.fire()
-assert(objects.CheckBox.BackgroundTransparency == 1)
+assert(not objects.Glyph.Visible)
 objects.Y.Activated.fire()
-assert(objects.CheckBox.BackgroundTransparency == 0 and objects.Glyph.Visible)
+assert(objects.CheckBox.BackgroundColor3 == core.Theme.Dark.AccentFillDefault and objects.Glyph.Visible)
 assert(table.concat(multi:GetValue()) == "XY")
 objects.X.Activated.fire()
 assert(table.concat(multi:GetValue()) == "Y")
@@ -2442,7 +2458,7 @@ for _, kind in { "Info", "Success", "Warning", "Error" } do
 		local palette = core.Theme[theme]
 		assert(card.BackgroundColor3 == palette["Status" .. kind .. "Fill"])
 		assert(badge.BackgroundColor3 == palette["Status" .. kind])
-		assert(badge.BackgroundTransparency == (if kind == "Warning" then 1 else 0))
+		assert(badge.BackgroundTransparency == 0)
 	end
 	objects.CloseToast.Activated.fire()
 	assert(card.disposed and badge.disposed)
@@ -2592,9 +2608,9 @@ objects.CalendarDatePicker.Activated.fire()
 objects.Cell22.Activated.fire()
 local pickedDate = objects.CalendarDatePicker.Text
 objects.TimePicker.Activated.fire()
-objects.Hour10.Activated.fire()
-objects.Minute2.Activated.fire()
-objects["Set time"].Activated.fire()
+objects.HourStep1.Activated.fire()
+objects.MinuteStep2.Activated.fire()
+objects.Accept.Activated.fire()
 objects["Manage plan"].Activated.fire()
 objects["Save current plan"].Activated.fire()
 local foundSaved = false
@@ -2608,7 +2624,10 @@ assert(foundSaved)
 objects.Select_Solo.Activated.fire()
 objects["Manage plan"].Activated.fire()
 objects["Restore saved plan"].Activated.fire()
-assert(objects.CalendarDatePicker.Text == pickedDate and objects.TimePicker.Text == "10:02")
+assert(
+	objects.CalendarDatePicker.Text == pickedDate
+		and objects.HourField.Text .. ":" .. objects.MinuteField.Text == "10:02"
+)
 objects["Manage plan"].Activated.fire()
 objects["Clear saved plan"].Activated.fire()
 local foundCleared = false
@@ -2643,7 +2662,7 @@ objects["Pin workspace"].Activated.fire()
 objects["Show CommandBarFlyout"].AbsolutePosition = rb.Vector2.new(400, 660)
 objects["Show CommandBarFlyout"].AbsoluteSize = rb.Vector2.new(140, 34)
 objects["Show CommandBarFlyout"].Activated.fire()
-assert(objects.Flyout.Position.Y.Offset == math.round(660 / objects.UIScale.Scale - 52))
+assert(objects.Flyout.Position.Y.Offset == math.round(660 / objects.UIScale.Scale - 48))
 objects.FlyoutCmd_Copy.Activated.fire()
 objects.SplitViewToggle.Activated.fire()
 env.script.Destroying.fire()
@@ -2741,7 +2760,7 @@ for _, factor in { 0.9, 1.25, 2 } do
 	win:AddTab({ Title = "Two" })
 	local page = win:AddTab({ Title = "Three" })
 	page:Select()
-	near(nav.CanvasPosition.Y, 74)
+	near(nav.CanvasPosition.Y, 68)
 	local group = page:AddSection()
 	local docs = group:AddTabView({ Tabs = { { Title = "A" }, { Title = "B" } } })
 	local rail = objects.TabButtons
@@ -2759,18 +2778,20 @@ for _, factor in { 0.9, 1.25, 2 } do
 	local bar = group:AddSelectorBar({ Title = "View", Values = labels })
 	objects.SelectorBar.AbsoluteSize = pixels(200, 44)
 	bar:SetValue("Three")
-	near(objects.SelectorBar.CanvasPosition.X, 120)
+	near(objects.SelectorBar.CanvasPosition.X, 112)
 	group:AddBreadcrumbBar({ Items = labels })
 	objects.BreadcrumbBar.AbsoluteSize = pixels(200, 32)
 	objects.BreadcrumbBar.Changed.fire()
-	near(objects.BreadcrumbBar.CanvasPosition.X, 130)
+	assert(objects.CrumbOverflow and objects.Crumb_Two.disposed and not objects.Crumb_Three.disposed)
 	group:AddTimePicker({ Title = "Start", Default = "19:45" })
 	objects.TimePicker.Activated.fire()
-	local minutes = objects.Minute45.Parent
-	minutes.AbsoluteSize = pixels(90, 174)
-	minutes.Changed.fire()
-	near(minutes.CanvasPosition.Y, 1549)
-	objects.Cancel.Activated.fire()
+	objects.Inner.AbsoluteSize = pixels(180, 321)
+	objects.Inner.Changed.fire()
+	objects.MinuteStep0.InputBegan.fire(pointer(kinds.MouseButton1, 0, 200 * factor))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 0, 80 * factor))
+	input.InputEnded.fire(pointer(kinds.MouseButton1, 0, 80 * factor))
+	assert(objects.MinuteStep0.Text == "48" and objects.MinuteStep0.Position.Y.Offset == 120)
+	objects.Dismiss.Activated.fire()
 	local editor = group:AddJsonEditor({ Title = "JSON", Height = 114 })
 	objects.JsonScroll.AbsoluteSize = pixels(200, 100)
 	local text = "[\n" .. string.rep("0,\n", 8) .. "1]"
@@ -2888,7 +2909,8 @@ assert(bindButton.UIStroke.Color == core.Theme.Light.AccentFillDefault)
 bindButton.MouseLeave.fire()
 assert(bindButton.UIStroke.Color == core.Theme.Light.AccentFillDefault)
 input.InputBegan.fire({ UserInputType = kinds.Keyboard, KeyCode = rb.Enum.KeyCode.Escape }, false)
-assert(bindButton.UIStroke.Color == core.Theme.Light.StrokeDefault)
+-- Back to the standard button border, which takes its color from the gradient.
+assert(bindButton.UIStroke.Color == rb.Color3.new(1, 1, 1))
 -- Negative-zero slider normalization and collapsed navigation tooltip.
 local negSlider = group:AddSlider({ Title = "Bias", Min = -10, Max = 10, Rounding = 1, Default = -0.04 })
 assert(negSlider:GetValue() == 0)
@@ -2932,7 +2954,7 @@ local expEmpty = group:AddExpander({ Title = "EmptyExp", Icon = "" })
 assert(objects.Icon == nil and objects.Label.Position.X.Offset == 12)
 expEmpty:Destroy()
 local expImg = group:AddExpander({ Title = "ImgExp", Icon = "rbxassetid://888" })
-assert(objects.Icon ~= nil and objects.Icon.Image == "rbxassetid://888" and objects.Label.Position.X.Offset == 46)
+assert(objects.Icon ~= nil and objects.Icon.Image == "rbxassetid://888" and objects.Label.Position.X.Offset == 48)
 expImg:Destroy()
 -- P2 controls: MenuFlyout, CommandBarFlyout, SplitView, ItemsRepeater, and ProgressBar indeterminate.
 do
@@ -2997,9 +3019,9 @@ do
 	local panel = objects.Flyout
 	objects.FlyoutMore.Activated.fire()
 	assert(objects.Save.Visible and objects.FlyoutCmd_Copy.Visible and not panel.disposed and objects.Flyout == panel)
-	assert(panel.Size.Y.Offset == 94 and objects.OverflowDivider.Visible)
+	assert(panel.Size.Y.Offset == 81 and objects.OverflowDivider.Visible)
 	objects.FlyoutMore.Activated.fire()
-	assert(panel.Size.Y.Offset == 48 and not objects.OverflowDivider.Visible)
+	assert(panel.Size.Y.Offset == 44 and not objects.OverflowDivider.Visible)
 	objects.FlyoutMore.Activated.fire()
 	objects.Save.Activated.fire()
 	assert(flyAction == "Save")
@@ -3158,11 +3180,11 @@ do
 	away:Destroy()
 	-- A menu grows to fit a command beside its shortcut and keeps the usual width otherwise.
 	local narrow = dynamic:MenuFlyout({ Items = { { Title = "Copy" } } })
-	assert(objects.Flyout.Size.X.Offset == 212)
+	assert(objects.Flyout.Size.X.Offset == 212, objects.Flyout.Size.X.Offset)
 	narrow:Destroy()
 	local roomy =
 		dynamic:MenuFlyout({ Items = { { Title = "Copy selected rows", Icon = "copy", Accelerator = "Ctrl+C" } } })
-	assert(objects.Flyout.Size.X.Offset == 242)
+	assert(objects.Flyout.Size.X.Offset == 243, objects.Flyout.Size.X.Offset)
 	roomy:Destroy()
 	services.GuiService.SelectedObject = focusBtn
 	local fDlg = dynamic:Dialog({ Title = "FocusDlg", Content = "Trap check", Primary = { Title = "OK" } })
@@ -3342,8 +3364,8 @@ do
 		})
 		local raw = [[{"z":[null,{},[],false,9.1e-2],"a":"\"\\\u1234","id":9007199254740993}]]
 		objects.JsonApply.Changed.fire()
-		assert(objects.JsonApply.BackgroundColor3 == core.Theme.Light.ControlFillDisabled)
-		assert(objects.JsonApply.TextColor3 == core.Theme.Light.TextDisabled)
+		assert(objects.JsonApply.BackgroundColor3 == core.Theme.Light.AccentFillDisabled)
+		assert(objects.JsonApply.TextColor3 == core.Theme.Light.TextOnAccentDisabled)
 		editor:SetDraft(raw)
 		objects.JsonApply.Changed.fire()
 		assert(editor:Validate() and editor:GetValue() == "{}")
@@ -3449,7 +3471,7 @@ do
 	assert(not buttonsButton.Visible and not textButton.Visible and chevron.Visible)
 	assert(headerRow.LayoutOrder < groupButton.LayoutOrder and buttonsButton.LayoutOrder < textButton.LayoutOrder)
 	groupButton.Activated.fire()
-	assert(group:IsExpanded() and buttonsButton.Visible and buttonsButton.Size.Y.Offset == 38)
+	assert(group:IsExpanded() and buttonsButton.Visible and buttonsButton.Size.Y.Offset == 36)
 	assert(home:IsSelected(), "Opening a group must not change pages")
 	buttonsButton.Activated.fire()
 	assert(buttons:IsSelected())
@@ -4277,4 +4299,66 @@ do
 		`Appearance leaked {liveObjects - before} objects and {liveConnections - links} connections`
 	)
 	print("Appearance, contrast, preferences, persistence and teardown passed")
+end
+do
+	-- A tinted glass window with a divided title, grouped cards and centered text.
+	local win = Window.new({
+		Parent = {},
+		Title = "Monsoon",
+		Subtitle = "dev",
+		Accent = rb.Color3.fromRGB(136, 100, 220),
+		Backdrop = "Acrylic",
+		GlassBlur = true,
+		Scale = 1,
+		Motion = "Off",
+		Size = rb.Vector2.new(900, 640),
+	})
+	local shell = objects.Window
+	assert(shell.BackgroundTransparency > 0 and win:GetAppearance().GlassBlur == true)
+	assert(objects.Title.Text == "Monsoon" and objects.Subtitle.Text == "dev" and objects.CaptionDivider)
+	win.Navigation.AbsoluteSize = rb.Vector2.new(200, 560)
+	win.Navigation.Changed.fire()
+	win:AddTab({ Title = "Home", Icon = "home" })
+	local tab = win:AddTab({ Title = "Combat", Icon = "settings" })
+	local normal, filled
+	for _, obj in registry do
+		if not obj.disposed and obj.Name == "Glyph" and obj.Parent == objects.Combat then
+			normal, filled = normal or obj, if normal then obj else nil
+		end
+	end
+	tab:Select()
+	assert(normal and filled and not normal.Visible and filled.Visible, "The selected page uses its filled icon")
+	assert(objects.Combat.BackgroundTransparency < 1 and objects.Indicator.Size.Y.Offset == 16)
+
+	local group = tab:AddSection({ Title = "Attack" })
+	group:AddParagraph({ Title = "Search", Description = "Find players near you" })
+	assert(objects.Label.TextXAlignment == rb.Enum.TextXAlignment.Left)
+	group:AddParagraph({
+		Title = "Attack Type",
+		Description = "Spoofs what method you will attack with",
+		Alignment = "Center",
+	})
+	assert(objects.Label.TextXAlignment == rb.Enum.TextXAlignment.Center)
+	local input = group:AddInput({ Title = "Range", Default = "20" })
+	local choice = group:AddDropdown({ Title = "Method", Values = { "Sword", "Bow" }, Default = "Sword" })
+	local parts =
+		group:AddDropdown({ Title = "Parts", Values = { "Head", "Torso" }, Multi = true, Default = { "Head" } })
+	local toggle = group:AddToggle({ Title = "Enabled" })
+	local switch, state = objects.Switch, nil
+	for _, obj in registry do
+		if not obj.disposed and obj.Name == "Label" and obj.Text == "Off" then
+			state = obj
+		end
+	end
+	assert(state and state.Position.X.Offset + state.Size.X.Offset < switch.Position.X.Offset)
+	toggle:SetValue(true)
+	assert(state.Text == "On" and input:GetValue() == "20" and choice:GetValue() == "Sword" and #parts:GetValue() == 1)
+	win:Destroy()
+
+	-- Dialogs fit their text, and a single button sits on the right.
+	local host = Window.new({ Parent = {}, Title = "Dialogs", Scale = 1, Motion = "Off" })
+	host:Dialog({ Title = "Saved", Content = "Done", Primary = { Title = "OK" } })
+	assert(objects.OK.Position.X.Scale >= 0.5 or objects.OK.AnchorPoint.X == 1)
+	host:Destroy()
+	print("Glass window layout and dialog sizing passed")
 end

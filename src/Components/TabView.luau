@@ -1,5 +1,4 @@
 --!strict
-local textService = game:GetService("TextService")
 local input = game:GetService("UserInputService")
 local guiService = game:GetService("GuiService")
 local Flux = require(script.Parent.Parent.Core.Flux)
@@ -53,7 +52,7 @@ local function new(parent: UI.Scope, o: Options)
 	local header = UI.frame(s, root, "TabStrip", UDim2.new(1, 0, 0, 32))
 	header.LayoutOrder = 1
 	header.ZIndex = 2
-	local addSpace = if o.OnAdd then 36 else 0
+	local addSpace = if o.OnAdd then 40 else 0
 	local rail = Flux.create(s.owner, "ScrollingFrame", header, function(f: ScrollingFrame)
 		f.Name = "TabButtons"
 		f.BackgroundTransparency = 1
@@ -67,7 +66,7 @@ local function new(parent: UI.Scope, o: Options)
 	Flux.create(s.owner, "UIListLayout", rail, function(l: UIListLayout)
 		l.FillDirection = Enum.FillDirection.Horizontal
 		l.SortOrder = Enum.SortOrder.LayoutOrder
-		l.Padding = UDim.new(0, 4)
+		l.Padding = UDim.new(0, 0)
 	end)
 	-- The selected document and its page share a surface. A clipped bridge
 	-- covers the seam only under the visible portion of the selected tab.
@@ -99,7 +98,7 @@ local function new(parent: UI.Scope, o: Options)
 		paneCorner.TopLeftRadius = UDim.new(0, 0)
 	end
 	UI.paint(s, function(p)
-		pane.BackgroundColor3 = if p.IsDark then p.LayerFillAlt else p.LayerFillDefault
+		pane.BackgroundColor3 = p.LayerFillDefault
 		paneStroke.Color = p.StrokeDefault
 		bridge.BackgroundColor3 = pane.BackgroundColor3
 		for i, part in curves do
@@ -114,6 +113,8 @@ local function new(parent: UI.Scope, o: Options)
 		closable: boolean,
 		owner: any,
 		handle: TabItemHandle,
+		separator: Frame,
+		hover: () -> boolean,
 	}
 	local entries: { Entry } = {}
 	local selectedSig, setSelected = Flux.signal(nil :: Entry?)
@@ -153,9 +154,11 @@ local function new(parent: UI.Scope, o: Options)
 	-- buttons on overflow, without drawing a scrollbar through the join.
 	local function scrollButton(forward: boolean)
 		local b =
-			UI.ghostButton(s, header, if forward then "NextTabPage" else "PreviousTabPage", UDim2.fromOffset(24, 30))
-		b.Position = if forward then UDim2.new(1, -addSpace - 24, 0, 1) else UDim2.fromOffset(0, 1)
-		UI.glyph(s, b, if forward then "chevronRight" else "chevronLeft", 5, 8, nil, 14)
+			UI.ghostButton(s, header, if forward then "NextTabPage" else "PreviousTabPage", UDim2.fromOffset(32, 24))
+		b.Position = if forward then UDim2.new(1, -addSpace - 32, 0, 4) else UDim2.fromOffset(0, 4)
+		UI.glyph(s, b, if forward then "chevronRight" else "chevronLeft", 10, 6, function(p)
+			return p.TextSecondary
+		end, 12)
 		UI.tooltip(s, b, if forward then "Scroll tabs right" else "Scroll tabs left")
 		s.owner:Give(b.Activated:Connect(function()
 			local overlap = 24 * s.ctx.scale()
@@ -167,16 +170,28 @@ local function new(parent: UI.Scope, o: Options)
 		return b
 	end
 	local leftButton, rightButton = scrollButton(false), scrollButton(true)
+	local addButton: TextButton? = nil
 	local function fitStrip()
 		local available = header.AbsoluteSize.X / s.ctx.scale() - addSpace
 		local overflow = available >= 96 and rail.AbsoluteCanvasSize.X / s.ctx.scale() > available + 1
-		local inset = if overflow then 24 else 0
+		local inset = if overflow then 36 else 0
 		leftButton.Visible = overflow
 		rightButton.Visible = overflow
 		rail.Position = UDim2.fromOffset(inset, 0)
 		rail.Size = UDim2.new(1, -addSpace - inset * 2, 1, 0)
 		seam.Position = UDim2.new(0, inset, 1, -5)
 		seam.Size = UDim2.new(1, -addSpace - inset * 2, 0, 7)
+		if addButton then
+			-- The add button follows the last tab until the strip overflows.
+			local used = 0
+			for _, entry in entries do
+				used += entry.button.Size.X.Offset
+			end
+			if overflow then
+				used = available
+			end
+			addButton.Position = UDim2.new(0, math.min(used, math.max(0, available)) + 4, 0, 4)
+		end
 		revealSelected()
 		placeBridge()
 	end
@@ -195,6 +210,16 @@ local function new(parent: UI.Scope, o: Options)
 	end
 	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(revealSelected))
 
+	-- Dividers sit between resting tabs only. The selected and hovered tabs draw their own edges.
+	local function paintSeparators()
+		local selected = selectedSig()
+		for i, entry in entries do
+			local nextEntry = entries[i + 1]
+			local plain = entry ~= selected and not entry.hover()
+			local plainNext = nextEntry == nil or (nextEntry ~= selected and not nextEntry.hover())
+			entry.separator.Visible = plain and plainNext
+		end
+	end
 	local function addTab(cfg: TabItemOptions): TabItemHandle
 		serial += 1
 		local tabOwner = s.owner:Fork()
@@ -202,15 +227,8 @@ local function new(parent: UI.Scope, o: Options)
 		local id = cfg.Id or cfg.Title
 		local hasIcon = cfg.Icon ~= nil and cfg.Icon ~= ""
 		local closable = cfg.Closable == true
-		local textW = math.ceil(
-			textService:GetTextSize(
-				cfg.Title,
-				Theme.Typography.CaptionSize + 1,
-				Theme.Typography.Heading,
-				Vector2.new(200, 32)
-			).X
-		)
-		local width = math.max(76, textW + (if hasIcon then 42 else 24) + (if closable then 24 else 4))
+		local width = 8 + (if hasIcon then 26 else 0) + UI.textWidth(cfg.Title, Theme.Typography.CaptionSize) + 2
+		width = math.clamp(width + (if closable then 40 else 8), 100, 240)
 		local btn = Flux.create(tabOwner, "TextButton", rail, function(b: TextButton)
 			b.Name = "Tab_" .. id
 			b.AutoButtonColor = false
@@ -220,7 +238,7 @@ local function new(parent: UI.Scope, o: Options)
 			b.LayoutOrder = serial
 			b.Size = UDim2.fromOffset(width, 32)
 		end)
-		local corner = UI.corner(tabOwner, btn, 7)
+		local corner = UI.corner(tabOwner, btn, Theme.Radius.Surface)
 		corner.BottomLeftRadius = UDim.new(0, 0)
 		corner.BottomRightRadius = UDim.new(0, 0)
 		UI.focusRing(sub, btn, Theme.Radius.Control)
@@ -233,17 +251,18 @@ local function new(parent: UI.Scope, o: Options)
 		end
 		tabOwner:Give(btn:GetPropertyChangedSignal("AbsolutePosition"):Connect(syncBridge))
 		tabOwner:Give(btn:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncBridge))
-		local x = 10
+		local hover, down = UI.pointer(sub, btn)
+		local x = 8
 		if hasIcon then
 			UI.icon(sub, btn, cfg.Icon, x, 8, function(p)
 				return if selectedSig() and (selectedSig() :: Entry).id == id then p.TextPrimary else p.TextSecondary
 			end, 16)
-			x += 22
+			x += 26
 		end
 		local label = UI.label(sub, btn, cfg.Title, false)
-		label.TextSize = Theme.Typography.CaptionSize + 1
+		label.TextSize = Theme.Typography.CaptionSize
 		label.Position = UDim2.fromOffset(x, 0)
-		label.Size = UDim2.new(1, -x - (if closable then 28 else 10), 1, 0)
+		label.Size = UDim2.new(1, -x - (if closable then 38 else 8), 1, 0)
 		local bodyFrame =
 			UI.frame({ owner = tabOwner, ctx = s.ctx, host = pane }, pane, "Page_" .. id, UDim2.fromScale(1, 1))
 		Flux.create(tabOwner, "UIPadding", bodyFrame, function(p: UIPadding)
@@ -259,20 +278,26 @@ local function new(parent: UI.Scope, o: Options)
 			bodyText.TextWrapped = true
 			bodyText.TextTruncate = Enum.TextTruncate.None
 		end
-		local hover = false
+		local separator = UI.frame(sub, btn, "TabSeparator", UDim2.new(0, 1, 1, -16))
+		separator.Position = UDim2.new(1, -1, 0, 8)
+		separator.BackgroundTransparency = 0
 		local entry: Entry
 		local function paint()
 			local active = selectedSig() == entry
 			local p = s.ctx.palette()
 			btn.BackgroundColor3 = if active
-				then (if p.IsDark then p.LayerFillAlt else p.LayerFillDefault)
-				elseif hover then p.ControlFillHover
-				else p.ControlFillDefault
-			btn.BackgroundTransparency = if active or hover then 0 else 1
+				then p.LayerFillDefault
+				elseif down() then p.SubtleFillPressed
+				else p.SubtleFillHover
+			btn.BackgroundTransparency = if active
+				then 0
+				elseif down() then p.SubtleFillPressedTransparency
+				elseif hover() then p.SubtleFillHoverTransparency
+				else 1
 			stroke.Color = p.StrokeDefault
 			stroke.Transparency = if active then 0 else 1
-			label.FontFace = if active then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
-			label.TextColor3 = if active or hover then p.TextPrimary else p.TextSecondary
+			label.TextColor3 = if active then p.TextPrimary elseif down() then p.TextTertiary else p.TextSecondary
+			separator.BackgroundColor3 = p.Divider
 			bodyFrame.Visible = active
 		end
 		local handle: TabItemHandle = {
@@ -289,6 +314,7 @@ local function new(parent: UI.Scope, o: Options)
 				local focused = guiService.SelectedObject
 				local restore = focused and (focused == btn or focused:IsDescendantOf(btn) or focused:IsDescendantOf(bodyFrame))
 				table.remove(entries, idx)
+				paintSeparators()
 				local wasSel = selectedSig() == entry
 				if wasSel then
 					setSelected(nil)
@@ -303,12 +329,21 @@ local function new(parent: UI.Scope, o: Options)
 				end
 			end,
 		}
-		entry = { id = id, button = btn, content = bodyFrame, closable = closable, owner = tabOwner, handle = handle }
+		entry = {
+			id = id,
+			button = btn,
+			content = bodyFrame,
+			closable = closable,
+			owner = tabOwner,
+			handle = handle,
+			separator = separator,
+			hover = hover,
+		}
 		if closable then
-			local closeBtn = UI.ghostButton(sub, btn, "CloseTab_" .. id, UDim2.fromOffset(20, 20))
+			local closeBtn = UI.ghostButton(sub, btn, "CloseTab_" .. id, UDim2.fromOffset(32, 24))
 			closeBtn.AnchorPoint = Vector2.new(1, 0.5)
-			closeBtn.Position = UDim2.new(1, -5, 0.5, 0)
-			UI.glyph(sub, closeBtn, "close", 4, 4, function(p)
+			closeBtn.Position = UDim2.new(1, -4, 0.5, 0)
+			UI.glyph(sub, closeBtn, "close", 10, 6, function(p)
 				return p.TextSecondary
 			end, 12)
 			UI.tooltip(sub, closeBtn, "Close tab")
@@ -316,19 +351,13 @@ local function new(parent: UI.Scope, o: Options)
 				handle:Destroy()
 			end))
 		end
-		tabOwner:Give(btn.MouseEnter:Connect(function()
-			hover = true
-			paint()
-		end))
-		tabOwner:Give(btn.MouseLeave:Connect(function()
-			hover = false
-			paint()
-		end))
 		tabOwner:Give(btn.Activated:Connect(function()
 			selectEntry(entry)
 		end))
 		table.insert(entries, entry)
 		Flux.effect(tabOwner, paint)
+		-- Reads the hover signals and the selection of every tab present at the time.
+		Flux.effect(tabOwner, paintSeparators)
 		if not selectedSig() then
 			selectEntry(entry)
 		end
@@ -338,12 +367,11 @@ local function new(parent: UI.Scope, o: Options)
 	local selfHandle: any
 	if o.OnAdd then
 		local onAdd = o.OnAdd
-		local addBtn = UI.ghostButton(s, header, "AddTabButton", UDim2.fromOffset(30, 30))
-		addBtn.AnchorPoint = Vector2.new(1, 0.5)
-		addBtn.Position = UDim2.new(1, 0, 0.5, -1)
-		UI.glyph(s, addBtn, "add", 7, 7, function(p)
-			return p.TextPrimary
-		end, 16)
+		local addBtn = UI.ghostButton(s, header, "AddTabButton", UDim2.fromOffset(32, 24))
+		addButton = addBtn
+		UI.glyph(s, addBtn, "add", 10, 6, function(p)
+			return p.TextSecondary
+		end, 12)
 		UI.tooltip(s, addBtn, "Add tab")
 		s.owner:Give(addBtn.Activated:Connect(function()
 			onAdd(selfHandle)
@@ -352,6 +380,7 @@ local function new(parent: UI.Scope, o: Options)
 	for _, cfg in o.Tabs do
 		addTab(cfg)
 	end
+	fitStrip()
 	if o.Default then
 		for _, entry in entries do
 			if entry.id == o.Default then

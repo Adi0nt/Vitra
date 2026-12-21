@@ -19,6 +19,8 @@ export type TrackExtra = {
 	hideFill: boolean?,
 	gradient: ((ColorSequence) -> ())?,
 }
+-- The track runs past the thumb's center by this much at both ends, as in WinUI.
+local THUMB_INSET = 9
 local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?, extra: TrackExtra?)
 	local min, max = o.Min, o.Max
 	local digits = math.clamp(math.floor(o.Rounding or 0), 0, 6)
@@ -60,7 +62,12 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 	local textService = game:GetService("TextService")
 	local fmt = "%." .. digits .. "f"
 	local function measure(n: number)
-		return textService:GetTextSize(string.format(fmt, n), Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(1000, 34)).X
+		return textService:GetTextSize(
+			string.format(fmt, n),
+			Theme.Typography.CaptionSize,
+			Theme.Typography.Body,
+			Vector2.new(1000, 34)
+		).X
 	end
 	local width = if inline then math.clamp(math.ceil(math.max(measure(min), measure(max))) + 12, 44, 104) else 60
 	display.Size = UDim2.fromOffset(width, if inline then 30 else 20)
@@ -69,20 +76,20 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 	hit.Position = UDim2.fromOffset(0, if inline then 1 else 20)
 	hit.Active = true
 	local barH = if extra and extra.trackHeight then extra.trackHeight else 4
-	local bar = UI.frame(s, hit, "Track", UDim2.new(1, -20, 0, barH))
+	local bar = UI.frame(s, hit, "Track", UDim2.new(1, -4, 0, barH))
 	bar.AnchorPoint = Vector2.new(0, 0.5)
-	bar.Position = UDim2.new(0, 10, 0.5, 0)
+	bar.Position = UDim2.new(0, 2, 0.5, 0)
 	bar.BackgroundTransparency = 0
 	UI.round(s, bar, "Pill")
 	local fill = UI.frame(s, bar, "Fill", UDim2.fromScale(0, 1))
 	fill.BackgroundTransparency = if extra and extra.hideFill then 1 else 0
 	UI.round(s, fill, "Pill")
-	local thumb = UI.frame(s, bar, "Thumb", UDim2.fromOffset(20, 20))
+	local thumb = UI.frame(s, bar, "Thumb", UDim2.fromOffset(22, 22))
 	thumb.AnchorPoint = Vector2.new(0.5, 0.5)
 	thumb.ZIndex = 2
 	UI.thumbShadow(s, thumb)
 	local thumbStroke = UI.surface(s, thumb, "Pill")
-	local dot = UI.frame(s, thumb, "Dot", UDim2.fromOffset(12, 12))
+	local dot = UI.frame(s, thumb, "Dot", UDim2.fromOffset(10, 10))
 	dot.AnchorPoint = Vector2.new(0.5, 0.5)
 	dot.Position = UDim2.fromScale(0.5, 0.5)
 	dot.BackgroundTransparency = 0
@@ -161,7 +168,7 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 			tip.Visible = drag ~= nil
 			positionTip()
 		end
-		local target = if drag then 10 elseif hover then 14 else 12
+		local target = if drag then 8 elseif hover then 14 else 10
 		zoom({ Size = UDim2.fromOffset(target, target) }, if drag then Theme.Motion.Press else Theme.Motion.Control)
 	end
 	s.owner:Give(hit.MouseEnter:Connect(function()
@@ -176,8 +183,9 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		local value = read()
 		local span = max - min
 		local ratio = if span > 0 then (value - min) / span else 0
-		fill.Size = UDim2.fromScale(ratio, 1)
-		thumb.Position = UDim2.fromScale(ratio, 0.5)
+		local inset = THUMB_INSET * (1 - 2 * ratio)
+		fill.Size = UDim2.new(ratio, inset, 1, 0)
+		thumb.Position = UDim2.new(ratio, inset, 0.5, 0)
 		if tip then
 			tip.Text = string.format(fmt, value)
 			local bounds = game:GetService("TextService")
@@ -187,8 +195,10 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		end
 	end)
 	local function move(key: InputObject)
-		if bar.AbsoluteSize.X > 0 then
-			set(min + (max - min) * (key.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X)
+		local inset = THUMB_INSET * s.ctx.scale()
+		local travel = bar.AbsoluteSize.X - inset * 2
+		if travel > 0 then
+			set(min + (max - min) * (key.Position.X - bar.AbsolutePosition.X - inset) / travel)
 		end
 	end
 	s.owner:Give(hit.InputBegan:Connect(function(key)

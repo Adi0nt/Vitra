@@ -25,8 +25,8 @@ local function new(
 )
 	local tree = expand ~= nil
 	local window = Virtual.new(s, s.host, height, pitch, function(sub, frame)
-		local row = UI.ghostButton(sub, frame, "Entry", UDim2.new(1, 0, 1, -2))
-		local selection = UI.rowSelection(sub, row)
+		local row, select = UI.ghostButton(sub, frame, "Entry", UDim2.new(1, 0, 1, -4))
+		local selection = UI.rowSelection(sub, row, select)
 		local label = UI.label(sub, row, "", false)
 		local desc = UI.label(sub, row, "", true)
 		local detail = UI.label(sub, row, "", true)
@@ -35,7 +35,9 @@ local function new(
 		detail.Size = UDim2.new(0, 78, 1, 0)
 		local toggle = UI.ghostButton(sub, row, "Expand", UDim2.fromOffset(24, 24))
 		toggle.ZIndex = 2
-		local arrow = UI.glyph(sub, toggle, "chevronRight", 5, 5, nil, 14)
+		local arrow = UI.glyph(sub, toggle, "chevronRight", 6, 6, function(p)
+			return p.TextSecondary
+		end, 12)
 		local turn = UI.tween(sub, arrow)
 		local id, index = "", 0
 		local iconOwner = UI.child(sub)
@@ -99,8 +101,10 @@ local function new(
 			row.Visible = true
 			toggle.Name = "Toggle_" .. id
 			toggle.Visible = branch
-			local x = 8 + depth * 18
-			toggle.Position = UDim2.fromOffset(x, (pitch - 24) / 2)
+			-- The row leaves a 4px gap to the next one, so its content centers in what remains.
+			local rowH = pitch - 4
+			local x = 8 + depth * 16
+			toggle.Position = UDim2.fromOffset(x, (rowH - 24) / 2)
 			turn({ Rotation = if open then 90 else 0 }, if same then Theme.Motion.Control else 0)
 			if tree then
 				x += 24
@@ -109,17 +113,17 @@ local function new(
 				iconOwner.owner:Destroy()
 				iconOwner = UI.child(sub)
 				previous = item.Icon
-				icon = UI.icon(iconOwner, row, previous, x, (pitch - 18) / 2, nil, 18)
+				icon = UI.icon(iconOwner, row, previous, x, (rowH - 16) / 2, nil, 16)
 			end
 			if icon then
-				icon.Position = UDim2.fromOffset(x, (pitch - 18) / 2)
-				x += 26
+				icon.Position = UDim2.fromOffset(x, (rowH - 16) / 2)
+				x += 28
 			end
 			label.Text = item.Title
 			desc.Text = item.Description or ""
 			detail.Text = item.Detail or ""
 			local reserve = if detail.Text == "" then 12 else 96
-			label.Position = UDim2.fromOffset(x, if desc.Text == "" then (pitch - 22) / 2 else 6)
+			label.Position = UDim2.fromOffset(x, if desc.Text == "" then (rowH - 20) / 2 else 6)
 			label.Size = UDim2.new(1, -x - reserve, 0, 20)
 			desc.Position = UDim2.fromOffset(x, 26)
 			desc.Size = UDim2.new(1, -x - reserve, 0, 18)

@@ -50,7 +50,7 @@ local function new(parent: UI.Scope, o: Options)
 		local frame = UI.frame(s, s.host, "ListView", UDim2.new(1, -16, 0, 0))
 		frame.Position = UDim2.fromOffset(8, topPad)
 		frame.AutomaticSize = Enum.AutomaticSize.Y
-		UI.list(s, frame, 2)
+		UI.list(s, frame, 4)
 		Flux.create(s.owner, "UIPadding", frame, function(p: UIPadding)
 			p.PaddingBottom = UDim.new(0, 6)
 		end)
@@ -103,7 +103,7 @@ local function new(parent: UI.Scope, o: Options)
 
 	local reorder = if o.CanReorder then Reorder.new(s) else nil
 	local window: any = nil
-	local pitch = 40
+	local pitch = 44
 	-- Virtual rows are recycled, so what a row shows is tracked here.
 	local idOfRow: { [GuiObject]: string } = {}
 	local rowById: { [string]: TextButton } = {}
@@ -218,10 +218,10 @@ local function new(parent: UI.Scope, o: Options)
 		s.host.AutomaticSize = Enum.AutomaticSize.None
 		local empty = UI.label(s, s.host, o.EmptyText or "No items", true)
 		empty.Position = UDim2.fromOffset(12, topPad)
-		pitch = 40
+		pitch = 44
 		for _, item in items do
 			if item.Description then
-				pitch = 54
+				pitch = 56
 				break
 			end
 		end
@@ -299,8 +299,8 @@ local function new(parent: UI.Scope, o: Options)
 			local id = item.Id or item.Title
 			validIds[id] = true
 			local hasDesc = item.Description ~= nil and item.Description ~= ""
-			local rowH = if hasDesc then 52 else 38
-			local row = UI.ghostButton(sub, container, "Item_" .. id, UDim2.new(1, 0, 0, rowH))
+			local rowH = if hasDesc then 52 else 40
+			local row, select = UI.ghostButton(sub, container, "Item_" .. id, UDim2.new(1, 0, 0, rowH))
 			row.LayoutOrder = i
 			rowById[id] = row
 			idOfRow[row] = id
@@ -309,28 +309,22 @@ local function new(parent: UI.Scope, o: Options)
 					press(event, row, id)
 				end))
 			end
-			local pill = UI.frame(
-				sub,
-				row,
-				if o.Multi then "CheckMark" else "Indicator",
-				if o.Multi then UDim2.fromOffset(18, 18) else UDim2.fromOffset(3, 16)
-			)
-			pill.AnchorPoint = Vector2.new(0, 0.5)
-			pill.Position = UDim2.new(0, if o.Multi then 10 else 0, 0.5, 0)
-			pill.BackgroundTransparency = 0
-			UI.round(sub, pill, if o.Multi then Theme.Radius.Control else "Pill")
-			local border: UIStroke? = nil
-			local check: GuiObject? = nil
-			if o.Multi then
-				border = UI.hairline(itemOwner, pill, s.ctx.scale)
-				check = UI.glyph(sub, pill, "checkFilled", 2, 2, function(p)
-					return p.TextOnAccent
-				end, 14)
+			local hover, down = UI.pointer(sub, row)
+			local function chosen(): boolean
+				return table.find(selectedSig(), id) ~= nil
 			end
-			local x = if o.Multi then 38 else 12
-			local icon = UI.icon(sub, row, item.Icon, x, math.round((rowH - 18) / 2), nil, 18)
+			local mark: ((boolean, boolean, boolean) -> ())? = nil
+			if o.Multi then
+				local check = UI.checkBox(sub, row, "CheckMark", 3, chosen, hover, down)
+				check.AnchorPoint = Vector2.new(0, 0.5)
+				check.Position = UDim2.new(0, 10, 0.5, 0)
+			else
+				mark = UI.rowSelection(sub, row, select)
+			end
+			local x = if o.Multi then 42 else 12
+			local icon = UI.icon(sub, row, item.Icon, x, math.round((rowH - 16) / 2), nil, 16)
 			if icon then
-				x += 26
+				x += 28
 			end
 			local hasDetail = item.Detail ~= nil and item.Detail ~= ""
 			local rightReserve = if hasDetail then 92 else 12
@@ -367,43 +361,16 @@ local function new(parent: UI.Scope, o: Options)
 			end
 			layoutRow()
 			itemOwner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutRow))
-			local hover, down = false, false
-			local function paint()
-				local p = s.ctx.palette()
-				local isSel = table.find(selectedSig(), id) ~= nil
-				titleLbl.TextColor3 = if down then p.TextSecondary else p.TextPrimary
-				pill.BackgroundColor3 = if down then p.AccentFillPressed else p.AccentFillDefault
-				if border and check then
-					pill.BackgroundTransparency = if isSel then 0 else 1
-					border.Color = if isSel then pill.BackgroundColor3 else p.StrokeStrong
-					check.Visible = isSel
+			local first = true
+			UI.paint(sub, function(p)
+				titleLbl.TextColor3 = if down() then p.TextSecondary else p.TextPrimary
+				if mark then
+					mark(chosen(), false, first)
 				else
-					pill.Visible = isSel
+					select(chosen(), first)
 				end
-				if isSel and not hover and not down then
-					row.BackgroundColor3 = p.SubtleFillHover
-					row.BackgroundTransparency = p.SubtleFillHoverTransparency
-				elseif not hover and not down then
-					row.BackgroundTransparency = 1
-				end
-			end
-			Flux.effect(itemOwner, paint)
-			itemOwner:Give(row.MouseEnter:Connect(function()
-				hover = true
-				paint()
-			end))
-			itemOwner:Give(row.MouseLeave:Connect(function()
-				hover, down = false, false
-				paint()
-			end))
-			itemOwner:Give(row.MouseButton1Down:Connect(function()
-				down = true
-				paint()
-			end))
-			itemOwner:Give(row.MouseButton1Up:Connect(function()
-				down = false
-				paint()
-			end))
+				first = false
+			end)
 			itemOwner:Give(row.Activated:Connect(function(event)
 				if suppressed(event) then
 					return

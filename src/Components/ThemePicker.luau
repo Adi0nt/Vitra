@@ -52,9 +52,9 @@ local function miniature(s: UI.Scope, button: TextButton, name: Theme.Name, sele
 	badge.ZIndex = 3
 	badge.BackgroundTransparency = 0
 	UI.round(s, badge, "Pill")
-	UI.glyph(s, badge, "check", 3, 3, function(p)
+	UI.glyph(s, badge, "check", 4, 4, function(p)
 		return p.TextOnAccent
-	end, 14)
+	end, 12)
 	local stroke = Flux.create(s.owner, "UIStroke", button, function(line: UIStroke)
 		line.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	end)

@@ -236,7 +236,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | Method | Options (in addition to `Title`) | Callback / Notes |
 | --- | --- | --- |
 | `AddCalendarView` | `Default` (`YYYY-MM-DD`, 1900–2100) | ISO date string. Browsing months preserves selection; Today selects local date. |
-| `AddDatePicker` | `Default` (`YYYY-MM-DD`, 1900–2100), `Icon`, `Description` | ISO date string. Month/year changes clamp the day; **Set date** commits. |
+| `AddDatePicker` | `Default` (`YYYY-MM-DD`, 1900–2100), `Icon`, `Description` | ISO date string. Month/year changes clamp the day; the check button commits. |
 | `AddCalendarDatePicker` | `Default` (`YYYY-MM-DD`, 1900–2100), `Icon`, `Description` | ISO date string |
 | `AddTimePicker` | `Default` (`HH:MM`, 24-hour), `Icon`, `Description` | 24-hour time string |
 
@@ -352,10 +352,12 @@ Collapsing an expander preserves child values; destroying it disposes its childr
 
 - **NumberBox:** Commits typed values on focus loss, clamps to limits, and restores the previous value on invalid input. Use inline arrows or Up/Down keys to step. With `Integer = true`, limits and step must be whole numbers and typed input rounds to the nearest integer.
 - **RatingControl:** Clicking the current star again clears the rating. Hover previews without changing the value.
-- **Pickers** fill the row below `350 px`. Calendar pickers use a 6×7 Gregorian grid with muted adjacent-month days, an outlined today ring, and an accent circle for selection. Short screens show fewer date rows or a scrollable calendar grid. The date and time pickers stage edits until **Set date** or **Set time**. Cancel, Escape, or clicking outside discards staged edits.
+- **Pickers** fill the row below `350 px`. Calendar pickers use a 6×7 Gregorian grid with muted adjacent-month days, a filled accent circle for today and an accent outline for the selected day. Short screens show fewer date rows or a scrollable calendar grid. The date and time pickers loop their columns. Click a value, scroll or drag to move it onto the band. They stage edits until you press the check button. The close button, Escape, or clicking outside discards them.
 - **Document tabs** support Ctrl+Tab and Ctrl+Shift+Tab to cycle, Ctrl+T to invoke `OnAdd`, and Ctrl+W or Ctrl+F4 to close a closable tab. Shortcuts use the focused or most recently clicked visible TabView in the active window and pause while typing, recording a keybind, or using an overlay. Calling `Select()` on a closed tab has no effect.
-- **SelectorBar:** Scrolls horizontally when items overflow and animates the active indicator.
+- **SelectorBar:** Scrolls horizontally when items overflow and grows the indicator under the selected item.
+- **BreadcrumbBar:** Moves the leading items into a `…` menu when the path does not fit, so the current page stays in view.
 - **ColorPicker:** Provides a live 2D saturation/value spectrum alongside HSV/RGB sliders, hex input, and optional transparency.
+- **Dialogs** size to their text between `320` and `548 px` wide. Buttons share the footer equally, and a single button sits on the right.
 - **PasswordBox:** Visual bullet masking with a reveal toggle for UI convenience (not cryptographic secret storage).
 - **Inputs & Dropdowns:** Text fields and dropdown search include a clear button that returns focus. Set `Finished = true` to commit on focus loss. Numeric fields allow signed decimals and empty text. Single-select dropdowns use an accent indicator; multi-select dropdowns use checkboxes and stay open while toggling items. Use the exported `Vitra.MultiDropdownOptions` type to preserve literal `true` when type checking.
 - **Keybind:** Click to record a keyboard key or mouse button (`MouseButton1–3`). Escape cancels and Backspace clears. Hold bindings end on release or focus loss.

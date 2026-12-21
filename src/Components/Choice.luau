@@ -25,69 +25,45 @@ local function choice(
 	selected: () -> boolean,
 	selectValue: () -> ()
 )
-	local b = UI.ghostButton(s, s.host, if radio then "Radio_" .. text else "Check_" .. text, UDim2.new(1, 0, 0, 36))
+	local b = UI.plainButton(s, s.host, if radio then "Radio_" .. text else "Check_" .. text, UDim2.new(1, 0, 0, 32))
 	b.LayoutOrder = order
 	b.AutomaticSize = Enum.AutomaticSize.Y
-	local mark = UI.frame(s, b, if radio then "RadioMark" else "CheckMark", UDim2.fromOffset(18, 18))
-	mark.Position = UDim2.fromOffset(9, 9)
-	UI.round(s, mark, if radio then "Pill" else Theme.Radius.Control)
-	local border = UI.hairline(s.owner, mark, s.ctx.scale)
+	local hover, down = UI.pointer(s, b)
 	local label = UI.label(s, b, text, false)
-	label.Position = UDim2.fromOffset(39, 8)
+	label.Position = UDim2.fromOffset(36, 6)
 	-- The bottom padding is part of the label, so the first line stays level with the mark.
-	label.Size = UDim2.new(1, -47, 0, 28)
+	label.Size = UDim2.new(1, -44, 0, 26)
 	UI.wrap(label)
 	Flux.create(s.owner, "UIPadding", label, function(p: UIPadding)
-		p.PaddingBottom = UDim.new(0, 8)
+		p.PaddingBottom = UDim.new(0, 6)
 	end)
-	local symbol: Frame
 	if radio then
-		symbol = UI.frame(s, mark, "RadioDot", UDim2.fromOffset(8, 8))
-		symbol.AnchorPoint = Vector2.new(0.5, 0.5)
-		symbol.Position = UDim2.fromScale(0.5, 0.5)
-		symbol.BackgroundTransparency = 0
-		UI.round(s, symbol, "Pill")
-	else
-		symbol = UI.glyph(s, mark, "checkFilled", 2, 2, function(p)
-			return p.TextOnAccent
-		end, 14)
-	end
-	local zoom = UI.tween(s, symbol)
-	local hover, pressed = false, false
-	local function paint()
-		local p = s.ctx.palette()
-		local on = selected()
+		local mark = UI.frame(s, b, "RadioMark", UDim2.fromOffset(20, 20))
+		mark.Position = UDim2.fromOffset(8, 6)
 		mark.BackgroundTransparency = 0
-		mark.BackgroundColor3 = if not on
-			then (if pressed then p.ControlAltPressed elseif hover then p.ControlAltHover else p.ControlAlt)
-			elseif pressed then p.AccentFillPressed
-			elseif hover then p.AccentFillHover
-			else p.AccentFillDefault
-		border.Color = if on then mark.BackgroundColor3 else p.StrokeStrong
-		symbol.Visible = on
-		if radio then
-			symbol.BackgroundColor3 = p.TextOnAccent
-			local d = if pressed then 6 elseif hover then 10 else 8
-			zoom({ Size = UDim2.fromOffset(d, d) }, Theme.Motion.Hover)
-		end
+		UI.round(s, mark, "Pill")
+		local border = UI.hairline(s.owner, mark, s.ctx.scale)
+		local dot = UI.frame(s, mark, "RadioDot", UDim2.fromOffset(12, 12))
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.fromScale(0.5, 0.5)
+		dot.BackgroundTransparency = 0
+		UI.round(s, dot, "Pill")
+		local zoom = UI.tween(s, dot)
+		UI.paint(s, function(p)
+			local on = selected()
+			mark.BackgroundColor3 = if on
+				then (if down() then p.AccentFillPressed elseif hover() then p.AccentFillHover else p.AccentFillDefault)
+				else (if down() then p.ControlAltPressed elseif hover() then p.ControlAltHover else p.ControlAlt)
+			border.Color = if on then mark.BackgroundColor3 elseif down() then p.StrokeStrongDisabled else p.StrokeStrong
+			dot.Visible = on
+			dot.BackgroundColor3 = p.TextOnAccent
+			local d = if down() then 10 elseif hover() then 14 else 12
+			zoom({ Size = UDim2.fromOffset(d, d) }, Theme.Motion.Control)
+		end)
+	else
+		local box = UI.checkBox(s, b, "CheckMark", Theme.Radius.Control, selected, hover, down)
+		box.Position = UDim2.fromOffset(8, 6)
 	end
-	Flux.effect(s.owner, paint)
-	s.owner:Give(b.MouseEnter:Connect(function()
-		hover = true
-		paint()
-	end))
-	s.owner:Give(b.MouseLeave:Connect(function()
-		hover, pressed = false, false
-		paint()
-	end))
-	s.owner:Give(b.MouseButton1Down:Connect(function()
-		pressed = true
-		paint()
-	end))
-	s.owner:Give(b.MouseButton1Up:Connect(function()
-		pressed = false
-		paint()
-	end))
 	s.owner:Give(b.Activated:Connect(function()
 		selectValue()
 	end))

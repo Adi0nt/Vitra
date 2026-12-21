@@ -165,7 +165,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 		local reticleStroke = UI.hairline(pop.owner, reticle, s.ctx.scale)
 		reticleStroke.Thickness = 2 / s.ctx.scale()
 		-- Preview header with checkerboard + direct Hex input box.
-		local topBar = UI.frame(pop, scroll, "TopBar", UDim2.new(1, 0, 0, 34))
+		local topBar = UI.frame(pop, scroll, "TopBar", UDim2.new(1, 0, 0, 32))
 		topBar.LayoutOrder = 1
 		local previewWrap = UI.frame(pop, topBar, "PreviewWrap", UDim2.new(1, -108, 1, 0))
 		UI.round(pop, previewWrap, Theme.Radius.Control)
@@ -175,9 +175,9 @@ local function new(parent: UI.Scope, o: Options): Handle
 		local preview = UI.frame(pop, previewWrap, "Preview", UDim2.fromScale(1, 1))
 		UI.surface(pop, preview, Theme.Radius.Control)
 		local hexBox, hexShell = UI.field(pop, topBar, "#RRGGBB")
-		hexShell.Size = UDim2.fromOffset(100, 34)
+		hexShell.Size = UDim2.fromOffset(100, 32)
 		hexShell.Position = UDim2.new(1, -100, 0, 0)
-		hexBox.TextSize = Theme.Typography.CaptionSize + 1
+		hexBox.TextSize = Theme.Typography.BodySize
 		local hexFocused = false
 		pop.owner:Give(hexBox.Focused:Connect(function()
 			hexFocused = true
@@ -461,9 +461,9 @@ local function palette(parent: UI.Scope, o: PaletteOptions): PaletteHandle
 		UI.paint(s, function(p)
 			selection.Color = p.TextPrimary
 		end)
-		local check = UI.glyph(s, tile, "check", 8, 8, function()
+		local check = UI.glyph(s, tile, "check", 10, 10, function()
 			return Theme.accentInk(current())
-		end, 20)
+		end, 16)
 		local hover, down = false, false
 		local animate = UI.tween(s, tile)
 		local function paint()

@@ -43,12 +43,12 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 	local nextBtn = UI.ghostButton(s, host, "NextPage", UDim2.fromOffset(28, 28))
 	nextBtn.AnchorPoint = Vector2.new(1, 0.5)
 	nextBtn.Position = UDim2.fromScale(1, 0.5)
-	UI.glyph(s, prevBtn, "chevronLeft", 6, 6, function(p)
+	UI.glyph(s, prevBtn, "chevronLeft", 9, 9, function(p)
 		return if o.Wrap or read() > 1 then p.TextPrimary else p.TextDisabled
-	end, 16)
-	UI.glyph(s, nextBtn, "chevronRight", 6, 6, function(p)
+	end, 10)
+	UI.glyph(s, nextBtn, "chevronRight", 9, 9, function(p)
 		return if o.Wrap or read() < count then p.TextPrimary else p.TextDisabled
-	end, 16)
+	end, 10)
 	UI.tooltip(s, prevBtn, "Previous page")
 	UI.tooltip(s, nextBtn, "Next page")
 	local strip = UI.frame(s, host, "Pips", UDim2.new(1, -60, 1, 0))
@@ -170,7 +170,7 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 	for i, name in names do
 		local hasIcon = icons[i] ~= nil and icons[i] ~= ""
 		local textW = math.ceil(
-			textService:GetTextSize(name, Theme.Typography.BodySize - 1, Theme.Typography.Heading, Vector2.new(300, 28)).X
+			textService:GetTextSize(name, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(300, 28)).X
 		)
 		local w = math.max(48, textW + (if hasIcon then 38 else 22))
 		itemWidths[i] = w
@@ -229,10 +229,10 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 		local icon = icons[i]
 		local hasIcon = icon ~= nil and icon ~= ""
 		local lbl = UI.label(s, btn, name, false)
-		lbl.TextSize = Theme.Typography.BodySize - 1
+		lbl.TextSize = Theme.Typography.BodySize
 		lbl.TextXAlignment = Enum.TextXAlignment.Center
 		local textW = math.ceil(
-			textService:GetTextSize(name, Theme.Typography.BodySize - 1, Theme.Typography.Heading, Vector2.new(300, 28)).X
+			textService:GetTextSize(name, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(300, 28)).X
 		)
 		local glyph: GuiObject? = nil
 		if hasIcon then

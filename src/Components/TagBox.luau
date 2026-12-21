@@ -47,12 +47,12 @@ local function new(parent: UI.Scope, o: Options)
 		l.Wraps = true
 		l.Padding = UDim.new(0, 6)
 	end)
-	local inputRow = UI.frame(s, body, "TagInputRow", UDim2.new(1, 0, 0, 34))
+	local inputRow = UI.frame(s, body, "TagInputRow", UDim2.new(1, 0, 0, UI.controlHeight()))
 	inputRow.LayoutOrder = 3
 	local box, shell = UI.field(s, inputRow, o.Placeholder or "Add a tag...")
-	shell.Size = UDim2.new(1, -76, 0, 34)
+	shell.Size = UDim2.new(1, -76, 1, 0)
 	local addBtn = UI.button(s, inputRow, "Add", false, 8, 8)
-	addBtn.Size = UDim2.fromOffset(68, 34)
+	addBtn.Size = UDim2.new(0, 68, 1, 0)
 	addBtn.Position = UDim2.new(1, -68, 0, 0)
 
 	local tags: { string } = {}

@@ -40,13 +40,9 @@ local HEIGHT = 32
 local function new(parent: UI.Scope, config: Config): Handle
 	local s = UI.child(parent, config.header)
 	local options = config.options
-	local box, shell = UI.field(s, config.header, options.Placeholder or "Search", 32, true)
+	local box, shell = UI.field(s, config.header, options.Placeholder or "Search", nil, true, nil, "search")
 	shell.Name = "TitleSearch"
 	box.Name = "TitleSearchInput"
-	local icon = UI.glyph(s, shell, "search", 10, 9, function(p)
-		return p.TextSecondary
-	end, 14)
-	icon.ZIndex = 2
 	local toggle = UI.ghostButton(s, config.header, "TitleSearchButton", UDim2.fromOffset(40, 36))
 	UI.glyph(s, toggle, "search", 12, 10, config.ink, 16)
 	UI.tooltip(s, toggle, "Search")

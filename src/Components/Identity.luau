@@ -213,8 +213,8 @@ end
 local function info(parent: UI.Scope, o: BadgeOptions)
 	local s = UI.row(parent, o.Title, 0)
 	s.host.Size = UDim2.new(1, 0, 0, 48)
-	local icon = UI.icon(s, s.host, o.Icon, 16, 15, nil, 18)
-	local left = if icon then 50 else 16
+	local icon = UI.icon(s, s.host, o.Icon, 16, 14, nil, 20)
+	local left = if icon then 52 else 16
 	local title = UI.label(s, s.host, o.Title, false, "BadgeTitle")
 	title.Position = UDim2.fromOffset(left, 14)
 	-- Padding on the row would pull the centered badge upward, so the label carries it.

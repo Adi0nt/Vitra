@@ -1,8 +1,7 @@
 --!strict
-local textService = game:GetService("TextService")
-local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
+local Actions = require(script.Parent.Actions)
 
 export type Options = {
 	Title: string?,
@@ -21,80 +20,100 @@ local function new(parent: UI.Scope, o: Options)
 		title.Position = UDim2.fromOffset(16, 10)
 		title.Size = UDim2.new(1, -32, 0, 20)
 	end
-	local rail = Flux.create(s.owner, "ScrollingFrame", s.host, function(f: ScrollingFrame)
-		f.Name = "BreadcrumbBar"
-		f.BackgroundTransparency = 1
-		f.BorderSizePixel = 0
-		f.ScrollingDirection = Enum.ScrollingDirection.X
-		f.ScrollBarThickness = 2
-		f.Position = UDim2.fromOffset(12, if hasTitle then 34 else 8)
-		f.Size = UDim2.new(1, -24, 0, 32)
-	end)
-	UI.paint(s, function(p)
-		rail.ScrollBarImageColor3 = p.StrokeStrong
-	end)
+	local rail = UI.frame(s, s.host, "BreadcrumbBar", UDim2.new(1, -28, 0, 32))
+	rail.Position = UDim2.fromOffset(14, if hasTitle then 34 else 8)
+	rail.ClipsDescendants = true
 	local itemOwner = s.owner:Fork()
-	local function revealEnd(totalW: number)
-		local width = rail.AbsoluteSize.X
-		if width > 0 then
-			rail.CanvasPosition = Vector2.new(math.max(0, totalW * s.ctx.scale() - width), 0)
-		else
-			rail.CanvasPosition = Vector2.zero
+	-- Crumbs carry 2px of padding and a 12px chevron with 2px on each side.
+	local CHEVRON, ELLIPSIS = 16, 20
+	local first = 0
+	local function pick(i: number)
+		if o.Callback then
+			o.Callback(items[i], i)
 		end
 	end
-	local totalWidth = 0
-	local function rebuild()
+	local function rebuild(force: boolean)
+		local widths: { number } = {}
+		for i, text in items do
+			widths[i] = UI.textWidth(text) + 6
+		end
+		-- Leading crumbs give way to an ellipsis, so the current page always stays in view.
+		local available = rail.AbsoluteSize.X / s.ctx.scale()
+		local start = 1
+		if available > 0 then
+			local used = 0
+			for i, width in widths do
+				used += width + (if i > 1 then CHEVRON else 0)
+			end
+			while start < #items and used + (if start > 1 then ELLIPSIS + CHEVRON else 0) > available do
+				used -= widths[start] + CHEVRON
+				start += 1
+			end
+		end
+		if start == first and not force then
+			return
+		end
+		first = start
 		itemOwner:Destroy()
 		itemOwner = s.owner:Fork()
 		local sub: UI.Scope = { owner = itemOwner, ctx = s.ctx, host = rail }
 		local x = 0
-		for i, text in items do
-			local last = i == #items
-			local w = math.max(
-				28,
-				math.ceil(
-					textService:GetTextSize(
-						text,
-						Theme.Typography.BodySize,
-						if last then Theme.Typography.Heading else Theme.Typography.Body,
-						Vector2.new(1000, 28)
-					).X
-				) + 18 -- 12px padding plus room for fractional UIScale glyph rounding
-			)
-			local btn = UI.ghostButton(sub, rail, "Crumb_" .. text, UDim2.fromOffset(w, 28))
-			btn.Position = UDim2.fromOffset(x, 2)
-			local lbl = UI.label(sub, btn, text, false)
-			UI.paint(sub, function(p)
-				lbl.TextColor3 = if last then p.TextPrimary else p.TextSecondary
-			end)
-			lbl.Position = UDim2.fromOffset(6, 0)
-			lbl.Size = UDim2.new(1, -12, 1, 0)
-			lbl.TextXAlignment = Enum.TextXAlignment.Center
-			lbl.FontFace = if last then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
-			itemOwner:Give(btn.Activated:Connect(function()
-				if o.Callback then
-					o.Callback(text, i)
+		local function crumb(name: string, width: number): (TextButton, () -> boolean, () -> boolean)
+			local button = UI.plainButton(sub, rail, name, UDim2.fromOffset(width, 28))
+			button.Position = UDim2.fromOffset(x, 2)
+			x += width
+			return button, UI.pointer(sub, button)
+		end
+		local function chevron()
+			UI.glyph(sub, rail, "chevronRight", x + 2, 10, function(p)
+				return p.TextSecondary
+			end, 12)
+			x += CHEVRON
+		end
+		if start > 1 then
+			local button, hover, down = crumb("CrumbOverflow", ELLIPSIS)
+			UI.glyph(sub, button, "more", 2, 6, function(p)
+				return if down() then p.TextTertiary elseif hover() then p.TextSecondary else p.TextPrimary
+			end, 16)
+			UI.tooltip(sub, button, "Show path")
+			itemOwner:Give(button.Activated:Connect(function()
+				local hidden: { Actions.MenuItem } = {}
+				-- Nearest parent first, as in WinUI.
+				for i = start - 1, 1, -1 do
+					table.insert(hidden, {
+						Title = items[i],
+						Callback = function()
+							pick(i)
+						end,
+					})
 				end
+				Actions.menuFlyout(s, { Anchor = button, AlignLeft = true, Items = hidden })
 			end))
-			x += w
+			chevron()
+		end
+		for i = start, #items do
+			local text = items[i]
+			local last = i == #items
+			local room = if last and available > 0 then math.min(widths[i], math.max(1, available - x)) else widths[i]
+			local button, hover, down = crumb("Crumb_" .. text, room)
+			local label = UI.label(sub, button, text, false)
+			label.Position = UDim2.fromOffset(2, 0)
+			label.Size = UDim2.new(1, -4, 1, 0)
+			UI.paint(sub, function(p)
+				label.TextColor3 = if down() then p.TextTertiary elseif hover() then p.TextSecondary else p.TextPrimary
+			end)
+			itemOwner:Give(button.Activated:Connect(function()
+				pick(i)
+			end))
 			if not last then
-				UI.glyph(sub, rail, "chevronRight", x + 2, 9, function(p)
-					return p.TextSecondary
-				end, 14)
-				x += 18
+				chevron()
 			end
 		end
-		totalWidth = x
-		rail.CanvasSize = UDim2.fromOffset(totalWidth, 0)
-		revealEnd(totalWidth)
 	end
 	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		revealEnd(totalWidth)
+		rebuild(false)
 	end))
-	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
-		revealEnd(totalWidth)
-	end))
-	rebuild()
+	rebuild(true)
 	return {
 		GetItems = function(_: unknown)
 			return table.clone(items)
@@ -104,7 +123,7 @@ local function new(parent: UI.Scope, o: Options)
 				return
 			end
 			items = table.clone(nextItems)
-			rebuild()
+			rebuild(true)
 		end,
 		Destroy = function(_: unknown)
 			s.owner:Destroy()

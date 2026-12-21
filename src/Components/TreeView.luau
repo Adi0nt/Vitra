@@ -97,7 +97,7 @@ local function new(parent: UI.Scope, o: Options)
 			o.SelectionChanged(table.clone(values))
 		end
 	end
-	local refresh = Collection.new(s, if o.Title then 34 else 6, math.max(34, o.Height or 340), 34, function(i)
+	local refresh = Collection.new(s, if o.Title then 34 else 6, math.max(32, o.Height or 340), 32, function(i)
 		local n = flat[i]
 		return { Title = n.Title, Id = n.Id, Icon = n.Icon }, levels[i], branch(n), open[n]
 	end, function(id)

@@ -42,9 +42,9 @@ local function new(parent: UI.Scope, o: Options)
 	local toggleBtn = UI.ghostButton(s, s.host, "SplitViewToggle", UDim2.fromOffset(32, 32))
 	toggleBtn.Position = if hasTitle then UDim2.new(1, -44, 0, 6) else UDim2.fromOffset(16, 16)
 	toggleBtn.ZIndex = 4
-	UI.glyph(s, toggleBtn, "menu", 7, 7, function(p)
+	UI.glyph(s, toggleBtn, "menu", 8, 8, function(p)
 		return p.TextPrimary
-	end, 18)
+	end, 16)
 	local isOpen = o.DefaultOpen ~= false
 	UI.tooltip(s, toggleBtn, function()
 		return if isOpen then "Close pane" else "Open pane"
@@ -83,7 +83,7 @@ local function new(parent: UI.Scope, o: Options)
 	if o.PaneTitle and o.PaneTitle ~= "" then
 		local pt = UI.label(s, pane, o.PaneTitle, false, "PaneTitle")
 		pt.FontFace = Theme.Typography.SemiBoldFace
-		pt.TextSize = Theme.Typography.CaptionSize + 1
+		pt.TextSize = Theme.Typography.BodySize
 		pt.Position = UDim2.fromOffset(12, 10)
 		pt.Size = UDim2.new(1, -24, 0, 18)
 	end

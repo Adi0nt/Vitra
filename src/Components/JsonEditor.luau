@@ -64,7 +64,7 @@ local function new(parent: UI.Scope, o: Options)
 	local status = UI.label(s, body, "", true, "JsonStatus")
 	status.LayoutOrder = 3
 	UI.wrap(status)
-	local actions = UI.frame(s, body, "JsonActions", UDim2.new(1, 0, 0, 34))
+	local actions = UI.frame(s, body, "JsonActions", UDim2.new(1, 0, 0, 32))
 	actions.LayoutOrder = 4
 	local function button(text: string, index: number): TextButton
 		local b = UI.button(s, actions, "Json" .. text, index == 2, 2, 2)
@@ -80,13 +80,13 @@ local function new(parent: UI.Scope, o: Options)
 		local rawW = if actions.AbsoluteSize then actions.AbsoluteSize.X / s.ctx.scale() else 0
 		local stacked = rawW > 0 and rawW < 220
 		if stacked then
-			actions.Size = UDim2.new(1, 0, 0, 34 * 3 + 12)
+			actions.Size = UDim2.new(1, 0, 0, 32 * 3 + 16)
 			for i, b in { format, revert, apply } do
-				b.Size = UDim2.new(1, 0, 0, 34)
+				b.Size = UDim2.new(1, 0, 0, 32)
 				b.Position = UDim2.fromOffset(0, (i - 1) * 40)
 			end
 		else
-			actions.Size = UDim2.new(1, 0, 0, 34)
+			actions.Size = UDim2.new(1, 0, 0, 32)
 			for i, b in { format, revert, apply } do
 				b.Size = UDim2.new(1 / 3, -4, 1, 0)
 				b.Position = UDim2.new((i - 1) / 3, (i - 1) * 2, 0, 0)

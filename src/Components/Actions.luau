@@ -58,9 +58,9 @@ local function toggle(parent: UI.Scope, o: ToggleOptions)
 	local read, write = Flux.signal(o.Default == true)
 	local button = UI.button(s, s.host, o.Title, false, nil, nil, nil, read)
 	local width = game:GetService("TextService")
-		:GetTextSize(o.Title, button.TextSize, button.Font, Vector2.new(1000, 34)).X
+		:GetTextSize(o.Title, button.TextSize, button.Font, Vector2.new(1000, 32)).X
 	UI.trailing(s, button, function()
-		return math.max(96, math.ceil(width) + 32)
+		return math.max(96, math.ceil(width) + 24)
 	end)
 	local function set(v: boolean)
 		if s.owner:IsDestroyed() or read() == v then
@@ -91,7 +91,7 @@ local function link(parent: UI.Scope, o: LinkOptions)
 	local s = UI.row(parent, o.Title, 0)
 	s.host.Size = UDim2.new(1, 0, 0, 48)
 	local width = game:GetService("TextService")
-		:GetTextSize(o.Title, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(1000, 34)).X
+		:GetTextSize(o.Title, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(1000, 32)).X
 	local b = UI.ghostButton(s, s.host, o.Title, UDim2.new(1, -16, 0, 32))
 	b.Position = UDim2.fromOffset(8, 8)
 	Flux.create(s.owner, "UISizeConstraint", b, function(c: UISizeConstraint)
@@ -100,29 +100,10 @@ local function link(parent: UI.Scope, o: LinkOptions)
 	local label = UI.label(s, b, o.Title, false)
 	label.Position = UDim2.fromOffset(8, 0)
 	label.Size = UDim2.new(1, -16, 1, 0)
-	local down, hover = false, false
-	local function paint()
-		local p = s.ctx.palette()
-		label.TextColor3 = if down then p.AccentTextPressed elseif hover then p.AccentTextHover else p.AccentText
-	end
-	Flux.effect(s.owner, paint)
-	s.owner:Give(b.MouseButton1Down:Connect(function()
-		down = true
-		paint()
-	end))
-	local function release()
-		down = false
-		paint()
-	end
-	s.owner:Give(b.MouseButton1Up:Connect(release))
-	s.owner:Give(b.MouseEnter:Connect(function()
-		hover = true
-		paint()
-	end))
-	s.owner:Give(b.MouseLeave:Connect(function()
-		hover = false
-		release()
-	end))
+	local hover, down = UI.pointer(s, b)
+	UI.paint(s, function(p)
+		label.TextColor3 = if down() then p.AccentTextPressed elseif hover() then p.AccentTextHover else p.AccentText
+	end)
 	s.owner:Give(b.Activated:Connect(function()
 		o.Callback()
 	end))
@@ -133,13 +114,19 @@ local function link(parent: UI.Scope, o: LinkOptions)
 	}
 end
 
+-- WinUI menus inset their items by 4px and leave the same gap between them.
+local MENU_PAD = 4
+-- WinUI uses narrow rows for a mouse and taller ones for touch.
+local function menuRow(): number
+	return if UI.isTouchOnly() then 36 else 28
+end
 local function menuHeight(items: { MenuItem }, start: number?): number
-	local h = 12
+	local h, rowH = 2 * MENU_PAD, menuRow()
 	for i = start or 1, #items do
 		local item = items[i]
-		h += (if item.Separator then 9 else 34) + (if i < #items then 2 else 0)
+		h += (if item.Separator then 1 else rowH) + (if i < #items then MENU_PAD else 0)
 	end
-	return math.min(264, h)
+	return math.min(504, h)
 end
 
 local textService = game:GetService("TextService")
@@ -153,7 +140,7 @@ end
 local function menuInset(items: { MenuItem }): number
 	for _, item in items do
 		if item.Checked ~= nil or item.Toggle or item.RadioGroup or item.Swatch or (item.Icon and item.Icon ~= "") then
-			return 38
+			return 39
 		end
 	end
 	return 12
@@ -187,12 +174,18 @@ local function fillMenu(
 	cascade: boolean?
 ): (ScrollingFrame, { TextButton })
 	local top = root or pop
+	local rowH = menuRow()
 	local list = UI.scroll(pop, pop.host)
 	local rows: { TextButton } = {}
+	local selects: { [TextButton]: (boolean, boolean?) -> () } = {}
 	local layout = list:FindFirstChildOfClass("UIListLayout")
 	if layout then
-		layout.Padding = UDim.new(0, 2)
+		layout.Padding = UDim.new(0, MENU_PAD)
 	end
+	-- The list reaches the menu's edges, so separators span the full width and rows inset themselves.
+	list.Position = UDim2.fromOffset(-MENU_PAD, 0)
+	list.Size = UDim2.new(1, 2 * MENU_PAD, 1, 0)
+	UI.padText(pop, list, MENU_PAD, MENU_PAD)
 	local child: UI.Scope? = nil
 	local current: TextButton? = nil
 	local pending: thread? = nil
@@ -208,6 +201,9 @@ local function fillMenu(
 		if child then
 			child.owner:Destroy()
 			child = nil
+		end
+		if current and not pop.owner:IsDestroyed() then
+			selects[current](false)
 		end
 		current = nil
 		list.Visible = true
@@ -244,9 +240,9 @@ local function fillMenu(
 		end
 	end))
 	if back and not cascade then
-		local previous = UI.ghostButton(pop, list, "MenuBack", UDim2.new(1, 0, 0, 32))
+		local previous = UI.ghostButton(pop, list, "MenuBack", UDim2.new(1, 0, 0, rowH))
 		previous.LayoutOrder = 0
-		UI.glyph(pop, previous, "chevronLeft", 10, 9, nil, 14)
+		UI.glyph(pop, previous, "chevronLeft", 11, (rowH - 12) / 2, nil, 12)
 		local caption = UI.label(pop, previous, "Back", false)
 		caption.Position = UDim2.fromOffset(36, 0)
 		caption.Size = UDim2.new(1, -48, 1, 0)
@@ -257,10 +253,10 @@ local function fillMenu(
 	local inset = menuInset(items)
 	for i, item in items do
 		if item.Separator then
-			local wrap = UI.frame(pop, list, "MenuSeparator", UDim2.new(1, 0, 0, 9))
+			local wrap = UI.frame(pop, list, "MenuSeparator", UDim2.new(1, 0, 0, 1))
 			wrap.LayoutOrder = i
-			local rule = UI.frame(pop, wrap, "Rule", UDim2.new(1, -16, 0, 1))
-			rule.Position = UDim2.fromOffset(8, 4)
+			local rule = UI.frame(pop, wrap, "Rule", UDim2.new(1, 2 * MENU_PAD, 1, 0))
+			rule.Position = UDim2.fromOffset(-MENU_PAD, 0)
 			rule.BackgroundTransparency = 0
 			UI.paint(pop, function(p)
 				rule.BackgroundColor3 = p.Divider
@@ -269,33 +265,34 @@ local function fillMenu(
 		end
 		local titleText = item.Title or ""
 		local disabled = item.Disabled == true
-		local row = UI.ghostButton(pop, list, titleText, UDim2.new(1, 0, 0, 34))
+		local row, select = UI.ghostButton(pop, list, titleText, UDim2.new(1, 0, 0, rowH))
 		rows[i] = row
+		selects[row] = select
 		row.LayoutOrder = i
 		row.Interactable = not disabled
 		row.Selectable = not disabled
 		local hasIcon = item.Icon ~= nil and item.Icon ~= ""
 		if item.RadioGroup and item.Checked then
-			local dot = UI.frame(pop, row, "Radio", UDim2.fromOffset(8, 8))
-			dot.Position = UDim2.fromOffset(14, 13)
+			local dot = UI.frame(pop, row, "Radio", UDim2.fromOffset(6, 6))
+			dot.Position = UDim2.fromOffset(14, (rowH - 6) / 2)
 			dot.BackgroundTransparency = 0
 			UI.round(pop, dot, "Pill")
 			UI.paint(pop, function(p)
-				dot.BackgroundColor3 = p.AccentFillDefault
+				dot.BackgroundColor3 = if disabled then p.TextDisabled else p.TextPrimary
 			end)
 		elseif item.Checked then
-			UI.glyph(pop, row, "check", 11, 10, function(p)
+			UI.glyph(pop, row, "check", 11, (rowH - 12) / 2, function(p)
 				return if disabled then p.TextDisabled else p.TextPrimary
-			end, 14)
+			end, 12)
 		elseif item.Swatch then
 			local chip = UI.frame(pop, row, "MenuSwatch", UDim2.fromOffset(16, 16))
-			chip.Position = UDim2.fromOffset(11, 9)
+			chip.Position = UDim2.fromOffset(11, (rowH - 16) / 2)
 			UI.surface(pop, chip, Theme.Radius.Control)
 			chip.BackgroundColor3 = item.Swatch
 		elseif hasIcon then
-			UI.icon(pop, row, item.Icon, 10, 8, function(p)
+			UI.icon(pop, row, item.Icon, 11, (rowH - 16) / 2, function(p)
 				return if disabled then p.TextDisabled else p.TextPrimary
-			end, 18)
+			end, 16)
 		end
 		local label = UI.label(pop, row, titleText, false)
 		label.Position = UDim2.fromOffset(inset, 0)
@@ -303,17 +300,22 @@ local function fillMenu(
 		if item.Items then
 			local arrow = UI.glyph(pop, row, "chevronRight", 0, 0, function(p)
 				return if disabled then p.TextDisabled else p.TextSecondary
-			end, 14)
-			arrow.Position = UDim2.new(1, -26, 0.5, -7)
+			end, 12)
+			arrow.Position = UDim2.new(1, -23, 0.5, -6)
 			label.Size = UDim2.new(1, -inset - 36, 1, 0)
 		elseif item.Accelerator then
 			local suffix = UI.label(pop, row, item.Accelerator, true)
 			local width = suffixWidth(item.Accelerator)
 			suffix.TextSize = Theme.Typography.CaptionSize
 			suffix.TextXAlignment = Enum.TextXAlignment.Right
-			suffix.Position = UDim2.new(1, -width - 12, 0, 0)
+			suffix.Position = UDim2.new(1, -width - 11, 0, 0)
 			suffix.Size = UDim2.new(0, width, 1, 0)
 			label.Size = UDim2.new(1, -inset - width - 24, 1, 0)
+			if disabled then
+				UI.paint(pop, function(p)
+					suffix.TextColor3 = p.TextDisabled
+				end)
+			end
 		end
 		if disabled then
 			UI.paint(pop, function(p)
@@ -329,6 +331,8 @@ local function fillMenu(
 			local sub = UI.child(pop)
 			current = row
 			child = sub
+			-- The parent item stays lit while its submenu is open.
+			select(true)
 			local overlay = top.overlay
 			local scale = pop.ctx.scale()
 			local bounds = pop.ctx.view.AbsoluteSize / scale
@@ -345,7 +349,7 @@ local function fillMenu(
 				panel.Active = true
 				panel.Position = UDim2.fromOffset(
 					if right + width + 8 <= bounds.X then right else pos.X - width - 4,
-					math.clamp(pos.Y - 6, 8, math.max(8, bounds.Y - h - 8))
+					math.clamp(pos.Y - MENU_PAD, 8, math.max(8, bounds.Y - h - 8))
 				)
 				panel.BackgroundTransparency = 0
 				UI.round(sub, panel, Theme.Radius.Surface)
@@ -355,8 +359,8 @@ local function fillMenu(
 				end)
 				UI.shadow(sub, overlay, panel, Theme.Radius.Surface, panel.ZIndex - 1)
 				UI.acrylic(sub.owner, panel, pop.ctx.acrylic)
-				sub.host = UI.frame(sub, panel, "SubMenuInner", UDim2.new(1, -12, 1, -12))
-				sub.host.Position = UDim2.fromOffset(6, 6)
+				sub.host = UI.frame(sub, panel, "SubMenuInner", UDim2.new(1, -2 * MENU_PAD, 1, -2 * MENU_PAD))
+				sub.host.Position = UDim2.fromOffset(MENU_PAD, MENU_PAD)
 				sub.host.ZIndex = panel.ZIndex + 1
 			else
 				list.Visible = false
@@ -443,7 +447,7 @@ local function menuFlyout(parent: UI.Scope, o: MenuFlyoutOptions): UI.Handle
 		end)
 	end
 	local pop = UI.popup(parent, anchor, o.Width or menuWidth(items), menuHeight(items), {
-		pad = 6,
+		pad = MENU_PAD,
 		-- A context menu grows right and down from the pointer.
 		alignLeft = if o.AlignLeft == nil then o.Anchor == nil else o.AlignLeft,
 		lightDismiss = true,
@@ -493,23 +497,15 @@ local function bindActions(s: UI.Scope, items: { Action })
 end
 local function menu(s: UI.Scope, host: GuiObject, more: TextButton, arrow: Frame, items: { Action })
 	bindActions(s, items)
-	local turn = UI.tween(s, arrow)
+	UI.pressChevron(s, more, arrow)
 	s.owner:Give(more.Activated:Connect(function()
-		local pop = UI.popup(
-			s,
-			host,
-			math.max(196, math.round(host.AbsoluteSize.X / s.ctx.scale())),
-			math.min(248, 38 * #items + 8),
-			{ pad = 6 }
-		)
+		local entries = actionItems(items)
+		local width = math.max(menuWidth(entries), math.round(host.AbsoluteSize.X / s.ctx.scale()))
+		local pop = UI.popup(s, host, width, menuHeight(entries), { pad = MENU_PAD })
 		if pop.owner:IsDestroyed() then
 			return
 		end
-		turn({ Rotation = 180 }, Theme.Motion.Control)
-		pop.owner:Give(function()
-			turn({ Rotation = 0 }, Theme.Motion.Control)
-		end)
-		fillMenu(pop, actionItems(items), nil, nil)
+		fillMenu(pop, entries, nil, nil)
 	end))
 end
 
@@ -523,8 +519,8 @@ local function bar(parent: UI.Scope, o: BarOptions)
 	s.host.Size = UDim2.new(1, 0, 0, 46)
 	local rail = Flux.create(s.owner, "ScrollingFrame", s.host, function(v: ScrollingFrame)
 		v.Name = "MenuHeaders"
-		v.Position = UDim2.fromOffset(8, 6)
-		v.Size = UDim2.new(1, -16, 0, 36)
+		v.Position = UDim2.fromOffset(6, 7)
+		v.Size = UDim2.new(1, -12, 0, 36)
 		v.BackgroundTransparency = 1
 		v.BorderSizePixel = 0
 		v.ScrollingDirection = Enum.ScrollingDirection.X
@@ -535,8 +531,7 @@ local function bar(parent: UI.Scope, o: BarOptions)
 		local button = headers[i]
 		local items = o.Menus[i].Items
 		local entries = actionItems(items)
-		local width = math.max(214, menuWidth(entries))
-		local pop = UI.popup(s, button, width, math.min(248, 38 * #items + 8), { pad = 6, alignLeft = true })
+		local pop = UI.popup(s, button, menuWidth(entries), menuHeight(entries), { pad = MENU_PAD, alignLeft = true })
 		if pop.owner:IsDestroyed() then
 			return
 		end
@@ -591,21 +586,22 @@ local function bar(parent: UI.Scope, o: BarOptions)
 		local width = math.ceil(
 			game:GetService("TextService")
 				:GetTextSize(m.Title, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(1000, 32)).X
-		) + 26
+		) + 22
 		local button = UI.ghostButton(s, rail, "Menu_" .. m.Title, UDim2.fromOffset(width, 32))
 		headers[i] = button
 		button.Position = UDim2.fromOffset(x, 0)
 		button.Text = m.Title
 		button.FontFace = Theme.Typography.BodyFace
 		button.TextSize = Theme.Typography.BodySize
+		local _, down = UI.pointer(s, button)
 		UI.paint(s, function(p)
-			button.TextColor3 = p.TextPrimary
+			button.TextColor3 = if down() then p.TextSecondary else p.TextPrimary
 			rail.ScrollBarImageColor3 = p.StrokeStrong
 		end)
 		s.owner:Give(button.Activated:Connect(function()
 			open(i)
 		end))
-		x += width + 2
+		x += width + 8
 	end
 	rail.CanvasSize = UDim2.fromOffset(x, 0)
 	return {
@@ -627,12 +623,14 @@ local function dropdown(parent: UI.Scope, o: MenuOptions)
 	assert(#o.Items > 0, "DropDownButton requires menu actions")
 	local s = UI.row(parent, o.Label, 60, o.Icon, o.Description)
 	local accent = o.Style == "Accent"
-	local button = UI.button(s, s.host, o.Title, accent, 10, 32)
+	local button = UI.button(s, s.host, o.Title, accent, 12, 31)
 	button.TextXAlignment = Enum.TextXAlignment.Left
-	UI.trailing(s, button)
+	UI.trailing(s, button, function(maxW: number, narrow: boolean)
+		return if narrow then maxW else UI.textWidth(o.Title) + 43
+	end)
 	local arrow = UI.glyph(s, button, "down", 0, 0, function(p)
 		return if accent then p.TextOnAccent else p.TextSecondary
-	end, 16)
+	end, 12)
 	arrow.AnchorPoint = Vector2.new(0, 0.5)
 	arrow.Position = UDim2.new(1, 8, 0.5, 0)
 	menu(s, button, button, arrow, table.clone(o.Items))
@@ -654,13 +652,15 @@ local function splitParts(
 	local items = table.clone(o.Items)
 	local s = UI.row(parent, o.Label, 60, o.Icon, o.Description)
 	local host = UI.frame(s, s.host, if checked then "ToggleSplitButton" else "SplitButton", UDim2.new())
-	UI.trailing(s, host)
+	UI.trailing(s, host, function(maxW: number, narrow: boolean)
+		return if narrow then maxW else UI.textWidth(o.Title) + 24 + 36
+	end)
 	local main = UI.button(s, host, o.Title, accent, nil, nil, nil, checked)
 	local more = UI.button(s, host, if checked then "ToggleSplitMenu" else "SplitMenu", accent, 0, 0, nil, checked)
-	main.Size = UDim2.new(1, -37, 1, 0)
+	main.Size = UDim2.new(1, -36, 1, 0)
 	more.Text = ""
-	more.Size = UDim2.fromOffset(36, 34)
-	more.Position = UDim2.new(1, -36, 0, 0)
+	more.Size = UDim2.new(0, 35, 1, 0)
+	more.Position = UDim2.new(1, -35, 0, 0)
 	local left = main:FindFirstChildOfClass("UICorner")
 	local right = more:FindFirstChildOfClass("UICorner")
 	if left and right then
@@ -669,9 +669,11 @@ local function splitParts(
 		right.TopLeftRadius = UDim.new(0, 0)
 		right.BottomLeftRadius = UDim.new(0, 0)
 	end
-	local arrow = UI.glyph(s, more, "down", 10, 9, function(p)
-		return if accent or (checked and checked()) then p.TextOnAccent else p.TextPrimary
-	end, 16)
+	local arrow = UI.glyph(s, more, "down", 0, 0, function(p)
+		return if accent or (checked and checked()) then p.TextOnAccent else p.TextSecondary
+	end, 12)
+	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+	arrow.Position = UDim2.fromScale(0.5, 0.5)
 	menu(s, host, more, arrow, items)
 	return s, main
 end

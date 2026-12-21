@@ -102,9 +102,11 @@ local function withVisibility<T>(s: UI.Scope, handle: T): T
 	end
 	return handle
 end
-local function trailing(s: UI.Scope, build: TrailingBuilder?): Frame
+local function trailing(s: UI.Scope, build: TrailingBuilder?, action: string?): Frame
 	local mount = UI.frame(s, s.host, "SettingsControl", UDim2.new())
-	UI.trailing(s, mount)
+	UI.trailing(s, mount, function(maxW: number)
+		return if action then math.max(64, UI.textWidth(action) + 24) else maxW
+	end)
 	if build then
 		build(mount, s.owner, function(paint)
 			UI.paint(s, paint)
@@ -115,7 +117,7 @@ end
 local function settingsCard(parent: UI.Scope, o: SettingsCardOptions): SettingsCardHandle
 	assert(not (o.Action and o.Trailing), "Choose either Action or Trailing")
 	local row = UI.row(parent, o.Title, 60, o.Icon, o.Description)
-	local mount = trailing(row, o.Trailing)
+	local mount = trailing(row, o.Trailing, o.Action)
 	if o.Action then
 		local button = UI.button(row, mount, o.Action, false)
 		button.Size = UDim2.fromScale(1, 1)
@@ -355,8 +357,10 @@ end
 export type SettingsExpanderOptions = ExpanderOptions
 local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?)
 	local s = UI.row(parent, o.Title, 0)
-	local header = UI.ghostButton(s, s.host, "Expand_" .. o.Title, UDim2.new(1, -8, 0, 48))
+	-- Only the chevron lights up. The header itself keeps the card fill, as in WinUI.
+	local header = UI.plainButton(s, s.host, "Expand_" .. o.Title, UDim2.new(1, -8, 0, 48))
 	header.Position = UDim2.fromOffset(4, 4)
+	local hover, down = UI.pointer(s, header)
 	local measured: GuiObject? = nil
 	if (settings or o.Trailing) and not o.HeaderBuilder then
 		-- Use the same wrapping and narrow layout as a standalone settings row.
@@ -371,12 +375,11 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 		content.Position = UDim2.fromOffset(12, 0)
 		o.HeaderBuilder(content)
 	else
-		local icon = UI.icon(s, header, o.Icon, 12, 15, nil, 18)
-		local inset = if icon then 46 else 12
+		local icon = UI.icon(s, header, o.Icon, 12, 14, nil, 20)
+		local inset = if icon then 48 else 12
 		local title = UI.label(s, header, o.Title, false)
 		title.Position = UDim2.fromOffset(inset, 0)
 		title.Size = UDim2.new(1, -inset - 42, 1, 0)
-		title.FontFace = Theme.Typography.MediumFace
 		title.TextWrapped = true
 		if o.Description then
 			title.Position = UDim2.fromOffset(inset, 4)
@@ -387,8 +390,18 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 			caption.Size = UDim2.new(1, -inset - 42, 0, 18)
 		end
 	end
-	local arrow = UI.glyph(s, header, "down", 0, 0, nil, 18)
-	arrow.Position = UDim2.new(1, -34, 0, 15)
+	local plate = UI.frame(s, header, "ChevronPlate", UDim2.fromOffset(32, 32))
+	plate.AnchorPoint = Vector2.new(1, 0.5)
+	plate.Position = UDim2.new(1, -4, 0.5, 0)
+	UI.round(s, plate, Theme.Radius.Control)
+	UI.paint(s, function(p)
+		plate.BackgroundColor3 = if down() then p.SubtleFillPressed else p.SubtleFillHover
+		plate.BackgroundTransparency = if down()
+			then p.SubtleFillPressedTransparency
+			elseif hover() then p.SubtleFillHoverTransparency
+			else 1
+	end)
+	local arrow = UI.glyph(s, plate, "down", 10, 10, nil, 12)
 	local clip = UI.frame(s, s.host, "ExpanderClip", UDim2.new(1, 0, 0, 0))
 	clip.Position = UDim2.fromOffset(0, 56)
 	clip.ClipsDescendants = true
@@ -415,7 +428,6 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 		local top = if measured then measured.Size.Y.Offset else 56
 		if measured then
 			header.Size = UDim2.new(1, -8, 0, top - 8)
-			arrow.Position = UDim2.new(1, -34, 0.5, -9)
 			clip.Position = UDim2.fromOffset(0, top)
 		end
 		s.host.Size = UDim2.new(1, 0, 0, top + height)
@@ -483,7 +495,6 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 		head.LayoutOrder = 0
 		UI.list(s, head, 2)
 		Flux.create(s.owner, "UIPadding", head, function(p: UIPadding)
-			p.PaddingLeft = UDim.new(0, 2)
 			p.PaddingBottom = UDim.new(0, 2)
 		end)
 		if title and title ~= "" then

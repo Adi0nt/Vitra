@@ -46,21 +46,21 @@ local function status(s: UI.Scope, card: GuiObject, stroke: UIStroke, kind: stri
 			elseif kind == "Error" then p.StatusError
 			else p.StatusInfo
 	end
-	local badge = UI.frame(s, card, "Status", UDim2.fromOffset(20, 20))
-	badge.Position = UDim2.fromOffset(16, 14)
+	-- WinUI draws every severity as a mark on a 16px disc.
+	local badge = UI.frame(s, card, "Status", UDim2.fromOffset(16, 16))
+	badge.Position = UDim2.fromOffset(16, 16)
 	badge.ZIndex = 2
-	if kind == "Warning" then
-		UI.glyph(s, badge, "warning", 0, 0, statusColor, 20)
-	else
-		badge.BackgroundTransparency = 0
-		UI.round(s, badge, "Pill")
-		local mark = if kind == "Success" then "check" elseif kind == "Error" then "close" else "infoMark"
-		local size = if mark == "infoMark" then 18 else 14
-		local offset = math.floor((20 - size) * 0.5)
-		UI.glyph(s, badge, mark, offset, offset, function(p)
-			return Theme.accentInk(statusColor(p))
-		end, size)
-	end
+	badge.BackgroundTransparency = 0
+	UI.round(s, badge, "Pill")
+	local mark = if kind == "Success"
+		then "checkBold"
+		elseif kind == "Warning" then "warningMark"
+		elseif kind == "Error" then "closeBold"
+		else "infoMark"
+	local size = if kind == "Success" then 10 elseif kind == "Error" then 8 else 12
+	UI.glyph(s, badge, mark, (16 - size) / 2, (16 - size) / 2, function(p)
+		return Theme.accentInk(statusColor(p))
+	end, size)
 	UI.paint(s, function(p)
 		if floating then
 			UI.paintFlyout(p, card, stroke)
@@ -114,8 +114,8 @@ local function new(parent: UI.Scope, o: Options)
 	end
 	local kind = o.Type or "Info"
 	status(s, card, stroke, kind, not o.Tinted)
-	local text = UI.frame(s, card, "Text", UDim2.new(1, -92, 0, 0))
-	text.Position = UDim2.fromOffset(48, 14)
+	local text = UI.frame(s, card, "Text", UDim2.new(1, -90, 0, 0))
+	text.Position = UDim2.fromOffset(46, 14)
 	text.AutomaticSize = Enum.AutomaticSize.Y
 	text.ZIndex = 2
 	UI.list(s, text, 3)
@@ -139,9 +139,9 @@ local function new(parent: UI.Scope, o: Options)
 	local close = UI.ghostButton(s, card, "CloseToast", UDim2.fromOffset(32, 32))
 	close.Position = UDim2.new(1, -40, 0, 8)
 	close.ZIndex = 2
-	UI.glyph(s, close, "close", 7, 7, function(p)
+	UI.glyph(s, close, "close", 8, 8, function(p)
 		return p.TextSecondary
-	end, 18)
+	end, 16)
 	UI.tooltip(s, close, "Dismiss notification")
 	-- Subtle horizontal slide-in entrance inside the layout-owned slot wrapper.
 	local enter = UI.tween(s, card)

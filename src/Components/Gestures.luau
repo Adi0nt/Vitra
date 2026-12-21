@@ -52,10 +52,10 @@ end
 export type RepeatOptions = { Title: string, Callback: () -> (), Delay: number?, Interval: number?, Accent: boolean? }
 local function repeatButton(parent: UI.Scope, o: RepeatOptions): UI.Handle
 	local s = UI.row(parent, o.Title, 0)
-	s.host.Size = UDim2.new(1, 0, 0, 54)
+	s.host.Size = UDim2.new(1, 0, 0, UI.controlHeight() + 20)
 	local button = UI.button(s, s.host, o.Title, o.Accent == true)
 	button.Position = UDim2.fromOffset(12, 10)
-	button.Size = UDim2.new(1, -24, 0, 34)
+	button.Size = UDim2.new(1, -24, 0, UI.controlHeight())
 	local timer: thread? = nil
 	local held: InputObject? = nil
 	local function stop()

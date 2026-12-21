@@ -17,6 +17,44 @@ local function watchMotion(s: UI.Scope, refresh: () -> ())
 	end
 end
 
+-- A repeating linear clock for indeterminate motion. It returns start and stop.
+local function loop(s: UI.Scope, seconds: number, apply: (number) -> ()): (() -> (), () -> ())
+	local clock = Flux.create(s.owner, "NumberValue", nil, function(v: NumberValue)
+		v.Value = 0
+	end)
+	local current: Tween? = nil
+	local function stop()
+		if current then
+			current:Cancel()
+			current:Destroy()
+			current = nil
+		end
+	end
+	s.owner:Give(stop)
+	s.owner:Give(clock.Changed:Connect(function()
+		if current then
+			apply(clock.Value)
+		end
+	end))
+	return function()
+		stop()
+		clock.Value = 0
+		local tween = game:GetService("TweenService"):Create(
+			clock,
+			TweenInfo.new(seconds, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
+			{ Value = 1 }
+		)
+		current = tween
+		tween:Play()
+	end,
+		stop
+end
+-- Close to the storyboards' cubic-bezier(0.4, 0, 0.6, 1).
+local function ease(x: number): number
+	local t = math.clamp(x, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
 export type ProgressState = "Normal" | "Error" | "Paused"
 export type ProgressOptions = {
 	State: ProgressState?,
@@ -45,17 +83,22 @@ local function progress(parent: UI.Scope, o: ProgressOptions)
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
 	local host = UI.frame(s, s.host, "ProgressBar", UDim2.new())
 	UI.trailing(s, host)
-	local track = UI.frame(s, host, "ProgressTrack", UDim2.new(1, -52, 0, 2))
-	track.Position = UDim2.fromOffset(0, 16)
+	-- A 1px track behind a 3px indicator.
+	local lane = UI.frame(s, host, "ProgressLane", UDim2.new(1, -52, 0, 3))
+	lane.Position = UDim2.new(0, 0, 0.5, -1)
+	lane.ClipsDescendants = true
+	local track = UI.frame(s, lane, "ProgressTrack", UDim2.new(1, 0, 0, 1))
+	track.Position = UDim2.fromOffset(0, 1)
 	track.BackgroundTransparency = 0
-	track.ClipsDescendants = true
 	UI.round(s, track, "Pill")
-	local fill = UI.frame(s, track, "ProgressFill", UDim2.fromOffset(0, 4))
-	fill.Position = UDim2.fromOffset(0, -1)
+	local second = UI.frame(s, lane, "ProgressTrail", UDim2.new(0.6, 0, 1, 0))
+	second.BackgroundTransparency = 0
+	UI.round(s, second, "Pill")
+	local fill = UI.frame(s, lane, "ProgressFill", UDim2.fromScale(0, 1))
 	fill.BackgroundTransparency = 0
 	UI.round(s, fill, "Pill")
 	local label = UI.label(s, host, "", true, "Percent")
-	label.Size = UDim2.fromOffset(48, 34)
+	label.Size = UDim2.new(0, 48, 1, 0)
 	label.Position = UDim2.new(1, -48, 0, 0)
 	label.TextXAlignment = Enum.TextXAlignment.Right
 	local state, setState = Flux.signal(o.State or "Normal" :: ProgressState)
@@ -65,45 +108,46 @@ local function progress(parent: UI.Scope, o: ProgressOptions)
 			then p.StatusWarning
 			elseif state() == "Error" then p.StatusError
 			else p.AccentFillDefault
+		second.BackgroundColor3 = fill.BackgroundColor3
 	end)
 	local value = 0
 	local indeterminate = o.Indeterminate == true
-	local slideTween: Tween? = nil
-	local function stopSlide()
-		if slideTween then
-			slideTween:Cancel()
-			slideTween:Destroy()
-			slideTween = nil
-		end
-	end
-	s.owner:Give(stopSlide)
+	-- Two indicators chase each other over two seconds. The second starts at 0.75s.
+	local startSlide, stopSlide = loop(s, 2, function(t)
+		fill.Position = UDim2.fromScale(-0.4 + 1.4 * ease(t / 0.75), 0)
+		second.Position = UDim2.fromScale(-0.6 + 1.6 * ease((t - 0.375) / 0.625), 0)
+	end)
 	local move = UI.transition(s.owner, 0, function(t)
 		if not indeterminate then
-			fill.Position = UDim2.fromOffset(0, -1)
-			fill.Size = UDim2.new(t, 0, 0, 4)
+			fill.Position = UDim2.new()
+			fill.Size = UDim2.fromScale(t, 1)
 			fill.Visible = t > 0
 		end
 	end, true, s.ctx.motion)
 	local function applyMode(isIndeterminate: boolean)
 		indeterminate = isIndeterminate
 		label.Visible = not indeterminate
-		track.Size = if indeterminate then UDim2.new(1, 0, 0, 2) else UDim2.new(1, -52, 0, 2)
+		lane.Size = UDim2.new(1, if indeterminate then 0 else -52, 0, 3)
+		track.Visible = not indeterminate
+		second.Visible = false
 		stopSlide()
 		if indeterminate then
 			fill.Visible = true
-			fill.Size = UDim2.new(0.35, 0, 0, 4)
-			if state() ~= "Normal" or s.ctx.motion and s.ctx.motion() ~= "Full" then
-				fill.Position = UDim2.new(0.325, 0, 0, -1)
+			if state() ~= "Normal" then
+				-- A paused or failed operation holds a full bar.
+				fill.Position = UDim2.new()
+				fill.Size = UDim2.fromScale(1, 1)
 				return
 			end
-			fill.Position = UDim2.new(-0.35, 0, 0, -1)
-			local tween = game:GetService("TweenService"):Create(
-				fill,
-				TweenInfo.new(1.1, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut, -1),
-				{ Position = UDim2.new(1, 0, 0, -1) }
-			)
-			slideTween = tween
-			tween:Play()
+			fill.Size = UDim2.fromScale(0.4, 1)
+			if s.ctx.motion and s.ctx.motion() ~= "Full" then
+				fill.Position = UDim2.fromScale(0.3, 0)
+				return
+			end
+			fill.Position = UDim2.fromScale(-0.4, 0)
+			second.Position = UDim2.fromScale(-0.6, 0)
+			second.Visible = true
+			startSlide()
 		else
 			label.Text = tostring(math.round(value)) .. "%"
 			move(value / 100, 0)
@@ -159,7 +203,7 @@ local function rating(parent: UI.Scope, o: RatingOptions)
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
 	local host = UI.frame(s, s.host, "Rating", UDim2.new())
 	UI.trailing(s, host, function()
-		return 150
+		return 112
 	end)
 	local initial = o.Default or 0
 	local read, write = Flux.signal(if initial == initial then math.clamp(math.round(initial), 0, 5) else 0)
@@ -178,12 +222,13 @@ local function rating(parent: UI.Scope, o: RatingOptions)
 		end
 	end
 	for i = 1, 5 do
-		local b = UI.ghostButton(s, host, "Star" .. i, UDim2.new(0.2, 0, 1, 0))
-		b.Position = UDim2.fromScale((i - 1) / 5, 0)
+		local b = UI.plainButton(s, host, "Star" .. i, UDim2.new(0, 24, 1, 0))
+		-- 16px stars with 8px between them, flush with both ends of the control.
+		b.Position = UDim2.fromOffset((i - 1) * 24 - 4, 0)
 		local function star(filled: boolean)
 			local icon = UI.glyph(s, b, if filled then "starFilled" else "star", 0, 0, function(p)
 				return if filled then p.AccentFillDefault else p.TextSecondary
-			end, 22)
+			end, 16)
 			icon.AnchorPoint = Vector2.new(0.5, 0.5)
 			icon.Position = UDim2.fromScale(0.5, 0.5)
 			return icon
@@ -230,33 +275,21 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 	local label = UI.label(s, host, "", true, "RingPercent")
 	label.Size = UDim2.fromOffset(44, 32)
 	label.TextXAlignment = Enum.TextXAlignment.Right
-	local spinner = UI.frame(s, host, "RingSpinner", UDim2.fromOffset(28, 28))
-	spinner.AnchorPoint = Vector2.new(0.5, 0.5)
-	spinner.Position = UDim2.new(1, -14, 0.5, 0)
+	local spinner = UI.frame(s, host, "RingSpinner", UDim2.fromOffset(32, 32))
+	spinner.AnchorPoint = Vector2.new(1, 0.5)
+	spinner.Position = UDim2.fromScale(1, 0.5)
 	local useConical = UI.hasInnerStroke and UI.hasConicalGradient
-	local trackSize = if useConical then 28 else 22
 	-- Native Inner stroke + Conical gradient uses one ring and updates only Scale (zero sequence rebuilds).
-	-- Fallback keeps two clipped 22px half-circles for Lune / older engines.
-	local track = UI.frame(s, spinner, "RingTrack", UDim2.fromOffset(trackSize, trackSize))
-	track.AnchorPoint = Vector2.new(0.5, 0.5)
-	track.Position = UDim2.fromScale(0.5, 0.5)
-	UI.round(s, track, "Pill")
-	local trackStroke = Flux.create(s.owner, "UIStroke", track, function(st: UIStroke)
-		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		st.Thickness = 3
-		if useConical then
-			(st :: any).BorderStrokePosition = (Enum :: any).BorderStrokePosition.Inner
-		end
-	end)
+	-- Fallback keeps two clipped 24px half-circles for Lune / older engines.
 	local render: (number) -> ()
 	if useConical then
-		local arc = UI.frame(s, spinner, "ConicalArc", UDim2.fromOffset(28, 28))
+		local arc = UI.frame(s, spinner, "ConicalArc", UDim2.fromOffset(32, 32))
 		arc.AnchorPoint = Vector2.new(0.5, 0.5)
 		arc.Position = UDim2.fromScale(0.5, 0.5)
 		UI.round(s, arc, "Pill")
 		local stroke = Flux.create(s.owner, "UIStroke", arc, function(st: UIStroke)
 			st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			st.Thickness = 3
+			st.Thickness = 4
 			(st :: any).BorderStrokePosition = (Enum :: any).BorderStrokePosition.Inner
 		end)
 		local grad: any = Flux.create(s.owner, "UIGradient", stroke, function(g: any)
@@ -287,12 +320,12 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 			local clip = UI.frame(s, spinner, name .. "Clip", UDim2.fromScale(0.5, 1))
 			clip.Position = UDim2.fromScale(if right then 0.5 else 0, 0)
 			clip.ClipsDescendants = true
-			local arc = UI.frame(s, clip, name .. "Arc", UDim2.fromOffset(22, 22))
-			arc.Position = UDim2.fromOffset(if right then -11 else 3, 3)
+			local arc = UI.frame(s, clip, name .. "Arc", UDim2.fromOffset(24, 24))
+			arc.Position = UDim2.fromOffset(if right then -12 else 4, 4)
 			UI.round(s, arc, "Pill")
 			local stroke = Flux.create(s.owner, "UIStroke", arc, function(st: UIStroke)
 				st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-				st.Thickness = 3
+				st.Thickness = 4
 			end)
 			local grad = Flux.create(s.owner, "UIGradient", stroke, function(g: UIGradient)
 				g.Transparency = if right
@@ -323,21 +356,13 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 			leftGrad.Rotation = math.max(0, deg - 180)
 		end
 	end
-	UI.paint(s, function(p)
-		trackStroke.Color = p.SliderTrack
-		trackStroke.Transparency = if p.IsDark then 0.55 else 0.45
-	end)
 	local value = 0
 	local indeterminate = o.Indeterminate == true
-	local spinTween: Tween? = nil
-	local function stopSpin()
-		if spinTween then
-			spinTween:Cancel()
-			spinTween:Destroy()
-			spinTween = nil
-		end
-	end
-	s.owner:Give(stopSpin)
+	-- The arc grows to half the ring and shrinks away again while the ring turns.
+	local startSpin, stopSpin = loop(s, 2, function(t)
+		spinner.Rotation = 900 * t
+		render(math.max(0.01, 0.5 * ease(1 - math.abs(2 * t - 1))))
+	end)
 	local move = UI.transition(s.owner, 0, function(t)
 		if not indeterminate then
 			render(t)
@@ -346,8 +371,6 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 	local function applyMode(isIndeterminate: boolean)
 		indeterminate = isIndeterminate
 		label.Visible = not indeterminate
-		-- WinUI only shows the remaining track when there is a value to compare it with.
-		track.Visible = not indeterminate
 		stopSpin()
 		if indeterminate then
 			spinner.Rotation = 0
@@ -355,13 +378,7 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 			if s.ctx.motion and s.ctx.motion() ~= "Full" then
 				return
 			end
-			local tween = game:GetService("TweenService"):Create(
-				spinner,
-				TweenInfo.new(1.1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
-				{ Rotation = 360 }
-			)
-			spinTween = tween
-			tween:Play()
+			startSpin()
 		else
 			spinner.Rotation = 0
 			label.Text = tostring(math.round(value)) .. "%"

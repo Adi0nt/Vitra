@@ -24,9 +24,9 @@ end
 local textService = game:GetService("TextService")
 local function new(parent: UI.Scope, o: Options)
 	local s = UI.row(parent, o.Title, 0)
-	local glyph = UI.icon(s, s.host, o.Icon, 16, 14, nil, 18)
+	local glyph = UI.icon(s, s.host, o.Icon, 16, 13, nil, 20)
 	local inner = UI.frame(s, s.host, "Text", UDim2.new(1, -66, 0, 0))
-	inner.Position = UDim2.fromOffset(if glyph then 50 else 16, 12)
+	inner.Position = UDim2.fromOffset(if glyph then 52 else 16, 12)
 	local align = xAlign(o.Alignment)
 	local title = UI.label(s, inner, o.Title, false)
 	title.FontFace = Theme.Typography.SemiBoldFace
@@ -56,7 +56,7 @@ local function new(parent: UI.Scope, o: Options)
 			return
 		end
 		local showIcon = glyph ~= nil and w >= 235
-		local left = if showIcon then 50 else 16
+		local left = if showIcon then 52 else 16
 		if glyph then
 			glyph.Visible = showIcon
 		end

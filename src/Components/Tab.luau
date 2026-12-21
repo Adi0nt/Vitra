@@ -94,11 +94,11 @@ type Top = { button: TextButton, title: string, entry: Entry?, group: GroupEntry
 
 local create = Flux.create
 local motion = Theme.Motion
-local ITEM_HEIGHT = 38
+local ITEM_HEIGHT = 36
 local ITEM_GAP = 4
 local ITEM_STRIDE = ITEM_HEIGHT + ITEM_GAP
-local HEADER_HEIGHT = 30
-local SEPARATOR_HEIGHT = 9
+local HEADER_HEIGHT = 40
+local SEPARATOR_HEIGHT = 8
 local INDENT = 28
 -- Below this logical pane width, labels, headers and nested items are hidden.
 local OPEN_WIDTH = 140
@@ -300,10 +300,12 @@ local function attach(
 		return items
 	end
 	local overflow: { Actions.MenuItem } = {}
+	-- Top navigation items are as wide as their icon, label and badge.
+	local natural: { [GuiObject]: number } = {}
 	local more: TextButton? = nil
 	if horizontal then
 		local button = UI.ghostButton(navScope, navigation, "NavigationOverflow", UDim2.fromOffset(36, 36))
-		UI.glyph(navScope, button, "more", 9, 9, nil, 18)
+		UI.glyph(navScope, button, "more", 10, 10, nil, 16)
 		UI.tooltip(navScope, button, "More pages")
 		parent:Give(button.Activated:Connect(function()
 			if #overflow > 0 then
@@ -321,10 +323,17 @@ local function attach(
 		rail.Position = UDim2.fromOffset(edge, top)
 		rail.Size = UDim2.new(1, -edge * 2, 1, -top - 8)
 		footer.Visible = footCount > 0
-		local reserve = math.min(
-			footCount * (if horizontal then 152 + ITEM_GAP else ITEM_STRIDE),
-			math.floor((if horizontal then width else navigation.AbsoluteSize.Y / ctx.scale()) * 0.45)
-		)
+		local wanted = footCount * ITEM_STRIDE
+		if horizontal then
+			wanted = 0
+			for _, v in entries do
+				if v.button.Parent == footer then
+					wanted += natural[v.button] + ITEM_GAP
+				end
+			end
+		end
+		local reserve =
+			math.min(wanted, math.floor((if horizontal then width else navigation.AbsoluteSize.Y / ctx.scale()) * 0.45))
 		if horizontal and more then
 			local endPad = if profile then 52 else 4
 			local space = math.max(0, width - endPad - reserve - 4)
@@ -334,10 +343,11 @@ local function attach(
 					table.insert(buttons, v)
 				end
 			end
-			local stride = 152 + ITEM_GAP
-			local clipped = #buttons * stride > space + ITEM_GAP
-			local usable = math.max(0, space - (if clipped then 40 else 0))
-			local capacity = math.max(1, math.floor((usable + ITEM_GAP) / stride))
+			local total = -ITEM_GAP
+			for _, v in buttons do
+				total += natural[v.button] + ITEM_GAP
+			end
+			local usable = math.max(1, space - (if total > space then 40 else 0))
 			local selected = current()
 			local active: number? = nil
 			if selected then
@@ -348,14 +358,36 @@ local function attach(
 					end
 				end
 			end
+			-- Show what fits in order, but always keep the current page on the bar.
+			local fits: { [number]: boolean } = {}
+			local filled = 0
+			local function fill(kept: number?)
+				table.clear(fits)
+				filled = 0
+				if kept then
+					fits[kept] = true
+					filled = natural[buttons[kept].button] + ITEM_GAP
+				end
+				for i, v in buttons do
+					if i ~= kept then
+						local wide = natural[v.button]
+						if filled + wide > usable then
+							break
+						end
+						fits[i] = true
+						filled += wide + ITEM_GAP
+					end
+				end
+			end
+			fill(nil)
+			if #buttons > 0 and (next(fits) == nil or (active and not fits[active])) then
+				fill(active or 1)
+			end
 			table.clear(overflow)
 			for i, v in buttons do
-				local shown = i <= capacity
-				if active and active > capacity then
-					shown = i < capacity or i == active
-				end
+				local shown = fits[i] == true
 				v.button.Visible = shown
-				v.button.Size = UDim2.fromOffset(math.min(152, usable), ITEM_HEIGHT)
+				v.button.Size = UDim2.fromOffset(math.min(natural[v.button], usable), ITEM_HEIGHT)
 				if not shown then
 					local entry, group = v.entry, v.group
 					if group and group.page and #group.children == 0 then
@@ -375,18 +407,20 @@ local function attach(
 				end
 			end
 			more.Visible = #overflow > 0
-			more.Position = UDim2.fromOffset(usable + 6, 6)
-			rail.Position = UDim2.fromOffset(4, 4)
-			rail.Size = UDim2.new(0, usable, 1, -8)
-			footer.Position = UDim2.new(1, -reserve - endPad, 0, 4)
-			footer.Size = UDim2.new(0, reserve, 1, -8)
+			more.Position = UDim2.fromOffset(4 + math.min(filled, usable), 6)
+			rail.Position = UDim2.fromOffset(4, 6)
+			rail.Size = UDim2.new(0, usable, 1, -12)
+			footer.Position = UDim2.new(1, -reserve - endPad, 0, 6)
+			footer.Size = UDim2.new(0, reserve, 1, -12)
 		else
 			rail.Size = UDim2.new(1, -edge * 2, 1, -top - 8 - reserve)
 			footer.Position = UDim2.new(0, edge, 1, -reserve - 8)
 			footer.Size = UDim2.new(1, -edge * 2, 0, reserve)
 		end
 		lane.Position = rail.Position
-		lane.Size = if footCount > 0 then UDim2.new(1, -edge * 2, 1, if horizontal then -8 else -top - 8) else rail.Size
+		lane.Size = if footCount > 0
+			then UDim2.new(1, -edge * 2, 1, if horizontal then -12 else -top - 8)
+			else rail.Size
 		if not collapsed or width < Layout.Rail then
 			hideTooltip(nil)
 		end
@@ -405,9 +439,12 @@ local function attach(
 		if item then
 			local button = anchor(item)
 			if horizontal then
-				pill.Size = UDim2.fromOffset(24, 3)
+				pill.Size = UDim2.fromOffset(16, 3)
 				pill.Position = UDim2.fromOffset(
-					math.round((button.AbsolutePosition.X - rail.AbsolutePosition.X) / ctx.scale() + 64),
+					math.round(
+						(button.AbsolutePosition.X - rail.AbsolutePosition.X) / ctx.scale()
+							+ (button.Size.X.Offset - 16) / 2
+					),
 					ITEM_HEIGHT - 2
 				)
 				return
@@ -475,7 +512,7 @@ local function attach(
 					break
 				end
 				if v.button.Parent == footer then
-					before += if horizontal then 152 + ITEM_GAP else ITEM_STRIDE
+					before += if horizontal then natural[v.button] + ITEM_GAP else ITEM_STRIDE
 				end
 			end
 		else
@@ -487,7 +524,7 @@ local function attach(
 		end
 		if horizontal then
 			local x = before * ctx.scale()
-			local limit = x + 152 * ctx.scale() - target.AbsoluteSize.X
+			local limit = x + natural[button] * ctx.scale() - target.AbsoluteSize.X
 			target.CanvasPosition =
 				Vector2.new(math.max(0, math.clamp(target.CanvasPosition.X, math.min(x, limit), x)), 0)
 			return
@@ -594,10 +631,12 @@ local function attach(
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
 		local active, hover, pressed = false, false, false
 		local indent = 0
+		local hasIcon = icon ~= nil and icon ~= ""
+		local inset = if horizontal and not hasIcon then 12 else 40
 		local pressedSig, setPressedSig = Flux.signal(false)
 		local button = create(owner, "TextButton", list_, function(b: TextButton)
 			b.Name = label
-			b.Size = if horizontal then UDim2.fromOffset(152, ITEM_HEIGHT) else UDim2.new(1, 0, 0, ITEM_HEIGHT)
+			b.Size = UDim2.new(1, 0, 0, ITEM_HEIGHT)
 			b.AutoButtonColor = false
 			b.BorderSizePixel = 0
 			b.BackgroundTransparency = 1
@@ -610,8 +649,8 @@ local function attach(
 			return create(owner, "TextLabel", button, function(l: TextLabel)
 				l.Name = if initial then "Initial" else "Label"
 				l.BackgroundTransparency = 1
-				l.Position = UDim2.fromOffset(if initial then 0 else 40, 0)
-				l.Size = if initial then UDim2.fromOffset(40, ITEM_HEIGHT) else UDim2.new(1, -48, 1, 0)
+				l.Position = UDim2.fromOffset(if initial then 0 else inset, 0)
+				l.Size = if initial then UDim2.fromOffset(40, ITEM_HEIGHT) else UDim2.new(1, -inset - 8, 1, 0)
 				l.Font = if initial then Theme.Typography.Heading else Theme.Typography.Body
 				l.FontFace = if initial then Theme.Typography.SemiBoldFace else Theme.Typography.BodyFace
 				l.TextSize = Theme.Typography.BodySize
@@ -627,7 +666,14 @@ local function attach(
 		local function paintBadge()
 			local collapsed = navigation.AbsoluteSize.X / ctx.scale() <= Layout.Rail + 48
 			local width = drawBadge(badgeValue, badgeKind, collapsed)
-			local used = indent + trailing
+			local used = indent + trailing + inset - 40
+			if horizontal then
+				natural[button] = inset
+					+ UI.textWidth(label)
+					+ 14
+					+ trailing
+					+ (if badgeValue == nil then 0 elseif badgeValue == "dot" then 16 else width + 8)
+			end
 			if badgeValue == nil then
 				title.Size = UDim2.new(1, -(48 + used), 1, 0)
 			elseif badgeValue == "dot" then
@@ -649,21 +695,21 @@ local function attach(
 			local function ink(p: Palette)
 				return if pressedSig() then p.TextSecondary else p.TextPrimary
 			end
-			normalGlyph = UI.glyph(scope, button, icon, 10, 9, ink, 20)
+			normalGlyph = UI.glyph(scope, button, icon, 12, 10, ink, 16)
 			local filled = UI.filledGlyph(icon)
 			if filled then
-				filledGlyph = UI.glyph(scope, button, filled, 10, 9, ink, 20)
+				filledGlyph = UI.glyph(scope, button, filled, 12, 10, ink, 16)
 			end
 		elseif icon and icon ~= "" then
 			image = create(owner, "ImageLabel", button, function(i: ImageLabel)
 				i.Name = "Icon"
 				i.BackgroundTransparency = 1
-				i.Position = UDim2.fromOffset(11, 10)
-				i.Size = UDim2.fromOffset(18, 18)
+				i.Position = UDim2.fromOffset(12, 10)
+				i.Size = UDim2.fromOffset(16, 16)
 				i.ScaleType = Enum.ScaleType.Fit
 				i.Image = icon
 			end)
-		elseif not nested then
+		elseif not nested and not horizontal then
 			-- A nested item without an icon lines its label up with its group's.
 			local first = utf8.codepoint(label, 1)
 			initialLabel = text(string.upper(utf8.char(first)), true)
@@ -681,7 +727,6 @@ local function attach(
 		local function update(p: Palette, snap: boolean?)
 			local color = if pressed then p.TextSecondary else p.TextPrimary
 			title.TextColor3 = color
-			title.FontFace = if active then Theme.Typography.MediumFace else Theme.Typography.BodyFace
 			if image then
 				image.ImageColor3 = color
 			end
@@ -693,14 +738,13 @@ local function attach(
 				filledGlyph.Visible = active
 			end
 			paintBadge()
-			local goalColor = if pressed then p.SubtleFillPressed else p.SubtleFillHover
+			-- The selected item rests on the hover fill and lightens under the pointer.
+			local tertiary = if active then hover and not pressed else pressed
+			local goalColor = if tertiary then p.SubtleFillPressed else p.SubtleFillHover
 			local goalTrans = if active
 					or hover
 					or pressed
-				then (if pressed
-					then p.SubtleFillPressedTransparency
-					elseif active and hover then p.SubtleFillHoverTransparency - 0.035
-					else p.SubtleFillHoverTransparency)
+				then (if tertiary then p.SubtleFillPressedTransparency else p.SubtleFillHoverTransparency)
 				else 1
 			if snap then
 				cancelTint()
@@ -724,10 +768,10 @@ local function attach(
 				title.Position = UDim2.fromOffset(40 + value, 0)
 				local glyph: GuiObject? = normalGlyph or image
 				if glyph then
-					glyph.Position = UDim2.fromOffset((if image then 11 else 10) + value, if image then 10 else 9)
+					glyph.Position = UDim2.fromOffset(12 + value, 10)
 				end
 				if filledGlyph then
-					filledGlyph.Position = UDim2.fromOffset(10 + value, 9)
+					filledGlyph.Position = UDim2.fromOffset(12 + value, 10)
 				end
 				if initialLabel then
 					initialLabel.Position = UDim2.fromOffset(value, 0)
@@ -737,8 +781,16 @@ local function attach(
 			setBadge = function(value: BadgeValue, kind: BadgeKind)
 				badgeValue, badgeKind = value, kind
 				paintBadge()
+				if horizontal then
+					positionRail()
+				end
 			end,
 		}
+		if horizontal then
+			owner:Give(function()
+				natural[button] = nil
+			end)
+		end
 		owner:Give(button.Activated:Connect(function()
 			hideTooltip(entry :: any)
 		end))
@@ -1044,11 +1096,8 @@ local function attach(
 		-- Two glyphs rather than a rotation, which the scrolling pane would not clip.
 		local chevron = UI.frame(scope, pageToggle or nav.button, "Chevron", UDim2.fromOffset(12, 12))
 		chevron.Position = if pageToggle then UDim2.fromOffset(8, 8) else UDim2.new(1, -24, 0.5, -6)
-		local function ink(p: Palette)
-			return p.TextSecondary
-		end
-		local closed = UI.glyph(scope, chevron, "chevronRight", 0, 0, ink, 12)
-		local opened = UI.glyph(scope, chevron, "down", 0, 0, ink, 12)
+		local closed = UI.glyph(scope, chevron, "down", 0, 0, nil, 12)
+		local opened = UI.glyph(scope, chevron, "up", 0, 0, nil, 12)
 		local expanded = options.Expanded == true
 		local group: GroupEntry = {
 			owner = owner,
@@ -1250,8 +1299,8 @@ local function attach(
 	end
 	local function addSeparator(): Separator
 		local owner = addDecoration("NavigationSeparator", SEPARATOR_HEIGHT, function(_, scope, row)
-			local line = UI.frame(scope, row, "Rule", UDim2.new(1, -8, 0, 1))
-			line.Position = UDim2.fromOffset(4, 4)
+			local line = UI.frame(scope, row, "Rule", UDim2.new(1, 0, 0, 1))
+			line.Position = UDim2.fromOffset(0, 3)
 			line.BackgroundTransparency = 0
 			UI.paint(scope, function(p)
 				line.BackgroundColor3 = p.Divider
