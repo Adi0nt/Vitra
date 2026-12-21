@@ -194,6 +194,19 @@ local function new(parent: UI.Scope, o: Options)
 	if o.Anchor then
 		s.owner:Give(o.Anchor:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
 		s.owner:Give(o.Anchor:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+		-- A tip about something on a page closes when that page does.
+		local anchor = o.Anchor
+		local node: Instance? = anchor
+		while node and node ~= s.ctx.view do
+			if node:IsA("GuiObject") then
+				s.owner:Give(node:GetPropertyChangedSignal("Visible"):Connect(function()
+					if not UI.visibleIn(anchor, s.ctx.view) then
+						s.owner:Destroy()
+					end
+				end))
+			end
+			node = node.Parent
+		end
 	end
 	s.owner:Give(input.InputBegan:Connect(function(key)
 		if key.KeyCode == Enum.KeyCode.Escape then

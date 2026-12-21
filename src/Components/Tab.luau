@@ -73,6 +73,8 @@ local function attach(
 )
 	local rail = list(parent, navigation, "TabList", 4, ITEM_GAP)
 	local footer = list(parent, navigation, "FooterItems", 4, ITEM_GAP)
+	rail.Selectable = false
+	footer.Selectable = false
 	local footCount = 0
 	if horizontal then
 		for _, bar in { rail, footer } do
@@ -312,9 +314,14 @@ local function attach(
 		-- A clicked list holds the selection for its arrow keys. Once its page hides, Roblox would
 		-- pass that selection to a neighbour and draw a focus ring for a mouse user.
 		local guiService = game:GetService("GuiService")
-		if ctx.pointerFocus and guiService.SelectedObject == ctx.pointerFocus then
-			guiService.SelectedObject = nil
-			ctx.pointerFocus = nil
+		local selected = guiService.SelectedObject
+		if selected then
+			local last = game:GetService("UserInputService"):GetLastInputType().Name
+			local pointer = last:find("^Mouse") ~= nil or last == "Touch"
+			if selected == ctx.pointerFocus or (pointer and selected:IsDescendantOf(ctx.view)) then
+				guiService.SelectedObject = nil
+				ctx.pointerFocus = nil
+			end
 		end
 		choose(item)
 		moveIndicator(1, if travel ~= 0 then motion.Slide else 0, 0)
@@ -333,6 +340,8 @@ local function attach(
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
 		local page = list(owner, content, options.Title, 24, Theme.Space.Page)
 		UI.adaptiveScroll(scope, page, 3)
+		-- A gamepad can select the page itself to scroll text that has no controls.
+		UI.focusRing(scope, page, Theme.Radius.Control)
 		local sectionHost: GuiObject = page
 		local secondHost: (() -> GuiObject)? = nil
 		local setWide: ((boolean) -> ())? = nil

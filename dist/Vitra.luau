@@ -3359,108 +3359,115 @@ beginEdit:(unknown,number,string)->boolean local function expand(_:unknown,name:
 string,open:boolean)if s.owner:IsDestroyed()then return end collapsed[name]=not
 open commit({})refresh(true)end local selecting:number?=nil local dragged=false
 local lastColumn=1 local last,time=0,0 local viewport:ScrollingFrame local
-rowFocus:Frame?=nil local keyboard=false local function placeFocus()local ring=
+rowFocus:Frame?=nil local keyboard=false local function holdSelection()if s.
+owner:IsDestroyed()then return end local sideways=if o.GroupBy or o.RowExpand
+then viewport else nil viewport.NextSelectionUp=if cursor>1 and count>0 then
+viewport else nil::any viewport.NextSelectionDown=if cursor<count then viewport
+else nil::any viewport.NextSelectionLeft=sideways::any viewport.
+NextSelectionRight=sideways::any end local function placeFocus()local ring=
 rowFocus if not ring then return end ring.Visible=keyboard and gui.
 SelectedObject==viewport and count>0 if ring.Visible then ring.Position=UDim2.
 fromOffset(offset+1,(cursor-1)*pitch+1)ring.Size=UDim2.fromOffset(math.floor(
 viewport.AbsoluteSize.X/s.ctx.scale())-2,pitch-2)end end local function
 focusPointer()keyboard=false s.ctx.pointerFocus=viewport gui.SelectedObject=
-viewport placeFocus()end local window=Virtual.new(s,s.host,height,pitch,function
-(sub,frame)local row=UI.ghostButton(sub,frame,'GridRow',UDim2.fromScale(1,1))row
-.Selectable=false local selection=UI.rowSelection(sub,row)local bindDecoration=
-if decorate then decorate(sub,row)else nil if o.Dividers then UI.cardDivider(sub
-,frame,'RowDivider')end local fixed,moving=layer(sub,row)local groupTitle:
-TextLabel?=nil local groupArrow:Frame?=nil if o.GroupBy then groupTitle=UI.
-label(sub,row,'',false,'GroupTitle')groupTitle.FontFace=Theme.Typography.
-SemiBoldFace groupTitle.Size=UDim2.new(1,-44,1,0)groupTitle.Position=UDim2.
-fromOffset(36,0)groupArrow=UI.glyph(sub,row,'chevronRight',12,(pitch-14)/2,nil,
-14)end local cells:{TextLabel}={}local tones:{[number]:Tone__DARKLUA_TYPE_u}={}
-local glyphs:{[number]:{scope:Scope__DARKLUA_TYPE_w,key:string,icon:GuiObject?}}
-={}for j,c in o.Columns do local cell=UI.label(sub,if j<=frozen then fixed else
-moving,'',false,c.Id)cell.TextXAlignment=c.Align or Enum.TextXAlignment.Left
-cell.TextTruncate=Enum.TextTruncate.AtEnd if o.CellTooltip then UI.tooltip(sub,
-cell,function()return if cell.TextFits then''else cell.Text end)end cells[j]=
-cell end local index=0 local disabled=false sub.owner:Give(function()if mounted[
-index]==cells then mounted[index]=nil end end)if extended and o.DragSelect~=
-false then sub.owner:Give(row.MouseButton1Down:Connect(function()dragged=false
-if enabled(index)and not control()and not shift()then selecting=index end end))
-sub.owner:Give(row.MouseEnter:Connect(function()local start=selecting if start
-and enabled(index)and(index~=start or dragged)then anchor=start dragged=true
-focusPointer()selectRow(index,false,true)end end))end local function paint(snap:
-boolean)local p=s.ctx.palette()selection(selected()[index]==true,o.
-AlternatingRows==true and index%2==0,snap)for j,cell in cells do cell.TextColor3
-=if disabled then p.TextDisabled else UI.toneColor(p,tones[j])end end Flux.
-effect(sub.owner,function()paint(false)end)sub.owner:Give(row.Activated:Connect(
-function(event)if dragged and event and event.UserInputType==Enum.UserInputType.
-MouseButton1 then dragged=false return end local group=groups[index]if group
-then cursor=index focusPointer()expand(nil,group,collapsed[group]==true)return
-end if disabled then return end focusPointer()selectRow(index,control(),shift())
-if o.RowClicked then o.RowClicked(index,get(index))end local now=os.clock()local
-col=1 if event and event.Position then local x=(event.Position.X-viewport.
-AbsolutePosition.X)/s.ctx.scale()if x>=frozenWidth then x+=offset end for j,c in
-o.Columns do x-=widths[c.Id]if x<0 then col=j break end end end if o.CellClicked
-and o.Columns[col]then o.CellClicked(index,get(index),o.Columns[col].Id)end if
-last==index and lastColumn==col and now-time<0.4 then if not o.Columns[col]or
-not beginEdit(nil,index,o.Columns[col].Id)then invoke(index)end last=0 else
-lastColumn=col last=index time=now end end))sub.owner:Give(row.InputBegan:
-Connect(function(event)if groups[index]or disabled or event.UserInputType~=Enum.
-UserInputType.MouseButton2 then return end local pos=Vector2.new(event.Position.
-X,event.Position.Y)if o.RowContextRequested then o.RowContextRequested(index,pos
-)end if o.RowMenu then Actions.menuFlyout(sub,{Position=pos,Items=o.RowMenu(
-index,get(index))})end end))return function(i:number)if editor and table.find(
-cells,editor.host::TextLabel)then cancelEdit()end if mounted[index]==cells then
-mounted[index]=nil end index=i mounted[index]=cells local data=get(i)local group
-=groups[i]if groupTitle and groupArrow then row.Selectable=group~=nil groupTitle
-.Visible=group~=nil groupArrow.Visible=group~=nil groupTitle.Text=group or''
-groupArrow.Rotation=if group and not collapsed[group]then 90 else 0 for j,cell
-in cells do cell.Visible=group==nil local glyph=glyphs[j]if glyph and glyph.icon
-then glyph.icon.Visible=group==nil end end end disabled=group==nil and o.
-Disabled~=nil and o.Disabled(i,data)row.Interactable=not disabled if
-bindDecoration then bindDecoration(data)end if group then paint(true)return end
-local x=0 for j,c in o.Columns do local cell=cells[j]local w=widths[c.Id]local
-value=data[c.Id]local shown=not hidden[c.Id]local tone=if c.Tone then c.Tone(
-value,data)else nil tones[j]=tone::Tone__DARKLUA_TYPE_u local inset=0 if c.Icon
-then local name=if shown then c.Icon(value,data)else nil local key=(name or'')..
-'/'..(tone or'')local glyph=glyphs[j]if not glyph or glyph.key~=key then if
-glyph then glyph.scope.owner:Destroy()end local scope=UI.child(sub,cell.Parent::
-GuiObject)glyph={scope=scope,key=key,icon=UI.icon(scope,scope.host,name,0,0,
-function(p)return UI.toneColor(p,tone or'Secondary')end,16)}glyphs[j]=glyph end
-if glyph.icon then glyph.icon.Visible=true glyph.icon.Position=UDim2.fromOffset(
-x+12,(pitch-16)/2)inset=24 end end cell.Visible=shown cell.Position=UDim2.
-fromOffset(x+12+inset,0)cell.Size=UDim2.fromOffset(math.max(0,w-24-inset),pitch)
-cell.Text=if c.Format then c.Format(value)elseif value==nil then''else tostring(
-value)if c.Render then c.Render(cell,value,data)end x+=w end paint(true)end end)
-viewport=window.view beginEdit=function(_:unknown,i:number,id:string)if s.owner:
-IsDestroyed()or not enabled(i)then return false end for j,c in o.Columns do
-local save=c.CommitEdit if c.Id~=id or not save then continue end cancelEdit()
-window.scroll(i)local cell=mounted[i][j]if j>frozen or frozenWidth==0 then local
-x=cell.Position.X.Offset-12 local visible=viewport.AbsoluteSize.X/s.ctx.scale()
-local target=math.max(0,math.min(x-frozenWidth,math.max(offset,x+widths[id]-
-visible)))viewport.CanvasPosition=Vector2.new(target,viewport.CanvasPosition.Y)
-end local data=get(i)local sub=UI.child(s,cell)editor=sub local box,shell=UI.
-field(sub,cell,c.Header,8,false,'CellEditor')shell.ZIndex=8 shell.Position=UDim2
-.fromOffset(-10,1)shell.Size=UDim2.new(1,20,1,-2)box.Text=if data[id]==nil then
-''else tostring(data[id])sub.owner:Give(input.InputBegan:Connect(function(e)if e
-.KeyCode==Enum.KeyCode.Escape then cancelEdit()end end))sub.owner:Give(box.
-FocusLost:Connect(function(enter)if sub.owner:IsDestroyed()then return end local
-value=box.Text cancelEdit()if enter then save(data,value,i)refresh(true)end end)
-)box:CaptureFocus()return true end return false end viewport.Selectable=true
-viewport.Position=UDim2.fromOffset(0,32)viewport.SelectionImageObject=UI.frame(s
-,viewport,'NoFocusOutline',UDim2.new())do local ring=UI.frame(s,viewport,
-'RowFocus',UDim2.new())ring.ZIndex=6 ring.Visible=false UI.round(s,ring,Theme.
-Radius.Control)local stroke=UI.hairline(s.owner,ring,s.ctx.scale)UI.paint(s,
-function(p)stroke.Color=p.TextPrimary stroke.Thickness=2/s.ctx.scale()end)
-rowFocus=ring end s.owner:Give(gui:GetPropertyChangedSignal('SelectedObject'):
-Connect(placeFocus))local function pin()offset=viewport.CanvasPosition.X/s.ctx.
-scale()strip.Position=UDim2.fromOffset(-offset,0)alignLayers()placeFocus()end s.
-owner:Give(viewport:GetPropertyChangedSignal('CanvasPosition'):Connect(pin))
-local budget=false local extentOnly=false local function layout()if s.owner:
-IsDestroyed()then return end cancelEdit()local available=math.floor(header.
-AbsoluteSize.X/s.ctx.scale())local viewportWidth=available local stars=0 local
-samples:{Row__DARKLUA_TYPE_P}={}local function measure(c:Column__DARKLUA_TYPE_T)
-:number local w=UI.textWidth(c.Header)+42 local extra=if c.Icon then 48 else 24
-for i=1,math.min(count,o.AutoSizeSample or 32)do if groups[i]then continue end
-local data=samples[i]or get(i)samples[i]=data local v=data[c.Id]w=math.max(w,UI.
+viewport placeFocus()task.defer(holdSelection)end local window=Virtual.new(s,s.
+host,height,pitch,function(sub,frame)local row=UI.ghostButton(sub,frame,
+'GridRow',UDim2.fromScale(1,1))row.Selectable=false local selection=UI.
+rowSelection(sub,row)local bindDecoration=if decorate then decorate(sub,row)else
+nil if o.Dividers then UI.cardDivider(sub,frame,'RowDivider')end local fixed,
+moving=layer(sub,row)local groupTitle:TextLabel?=nil local groupArrow:Frame?=nil
+if o.GroupBy then groupTitle=UI.label(sub,row,'',false,'GroupTitle')groupTitle.
+FontFace=Theme.Typography.SemiBoldFace groupTitle.Size=UDim2.new(1,-44,1,0)
+groupTitle.Position=UDim2.fromOffset(36,0)groupArrow=UI.glyph(sub,row,
+'chevronRight',12,(pitch-14)/2,nil,14)end local cells:{TextLabel}={}local tones:
+{[number]:Tone__DARKLUA_TYPE_u}={}local glyphs:{[number]:{scope:
+Scope__DARKLUA_TYPE_w,key:string,icon:GuiObject?}}={}for j,c in o.Columns do
+local cell=UI.label(sub,if j<=frozen then fixed else moving,'',false,c.Id)cell.
+TextXAlignment=c.Align or Enum.TextXAlignment.Left cell.TextTruncate=Enum.
+TextTruncate.AtEnd if o.CellTooltip then UI.tooltip(sub,cell,function()return if
+cell.TextFits then''else cell.Text end)end cells[j]=cell end local index=0 local
+disabled=false sub.owner:Give(function()if mounted[index]==cells then mounted[
+index]=nil end end)if extended and o.DragSelect~=false then sub.owner:Give(row.
+MouseButton1Down:Connect(function()dragged=false if enabled(index)and not
+control()and not shift()then selecting=index end end))sub.owner:Give(row.
+MouseEnter:Connect(function()local start=selecting if start and enabled(index)
+and(index~=start or dragged)then anchor=start dragged=true focusPointer()
+selectRow(index,false,true)end end))end local function paint(snap:boolean)local
+p=s.ctx.palette()selection(selected()[index]==true,o.AlternatingRows==true and
+index%2==0,snap)for j,cell in cells do cell.TextColor3=if disabled then p.
+TextDisabled else UI.toneColor(p,tones[j])end end Flux.effect(sub.owner,function
+()paint(false)end)sub.owner:Give(row.Activated:Connect(function(event)if dragged
+and event and event.UserInputType==Enum.UserInputType.MouseButton1 then dragged=
+false return end local group=groups[index]if group then cursor=index
+focusPointer()expand(nil,group,collapsed[group]==true)return end if disabled
+then return end focusPointer()selectRow(index,control(),shift())if o.RowClicked
+then o.RowClicked(index,get(index))end local now=os.clock()local col=1 if event
+and event.Position then local x=(event.Position.X-viewport.AbsolutePosition.X)/s
+.ctx.scale()if x>=frozenWidth then x+=offset end for j,c in o.Columns do x-=
+widths[c.Id]if x<0 then col=j break end end end if o.CellClicked and o.Columns[
+col]then o.CellClicked(index,get(index),o.Columns[col].Id)end if last==index and
+lastColumn==col and now-time<0.4 then if not o.Columns[col]or not beginEdit(nil,
+index,o.Columns[col].Id)then invoke(index)end last=0 else lastColumn=col last=
+index time=now end end))sub.owner:Give(row.InputBegan:Connect(function(event)if
+groups[index]or disabled or event.UserInputType~=Enum.UserInputType.MouseButton2
+then return end local pos=Vector2.new(event.Position.X,event.Position.Y)if o.
+RowContextRequested then o.RowContextRequested(index,pos)end if o.RowMenu then
+Actions.menuFlyout(sub,{Position=pos,Items=o.RowMenu(index,get(index))})end end)
+)return function(i:number)if editor and table.find(cells,editor.host::TextLabel)
+then cancelEdit()end if mounted[index]==cells then mounted[index]=nil end index=
+i mounted[index]=cells local data=get(i)local group=groups[i]if groupTitle and
+groupArrow then row.Selectable=group~=nil groupTitle.Visible=group~=nil
+groupArrow.Visible=group~=nil groupTitle.Text=group or''groupArrow.Rotation=if
+group and not collapsed[group]then 90 else 0 for j,cell in cells do cell.Visible
+=group==nil local glyph=glyphs[j]if glyph and glyph.icon then glyph.icon.Visible
+=group==nil end end end disabled=group==nil and o.Disabled~=nil and o.Disabled(i
+,data)row.Interactable=not disabled if bindDecoration then bindDecoration(data)
+end if group then paint(true)return end local x=0 for j,c in o.Columns do local
+cell=cells[j]local w=widths[c.Id]local value=data[c.Id]local shown=not hidden[c.
+Id]local tone=if c.Tone then c.Tone(value,data)else nil tones[j]=tone::
+Tone__DARKLUA_TYPE_u local inset=0 if c.Icon then local name=if shown then c.
+Icon(value,data)else nil local key=(name or'')..'/'..(tone or'')local glyph=
+glyphs[j]if not glyph or glyph.key~=key then if glyph then glyph.scope.owner:
+Destroy()end local scope=UI.child(sub,cell.Parent::GuiObject)glyph={scope=scope,
+key=key,icon=UI.icon(scope,scope.host,name,0,0,function(p)return UI.toneColor(p,
+tone or'Secondary')end,16)}glyphs[j]=glyph end if glyph.icon then glyph.icon.
+Visible=true glyph.icon.Position=UDim2.fromOffset(x+12,(pitch-16)/2)inset=24 end
+end cell.Visible=shown cell.Position=UDim2.fromOffset(x+12+inset,0)cell.Size=
+UDim2.fromOffset(math.max(0,w-24-inset),pitch)cell.Text=if c.Format then c.
+Format(value)elseif value==nil then''else tostring(value)if c.Render then c.
+Render(cell,value,data)end x+=w end paint(true)end end)viewport=window.view
+beginEdit=function(_:unknown,i:number,id:string)if s.owner:IsDestroyed()or not
+enabled(i)then return false end for j,c in o.Columns do local save=c.CommitEdit
+if c.Id~=id or not save then continue end cancelEdit()window.scroll(i)local cell
+=mounted[i][j]if j>frozen or frozenWidth==0 then local x=cell.Position.X.Offset-
+12 local visible=viewport.AbsoluteSize.X/s.ctx.scale()local target=math.max(0,
+math.min(x-frozenWidth,math.max(offset,x+widths[id]-visible)))viewport.
+CanvasPosition=Vector2.new(target,viewport.CanvasPosition.Y)end local data=get(i
+)local sub=UI.child(s,cell)editor=sub local box,shell=UI.field(sub,cell,c.Header
+,8,false,'CellEditor')shell.ZIndex=8 shell.Position=UDim2.fromOffset(-10,1)shell
+.Size=UDim2.new(1,20,1,-2)box.Text=if data[id]==nil then''else tostring(data[id]
+)sub.owner:Give(input.InputBegan:Connect(function(e)if e.KeyCode==Enum.KeyCode.
+Escape then cancelEdit()end end))sub.owner:Give(box.FocusLost:Connect(function(
+enter)if sub.owner:IsDestroyed()then return end local value=box.Text cancelEdit(
+)if enter then save(data,value,i)refresh(true)end end))box:CaptureFocus()return
+true end return false end viewport.Selectable=true viewport.Position=UDim2.
+fromOffset(0,32)viewport.SelectionImageObject=UI.frame(s,viewport,
+'NoFocusOutline',UDim2.new())do local ring=UI.frame(s,viewport,'RowFocus',UDim2.
+new())ring.ZIndex=6 ring.Visible=false UI.round(s,ring,Theme.Radius.Control)
+local stroke=UI.hairline(s.owner,ring,s.ctx.scale)UI.paint(s,function(p)stroke.
+Color=p.TextPrimary stroke.Thickness=2/s.ctx.scale()end)rowFocus=ring end s.
+owner:Give(gui:GetPropertyChangedSignal('SelectedObject'):Connect(function()
+placeFocus()if gui.SelectedObject==viewport then task.defer(holdSelection)end
+end))local function pin()offset=viewport.CanvasPosition.X/s.ctx.scale()strip.
+Position=UDim2.fromOffset(-offset,0)alignLayers()placeFocus()end s.owner:Give(
+viewport:GetPropertyChangedSignal('CanvasPosition'):Connect(pin))local budget=
+false local extentOnly=false local function layout()if s.owner:IsDestroyed()then
+return end cancelEdit()local available=math.floor(header.AbsoluteSize.X/s.ctx.
+scale())local viewportWidth=available local stars=0 local samples:{
+Row__DARKLUA_TYPE_P}={}local function measure(c:Column__DARKLUA_TYPE_T):number
+local w=UI.textWidth(c.Header)+42 local extra=if c.Icon then 48 else 24 for i=1,
+math.min(count,o.AutoSizeSample or 32)do if groups[i]then continue end local
+data=samples[i]or get(i)samples[i]=data local v=data[c.Id]w=math.max(w,UI.
 textWidth(if c.Format then c.Format(v)elseif v==nil then''else tostring(v))+
 extra)end return w end for _,c in o.Columns do if hidden[c.Id]then widths[c.Id]=
 0 continue end local w=manual[c.Id]or c.Width or'*'local min=math.max(28,c.
@@ -3481,39 +3488,39 @@ end end strip.Size=UDim2.fromOffset(x,32)empty.Visible=count==0 and not loading(
 )window.refresh(count,if x>viewportWidth then x else nil,extentOnly,budget)pin()
 budget=false extentOnly=false end refresh=function(force:boolean?)if s.owner:
 IsDestroyed()then return end local previous=count count=if source then source:
-Count()else#items extentOnly=source~=nil and not force and previous>0 and
-previous~=count table.clear(order)if not source and o.ClientSort and direction~=
-'None'then for i=1,count do order[i]=i end table.sort(order,function(a,b)local x
-,y=items[a][sortId],items[b][sortId]if direction=='Descending'then x,y=y,x end
-if type(x)=='number'and type(y)=='number'then return x<y end if type(x)~=type(y)
-then return type(x)<type(y)end return tostring(x)<tostring(y)end)end local
-groupBy=o.GroupBy if groupBy then assert(not source,
-'GroupBy requires array Items')local buckets:{[string]:{number}}={}local keys:{
-string}={}for i=1,count do local original=order[i]or i local key=groupBy(items[
-original])if not buckets[key]then buckets[key]={}table.insert(keys,key)end table
-.insert(buckets[key],original)end table.clear(groups)table.clear(order)count=0
-for _,key in keys do count+=1 groups[count]=key if not collapsed[key]then for _,
-idx in buckets[key]do count+=1 order[count]=idx end end end end if o.Key and not
-extentOnly and next(remembered)then local moved:{[number]:boolean}={}local
-cursorKey,anchorKey=remembered[cursor],remembered[anchor]local wanted:{[
-Key__DARKLUA_TYPE_Q]:boolean?}={}local missing=0 for _,key in remembered do
-wanted[key]=true missing+=1 end local function place(i:number,key:
-Key__DARKLUA_TYPE_Q)wanted[key]=nil missing-=1 moved[i]=true if key==cursorKey
-then cursor=i end if key==anchorKey then anchor=i end end local find=if source
-then source.IndexOf else nil if source and find then for _,key in table.clone(
-remembered)do local i=find(source,key)if i and i>=1 and i<=count then place(i,
-key)end end elseif source then for i,key in table.clone(remembered)do if i<=
-count and o.Key(get(i))==key then place(i,key)end end else for i=1,count do if
-missing==0 then break end local key=if groups[i]then nil else o.Key(get(i))if
-key~=nil and wanted[key]then place(i,key)end end end if missing==0 then set(
-moved)remember()else commit(moved)end end cursor=math.clamp(cursor,1,math.max(
-count,1))anchor=math.min(anchor,math.max(count,1))local trimmed:{[number]:
-boolean}?=nil for i in selected()do if i>count or groups[i]or(o.Disabled and not
-extentOnly and not enabled(i))then trimmed=trimmed or table.clone(selected())
-trimmed[i]=nil end end if trimmed then commit(trimmed)end layout()end local
-function setSort(_:unknown,id:string,order:Direction__DARKLUA_TYPE_S)if s.owner:
-IsDestroyed()or(sortId==id and direction==order)then return end for _,c in o.
-Columns do if c.Id==id and c.Sortable~=false then direction=order sortId=id
+Count()else#items if count~=previous then task.defer(holdSelection)end
+extentOnly=source~=nil and not force and previous>0 and previous~=count table.
+clear(order)if not source and o.ClientSort and direction~='None'then for i=1,
+count do order[i]=i end table.sort(order,function(a,b)local x,y=items[a][sortId]
+,items[b][sortId]if direction=='Descending'then x,y=y,x end if type(x)=='number'
+and type(y)=='number'then return x<y end if type(x)~=type(y)then return type(x)<
+type(y)end return tostring(x)<tostring(y)end)end local groupBy=o.GroupBy if
+groupBy then assert(not source,'GroupBy requires array Items')local buckets:{[
+string]:{number}}={}local keys:{string}={}for i=1,count do local original=order[
+i]or i local key=groupBy(items[original])if not buckets[key]then buckets[key]={}
+table.insert(keys,key)end table.insert(buckets[key],original)end table.clear(
+groups)table.clear(order)count=0 for _,key in keys do count+=1 groups[count]=key
+if not collapsed[key]then for _,idx in buckets[key]do count+=1 order[count]=idx
+end end end end if o.Key and not extentOnly and next(remembered)then local moved
+:{[number]:boolean}={}local cursorKey,anchorKey=remembered[cursor],remembered[
+anchor]local wanted:{[Key__DARKLUA_TYPE_Q]:boolean?}={}local missing=0 for _,key
+in remembered do wanted[key]=true missing+=1 end local function place(i:number,
+key:Key__DARKLUA_TYPE_Q)wanted[key]=nil missing-=1 moved[i]=true if key==
+cursorKey then cursor=i end if key==anchorKey then anchor=i end end local find=
+if source then source.IndexOf else nil if source and find then for _,key in
+table.clone(remembered)do local i=find(source,key)if i and i>=1 and i<=count
+then place(i,key)end end elseif source then for i,key in table.clone(remembered)
+do if i<=count and o.Key(get(i))==key then place(i,key)end end else for i=1,
+count do if missing==0 then break end local key=if groups[i]then nil else o.Key(
+get(i))if key~=nil and wanted[key]then place(i,key)end end end if missing==0
+then set(moved)remember()else commit(moved)end end cursor=math.clamp(cursor,1,
+math.max(count,1))anchor=math.min(anchor,math.max(count,1))local trimmed:{[
+number]:boolean}?=nil for i in selected()do if i>count or groups[i]or(o.Disabled
+and not extentOnly and not enabled(i))then trimmed=trimmed or table.clone(
+selected())trimmed[i]=nil end end if trimmed then commit(trimmed)end layout()end
+local function setSort(_:unknown,id:string,order:Direction__DARKLUA_TYPE_S)if s.
+owner:IsDestroyed()or(sortId==id and direction==order)then return end for _,c in
+o.Columns do if c.Id==id and c.Sortable~=false then direction=order sortId=id
 local changed=o.SortChanged if changed then changed(id,direction)end refresh(
 true)return end end end local function sort(_:unknown,id:string)setSort(nil,id,
 if sortId~=id or direction=='None'then'Ascending'elseif direction=='Ascending'
@@ -3610,37 +3617,37 @@ local step=if k==K.Home then 1 elseif k==K.End or target<cursor then-1 else 1
 target=math.clamp(target,1,math.max(1,count))while target>=1 and target<=count
 and not enabled(target)do target+=step end if target>=1 and target<=count then
 cursor=target window.scroll(target)if not control()or shift()then selectRow(
-target,control(),shift())end placeFocus()end end))s.owner:Give(function()if s.
-ctx.pointerFocus==viewport then s.ctx.pointerFocus=nil end if gui.SelectedObject
-==viewport then gui.SelectedObject=nil end end)s.owner:Give(header:
-GetPropertyChangedSignal('AbsoluteSize'):Connect(layout))Flux.effect(s.owner,
-function()stop()bar.Visible=loading()empty.Visible=count==0 and not bar.Visible
-fill.Position=UDim2.fromScale(0.325,0)if loading()and(not s.ctx.continuousMotion
-or s.ctx.continuousMotion())then fill.Position=UDim2.fromScale(-0.35,0)local t=
-game:GetService('TweenService'):Create(fill,TweenInfo.new(1.4,Enum.EasingStyle.
-Linear,Enum.EasingDirection.Out,-1),{Position=UDim2.fromScale(1,0)})anim=t t:
-Play()end end)refresh()if o.Height=='Fill'then UI.fillHeight(s,o.MinHeight,
-function(total)height=math.max(pitch,total-32)s.host.Size=UDim2.new(1,0,0,height
-+32)empty.Size=UDim2.new(1,0,0,height)window.resize(height)end)end local
-function assign(_:unknown,list:{number})if s.owner:IsDestroyed()then return end
-local result={}for _,i in list do if enabled(i)then result[i]=true cursor=i
-anchor=i if not extended then break end end end commit(result)end local config,
-id=o.Config,o.Id if config and id then config:Register(id,{GetValue=function(_)
-return read()end,SetValue=assign})s.owner:Give(function()config:Unregister(id)
-end)end return{BeginEdit=beginEdit,SetGroupExpanded=expand,GetSelected=function(
-_)return read()end,SetSelected=assign,ScrollIntoView=function(_,i)window.scroll(
-i)end,SetLoading=function(_,v)setLoading(v)end,SetEmpty=function(_,title,message
-)if not s.owner:IsDestroyed()then setEmpty(title,message)end end,Refresh=
-function(_,force)budget=true refresh(force)end,Sort=sort,SetSort=setSort,GetSort
-=function(_)return if direction=='None'then nil else sortId,direction end,
-SetColumnVisible=setVisible,IsColumnVisible=function(_,key)return hidden[key]==
-nil end,FitColumn=fit,CopySelection=copySelection,GetRow=function(_,i)return
-get(i)end,SetColumnWidth=resize,GetColumnWidth=function(_,key)return widths[key]
-end,Destroy=function(_)s.owner:Destroy()end}end return table.freeze({new=new})
-end function __DARKLUA_BUNDLE_MODULES.l():typeof(__modImpl())local v=
-__DARKLUA_BUNDLE_MODULES.cache.l if not v then v={c=__modImpl()}
-__DARKLUA_BUNDLE_MODULES.cache.l=v end return v.c end end do local function
-__modImpl()local Actions=__DARKLUA_BUNDLE_MODULES.i()local Theme=
+target,control(),shift())end placeFocus()task.defer(holdSelection)end end))s.
+owner:Give(function()if s.ctx.pointerFocus==viewport then s.ctx.pointerFocus=nil
+end if gui.SelectedObject==viewport then gui.SelectedObject=nil end end)s.owner:
+Give(header:GetPropertyChangedSignal('AbsoluteSize'):Connect(layout))Flux.
+effect(s.owner,function()stop()bar.Visible=loading()empty.Visible=count==0 and
+not bar.Visible fill.Position=UDim2.fromScale(0.325,0)if loading()and(not s.ctx.
+continuousMotion or s.ctx.continuousMotion())then fill.Position=UDim2.fromScale(
+-0.35,0)local t=game:GetService('TweenService'):Create(fill,TweenInfo.new(1.4,
+Enum.EasingStyle.Linear,Enum.EasingDirection.Out,-1),{Position=UDim2.fromScale(1
+,0)})anim=t t:Play()end end)refresh()if o.Height=='Fill'then UI.fillHeight(s,o.
+MinHeight,function(total)height=math.max(pitch,total-32)s.host.Size=UDim2.new(1,
+0,0,height+32)empty.Size=UDim2.new(1,0,0,height)window.resize(height)end)end
+local function assign(_:unknown,list:{number})if s.owner:IsDestroyed()then
+return end local result={}for _,i in list do if enabled(i)then result[i]=true
+cursor=i anchor=i if not extended then break end end end commit(result)end local
+config,id=o.Config,o.Id if config and id then config:Register(id,{GetValue=
+function(_)return read()end,SetValue=assign})s.owner:Give(function()config:
+Unregister(id)end)end return{BeginEdit=beginEdit,SetGroupExpanded=expand,
+GetSelected=function(_)return read()end,SetSelected=assign,ScrollIntoView=
+function(_,i)window.scroll(i)end,SetLoading=function(_,v)setLoading(v)end,
+SetEmpty=function(_,title,message)if not s.owner:IsDestroyed()then setEmpty(
+title,message)end end,Refresh=function(_,force)budget=true refresh(force)end,
+Sort=sort,SetSort=setSort,GetSort=function(_)return if direction=='None'then nil
+else sortId,direction end,SetColumnVisible=setVisible,IsColumnVisible=function(_
+,key)return hidden[key]==nil end,FitColumn=fit,CopySelection=copySelection,
+GetRow=function(_,i)return get(i)end,SetColumnWidth=resize,GetColumnWidth=
+function(_,key)return widths[key]end,Destroy=function(_)s.owner:Destroy()end}end
+return table.freeze({new=new})end function __DARKLUA_BUNDLE_MODULES.l():typeof(
+__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.l if not v then v={c=
+__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.l=v end return v.c end end do local
+function __modImpl()local Actions=__DARKLUA_BUNDLE_MODULES.i()local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local Grid=
 __DARKLUA_BUNDLE_MODULES.l()local typeIcons:{[string]:string}={string='text',
 number='number',boolean='checkbox',table='braces',['function']='code',thread=
@@ -6827,63 +6834,64 @@ Padding=UDim.new(0,gap)end)return scroll end local function attach(parent:
 Maid__DARKLUA_TYPE_l,navigation:Frame,content:Frame,ctx:Context__DARKLUA_TYPE_r,
 profile:boolean,onInvoke:()->(),horizontal:boolean?)local rail=list(parent,
 navigation,'TabList',4,ITEM_GAP)local footer=list(parent,navigation,
-'FooterItems',4,ITEM_GAP)local footCount=0 if horizontal then for _,bar in{rail,
-footer}do bar.ScrollingDirection=Enum.ScrollingDirection.X bar.
-AutomaticCanvasSize=Enum.AutomaticSize.X local layout=bar:FindFirstChildOfClass(
-'UIListLayout')if layout then layout.FillDirection=Enum.FillDirection.Horizontal
-end end end local navScope:Scope__DARKLUA_TYPE_w={owner=parent,ctx=ctx,host=
-navigation}local lane=UI.frame(navScope,navigation,'IndicatorLane',rail.Size)
-lane.ClipsDescendants=true lane.ZIndex=3 local pill=UI.frame(navScope,lane,
-'Indicator',UDim2.fromOffset(3,16))pill.AnchorPoint=Vector2.new(0,0.5)pill.
-BackgroundTransparency=0 pill.Visible=false UI.round(navScope,pill,'Pill')local
-tooltip=create(parent,'TextLabel',ctx.view,function(l:TextLabel)l.Name=
-'NavTooltip'l.Visible=false l.Active=false l.ZIndex=90 l.BackgroundTransparency=
-0 l.BorderSizePixel=0 l.Font=Theme.Typography.Body l.FontFace=Theme.Typography.
-BodyFace l.TextSize=Theme.Typography.CaptionSize l.TextXAlignment=Enum.
-TextXAlignment.Center l.Size=UDim2.fromOffset(64,28)end)UI.corner(parent,tooltip
-,Theme.Radius.Control)UI.tooltipShadow({owner=parent,ctx=ctx,host=navigation},
-tooltip)local tooltipStroke=UI.hairline(parent,tooltip,ctx.scale)local
-tooltipOwner:Entry__DARKLUA_TYPE_bo?=nil local function hideTooltip(ownerEntry:
-Entry__DARKLUA_TYPE_bo?)if ownerEntry==nil or tooltipOwner==ownerEntry then
-tooltipOwner=nil tooltip.Visible=false end end local function showTooltip(
-ownerEntry:Entry__DARKLUA_TYPE_bo,button:TextButton,labelText:string)local
-factor=ctx.scale()if navigation.AbsoluteSize.X/factor>=140 then hideTooltip(
-ownerEntry)return end tooltipOwner=ownerEntry tooltip.Text=labelText local
-textService=game:GetService('TextService')local bounds=textService:GetTextSize(
-labelText,tooltip.TextSize,tooltip.Font,Vector2.new(320,28))local w=math.max(40,
-math.ceil(bounds.X)+18)local viewSize=ctx.view.AbsoluteSize/factor local x=(
-button.AbsolutePosition.X+button.AbsoluteSize.X-ctx.view.AbsolutePosition.X)/
-factor+8 local y=(button.AbsolutePosition.Y+button.AbsoluteSize.Y*0.5-ctx.view.
-AbsolutePosition.Y)/factor-14 tooltip.Size=UDim2.fromOffset(w,28)tooltip.
-Position=Layout.pixels(Vector2.new(math.clamp(x,4,math.max(4,viewSize.X-w-4)),
-math.clamp(y,4,math.max(4,viewSize.Y-32))),ctx.view.AbsoluteSize,factor)tooltip.
-Visible=true end local entries:{Entry__DARKLUA_TYPE_bo}={}local current,choose=
-Flux.signal(nil::Entry__DARKLUA_TYPE_bo?)local overflow:{
-MenuItem__DARKLUA_TYPE_E}={}local more:TextButton?=nil if horizontal then local
-button=UI.ghostButton(navScope,navigation,'NavigationOverflow',UDim2.fromOffset(
-36,36))UI.glyph(navScope,button,'more',9,9,nil,18)UI.tooltip(navScope,button,
-'More pages')parent:Give(button.Activated:Connect(function()if#overflow>0 then
-Actions.menuFlyout(navScope,{Anchor=button,Items=overflow})end end))more=button
-end local function positionRail()local width=navigation.AbsoluteSize.X/ctx.
-scale()local collapsed=width<140 local fraction=math.clamp((width-Layout.Rail)/(
-176-Layout.Rail),0,1)local top=if profile then 8+math.round(56*fraction)else 8
-local edge=4+math.round(4*fraction)rail.Position=UDim2.fromOffset(edge,top)rail.
-Size=UDim2.new(1,-edge*2,1,-top-8)footer.Visible=footCount>0 local reserve=math.
-min(footCount*(if horizontal then 152+ITEM_GAP else ITEM_STRIDE),math.floor((if
-horizontal then width else navigation.AbsoluteSize.Y/ctx.scale())*0.45))if
-horizontal and more then local endPad=if profile then 52 else 4 local space=math
-.max(0,width-endPad-reserve-4)local buttons:{Entry__DARKLUA_TYPE_bo}={}for _,v
-in entries do if v.button.Parent==rail then table.insert(buttons,v)end end local
-stride=152+ITEM_GAP local clipped=#buttons*stride>space+ITEM_GAP local usable=
-math.max(0,space-(if clipped then 40 else 0))local capacity=math.max(1,math.
-floor((usable+ITEM_GAP)/stride))local selected=current()local active=if selected
-then table.find(buttons,selected)else nil table.clear(overflow)for i,v in
-buttons do local shown=i<=capacity if active and active>capacity then shown=i<
-capacity or i==active end v.button.Visible=shown v.button.Size=UDim2.fromOffset(
-math.min(152,usable),ITEM_HEIGHT)if not shown then table.insert(overflow,{Title=
-v.handle.Content.Name,Callback=function()v.handle:Select()onInvoke()end})end end
-more.Visible=#overflow>0 more.Position=UDim2.fromOffset(usable+6,6)rail.Position
-=UDim2.fromOffset(4,4)rail.Size=UDim2.new(0,usable,1,-8)footer.Position=UDim2.
+'FooterItems',4,ITEM_GAP)rail.Selectable=false footer.Selectable=false local
+footCount=0 if horizontal then for _,bar in{rail,footer}do bar.
+ScrollingDirection=Enum.ScrollingDirection.X bar.AutomaticCanvasSize=Enum.
+AutomaticSize.X local layout=bar:FindFirstChildOfClass('UIListLayout')if layout
+then layout.FillDirection=Enum.FillDirection.Horizontal end end end local
+navScope:Scope__DARKLUA_TYPE_w={owner=parent,ctx=ctx,host=navigation}local lane=
+UI.frame(navScope,navigation,'IndicatorLane',rail.Size)lane.ClipsDescendants=
+true lane.ZIndex=3 local pill=UI.frame(navScope,lane,'Indicator',UDim2.
+fromOffset(3,16))pill.AnchorPoint=Vector2.new(0,0.5)pill.BackgroundTransparency=
+0 pill.Visible=false UI.round(navScope,pill,'Pill')local tooltip=create(parent,
+'TextLabel',ctx.view,function(l:TextLabel)l.Name='NavTooltip'l.Visible=false l.
+Active=false l.ZIndex=90 l.BackgroundTransparency=0 l.BorderSizePixel=0 l.Font=
+Theme.Typography.Body l.FontFace=Theme.Typography.BodyFace l.TextSize=Theme.
+Typography.CaptionSize l.TextXAlignment=Enum.TextXAlignment.Center l.Size=UDim2.
+fromOffset(64,28)end)UI.corner(parent,tooltip,Theme.Radius.Control)UI.
+tooltipShadow({owner=parent,ctx=ctx,host=navigation},tooltip)local tooltipStroke
+=UI.hairline(parent,tooltip,ctx.scale)local tooltipOwner:Entry__DARKLUA_TYPE_bo?
+=nil local function hideTooltip(ownerEntry:Entry__DARKLUA_TYPE_bo?)if ownerEntry
+==nil or tooltipOwner==ownerEntry then tooltipOwner=nil tooltip.Visible=false
+end end local function showTooltip(ownerEntry:Entry__DARKLUA_TYPE_bo,button:
+TextButton,labelText:string)local factor=ctx.scale()if navigation.AbsoluteSize.X
+/factor>=140 then hideTooltip(ownerEntry)return end tooltipOwner=ownerEntry
+tooltip.Text=labelText local textService=game:GetService('TextService')local
+bounds=textService:GetTextSize(labelText,tooltip.TextSize,tooltip.Font,Vector2.
+new(320,28))local w=math.max(40,math.ceil(bounds.X)+18)local viewSize=ctx.view.
+AbsoluteSize/factor local x=(button.AbsolutePosition.X+button.AbsoluteSize.X-ctx
+.view.AbsolutePosition.X)/factor+8 local y=(button.AbsolutePosition.Y+button.
+AbsoluteSize.Y*0.5-ctx.view.AbsolutePosition.Y)/factor-14 tooltip.Size=UDim2.
+fromOffset(w,28)tooltip.Position=Layout.pixels(Vector2.new(math.clamp(x,4,math.
+max(4,viewSize.X-w-4)),math.clamp(y,4,math.max(4,viewSize.Y-32))),ctx.view.
+AbsoluteSize,factor)tooltip.Visible=true end local entries:{
+Entry__DARKLUA_TYPE_bo}={}local current,choose=Flux.signal(nil::
+Entry__DARKLUA_TYPE_bo?)local overflow:{MenuItem__DARKLUA_TYPE_E}={}local more:
+TextButton?=nil if horizontal then local button=UI.ghostButton(navScope,
+navigation,'NavigationOverflow',UDim2.fromOffset(36,36))UI.glyph(navScope,button
+,'more',9,9,nil,18)UI.tooltip(navScope,button,'More pages')parent:Give(button.
+Activated:Connect(function()if#overflow>0 then Actions.menuFlyout(navScope,{
+Anchor=button,Items=overflow})end end))more=button end local function
+positionRail()local width=navigation.AbsoluteSize.X/ctx.scale()local collapsed=
+width<140 local fraction=math.clamp((width-Layout.Rail)/(176-Layout.Rail),0,1)
+local top=if profile then 8+math.round(56*fraction)else 8 local edge=4+math.
+round(4*fraction)rail.Position=UDim2.fromOffset(edge,top)rail.Size=UDim2.new(1,-
+edge*2,1,-top-8)footer.Visible=footCount>0 local reserve=math.min(footCount*(if
+horizontal then 152+ITEM_GAP else ITEM_STRIDE),math.floor((if horizontal then
+width else navigation.AbsoluteSize.Y/ctx.scale())*0.45))if horizontal and more
+then local endPad=if profile then 52 else 4 local space=math.max(0,width-endPad-
+reserve-4)local buttons:{Entry__DARKLUA_TYPE_bo}={}for _,v in entries do if v.
+button.Parent==rail then table.insert(buttons,v)end end local stride=152+
+ITEM_GAP local clipped=#buttons*stride>space+ITEM_GAP local usable=math.max(0,
+space-(if clipped then 40 else 0))local capacity=math.max(1,math.floor((usable+
+ITEM_GAP)/stride))local selected=current()local active=if selected then table.
+find(buttons,selected)else nil table.clear(overflow)for i,v in buttons do local
+shown=i<=capacity if active and active>capacity then shown=i<capacity or i==
+active end v.button.Visible=shown v.button.Size=UDim2.fromOffset(math.min(152,
+usable),ITEM_HEIGHT)if not shown then table.insert(overflow,{Title=v.handle.
+Content.Name,Callback=function()v.handle:Select()onInvoke()end})end end more.
+Visible=#overflow>0 more.Position=UDim2.fromOffset(usable+6,6)rail.Position=
+UDim2.fromOffset(4,4)rail.Size=UDim2.new(0,usable,1,-8)footer.Position=UDim2.
 new(1,-reserve-endPad,0,4)footer.Size=UDim2.new(0,reserve,1,-8)else rail.Size=
 UDim2.new(1,-edge*2,1,-top-8-reserve)footer.Position=UDim2.new(0,edge,1,-reserve
 -8)footer.Size=UDim2.new(1,-edge*2,0,reserve)end lane.Position=rail.Position
@@ -6919,54 +6927,57 @@ Entry__DARKLUA_TYPE_bo)if current()==item or parent:IsDestroyed()or item.owner:
 IsDestroyed()then return end if current()then UI.dismiss(ctx)end local previous=
 current()travel=if previous then(previous.button.AbsolutePosition.Y-item.button.
 AbsolutePosition.Y)/ctx.scale()+offset else 0 local guiService=game:GetService(
-'GuiService')if ctx.pointerFocus and guiService.SelectedObject==ctx.pointerFocus
-then guiService.SelectedObject=nil ctx.pointerFocus=nil end choose(item)
-moveIndicator(1,if travel~=0 then motion.Slide else 0,0)reveal()end parent:Give(
-footer:GetPropertyChangedSignal('AbsoluteSize'):Connect(reveal))parent:Give(rail
-:GetPropertyChangedSignal('AbsoluteSize'):Connect(reveal))parent:Give(rail:
-GetPropertyChangedSignal('AbsoluteCanvasSize'):Connect(reveal))parent:Give(
-function()choose(nil)table.clear(entries)end)local function build(owner:
-Maid__DARKLUA_TYPE_l,options:Options__DARKLUA_TYPE_bm):Entry__DARKLUA_TYPE_bo
-serial+=1 local scope:Scope__DARKLUA_TYPE_w={owner=owner,ctx=ctx,host=content}
-local page=list(owner,content,options.Title,24,Theme.Space.Page)UI.
-adaptiveScroll(scope,page,3)local sectionHost:GuiObject=page local secondHost:((
-)->GuiObject)?=nil local setWide:((boolean)->())?=nil local sectionCount=0 if
-options.Columns==2 then local columns=UI.frame(scope,page,'Columns',UDim2.new(1,
-0,0,0))columns.AutomaticSize=Enum.AutomaticSize.Y UI.list(scope,columns,16).
-FillDirection=Enum.FillDirection.Horizontal local function stack(order:number)
-local frame=UI.frame(scope,columns,'Column'..order,UDim2.new(0.5,-8,0,0))frame.
-LayoutOrder=order frame.AutomaticSize=Enum.AutomaticSize.Y UI.list(scope,frame,
-Theme.Space.Page)return frame end local left,right=stack(1),stack(2)local wide,
-writeWide=Flux.signal(false)sectionHost=left secondHost=function()return if
-wide()then right else left end setWide=writeWide Flux.effect(owner,function()
-right.Visible=wide()left.Size=if wide()then UDim2.new(0.5,-8,0,0)else UDim2.new(
-1,0,0,0)end)end local pagePad=create(owner,'UIPadding',page,function(p:UIPadding
-)p.PaddingLeft=UDim.new(0,2)p.PaddingTop=UDim.new(0,2)p.PaddingRight=UDim.new(0,
-17)p.PaddingBottom=UDim.new(0,20)end)local pageInfo:Page__DARKLUA_TYPE_t={view=
-page,list=page:FindFirstChildOfClass('UIListLayout')::UIListLayout,inset=
-function()return pagePad.PaddingTop.Offset+pagePad.PaddingBottom.Offset end,wide
-=options.FullWidth}local heading=UI.label(scope,content,options.Title,false,
-'PageTitle')heading.Visible=false heading.FontFace=Theme.Typography.SemiBoldFace
-local padLeft,topY,titleY=22,68,18 local active,hover,pressed=false,false,false
-local pressedSig,setPressedSig=Flux.signal(false)local fade=UI.frame(scope,
-content,'PageFade',UDim2.new(1,-4,1,-4))fade.Position=UDim2.fromOffset(2,2)fade.
-ZIndex=3 fade.Visible=false UI.round(scope,fade,Theme.Radius.Surface)local rule=
-UI.frame(scope,content,'HeaderDivider',UDim2.new())rule.Visible=false local
-function scrollState()local amount=math.clamp(page.CanvasPosition.Y/(12*ctx.
-scale()),0,1)rule.Visible=active and amount>0 rule.BackgroundTransparency=1-
-amount end owner:Give(page:GetPropertyChangedSignal('CanvasPosition'):Connect(
-scrollState))local progress=1 local function place(progressValue:number)progress
-=progressValue local shift=math.round((1-progress)*(if topY<50 then 12 else 28))
-heading.Position=UDim2.fromOffset(padLeft+2,titleY+math.round(shift*0.4))page.
-Position=UDim2.fromOffset(padLeft,topY+shift)fade.BackgroundTransparency=
-progress fade.Visible=active and progress<1 end local enter=UI.transition(owner,
-1,place,false,ctx.motion)local function layoutPage()local cw=content.
-AbsoluteSize.X/ctx.scale()local compact=cw>0 and cw<420 local short=content.
-AbsoluteSize.Y/ctx.scale()<340 local gutter=if compact then 14 else 24 local
-margin=if options.FullWidth then gutter else math.max(gutter,math.floor((cw-1000
-)/2))if setWide then setWide(cw-2*margin>=816)end local top=if short then 6
-elseif compact then 12 else 18 local titleHeight=if short then 28 else 36
-heading.TextSize=if short then Theme.Typography.HeadingSize else Theme.
+'GuiService')local selected=guiService.SelectedObject if selected then local
+last=game:GetService('UserInputService'):GetLastInputType().Name local pointer=
+last:find('^Mouse')~=nil or last=='Touch'if selected==ctx.pointerFocus or(
+pointer and selected:IsDescendantOf(ctx.view))then guiService.SelectedObject=nil
+ctx.pointerFocus=nil end end choose(item)moveIndicator(1,if travel~=0 then
+motion.Slide else 0,0)reveal()end parent:Give(footer:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(reveal))parent:Give(rail:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(reveal))parent:Give(rail:GetPropertyChangedSignal(
+'AbsoluteCanvasSize'):Connect(reveal))parent:Give(function()choose(nil)table.
+clear(entries)end)local function build(owner:Maid__DARKLUA_TYPE_l,options:
+Options__DARKLUA_TYPE_bm):Entry__DARKLUA_TYPE_bo serial+=1 local scope:
+Scope__DARKLUA_TYPE_w={owner=owner,ctx=ctx,host=content}local page=list(owner,
+content,options.Title,24,Theme.Space.Page)UI.adaptiveScroll(scope,page,3)UI.
+focusRing(scope,page,Theme.Radius.Control)local sectionHost:GuiObject=page local
+secondHost:(()->GuiObject)?=nil local setWide:((boolean)->())?=nil local
+sectionCount=0 if options.Columns==2 then local columns=UI.frame(scope,page,
+'Columns',UDim2.new(1,0,0,0))columns.AutomaticSize=Enum.AutomaticSize.Y UI.list(
+scope,columns,16).FillDirection=Enum.FillDirection.Horizontal local function
+stack(order:number)local frame=UI.frame(scope,columns,'Column'..order,UDim2.new(
+0.5,-8,0,0))frame.LayoutOrder=order frame.AutomaticSize=Enum.AutomaticSize.Y UI.
+list(scope,frame,Theme.Space.Page)return frame end local left,right=stack(1),
+stack(2)local wide,writeWide=Flux.signal(false)sectionHost=left secondHost=
+function()return if wide()then right else left end setWide=writeWide Flux.
+effect(owner,function()right.Visible=wide()left.Size=if wide()then UDim2.new(0.5
+,-8,0,0)else UDim2.new(1,0,0,0)end)end local pagePad=create(owner,'UIPadding',
+page,function(p:UIPadding)p.PaddingLeft=UDim.new(0,2)p.PaddingTop=UDim.new(0,2)p
+.PaddingRight=UDim.new(0,17)p.PaddingBottom=UDim.new(0,20)end)local pageInfo:
+Page__DARKLUA_TYPE_t={view=page,list=page:FindFirstChildOfClass('UIListLayout')
+::UIListLayout,inset=function()return pagePad.PaddingTop.Offset+pagePad.
+PaddingBottom.Offset end,wide=options.FullWidth}local heading=UI.label(scope,
+content,options.Title,false,'PageTitle')heading.Visible=false heading.FontFace=
+Theme.Typography.SemiBoldFace local padLeft,topY,titleY=22,68,18 local active,
+hover,pressed=false,false,false local pressedSig,setPressedSig=Flux.signal(false
+)local fade=UI.frame(scope,content,'PageFade',UDim2.new(1,-4,1,-4))fade.Position
+=UDim2.fromOffset(2,2)fade.ZIndex=3 fade.Visible=false UI.round(scope,fade,Theme
+.Radius.Surface)local rule=UI.frame(scope,content,'HeaderDivider',UDim2.new())
+rule.Visible=false local function scrollState()local amount=math.clamp(page.
+CanvasPosition.Y/(12*ctx.scale()),0,1)rule.Visible=active and amount>0 rule.
+BackgroundTransparency=1-amount end owner:Give(page:GetPropertyChangedSignal(
+'CanvasPosition'):Connect(scrollState))local progress=1 local function place(
+progressValue:number)progress=progressValue local shift=math.round((1-progress)*
+(if topY<50 then 12 else 28))heading.Position=UDim2.fromOffset(padLeft+2,titleY+
+math.round(shift*0.4))page.Position=UDim2.fromOffset(padLeft,topY+shift)fade.
+BackgroundTransparency=progress fade.Visible=active and progress<1 end local
+enter=UI.transition(owner,1,place,false,ctx.motion)local function layoutPage()
+local cw=content.AbsoluteSize.X/ctx.scale()local compact=cw>0 and cw<420 local
+short=content.AbsoluteSize.Y/ctx.scale()<340 local gutter=if compact then 14
+else 24 local margin=if options.FullWidth then gutter else math.max(gutter,math.
+floor((cw-1000)/2))if setWide then setWide(cw-2*margin>=816)end local top=if
+short then 6 elseif compact then 12 else 18 local titleHeight=if short then 28
+else 36 heading.TextSize=if short then Theme.Typography.HeadingSize else Theme.
 Typography.TitleSize titleY=top heading.Size=UDim2.new(1,-2*margin,0,titleHeight
 )padLeft=margin-2 topY=top+titleHeight+(if short then 6 else 14)pagePad.
 PaddingRight=UDim.new(0,margin-4)pagePad.PaddingBottom=UDim.new(0,if compact
@@ -7208,13 +7219,17 @@ Motion.Slide)else cancelAnimate()card.Position=goal end end Flux.effect(s.owner,
 place)s.owner:Give(s.ctx.view:GetPropertyChangedSignal('AbsoluteSize'):Connect(
 place))if o.Anchor then s.owner:Give(o.Anchor:GetPropertyChangedSignal(
 'AbsolutePosition'):Connect(place))s.owner:Give(o.Anchor:
-GetPropertyChangedSignal('AbsoluteSize'):Connect(place))end s.owner:Give(input.
-InputBegan:Connect(function(key)if key.KeyCode==Enum.KeyCode.Escape then s.owner
-:Destroy()end end))return{Destroy=function(_:unknown)s.owner:Destroy()end}end
-return table.freeze({new=new})end function __DARKLUA_BUNDLE_MODULES.Z():typeof(
-__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.Z if not v then v={c=
-__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.Z=v end return v.c end end do local
-function __modImpl()local textService=game:GetService('TextService')local Theme=
+GetPropertyChangedSignal('AbsoluteSize'):Connect(place))local anchor=o.Anchor
+local node:Instance?=anchor while node and node~=s.ctx.view do if node:IsA(
+'GuiObject')then s.owner:Give(node:GetPropertyChangedSignal('Visible'):Connect(
+function()if not UI.visibleIn(anchor,s.ctx.view)then s.owner:Destroy()end end))
+end node=node.Parent end end s.owner:Give(input.InputBegan:Connect(function(key)
+if key.KeyCode==Enum.KeyCode.Escape then s.owner:Destroy()end end))return{
+Destroy=function(_:unknown)s.owner:Destroy()end}end return table.freeze({new=new
+})end function __DARKLUA_BUNDLE_MODULES.Z():typeof(__modImpl())local v=
+__DARKLUA_BUNDLE_MODULES.cache.Z if not v then v={c=__modImpl()}
+__DARKLUA_BUNDLE_MODULES.cache.Z=v end return v.c end end do local function
+__modImpl()local textService=game:GetService('TextService')local Theme=
 __DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local function
 new(parent:Scope__DARKLUA_TYPE_w,o:Options__DARKLUA_TYPE_bx)local dialogWidth=
 420 local innerW=dialogWidth-48 local titleBounds=textService:GetTextSize(o.

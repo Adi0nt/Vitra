@@ -363,6 +363,19 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 	-- WinUI only draws focus for keyboard and gamepad input, around the current row.
 	local rowFocus: Frame? = nil
 	local keyboard = false
+	-- Roblox moves the selection on arrow keys by itself. Point it back at the grid until the
+	-- cursor is on the first or last row, so a gamepad can still leave. Callers defer this, because
+	-- Roblox may still be handling the key that moved the cursor.
+	local function holdSelection()
+		if s.owner:IsDestroyed() then
+			return
+		end
+		local sideways = if o.GroupBy or o.RowExpand then viewport else nil
+		viewport.NextSelectionUp = if cursor > 1 and count > 0 then viewport else nil :: any
+		viewport.NextSelectionDown = if cursor < count then viewport else nil :: any
+		viewport.NextSelectionLeft = sideways :: any
+		viewport.NextSelectionRight = sideways :: any
+	end
 	local function placeFocus()
 		local ring = rowFocus
 		if not ring then
@@ -379,6 +392,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		s.ctx.pointerFocus = viewport
 		gui.SelectedObject = viewport
 		placeFocus()
+		task.defer(holdSelection)
 	end
 	local window = Virtual.new(s, s.host, height, pitch, function(sub, frame)
 		local row = UI.ghostButton(sub, frame, "GridRow", UDim2.fromScale(1, 1))
@@ -650,7 +664,12 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end)
 		rowFocus = ring
 	end
-	s.owner:Give(gui:GetPropertyChangedSignal("SelectedObject"):Connect(placeFocus))
+	s.owner:Give(gui:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+		placeFocus()
+		if gui.SelectedObject == viewport then
+			task.defer(holdSelection)
+		end
+	end))
 	local function pin()
 		offset = viewport.CanvasPosition.X / s.ctx.scale()
 		strip.Position = UDim2.fromOffset(-offset, 0)
@@ -747,6 +766,9 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end
 		local previous = count
 		count = if source then source:Count() else #items
+		if count ~= previous then
+			task.defer(holdSelection)
+		end
 		extentOnly = source ~= nil and not force and previous > 0 and previous ~= count
 		table.clear(order)
 		if not source and o.ClientSort and direction ~= "None" then
@@ -1204,6 +1226,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				selectRow(target, control(), shift())
 			end
 			placeFocus()
+			task.defer(holdSelection)
 		end
 	end))
 	s.owner:Give(function()

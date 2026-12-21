@@ -30,7 +30,11 @@ local function signal()
 end
 local heldKeys: { [any]: boolean } = {}
 local focusedTextBox: any = nil
+local lastInput = "Keyboard"
 local input = {
+	GetLastInputType = function()
+		return { Name = lastInput }
+	end,
 	IsKeyDown = function(_, key)
 		return heldKeys[key] == true
 	end,
@@ -2867,7 +2871,37 @@ do
 	services.GuiService.SelectedObject = objects.Viewport
 	away:Select()
 	assert(services.GuiService.SelectedObject == objects.Viewport)
+	-- Arrow keys, then a click on another tab.
+	clicked:Select()
+	lastInput = "MouseButton1"
+	away:Select()
+	assert(services.GuiService.SelectedObject == nil)
+	lastInput = "Keyboard"
+	-- Arrow keys stay in a grid until its first or last row.
+	local clickedRows = objects.Viewport
+	local runLater = env.task.defer
+	env.task.defer = function(fn)
+		fn()
+	end
+	local short = away:AddSection():AddDataGrid({ Columns = { { Id = "c", Header = "C" } }, Items = { { c = 1 }, { c = 2 } } })
+	local rows = objects.Viewport
+	services.GuiService.SelectedObject = rows
+	services.GuiService.Changed.fire()
+	assert(rows.NextSelectionUp == nil and rows.NextSelectionDown == rows)
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Down }, false)
+	assert(rows.NextSelectionUp == rows and rows.NextSelectionDown == nil)
+	env.task.defer = runLater
+	short:Destroy()
 	services.GuiService.SelectedObject = nil
+	-- A tip closes together with the page its anchor is on.
+	clicked:Select()
+	dynamic:TeachingTip({ Title = "Tip", Content = "About the grid", Anchor = clickedRows })
+	local tip = objects.TeachingTip
+	clicked.Content.Changed.fire()
+	assert(not tip.disposed)
+	away:Select()
+	clicked.Content.Changed.fire()
+	assert(tip.disposed)
 	home:Select()
 	clicked:Destroy()
 	away:Destroy()
