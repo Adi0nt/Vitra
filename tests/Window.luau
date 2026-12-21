@@ -227,6 +227,17 @@ core.Flux.create = function(...)
 	return obj
 end
 core.IconMasks = loadModule("src/Core/IconMasks.luau", env)
+local serde = require("@lune/serde")
+services.HttpService = {
+	JSONEncode = function(_, data)
+		return serde.encode("json", data)
+	end,
+	JSONDecode = function(_, json)
+		return serde.decode("json", json)
+	end,
+}
+core.Config = loadModule("src/Core/Config.luau", env)
+core.Appearance = loadModule("src/Core/Appearance.luau", env)
 core.UI = loadModule("src/Core/UI.luau", env)
 local virtualEnv = table.clone(env)
 local simulatedTime: number? = nil
@@ -285,6 +296,7 @@ for _, name in
 		"AutoSuggest",
 		"Dropdown",
 		"ColorPicker",
+		"ThemePicker",
 		"Choice",
 		"Feedback",
 		"NumberBox",
@@ -658,6 +670,21 @@ do
 		grid:ScrollIntoView(i)
 	end
 	assert(liveObjects == size and liveConnections == links and reads < 1100)
+	local savedTheme = w:GetTheme()
+	for _, name in { "Aquatic", "Desert", "Dusk", "Night sky" } do
+		w:SetTheme(name)
+		grid:ScrollIntoView(1)
+		grid:ScrollIntoView(n)
+		local found = false
+		for _, obj in registry do
+			if obj.Name == "x" and not obj.disposed and obj.Text == tostring(n) then
+				assert(obj.TextColor3 == core.Theme.Palettes[name].TextPrimary)
+				found = true
+			end
+		end
+		assert(found and liveObjects == size and liveConnections == links)
+	end
+	w:SetTheme(savedTheme)
 	grid:SetColumnWidth("x", 12)
 	assert(grid:GetColumnWidth("x") == 65)
 	objects.Resize_x.MouseMoved.fire(20, 10)
@@ -2187,6 +2214,11 @@ local color, t = picker:GetValue()
 assert(color == objects.Swatch.BackgroundColor3 and t == 0.5)
 w:SetTheme("Light")
 assert(objects.Flyout.BackgroundColor3 == core.Theme.Light.FlyoutFillDefault)
+for _, name in { "Aquatic", "Desert", "Dusk", "Night sky" } do
+	w:SetTheme(name)
+	local p = core.Theme.Palettes[name]
+	assert(objects.Flyout.BackgroundColor3 == p.FlyoutFillDefault and objects.Input.TextColor3 == p.TextPrimary)
+end
 w:SetTheme("Dark")
 local oldPopup = objects.Flyout
 w:Dialog({
@@ -2201,12 +2233,13 @@ w:Dialog({
 	Secondary = { Title = "No" },
 })
 assert(oldPopup.disposed)
-for _, mode in { "Light", "Dark" } do
+for _, mode in { "Light", "Aquatic", "Desert", "Dusk", "Night sky", "Dark" } do
 	w:SetTheme(mode)
-	local p = core.Theme[mode]
+	local p = core.Theme.Palettes[mode]
 	assert(objects.Backdrop.BackgroundTransparency == p.ScrimTransparency)
 	assert(objects.Flyout.BackgroundColor3 == p.DialogFill and objects.Footer.BackgroundColor3 == p.LayerFillAlt)
 	assert(objects.DialogBody.TextColor3 == p.TextPrimary)
+	assert(objects.Flyout.UIStroke.Color == p.DialogStroke)
 	assert(objects.Yes.BackgroundColor3 == p.AccentFillDefault)
 	assert(objects.No.BackgroundColor3 == core.Theme.buttonFill(p, p.LayerFillAlt, false, false, false))
 	objects.Yes.MouseEnter.fire()
@@ -2318,6 +2351,13 @@ timers[timer] = nil
 timer.run()
 assert(objects.Toast.disposed)
 objects.Appearance.Activated.fire()
+local darkPreview
+for _, item in registry do
+	if item.Name == "PreviewAction" and item:IsDescendantOf(objects.Theme_Dark) then
+		darkPreview = item
+	end
+end
+assert(darkPreview and objects.Theme_Dark.Selectable and objects.Theme_Light.Selectable)
 assert(objects.ResolvedAccent.BackgroundColor3 == core.Theme.Dark.AccentFillDefault)
 objects["Swatch_Steel blue"].Activated.fire()
 assert(objects.ResolvedHex.Text == "#88C8E0")
@@ -2325,23 +2365,39 @@ objects.Swatch_Marigold.Activated.fire()
 local chosen = objects.ResolvedAccent.BackgroundColor3
 assert(objects.ResolvedHex.Text == "#" .. string.upper(chosen:ToHex()))
 assert(
-	objects["Use custom color"].BackgroundColor3
+	darkPreview.BackgroundColor3
 		== core.Theme.withAccent(core.Theme.Dark, rb.Color3.fromRGB(255, 185, 0)).AccentFillDefault
 )
-objects.Menu_Theme.Activated.fire()
-objects.Light.Activated.fire()
+objects.Theme_Light.Activated.fire()
 assert(objects.ResolvedAccent.BackgroundColor3 ~= chosen)
 assert(objects.Content.BackgroundColor3 == core.Theme.Light.LayerFillDefault)
-objects.Menu_Theme.Activated.fire()
-objects.Dark.Activated.fire()
-objects.ToggleSplitMenu.Activated.fire()
-objects.Orchid.Activated.fire()
+objects.Theme_Dark.Activated.fire()
+objects.Swatch_Orchid.Activated.fire()
 assert(
-	objects["Use custom color"].BackgroundColor3
+	darkPreview.BackgroundColor3
 		== core.Theme.withAccent(core.Theme.Dark, rb.Color3.fromRGB(177, 102, 232)).AccentFillDefault
 )
-objects["Use custom color"].Activated.fire()
-createdToggles[2].Activated.fire()
+objects.Recent_2.Activated.fire()
+assert(darkPreview.BackgroundColor3 == chosen)
+objects["View colors"].Activated.fire()
+objects.Input.Text = "#445566"
+objects.Input.FocusLost.fire()
+objects.Backdrop.Activated.fire()
+assert(objects.Flyout.disposed and darkPreview.BackgroundColor3 == chosen)
+objects["View colors"].Activated.fire()
+objects.Input.Text = "#112233"
+objects.Input.FocusLost.fire()
+assert(objects.Preview.BackgroundColor3 == rb.Color3.fromHex("112233") and darkPreview.BackgroundColor3 == chosen)
+objects.Done.Activated.fire()
+assert(
+	darkPreview.BackgroundColor3
+		== core.Theme.withAccent(core.Theme.Dark, rb.Color3.fromHex("112233")).AccentFillDefault
+)
+objects.Theme_Aquatic.Activated.fire()
+assert(objects.Content.BackgroundColor3 == core.Theme.Palettes.Aquatic.LayerFillDefault)
+objects["Reset to defaults"].Activated.fire()
+assert(not objects.Recent_1.Visible and darkPreview.BackgroundColor3 == core.Theme.Dark.AccentFillDefault)
+objects.Theme_Light.Activated.fire()
 assert(objects.Content.BackgroundColor3 == core.Theme.Light.LayerFillDefault)
 objects["Expand_Preview notifications"].Activated.fire()
 objects["Pin previews"].Activated.fire()
@@ -3793,3 +3849,235 @@ top:Destroy()
 assert(not divider.Visible)
 dynamic:Destroy()
 print("Flux lifetime and scaling tests passed")
+
+do
+	local function ratio(a, b)
+		local x, y = core.Theme.luminance(a), core.Theme.luminance(b)
+		return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
+	end
+	for _, name in { "Light", "Dark", "Aquatic", "Desert", "Dusk", "Night sky" } do
+		local p = core.Theme.Palettes[name]
+		assert(table.isfrozen(p) and p.IsContrast == (name ~= "Light" and name ~= "Dark"))
+		for key, value in core.Theme.Dark do
+			assert(typeof(p[key]) == typeof(value), name .. " missing " .. key)
+		end
+		for _, fill in { p.AccentFillDefault, p.AccentFillHover, p.AccentFillPressed } do
+			assert(ratio(fill, p.TextOnAccent) >= (if p.IsContrast then 7 else 4.5))
+		end
+		for _, bg in
+			{
+				p.CardFillDefault,
+				p.LayerFillDefault,
+				p.LayerFillAlt,
+				p.DialogFill,
+				p.FlyoutFillDefault,
+				p.ControlAlt,
+				p.ControlAltHover,
+				p.ControlAltPressed,
+				p.ControlFillDefault,
+				p.ControlFillDisabled,
+				p.ControlFillHover,
+				p.ControlFillPressed,
+				p.ControlFillFocused,
+				p.ControlSolid,
+			}
+		do
+			assert(ratio(bg, p.TextPrimary) >= 7)
+			if p.IsContrast then
+				for _, key in
+					{
+						"TextSecondary",
+						"TextDisabled",
+						"AccentText",
+						"AccentTextHover",
+						"AccentTextPressed",
+						"FocusStroke",
+						"AccentFillDefault",
+						"StatusWarning",
+						"StatusError",
+						"StatusSuccess",
+						"StatusInfo",
+					}
+				do
+					assert(ratio(bg, p[key]) >= 7, `{name} {key}: {ratio(bg, p[key])}`)
+				end
+			end
+		end
+		if p.IsContrast then
+			assert(
+				p.FocusStroke ~= p.AccentFillDefault
+					and p.TextDisabled ~= p.TextSecondary
+					and p.TextDisabled ~= p.TextPrimary
+			)
+			assert(core.Theme.withAccent(p, rb.Color3.new()) == p)
+			assert(ratio(p.AccentBase, core.Theme.accentInk(p.AccentBase)) >= 7)
+		end
+	end
+end
+do
+	local before, links = liveObjects, liveConnections
+	local gui = services.GuiService
+	gui.ReducedMotionEnabled = true
+	gui.PreferredTransparency = 0.5
+	gui.PreferredTextSize = { Name = "Large" }
+	local savedSize = services.TextService.GetTextSize
+	local measurements = 0
+	services.TextService.GetTextSize = function(...)
+		measurements += 1
+		return savedSize(...)
+	end
+	local changes = 0
+	local win = Window.new({
+		Parent = {},
+		Title = "Preferences",
+		Acrylic = true,
+		AppearanceChanged = function(settings)
+			changes += 1
+			settings.Theme = "Light"
+			table.clear(settings.RecentColors)
+		end,
+	})
+	local shell = objects.Window
+	local initial = win:GetAppearance()
+	assert(
+		initial.Theme == "Dark"
+			and initial.Motion == nil
+			and initial.Scale == nil
+			and initial.TransparencyEffects == nil
+	)
+	assert(win:GetMotion() == "Reduced" and initial.Backdrop == "Acrylic" and shell.BackgroundTransparency == 0.06)
+	local sec = win:AddTab({ Title = "Options" }):AddSection()
+	local painted
+	local card = sec:AddSettingsCard({
+		Title = "Sample card",
+		Description = "Two lines",
+		Icon = "color",
+		Trailing = function(frame, owner, paint)
+			paint(function(p)
+				painted = p.TextSecondary
+			end)
+			owner:Give(function()
+				painted = nil
+			end)
+		end,
+	})
+	local exp = sec:AddSettingsExpander({ Title = "Nested", Description = "Expand this group", Default = true })
+	exp.Content:AddToggle({ Title = "Nested setting", Default = true })
+	local track = objects.Switch
+	assert(objects.ExpandedContent.Position.X.Offset > 0 and exp:GetValue())
+	objects.Expand_Nested.Activated.fire()
+	assert(not exp:GetValue() and not objects.ExpanderClip.Visible)
+	exp:SetValue(true)
+	local picker = sec:AddThemePicker({
+		Title = "Preview",
+		Default = "Dark",
+		Callback = function(name)
+			win:SetTheme(name)
+		end,
+	})
+	objects.Preview.AbsoluteSize = rb.Vector2.new(280, 400)
+	objects.Preview.Changed.fire()
+	assert(
+		objects.Theme_Light.NextSelectionRight == objects.Theme_Dark
+			and objects.Theme_Light.NextSelectionDown == objects.Theme_Aquatic
+	)
+	gui.SelectedObject = objects.Theme_Aquatic
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.Return, UserInputType = kinds.Keyboard }, false)
+	assert(picker:GetValue() == "Aquatic" and win:GetTheme() == "Aquatic")
+	gui.SelectedObject = objects.Theme_Dark
+	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.ButtonA, UserInputType = kinds.Gamepad1 }, false)
+	assert(picker:GetValue() == "Dark" and win:GetTheme() == "Dark")
+	gui.SelectedObject = nil
+	local oldCount = measurements
+	gui.PreferredTextSize = { Name = "Largest" }
+	gui.PreferredTransparency = 0
+	gui.ReducedMotionEnabled = false
+	gui.Changed.fire()
+	assert(measurements > oldCount and win:GetMotion() == "Full" and shell.BackgroundTransparency == 0)
+	local custom = rb.Color3.new(0.133, 0.234, 0.825)
+	win:SetAccent(custom)
+	win:SetAccentTitleBar(true)
+	local cfg = core.Config.new()
+	cfg:Register("appearance", {
+		GetValue = function()
+			return win:GetAppearance()
+		end,
+		SetValue = function(_, s)
+			win:ApplyAppearance(s)
+		end,
+	})
+	local customData = cfg:Serialize()
+	local ramp = {}
+	for i, k in
+		{ "AccentDark3", "AccentDark2", "AccentDark1", "Accent", "AccentLight1", "AccentLight2", "AccentLight3" }
+	do
+		ramp[k] = rb.Color3.fromRGB(12 * i, 28 * i, 32 * i)
+	end
+	win:SetAccent(ramp)
+	win:SetMotion("Off")
+	win:SetScale(1.25)
+	local nextState = win:GetAppearance()
+	nextState.Backdrop = "Mica"
+	nextState.TransparencyEffects = true
+	win:ApplyAppearance(nextState)
+	gui.ReducedMotionEnabled = true
+	gui.Changed.fire()
+	assert(win:GetMotion() == "Off" and shell.BackgroundTransparency == 0.045)
+	local saved = cfg:Serialize()
+	local notified = changes
+	win:ApplyAppearance(win:GetAppearance())
+	assert(changes == notified)
+	local paintColor
+	local flyout = win:Flyout({
+		Anchor = objects.Theme_Dark,
+		Build = function() end,
+		Paint = function(_, p)
+			paintColor = p.AccentFillDefault
+		end,
+	})
+	local panel = objects.Flyout
+	assert(panel.BackgroundTransparency == 0 and paintColor == ramp.AccentLight2)
+	nextState.Backdrop = "Acrylic"
+	win:ApplyAppearance(nextState)
+	assert(panel.BackgroundTransparency > 0 and not panel.disposed)
+	win:SetTheme("Desert")
+	assert(panel.BackgroundTransparency == 0 and paintColor == core.Theme.Palettes.Desert.AccentFillDefault)
+	assert(panel.UIStroke.Color == core.Theme.Palettes.Desert.StrokeStrong)
+	flyout:Destroy()
+	for _, name in { "Aquatic", "Desert", "Dusk", "Night sky" } do
+		objects["Theme_" .. name].Activated.fire()
+		local p = core.Theme.Palettes[name]
+		assert(win:GetPalette() == p and picker:GetValue() == name and win:GetTheme() == name)
+		assert(painted == p.TextSecondary and track.BackgroundColor3 == p.AccentFillDefault)
+		assert(objects.Theme_Dark.SelectionImageObject.UIStroke.Color == p.FocusStroke)
+		assert(shell.BackgroundTransparency == 0 and objects.TitleBar.BackgroundColor3 == p.AccentBase)
+		win:SetAccent(p.LayerFillAlt)
+		assert(win:GetResolvedAccent() == p.AccentFillDefault and objects.TitleBar.BackgroundColor3 == p.AccentBase)
+	end
+	local count = changes
+	assert(cfg:Deserialize(saved))
+	assert(changes == count + 1 and win:GetTheme() == "Dark" and win:GetResolvedAccent() == ramp.AccentLight2)
+	assert(win:GetScale() == 1.25 and win:GetMotion() == "Off" and win:GetAccentTitleBar())
+	assert(win:GetAppearance().RecentColors[1] == ramp.Accent:ToHex() and shell.BackgroundTransparency == 0.045)
+	win:SetTheme("Light")
+	assert(win:GetResolvedAccent() == ramp.AccentDark1)
+	assert(cfg:Deserialize(customData) and win:GetAccent() == custom and win:GetMotion() == "Reduced")
+	local invalid = win:GetAppearance()
+	invalid.Theme = "Desert"
+	invalid.Accent = { 1, 2, 3 }
+	assert(not pcall(win.ApplyAppearance, win, invalid) and win:GetTheme() == "Dark" and win:GetAccent() == custom)
+	win:ApplyAppearance(initial)
+	assert(win:GetAppearance().Accent == nil and #win:GetAppearance().RecentColors == 0 and not win:GetAccentTitleBar())
+	card:Destroy()
+	assert(painted == nil)
+	win:Destroy()
+	gui.ReducedMotionEnabled = nil
+	gui.PreferredTransparency = nil
+	gui.PreferredTextSize = nil
+	services.TextService.GetTextSize = savedSize
+	assert(
+		not next(timers) and liveObjects == before and liveConnections == links,
+		`Appearance leaked {liveObjects - before} objects and {liveConnections - links} connections`
+	)
+	print("Appearance, contrast, preferences, persistence and teardown passed")
+end

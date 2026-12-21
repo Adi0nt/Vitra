@@ -9,6 +9,8 @@ export type Options = {
 	Icon: string?,
 	Description: string?,
 	Default: Color3?,
+	ButtonText: string?,
+	Confirm: boolean?,
 	Transparency: number?,
 	Callback: ((Color3, number) -> ())?,
 }
@@ -47,9 +49,40 @@ local function hueSequence(): ColorSequence
 		ColorSequenceKeypoint.new(1, Color3.fromHSV(1, 1, 1)),
 	})
 end
-local function new(parent: UI.Scope, o: Options)
+local function colorState(
+	initial: Color3,
+	initialAlpha: number,
+	allowAlpha: boolean,
+	callback: ((Color3, number) -> ())?
+)
+	local initH, initS, initV = initial:ToHSV()
+	local colorSig, setColor = Flux.signal(initial)
+	local alphaSig, setAlpha = Flux.signal(initialAlpha)
+	local hsvSig, setHSV = Flux.signal({ h = initH, s = initS, v = initV })
+	local function update(c: Color3, a: number?, fromHSV: boolean?, silent: boolean?)
+		local prevC, prevA = colorSig(), alphaSig()
+		local t = if allowAlpha then math.clamp(a or prevA, 0, 1) else 0
+		local changed = c ~= prevC or t ~= prevA
+		if not fromHSV then
+			local nh, ns, nv = c:ToHSV()
+			setHSV({ h = nh, s = ns, v = nv })
+		end
+		setColor(c)
+		setAlpha(t)
+		if changed and not silent and callback then
+			callback(c, t)
+		end
+	end
+	return { color = colorSig, alpha = alphaSig, hsv = hsvSig, setHSV = setHSV, update = update }
+end
+export type Handle = {
+	GetValue: (self: Handle) -> (Color3, number),
+	SetValue: (self: Handle, color: Color3, transparency: number?, silent: boolean?) -> (),
+	Destroy: (self: Handle) -> (),
+}
+local function new(parent: UI.Scope, o: Options): Handle
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
-	local b = UI.button(s, s.host, "Color", false, 36, 10)
+	local b = UI.button(s, s.host, o.ButtonText or "Color", false, 36, 10)
 	UI.trailing(s, b)
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	local swatchBase = UI.frame(s, b, "SwatchWrap", UDim2.fromOffset(20, 20))
@@ -61,39 +94,38 @@ local function new(parent: UI.Scope, o: Options)
 	end
 	local swatch = UI.frame(s, swatchBase, "Swatch", UDim2.fromScale(1, 1))
 	UI.surface(s, swatch, Theme.Radius.Control)
-	local initial = o.Default or Color3.new(1, 1, 1)
-	local initH, initS, initV = initial:ToHSV()
-	local colorSig, setColor = Flux.signal(initial)
-	local alphaSig, setAlpha = Flux.signal(if o.Transparency ~= nil then math.clamp(o.Transparency, 0, 1) else 0)
-	local hsvSig, setHSV = Flux.signal({ h = initH, s = initS, v = initV })
-	local function update(c: Color3, a: number?, fromHSV: boolean?, silent: boolean?)
-		local prevC, prevA = colorSig(), alphaSig()
-		local t = if o.Transparency ~= nil then math.clamp(a or prevA, 0, 1) else 0
-		local changed = c ~= prevC or t ~= prevA
-		if not fromHSV then
-			local nh, ns, nv = c:ToHSV()
-			setHSV({ h = nh, s = ns, v = nv })
-		end
-		setColor(c)
-		setAlpha(t)
-		if changed and not silent and o.Callback then
-			o.Callback(c, t)
-		end
-	end
+	local value = colorState(
+		o.Default or Color3.new(1, 1, 1),
+		math.clamp(o.Transparency or 0, 0, 1),
+		o.Transparency ~= nil,
+		o.Callback
+	)
 	Flux.effect(s.owner, function()
-		local c = colorSig()
-		local t = alphaSig()
+		local c = value.color()
+		local t = value.alpha()
 		swatch.BackgroundColor3 = c
 		swatch.BackgroundTransparency = t
-		b.Text = "#" .. string.upper(c:ToHex())
+		b.Text = o.ButtonText or ("#" .. string.upper(c:ToHex()))
 	end)
 	s.owner:Give(b.Activated:Connect(function()
-		local height = if o.Transparency ~= nil then 482 else 424
+		local height = (if o.Transparency ~= nil then 482 else 424) + (if o.Confirm then 40 else 0)
 		local pop = UI.popup(s, b, 312, height, { pad = 10 })
 		if pop.owner:IsDestroyed() then
 			return
 		end
+		-- With confirmation, edit a private draft. Light dismiss discards it.
+		local draft = if o.Confirm then colorState(value.color(), value.alpha(), o.Transparency ~= nil, nil) else value
+		local colorSig, alphaSig, hsvSig, setHSV, edit = draft.color, draft.alpha, draft.hsv, draft.setHSV, draft.update
 		local scroll = UI.scroll(pop, pop.host)
+		if o.Confirm then
+			local done = UI.button(pop, scroll, "Done", true)
+			done.LayoutOrder = 12
+			pop.owner:Give(done.Activated:Connect(function()
+				local chosen, t = colorSig(), alphaSig()
+				pop.owner:Destroy()
+				value.update(chosen, t)
+			end))
+		end
 		local listLayout = scroll:FindFirstChildOfClass("UIListLayout")
 		if listLayout then
 			listLayout.Padding = UDim.new(0, 6)
@@ -157,7 +189,7 @@ local function new(parent: UI.Scope, o: Options)
 			if #cleaned == 6 and string.match(cleaned, "^%x+$") then
 				local ok, parsed = pcall(Color3.fromHex, cleaned)
 				if ok then
-					update(parsed, alphaSig())
+					edit(parsed, alphaSig())
 					return
 				end
 			end
@@ -199,7 +231,7 @@ local function new(parent: UI.Scope, o: Options)
 		end
 		local function commitHSV(h: number, sat: number, v: number)
 			setHSV({ h = h, s = sat, v = v })
-			update(Color3.fromHSV(h, sat, v), alphaSig(), true)
+			edit(Color3.fromHSV(h, sat, v), alphaSig(), true)
 		end
 		local spectrumDrag: InputObject? = nil
 		local function moveSpectrum(key: InputObject)
@@ -270,19 +302,19 @@ local function new(parent: UI.Scope, o: Options)
 		end, true)
 		channel(4, "Red", 255, function(n)
 			local c = colorSig()
-			update(Color3.new(n / 255, c.G, c.B))
+			edit(Color3.new(n / 255, c.G, c.B))
 		end, true)
 		channel(5, "Green", 255, function(n)
 			local c = colorSig()
-			update(Color3.new(c.R, n / 255, c.B))
+			edit(Color3.new(c.R, n / 255, c.B))
 		end, true)
 		channel(6, "Blue", 255, function(n)
 			local c = colorSig()
-			update(Color3.new(c.R, c.G, n / 255))
+			edit(Color3.new(c.R, c.G, n / 255))
 		end, true)
 		if o.Transparency ~= nil then
 			channel(7, "Transparency (%)", 100, function(n)
-				update(colorSig(), n / 100, true)
+				edit(colorSig(), n / 100, true)
 			end, true)
 			local alphaTrack = sliders[7]:GetTrack()
 			local dragHost = alphaTrack.Parent
@@ -341,11 +373,11 @@ local function new(parent: UI.Scope, o: Options)
 		end)
 	end))
 	return {
-		SetValue = function(_, c: Color3, t: number?)
-			update(c, t)
+		SetValue = function(_, c: Color3, t: number?, silent: boolean?)
+			value.update(c, t, false, silent)
 		end,
 		GetValue = function(_self: unknown)
-			return colorSig(), alphaSig()
+			return value.color(), value.alpha()
 		end,
 		Destroy = function(_self: unknown)
 			s.owner:Destroy()
@@ -357,10 +389,17 @@ export type PaletteOptions = {
 	Title: string,
 	Colors: { { Name: string, Color: Color3 } },
 	ShowAccent: boolean?,
+	ShowRecent: boolean?,
 	Default: Color3?,
 	Callback: ((Color3) -> ())?,
 }
-local function palette(parent: UI.Scope, o: PaletteOptions)
+export type PaletteHandle = {
+	GetValue: (self: PaletteHandle) -> Color3?,
+	SetValue: (self: PaletteHandle, value: Color3?, silent: boolean?) -> (),
+	SetRecentColors: (self: PaletteHandle, colors: { Color3 }) -> (),
+	Destroy: (self: PaletteHandle) -> (),
+}
+local function palette(parent: UI.Scope, o: PaletteOptions): PaletteHandle
 	assert(#o.Colors > 0, "ColorPalette requires colors")
 	local s = UI.row(parent, o.Title, 0)
 	local title = UI.label(s, s.host, o.Title, false)
@@ -395,21 +434,26 @@ local function palette(parent: UI.Scope, o: PaletteOptions)
 			o.Callback(color)
 		end
 	end
-	for i, entry in o.Colors do
-		local color = entry.Color
+	local recents, setRecents = Flux.signal({} :: { Color3 })
+	local recentTiles: { TextButton } = {}
+	local recentLabel = if o.ShowRecent then UI.label(s, s.host, "Recent colors", false, "RecentLabel") else nil
+	local function swatch(name: string, initial: Color3, index: number?): TextButton
+		local function current(): Color3
+			return if index then recents()[index] or initial else initial
+		end
 		local tile = Flux.create(s.owner, "TextButton", s.host, function(b: TextButton)
-			b.Name = "Swatch_" .. entry.Name
+			b.Name = name
 			b.AutoButtonColor = false
-			b.BackgroundColor3 = color
+			b.BackgroundColor3 = initial
 			b.BorderSizePixel = 0
 			b.Text = ""
 			b.Size = UDim2.fromOffset(36, 36)
 		end)
-		tiles[i] = tile
+
 		UI.round(s, tile, Theme.Radius.Control)
 		UI.focusRing(s, tile, Theme.Radius.Control)
 		local border = UI.hairline(s.owner, tile, s.ctx.scale)
-		local ink = Theme.accentInk(color)
+
 		local outline = UI.frame(s, tile, "SelectionOutline", UDim2.new(1, 6, 1, 6))
 		outline.Position = UDim2.fromOffset(-3, -3)
 		UI.round(s, outline, Theme.Radius.Control + 2)
@@ -418,11 +462,14 @@ local function palette(parent: UI.Scope, o: PaletteOptions)
 			selection.Color = p.TextPrimary
 		end)
 		local check = UI.glyph(s, tile, "check", 8, 8, function()
-			return ink
+			return Theme.accentInk(current())
 		end, 20)
 		local hover, down = false, false
 		local animate = UI.tween(s, tile)
 		local function paint()
+			local color = current()
+			local ink = Theme.accentInk(color)
+			tile.Visible = not index or index <= #recents()
 			check.Visible = read() == color
 			outline.Visible = check.Visible
 			border.Color = ink
@@ -448,9 +495,22 @@ local function palette(parent: UI.Scope, o: PaletteOptions)
 			paint()
 		end))
 		s.owner:Give(tile.Activated:Connect(function()
-			set(color)
+			set(current())
 		end))
-		UI.tooltip(s, tile, entry.Name)
+		return tile
+	end
+	for i, entry in o.Colors do
+		tiles[i] = swatch("Swatch_" .. entry.Name, entry.Color, nil)
+		UI.tooltip(s, tiles[i], entry.Name)
+	end
+	if recentLabel then
+		for i = 1, 6 do
+			recentTiles[i] = swatch("Recent_" .. i, o.Colors[1].Color, i)
+			UI.tooltip(s, recentTiles[i], function()
+				local c = recents()[i]
+				return if c then "#" .. string.upper(c:ToHex()) else ""
+			end)
+		end
 	end
 	local function layout()
 		local rawW = s.host.AbsoluteSize.X / s.ctx.scale()
@@ -470,15 +530,36 @@ local function palette(parent: UI.Scope, o: PaletteOptions)
 			end
 		end
 		local topY = if compactHeader then 58 else 36
-		local columns = math.clamp(math.floor((width + 6) / 42), 1, #tiles)
+		local columns = math.clamp(math.floor((width + 6) / 42), 1, math.min(8, #tiles))
 		for i, tile in tiles do
 			tile.Position = UDim2.fromOffset(16 + (i - 1) % columns * 42, topY + math.floor((i - 1) / columns) * 42)
 		end
-		s.host.Size = UDim2.new(1, 0, 0, topY + 8 + math.ceil(#tiles / columns) * 42)
+		local bottom = topY + math.ceil(#tiles / columns) * 42
+		if recentLabel then
+			local count = #recents()
+			recentLabel.Visible = count > 0
+			recentLabel.Position = UDim2.fromOffset(16, bottom + 4)
+			if count > 0 then
+				local cols = math.clamp(math.floor((width + 6) / 42), 1, 6)
+				bottom += 30
+				for i, tile in recentTiles do
+					tile.Position = UDim2.fromOffset(16 + (i - 1) % cols * 42, bottom + math.floor((i - 1) / cols) * 42)
+				end
+				bottom += math.ceil(count / cols) * 42
+			end
+		end
+		s.host.Size = UDim2.new(1, 0, 0, bottom + 8)
 	end
-	layout()
+	Flux.effect(s.owner, layout)
 	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
 	return {
+		SetRecentColors = function(_, colors: { Color3 })
+			local values: { Color3 } = {}
+			for i = 1, math.min(6, #colors) do
+				values[i] = colors[i]
+			end
+			setRecents(values)
+		end,
 		GetValue = function(_: unknown)
 			return read()
 		end,

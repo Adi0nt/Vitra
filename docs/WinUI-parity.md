@@ -4,6 +4,10 @@ Compared with the [Gallery control catalog](https://github.com/microsoft/WinUI-G
 
 | Gallery area | Vitra coverage and limits |
 | --- | --- |
+| Settings | SettingsCard and SettingsExpander follow the Windows Community Toolkit pattern. They reuse the responsive row and expander layouts, support trailing controls and indent expanded content. |
+| Personalization | Six selectable theme previews, checked accent swatches, six recent colors, a custom color preview with hex entry, an accent title bar and border, and reset. Appearance snapshots work with Config. Windows theme and accent discovery are unavailable to experiences. |
+| Materials | Solid, Mica and Acrylic use layered fills. Live Roblox clients cannot blur behind windows. A supported Studio beta can preview blur on overlay navigation and flyouts. |
+| Accessibility | Aquatic, Desert, Dusk and Night sky are approximations with fixed brushes, opaque surfaces and a 7:1 text contrast target. Custom accents resume in Light and Dark. Vitra follows [Roblox motion, transparency and text preferences](https://create.roblox.com/docs/production/publishing/accessibility). |
 | Collections | DataGrid covers the table use case. Fixed-height virtualization supports indexed data. Rows support keyed selection, icons and status colours. Headings have a menu for sorting, sizing, moving and visibility. Columns, list rows and grid tiles can be dragged into a new order, or moved with the column menu and Alt+Shift+arrows. Items cannot be dragged from one control to another. |
 | Commands | CommandBar has disabled and toggle commands, icon-only buttons and an overflow menu that keeps their state. Toolbar combines search, dropdowns and commands in one wrapping strip. It is a Vitra control with no direct WinUI equivalent. |
 | Layout and scrolling | SplitView, Splitter, ScrollViewer, ItemsRepeater and Expander cover the common layouts. ScrollViewer has annotations and pull to refresh. ItemsRepeater measures variable heights through `MeasureItem`. |
@@ -13,6 +17,8 @@ Compared with the [Gallery control catalog](https://github.com/microsoft/WinUI-G
 | Other Gallery entries | SwipeControl, SemanticZoom and RepeatButton are covered. XAML layout panels, rich editing, media, composition and OS window, storage and shell samples depend on platform services or separate rendering systems. |
 
 The demo uses generated local records. Lune checks source reads, instance and connection counts, input dispatch and teardown. It cannot establish a frame rate, exact Fluent rendering or Studio text selection behavior.
+
+The appearance tests check palette completeness, contrast ratios, repainting of open controls and recycled cells, Config JSON round trips and teardown. Studio still needs a visual pass for text at each preferred size, narrow layouts, material tints, focus rings, selection marks, touch targets and keyboard and gamepad traversal.
 
 ## Studio verification
 

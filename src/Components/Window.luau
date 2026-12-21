@@ -17,6 +17,9 @@ local Maid = require(Core.Maid)
 local Shortcuts = require(Core.Shortcuts)
 local Flux = require(Core.Flux)
 local Theme = require(Core.Theme)
+local Appearance = require(Core.Appearance)
+export type AppearanceSettings = Appearance.Settings
+export type Backdrop = Appearance.Backdrop
 local Layout = require(Core.WindowLayout)
 
 export type SearchOptions = TitleSearch.Options
@@ -26,6 +29,7 @@ export type FlyoutOptions = {
 	Height: number?,
 	-- Add your own instances to the frame. They are destroyed with the flyout.
 	Build: (content: Frame, close: () -> ()) -> (),
+	Paint: ((Frame, typeof(Theme.Dark)) -> ())?,
 }
 export type Options = {
 	Parent: Instance?,
@@ -36,6 +40,9 @@ export type Options = {
 	Accent: Theme.Accent?,
 	AccentTitleBar: boolean?,
 	Acrylic: boolean?,
+	Backdrop: Appearance.Backdrop?,
+	TransparencyEffects: boolean?,
+	AppearanceChanged: ((Appearance.Settings) -> ())?,
 	Size: Vector2?,
 	Scale: number?,
 	Motion: UI.MotionMode?,
@@ -68,6 +75,10 @@ export type Window = {
 	SelectTab: (self: Window, target: number | string | Tab.Tab) -> boolean,
 	GetSelectedTab: (self: Window) -> Tab.Tab?,
 	SetMotion: (self: Window, mode: UI.MotionMode) -> (),
+	GetAppearance: (self: Window) -> Appearance.Settings,
+	ApplyAppearance: (self: Window, settings: Appearance.Settings) -> (),
+	GetPalette: (self: Window) -> typeof(Theme.Dark),
+	GetTransparencyEffects: (self: Window) -> boolean,
 	GetMotion: (self: Window) -> UI.MotionMode,
 	SetScale: (self: Window, factor: number?) -> (),
 	GetScale: (self: Window) -> number,
@@ -137,10 +148,36 @@ end
 
 local function build(owner: Maid.Maid, options: Options): Window
 	local parent = options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
-	local themeName: Theme.Name = if options.Theme == "Light" then "Light" else "Dark"
+	local themeName: Theme.Name = if options.Theme and Theme.Palettes[options.Theme] then options.Theme else "Dark"
 	local customAccent: Theme.FrozenAccent? = Theme.snapshotAccent(options.Accent)
+	local backdrop: Appearance.Backdrop = options.Backdrop or (if options.Acrylic then "Acrylic" else "Solid")
+	local transparency = options.TransparencyEffects
+	local requestedMotion = options.Motion
+	local prefersReduced = false
+	local preferredAlpha = 1
+	local recent: { string } = {}
+	local revision, setRevision = Flux.signal(0)
+	local function opacityPreference(): number
+		if transparency ~= nil then
+			return if transparency then 1 else 0
+		end
+		return preferredAlpha
+	end
+	local function material(): number
+		if Theme.Palettes[themeName].IsContrast or backdrop == "Solid" then
+			return 0
+		end
+		return opacityPreference() * (if backdrop == "Mica" then 0.045 else 0.12)
+	end
+	local amount, setAmount = Flux.signal(material())
+	local acrylicAmount, setAcrylicAmount = Flux.signal(if backdrop == "Acrylic" then material() * 0.55 else 0)
+	local function updateMaterials()
+		local alpha = material()
+		setAmount(alpha)
+		setAcrylicAmount(if backdrop == "Acrylic" then alpha * 0.55 else 0)
+	end
 	local function resolvePalette(): typeof(Theme.Dark)
-		local base = if themeName == "Light" then Theme.Light else Theme.Dark
+		local base = Theme.Palettes[themeName]
 		return if customAccent then Theme.withAccent(base, customAccent) else base
 	end
 	local palette, setPalette = Flux.signal(resolvePalette())
@@ -222,7 +259,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local accented, setAccented = Flux.signal(options.AccentTitleBar == true)
 	local function captionInk(p: typeof(Theme.Dark))
 		local ink = if accented() then Theme.accentInk(p.AccentBase) else p.TextPrimary
-		return if active() then ink else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.38)
+		return if active() or p.IsContrast
+			then ink
+			else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.38)
 	end
 	local header = frame(shell, "TitleBar")
 	local headerCorner = UI.corner(owner, header, Theme.Radius.Surface)
@@ -435,7 +474,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local navCorner = UI.corner(owner, navSurface, 0)
 	navSurface.ZIndex = 0
 	navSurface.BackgroundTransparency = 0
-	UI.acrylic(owner, navSurface, options.Acrylic)
+	UI.acrylic(owner, navSurface, acrylicAmount)
 	local content = frame(body, "Content")
 	content.BackgroundTransparency = 0
 	content.ClipsDescendants = true
@@ -482,7 +521,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end))
 	bind(function(p)
 		navSurface.BackgroundColor3 = p.FlyoutFillDefault
-		shell.BackgroundColor3 = p.LayerFillAlt
+		-- Tint the frame and layer the page over it. The client never samples
+		-- or blurs pixels behind the window.
+		local alpha = amount()
+		shell.BackgroundColor3 = p.LayerFillAlt:Lerp(p.AccentFillDefault, alpha)
+		shell.BackgroundTransparency = alpha
+		content.BackgroundTransparency = alpha * 0.6
 		header.BackgroundColor3 = p.AccentBase
 		header.BackgroundTransparency = if accented() then 0 else 1
 		rim.Color = if accented() then p.AccentBase else p.StrokeDefault
@@ -706,7 +750,16 @@ local function build(owner: Maid.Maid, options: Options): Window
 		gesture = nil
 		setViewport(safe.AbsoluteSize)
 	end))
+	local previewVersion, setPreviewVersion = Flux.signal(0)
 	local ctx: UI.Context = {
+		owner = owner,
+		preview = function(name: Theme.Name)
+			previewVersion()
+			local base = Theme.Palettes[name]
+			return if customAccent then Theme.withAccent(base, customAccent) else base,
+				accented(),
+				if base.IsContrast then 0 else amount()
+		end,
 		view = view,
 		shell = shell,
 		palette = palette,
@@ -717,7 +770,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		tabViews = {},
 		motion = getMotion,
 		continuousMotion = continuousMotion,
-		acrylic = options.Acrylic,
+		acrylic = acrylicAmount,
+		textRevision = revision,
 
 		sequence = 0,
 		stack = Notification.stack(owner, view),
@@ -931,7 +985,10 @@ local function build(owner: Maid.Maid, options: Options): Window
 		UI.tooltip(root, button, "Back")
 		UI.glyph(root, button, "arrowLeft", 11, 9, function(p)
 			local ink = captionInk(p)
-			return if tabs.canGoBack() then ink else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.64)
+			return if tabs.canGoBack()
+				then ink
+				elseif p.IsContrast then (if accented() then ink else p.TextDisabled)
+				else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.64)
 		end, 18)
 		Flux.effect(owner, function()
 			local enabled = tabs.canGoBack()
@@ -994,6 +1051,69 @@ local function build(owner: Maid.Maid, options: Options): Window
 			end))
 		end
 	end)
+	local function resize(factor: number?)
+		gesture = nil
+		UI.dismiss(ctx)
+		-- Keep a dragged window centered on the same screen point as it zooms.
+		if origin and not maximized then
+			local nextScale = Layout.scale(viewport(), factor, touchOnly)
+			origin = (position + full / 2) * (scale() / nextScale) - full / 2
+		end
+		setScaleOverride(factor)
+	end
+	local function snapshot(): Appearance.Settings
+		return {
+			Theme = themeName,
+			Accent = Appearance.encode(customAccent),
+			AccentTitleBar = accented(),
+			Backdrop = backdrop,
+			TransparencyEffects = transparency,
+			Scale = scaleOverride(),
+			Motion = requestedMotion,
+			RecentColors = table.clone(recent),
+		}
+	end
+	local function changed()
+		if options.AppearanceChanged then
+			options.AppearanceChanged(snapshot())
+		end
+	end
+	local function refresh()
+		mode = requestedMotion or (if prefersReduced then "Reduced" else "Full")
+		setContinuousMotion(mode == "Full")
+		updateMaterials()
+		setPalette(resolvePalette())
+		setPreviewVersion(previewVersion() + 1)
+		changed()
+	end
+	local observing = false
+	Appearance.observe(owner, "ReducedMotionEnabled", function(value)
+		if prefersReduced == (value == true) then
+			return
+		end
+		prefersReduced = value == true
+		if not requestedMotion then
+			mode = if prefersReduced then "Reduced" else "Full"
+			setContinuousMotion(mode == "Full")
+			if observing then
+				changed()
+			end
+		end
+	end)
+	Appearance.observe(owner, "PreferredTransparency", function(value)
+		if type(value) == "number" and preferredAlpha ~= value then
+			preferredAlpha = math.clamp(value, 0, 1)
+			updateMaterials()
+			if observing and transparency == nil then
+				changed()
+			end
+		end
+	end)
+	-- TextService and the renderer already apply PreferredTextSize.
+	Appearance.observe(owner, "PreferredTextSize", function()
+		setRevision(revision() + 1)
+	end)
+	observing = true
 	local window: Window = {
 		Notify = function(_self: Window, config: Notification.Options)
 			return Notification.new(root, config)
@@ -1026,7 +1146,15 @@ local function build(owner: Maid.Maid, options: Options): Window
 				pop.owner:Destroy()
 			end
 			if not pop.owner:IsDestroyed() then
-				local ok, problem = pcall(config.Build, pop.host :: Frame, close)
+				local ok, problem = pcall(function()
+					config.Build(pop.host :: Frame, close)
+					local paint = config.Paint
+					if paint and not pop.owner:IsDestroyed() then
+						UI.paint(pop, function(p)
+							paint(pop.host :: Frame, p)
+						end)
+					end
+				end)
 				if not ok then
 					close()
 					error(problem, 2)
@@ -1079,50 +1207,98 @@ local function build(owner: Maid.Maid, options: Options): Window
 		Content = content,
 		Navigation = navigation,
 		GetMotion = getMotion,
-		SetMotion = function(_self: Window, nextMode: UI.MotionMode)
+		GetAppearance = snapshot,
+		GetPalette = function(_)
+			return palette()
+		end,
+		GetTransparencyEffects = function()
+			return opacityPreference() > 0
+		end,
+		ApplyAppearance = function(_, settings: Appearance.Settings)
+			if owner:IsDestroyed() then
+				return
+			end
+			local accent, history = Appearance.validate(settings)
+			if
+				settings.Theme == themeName
+				and settings.AccentTitleBar == accented()
+				and settings.Backdrop == backdrop
+				and settings.TransparencyEffects == transparency
+				and settings.Motion == requestedMotion
+				and settings.Scale == scaleOverride()
+				and Appearance.sameAccent(customAccent, accent)
+				and table.concat(recent) == table.concat(history)
+			then
+				return
+			end
+			themeName, customAccent, recent = settings.Theme, accent, history
+			backdrop, transparency, requestedMotion = settings.Backdrop, settings.TransparencyEffects, settings.Motion
+			setAccented(settings.AccentTitleBar)
+			if scaleOverride() ~= settings.Scale then
+				resize(settings.Scale)
+			end
+			refresh()
+		end,
+		SetMotion = function(_, nextMode: UI.MotionMode)
 			local valid = nextMode == "Full" or nextMode == "Reduced" or nextMode == "Off"
 			assert(valid, "Invalid motion mode")
-			mode = nextMode
-			setContinuousMotion(mode == "Full")
+			if owner:IsDestroyed() or requestedMotion == nextMode then
+				return
+			end
+			requestedMotion = nextMode
+			refresh()
 		end,
 		GetScale = scale,
-		SetScale = function(_self: Window, factor: number?)
-			if owner:IsDestroyed() or factor ~= factor then
+		SetScale = function(_, factor: number?)
+			if owner:IsDestroyed() or factor ~= factor or factor == scaleOverride() then
 				return
 			end
-			gesture = nil
-			UI.dismiss(ctx)
-			-- Keep a dragged window centered on the same screen point as it zooms.
-			if origin and not maximized then
-				local nextScale = Layout.scale(viewport(), factor, touchOnly)
-				origin = (position + full / 2) * (scale() / nextScale) - full / 2
-			end
-			setScaleOverride(factor)
+			resize(factor)
+			changed()
 		end,
-		SetTheme = function(_self: Window, name: Theme.Name)
+		SetTheme = function(_, name: Theme.Name)
 			if owner:IsDestroyed() then
 				return
 			end
-			themeName = if name == "Light" then "Light" else "Dark"
-			setPalette(resolvePalette())
+			if themeName == name then
+				return
+			end
+			themeName = if Theme.Palettes[name] then name else "Dark"
+			refresh()
 		end,
-		GetTheme = function(_self: Window): Theme.Name
+		GetTheme = function(): Theme.Name
 			return themeName
 		end,
-		SetAccent = function(_self: Window, color: Theme.Accent?)
+		SetAccent = function(_, value: Theme.Accent?)
 			if owner:IsDestroyed() then
 				return
 			end
-			customAccent = Theme.snapshotAccent(color)
-			setPalette(resolvePalette())
+			local nextAccent = Theme.snapshotAccent(value)
+			if Appearance.sameAccent(customAccent, nextAccent) then
+				return
+			end
+			customAccent = nextAccent
+			if value then
+				local hex = (if type(value) == "table" then value.Accent else value):ToHex()
+				local index = table.find(recent, hex)
+				if index then
+					table.remove(recent, index)
+				end
+				table.insert(recent, 1, hex)
+				if #recent > 6 then
+					table.remove(recent)
+				end
+			end
+			refresh()
 		end,
 		GetAccent = function(_self: Window): Color3
 			local selected = customAccent
 			return if type(selected) == "table" then selected.Accent else selected or palette().AccentFillDefault
 		end,
 		SetAccentTitleBar = function(_self: Window, enabled: boolean)
-			if not owner:IsDestroyed() then
+			if not owner:IsDestroyed() and enabled ~= accented() then
 				setAccented(enabled)
+				changed()
 			end
 		end,
 		GetAccentTitleBar = function(_self: Window)

@@ -1,6 +1,6 @@
 # Vitra
 
-A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark and Light themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 68 components.
+A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark, Light and four contrast themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 71 components.
 
 **Version:** `0.1.0` · **License:** [MIT](LICENSE)
 
@@ -12,7 +12,7 @@ A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dar
 | :---: | :---: |
 | ![Vitra dark theme on General page](docs/screenshots/01-general.jpg) | ![Vitra light theme on Library page](docs/screenshots/08-library-p2-light.jpg) |
 | **Accent Title Bar & Swatches** | **MenuFlyout Overlay** |
-| ![Vitra appearance page with accent title bar](docs/screenshots/02-appearance-accentbar-dark.jpg) | ![Vitra MenuFlyout overlay in dark mode](docs/screenshots/09-menuflyout-dark.jpg) |
+| ![Earlier Vitra appearance page with accent title bar](docs/screenshots/02-appearance-accentbar-dark.jpg) | ![Vitra MenuFlyout overlay in dark mode](docs/screenshots/09-menuflyout-dark.jpg) |
 | **Overlay navigation** | **Document tabs** |
 | ![Minimal navigation opened over the page](docs/screenshots/18-navigation-overlay-light.jpg) | ![Document tabs with scroll buttons on a narrow window](docs/screenshots/19-document-tabs-light.jpg) |
 
@@ -20,10 +20,10 @@ More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus r
 
 ## Highlights
 
-- **68 components** — 58 section controls (59 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, and `Flyout`.
-- **WinUI 3 theming & accents** — Frozen Dark and Light palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
+- **71 components** — 61 section controls (62 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, and `Flyout`.
+- **WinUI 3 theming & accents** — Six frozen palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
 - **Zero-upload Fluent icons** — 89 embedded Microsoft Fluent System Icons masks (64 distinct symbols and 25 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
-- **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with optional Studio acrylic previews.
+- **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with layered backdrops and optional Studio acrylic previews.
 - **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), compact and minimal navigation modes, touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
 - **Reactive, lightweight core** — Uses the Flux 0.6.0 reactive graph for effects while `Maid` owns UI instances, connections, and timers directly.
 - **Optional persistence** — Explicit `Vitra.Config` JSON save/load API with pluggable storage; Vitra never persists settings automatically.
@@ -104,7 +104,8 @@ local window = Vitra:CreateWindow({
 
 Only `Title` is required. Key options:
 
-- `Subtitle`, `Icon` (image URL or built-in icon such as `vitra:settings`), `Theme` (`"Dark" | "Light"`), `Accent` (`Color3 | Vitra.AccentRamp`), `AccentTitleBar` (`boolean`, default `false`).
+- `Subtitle`, `Icon` (image URL or built-in icon such as `vitra:settings`), `Theme` (`"Dark"`, `"Light"`, `"Aquatic"`, `"Desert"`, `"Dusk"` or `"Night sky"`), `Accent` (`Color3 | Vitra.AccentRamp`), `AccentTitleBar` (`boolean`, default `false`).
+- `Backdrop` (`"Solid"` by default, `"Mica"` or `"Acrylic"`), `TransparencyEffects`, `Motion` and `AppearanceChanged(settings)`. See [appearance settings](#appearance-settings).
 - `Size` (`Vector2`, logical pixels), `Scale` (`0.65`–`2`, or automatic from safe area), `Resizable`, `SidebarCollapsed`.
 - `Profile` (`{ Name, Detail, Image }` for the expanded navigation pane).
 - `BackButton` (`boolean`) adds a title bar back button that returns through visited pages, also on Alt+Left.
@@ -121,7 +122,7 @@ Only `Title` is required. Key options:
 - Selected navigation items use filled icons where available. Vertical page scrollbars fade at rest and widen on pointer approach. Document tabs share their selected surface with the page and show scroll arrows when space runs out.
 - The window fits inside the safe area with a preferred minimum of `320 × 240 px`.
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
-- **Methods:** `AddStatusBar`, `AddTab`, `AddGroup`, `AddHeader`, `AddSeparator`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Flyout`, `AddAccelerator`, `GoBack`, `CanGoBack`, `Destroy`.
+- **Methods:** `AddStatusBar`, `AddTab`, `AddGroup`, `AddHeader`, `AddSeparator`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `GetAppearance`, `ApplyAppearance`, `GetPalette`, `GetTransparencyEffects`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Flyout`, `AddAccelerator`, `GoBack`, `CanGoBack`, `Destroy`.
 - **Mount frames:** `window.Content` and `window.Navigation`. Closing destroys the window and its descendants.
 - **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `NavigationGroupOptions`, `NavigationGroupHandle`, `NavigationHeaderHandle`, `NavigationSeparatorHandle`, `SearchOptions`, `FlyoutOptions`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
 
@@ -226,8 +227,9 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddAutoSuggestBox` | `Placeholder`, `Default`, `Suggestions` | Live text (`Callback`) and selection/Enter (`QuerySubmitted`) |
 | `AddTagBox` | `Default` (`{ string }`), `Placeholder`, `MaxTags`, `Description` | Updated list of tag strings |
 | `AddKeybind` | `Default` (`KeyCode` or `MouseButton1–3`), `Mode` (`"Toggle" \| "Hold"`) | Active `boolean` |
-| `AddColorPalette` | `Colors` (`{ { Name, Color } }`), optional `Default`, `ShowAccent` | `Color3` (`SetValue(color, true)` updates silently; `nil` clears check mark) |
-| `AddColorPicker` | `Default` (`Color3`), optional `Transparency` (`0`–`1`) | `Color3, transparency` |
+| `AddThemePicker` | `Title`, optional `Themes`, `Default`, `Callback(name)` | Selectable miniature windows. `SetValue(name, true)` updates silently. |
+| `AddColorPalette` | `Colors` (`{ { Name, Color } }`), optional `Default`, `ShowAccent`, `ShowRecent` and `SetRecentColors({color, ...})` | `Color3` (`SetValue(color, true)` updates silently; `nil` clears check mark) |
+| `AddColorPicker` | `Default` (`Color3`), optional `Transparency` (`0`–`1`), `ButtonText`, `Confirm` | `Color3, transparency`. With confirmation, Done commits the preview and dismissal discards it. `SetValue(color, transparency, true)` updates silently. |
 
 #### Date & Time
 
@@ -249,6 +251,8 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddToggleSplitButton` | `Label`, `Title`, `Items`, `Icon`, `Description`, `Default` | `boolean` via `GetValue`, `SetValue`, and `Callback`. Menu actions run independently. |
 | `AddMenuBar` | `Menus` (each has `Title` and nonempty `Items` with `Title`, optional `Icon`, `Accelerator`, `Callback`) | Each action runs after its menu closes |
 | `AddCommandBar` | Optional `Title`, `Primary`, `Secondary` (`{ Id, Title, Icon, IconOnly, Disabled, Toggle, Checked, Accelerator, Tooltip, Callback }`) | Each command has its own `Callback`. `:SetEnabled(id, enabled)`, `:IsEnabled(id)`, `:SetChecked(id, checked)`, `:IsChecked(id)`. |
+| `AddSettingsCard` | `Title`, `Icon`, `Description`, `Action` and `Callback`, or `Trailing(frame, owner, paint)` | `Content` holds the trailing control. The control moves below the label on narrow pages. |
+| `AddSettingsExpander` | `Title`, `Icon`, `Description`, optional `Trailing`, `Default`, `Callback` | Boolean. Add indented rows to `Content`. |
 | `AddExpander` | `HeaderBuilder(frame)`, `Description`, `Icon`, `Default` (expanded when `true`) | `boolean`. Exposes `Content` for nested section controls (excluding nested expanders). |
 | `AddSplitView` | Optional `Title`, `PaneTitle`, `PaneWidth`, `Resizable`, `MinWidth`, `MaxWidth`, `Resized`, `Height`, `DefaultOpen`, `DisplayMode` (`"Inline" \| "Overlay"`) | Pane open `boolean`. Auto-overlays and collapses below `380 px`. Exposes `Pane`, `Content`, `:IsOpen()`, `:SetOpen()`. |
 | `AddParagraph` | `Icon`, `Description`, `RichText`, `Alignment` (`"Left" \| "Center" \| "Right"`) | Display only (`:SetTitle()`, `:SetDesc()`) |
@@ -419,9 +423,61 @@ Vitra follows [Windows color guidance](https://learn.microsoft.com/en-us/windows
 - Semantic status colors (success, warning, error) stay independent of the accent.
 - Pass `nil` to `window:SetAccent(nil)` to restore the default blue. Custom colors persist across theme changes.
 
+### Appearance settings
+
+`window:GetAppearance()` returns a detached, JSON-ready `Vitra.AppearanceSettings` table. Edit it and pass the complete snapshot to `ApplyAppearance`. The window validates it before applying changes. `AppearanceChanged(settings)` receives a fresh snapshot after a change, including changes from the individual setters. Keep a snapshot from creation to reset a window.
+
+```luau
+local defaults = window:GetAppearance()
+local settings = window:GetAppearance()
+settings.Theme = "Aquatic"
+settings.Backdrop = "Mica"
+settings.AccentTitleBar = true
+window:ApplyAppearance(settings)
+
+local config = Vitra.Config.new()
+config:Register("appearance", {
+    GetValue = function() return window:GetAppearance() end,
+    SetValue = function(_, saved) window:ApplyAppearance(saved) end,
+})
+assert(config:Save("profile"))
+window:ApplyAppearance(defaults)
+assert(config:Load("profile"))
+```
+
+The snapshot also carries `Scale`, `Motion`, `TransparencyEffects`, `RecentColors` (up to six hex strings, newest first) and `Accent`. The accent is an RGB array of three numbers from 0 to 1 or a dictionary of seven such arrays keyed by ramp stop. Use `SetAccent` for a Color3 or ramp. Omit `Accent` for default blue, `Scale` for automatic sizing, and `Motion` or `TransparencyEffects` to follow Roblox preferences.
+
+`Vitra.Theme.Palettes[name]` holds each base palette. `window:GetPalette()` returns the current resolved palette. The Windows-inspired Aquatic, Desert, Dusk and Night sky palettes use opaque surfaces, distinct focus and selection brushes, and at least 7:1 text contrast on their intended surfaces, including disabled text. They preserve your custom accent for Dark and Light while using fixed colors for controls, window borders and the title bar. Roblox experiences cannot read a Windows theme or accent.
+
+```luau
+local section = appearance:AddSection({ Title = "Personalization" })
+local picker = section:AddThemePicker({
+    Title = "Themes",
+    Default = window:GetTheme(),
+    Callback = function(name) window:SetTheme(name) end,
+})
+local more = section:AddSettingsExpander({ Title = "Colors", Icon = "color" })
+more.Content:AddSettingsCard({
+    Title = "Restore defaults",
+    Action = "Reset",
+    Callback = function()
+        window:ApplyAppearance(defaults)
+        picker:SetValue(defaults.Theme, true)
+    end,
+})
+```
+
+Use `Trailing(frame, owner, paint)` to build a custom trailing control. Register instances and connections with `owner:Give` and call `paint(function(palette) ... end)` to keep colors current. A custom `window:Flyout` can supply `Paint(content, palette)` alongside `Build`. The picker, settings rows and color controls export Options and Handle types.
+
+### Backdrops and player preferences
+
+Solid is opaque. Mica uses a light accent tint and Acrylic uses a stronger tint plus translucent flyouts. Both approximate the materials with layered fills. **Live clients cannot blur the scene behind the UI.** `Acrylic = true` still selects Acrylic when `Backdrop` is omitted. Studio may preview the beta blur on supported surfaces.
+
+Vitra follows the [Roblox accessibility preferences](https://create.roblox.com/docs/production/publishing/accessibility) as they change. `ReducedMotionEnabled` selects Reduced motion and `PreferredTransparency` scales the material transparency from opaque to full effect. Explicit motion and transparency settings take precedence. `GetTransparencyEffects()` reports the preference even when a solid or contrast surface suppresses the effect. Missing preferences fall back to Full motion and normal transparency. Roblox already scales text and text measurements for `PreferredTextSize`. Vitra remeasures wrapping rows when it changes. Interface scale remains independent.
+
 ### Accent title bar and window borders
 
-Pass `AccentTitleBar = true` to `CreateWindow`, toggle it in the demo's **Appearance** tab, or call `window:SetAccentTitleBar(true)` / `window:GetAccentTitleBar()` (default `false`). The title bar uses the original accent color while controls use the active theme shade; caption text and glyphs automatically switch between black and white for contrast.
+Pass `AccentTitleBar = true` to `CreateWindow`, toggle it in the demo's **Appearance** tab, or call `window:SetAccentTitleBar(true)` / `window:GetAccentTitleBar()` (default `false`). In Dark and Light, the title bar uses the original accent color while controls use the active theme shade; caption text and glyphs automatically switch between black and white for contrast.
 
 ### Exact Windows accent palette
 
@@ -472,11 +528,11 @@ node tools/icons.cjs
 
 Set `Motion` when creating a window or call `window:SetMotion("Reduced")` at runtime. Each window has its own setting. Use `window:GetMotion()` to read it.
 
-- **Full** (default) moves the navigation indicator from the previous selection, eases the heading and page into place, and fades in the dialog backdrop.
+- **Full** (default unless reduced motion is enabled) moves the navigation indicator from the previous selection, eases the heading and page into place, and fades in the dialog backdrop.
 - **Reduced** skips movement, keeps short color and opacity fades, and shows static indeterminate progress indicators.
 - **Off** also skips color and opacity transitions. Changes apply to new transitions and immediately update looping progress indicators.
 
-Change the interface size with `window:SetScale(0.85)`, or use `window:SetScale(nil)` to resume automatic sizing. `window:GetScale()` returns the effective factor. The demo includes both controls under **Appearance → Display**.
+Change the interface size with `window:SetScale(0.85)`, or use `window:SetScale(nil)` to resume automatic sizing. `window:GetScale()` returns the effective factor. The demo includes both controls under **Appearance → Visual effects**.
 
 Transitions follow [WinUI timing](https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing) using the WinUI entrance curve for page, navigation indicator, pane, and window transitions (and the reverse curve when closing the pane or minimizing). Other control tweens use Roblox cubic easing:
 
@@ -486,7 +542,7 @@ Transitions follow [WinUI timing](https://learn.microsoft.com/en-us/windows/apps
 
 ### Engine feature detection
 
-At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/4636263), [inner strokes](https://devforum.roblox.com/t/3958036), and [conical gradients](https://devforum.roblox.com/t/4846594) by writing properties on a temporary instance and destroying it. Each check degrades independently. Set `Acrylic = true` on a window to preview [UIBlur](https://devforum.roblox.com/t/5025072) on flyouts and overlay navigation in Studio with the beta enabled. Studio may expose the class without rendering blur, leaving a slight tint. Published clients and default windows use opaque surfaces.
+At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/4636263), [inner strokes](https://devforum.roblox.com/t/3958036), and [conical gradients](https://devforum.roblox.com/t/4846594) by writing properties on a temporary instance and destroying it. Each check degrades independently. Set `Acrylic = true` on a window to preview [UIBlur](https://devforum.roblox.com/t/5025072) on flyouts and overlay navigation in Studio with the beta enabled. Studio may expose the class without rendering blur, leaving a slight tint. Published clients use layered fills for Acrylic and Mica.
 
 - **`UIShadow`** — Native window, flyout, dialog, toast, tooltip/teaching-tip, slider thumb, and active-segment elevation shadows (with frame/`EditableImage` fallback for older engines and offline tests).
 - **`UIStroke.BorderStrokePosition = Inner`** — Flush inner borders on cards, buttons, inputs, tabs, and progress rings.
@@ -515,7 +571,7 @@ end))
 owner:Destroy()
 ```
 
-Use the frozen `Theme.Dark` or `Theme.Light` palette per window. `owner:Fork()` creates an independently disposable child maid. `Destroy` runs tasks in reverse order and immediately cleans tasks added after destruction. Cleanup callbacks should be synchronous, and `Creator` factories must return a fresh unparented instance.
+Read the frozen palette with `window:GetPalette()`. `owner:Fork()` creates an independently disposable child maid. `Destroy` runs tasks in reverse order and immediately cleans tasks added after destruction. Cleanup callbacks should be synchronous, and `Creator` factories must return a fresh unparented instance.
 
 ## Development, Building & Testing
 
@@ -541,7 +597,7 @@ Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and pres
 
 - **General:** `PersonPicture` (switches to initials for custom display names), `InfoBadge` alert counter, preferences, and Apply dialog.
 - **Shortcuts:** Keyboard and mouse keybinds.
-- **Appearance:** Theme/Accent/View menus, toggle split button remembering a custom accent, split button window actions, 12 color swatches, custom picker, inline status updates, and expandable/pinnable notification previews.
+- **Appearance:** Six live theme previews, checked swatches, recent colors, a custom picker with hex entry, title bar and border accents, backdrops, transparency, motion, scale, reset and notification previews.
 - **Practice:** Progress bar, progress ring, navigation badge, difficulty selection, and star ratings.
 - **Schedule:** Synchronized `DatePicker`, inline `CalendarView`, and `CalendarDatePicker` flyout with `SelectorBar`, `TimePicker`, and dropdown button for in-memory session planning.
 - **Explore:** `BreadcrumbBar`, `Segmented`, `PipsPager`, `CommandBar` with overflow menu and `TeachingTip`, live `AutoSuggestBox`, masked `PasswordBox`, indeterminate `ProgressRing`, `RangeSlider`, `TagBox`, and `TreeView`.

@@ -38,9 +38,23 @@ local Input = require(script.Parent.Input)
 local JsonEditor = require(script.Parent.JsonEditor)
 local Keybind = require(script.Parent.Keybind)
 local ColorPicker = require(script.Parent.ColorPicker)
+local ThemePicker = require(script.Parent.ThemePicker)
+local Maid = require(script.Parent.Parent.Core.Maid)
+type TrailingBuilder = (Frame, Maid.Maid, ((typeof(Theme.Dark)) -> ()) -> ()) -> ()
+export type SettingsCardOptions = {
+	Title: string,
+	Icon: string?,
+	Description: string?,
+	Trailing: TrailingBuilder?,
+	Action: string?,
+	Callback: (() -> ())?,
+}
+export type SettingsCardHandle = { Content: Frame, Destroy: (self: SettingsCardHandle) -> () }
+
 export type Options = { Title: string?, Description: string? }
 export type ExpanderOptions = {
 	HeaderBuilder: ((Frame) -> ())?,
+	Trailing: TrailingBuilder?,
 	Description: string?,
 	Title: string,
 	Icon: string?,
@@ -88,8 +102,44 @@ local function withVisibility<T>(s: UI.Scope, handle: T): T
 	end
 	return handle
 end
+local function trailing(s: UI.Scope, build: TrailingBuilder?): Frame
+	local mount = UI.frame(s, s.host, "SettingsControl", UDim2.new())
+	UI.trailing(s, mount)
+	if build then
+		build(mount, s.owner, function(paint)
+			UI.paint(s, paint)
+		end)
+	end
+	return mount
+end
+local function settingsCard(parent: UI.Scope, o: SettingsCardOptions): SettingsCardHandle
+	assert(not (o.Action and o.Trailing), "Choose either Action or Trailing")
+	local row = UI.row(parent, o.Title, 60, o.Icon, o.Description)
+	local mount = trailing(row, o.Trailing)
+	if o.Action then
+		local button = UI.button(row, mount, o.Action, false)
+		button.Size = UDim2.fromScale(1, 1)
+		row.owner:Give(button.Activated:Connect(function()
+			if o.Callback then
+				o.Callback()
+			end
+		end))
+	end
+	return {
+		Content = mount,
+		Destroy = function()
+			row.owner:Destroy()
+		end,
+	}
+end
 local function controls(s: UI.Scope)
 	local result = {
+		AddSettingsCard = function(_, o: SettingsCardOptions & ControlOptions)
+			return settingsCard(s, o)
+		end,
+		AddThemePicker = function(_, o: ThemePicker.Options & ControlOptions)
+			return ThemePicker.new(s, o)
+		end,
 		AddSwipeControl = function(_, o: Gestures.SwipeOptions & ControlOptions)
 			return Gestures.swipe(s, o)
 		end,
@@ -302,11 +352,21 @@ local function withSplitters(s: UI.Scope)
 	}, { __index = controls(s) })
 end
 
-local function expander(parent: UI.Scope, o: ExpanderOptions)
+export type SettingsExpanderOptions = ExpanderOptions
+local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?)
 	local s = UI.row(parent, o.Title, 0)
 	local header = UI.ghostButton(s, s.host, "Expand_" .. o.Title, UDim2.new(1, -8, 0, 48))
 	header.Position = UDim2.fromOffset(4, 4)
-	if o.HeaderBuilder then
+	local measured: GuiObject? = nil
+	if (settings or o.Trailing) and not o.HeaderBuilder then
+		-- Use the same wrapping and narrow layout as a standalone settings row.
+		local host = UI.frame(s, s.host, "SettingsHeader", UDim2.new(1, -36, 0, 0))
+		local row = UI.row(UI.child(s, host), o.Title, 60, o.Icon, o.Description, not o.Trailing, 16)
+		measured = row.host
+		if o.Trailing then
+			trailing(row, o.Trailing)
+		end
+	elseif o.HeaderBuilder then
 		local content = UI.frame(s, header, "CustomHeader", UDim2.new(1, -54, 1, 0))
 		content.Position = UDim2.fromOffset(12, 0)
 		o.HeaderBuilder(content)
@@ -339,6 +399,10 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 		clip.BackgroundColor3 = p.LayerFillDefault
 	end)
 	local body = UI.frame(s, clip, "ExpandedContent", UDim2.new(1, 0, 0, 0))
+	if settings then
+		body.Position = UDim2.fromOffset(24, 0)
+		body.Size = UDim2.new(1, -24, 0, 0)
+	end
 	body.AutomaticSize = Enum.AutomaticSize.Y
 	local list = UI.list(s, body, 0)
 	local child: UI.Scope = { host = body, owner = s.owner, ctx = s.ctx, dividers = {} }
@@ -348,8 +412,17 @@ local function expander(parent: UI.Scope, o: ExpanderOptions)
 		local height = math.round((list.AbsoluteContentSize or Vector2.zero).Y / s.ctx.scale() * amount)
 		clip.Size = UDim2.new(1, 0, 0, height)
 		clip.Visible = amount > 0
-		s.host.Size = UDim2.new(1, 0, 0, 56 + height)
+		local top = if measured then measured.Size.Y.Offset else 56
+		if measured then
+			header.Size = UDim2.new(1, -8, 0, top - 8)
+			arrow.Position = UDim2.new(1, -34, 0.5, -9)
+			clip.Position = UDim2.fromOffset(0, top)
+		end
+		s.host.Size = UDim2.new(1, 0, 0, top + height)
 		arrow.Rotation = 180 * amount
+	end
+	if measured then
+		s.owner:Give(measured:GetPropertyChangedSignal("Size"):Connect(layout))
 	end
 	s.owner:Give(list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(layout))
 	Flux.effect(s.owner, layout)
@@ -446,6 +519,12 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	end)
 	s.host = rows
 	return setmetatable({
+		AddSettingsExpander = function(_: unknown, options: SettingsExpanderOptions & ControlOptions)
+			s.lastRow = nil
+			local handle = expander(s, options, true)
+			decorate(s, options)
+			return withVisibility(s, handle)
+		end,
 		AddExpander = function(_: unknown, options: ExpanderOptions & ControlOptions)
 			s.lastRow = nil
 			local handle = expander(s, options)
@@ -455,4 +534,5 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	}, { __index = withSplitters(s) })
 end
 export type Section = typeof(new(nil :: any, nil))
+export type SettingsExpanderHandle = typeof(((nil :: any) :: Section):AddSettingsExpander({ Title = "" }))
 return table.freeze({ new = new })

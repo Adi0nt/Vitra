@@ -15,6 +15,8 @@ export type Accent = Color3 | AccentRamp
 
 export type Palette = {
 	IsDark: boolean,
+	IsContrast: boolean,
+	FocusStroke: Color3,
 	LayerFillDefault: Color3,
 	LayerFillAlt: Color3,
 	CardFillDefault: Color3,
@@ -68,7 +70,7 @@ export type Palette = {
 	ShadowTransparency: number,
 }
 
-export type Name = "Dark" | "Light"
+export type Name = "Dark" | "Light" | "Aquatic" | "Desert" | "Dusk" | "Night sky"
 
 -- WinUI Common_themeresources_any.xaml defines translucent brushes. Resolve
 -- them over the intended layer once so overlapping Roblox children stay opaque.
@@ -85,6 +87,8 @@ local lightCard = over(lightLayer, white, 0xB3)
 -- Neutral Windows 11 Mica / Fluent 2 dark palette (no cool blue tint drift).
 local dark: Palette = {
 	IsDark = true,
+	IsContrast = false,
+	FocusStroke = white,
 	LayerFillDefault = darkLayer,
 	LayerFillAlt = darkBase,
 	CardFillDefault = darkCard,
@@ -141,6 +145,8 @@ local dark: Palette = {
 -- Neutral Windows 11 Mica / Fluent 2 light palette.
 local light: Palette = {
 	IsDark = false,
+	IsContrast = false,
+	FocusStroke = rgb(27, 27, 27),
 	LayerFillDefault = lightLayer,
 	LayerFillAlt = lightBase,
 	CardFillDefault = lightCard,
@@ -240,10 +246,7 @@ local function toHSL(c: Color3): (number, number, number)
 		return 0, 0, l
 	end
 	local s = if l > 0.5 then d / (2 - mx - mn) else d / (mx + mn)
-	local h = if mx == c.R
-		then ((c.G - c.B) / d) % 6
-		elseif mx == c.G then (c.B - c.R) / d + 2
-		else (c.R - c.G) / d + 4
+	local h = if mx == c.R then ((c.G - c.B) / d) % 6 elseif mx == c.G then (c.B - c.R) / d + 2 else (c.R - c.G) / d + 4
 	return h / 6, s, l
 end
 
@@ -299,16 +302,32 @@ type FrozenPalette = typeof(table.freeze({} :: Palette))
 export type FrozenAccent = Color3 | typeof(table.freeze({} :: AccentRamp))
 
 -- Dialog footers and flyouts have different backplates from settings cards.
-local function buttonFill(p: FrozenPalette, surface: Color3, highlighted: boolean, hover: boolean, down: boolean): Color3
+local function buttonFill(
+	p: FrozenPalette,
+	surface: Color3,
+	highlighted: boolean,
+	hover: boolean,
+	down: boolean
+): Color3
+	if p.IsContrast then
+		if highlighted then
+			return if down then p.AccentFillPressed elseif hover then p.AccentFillHover else p.AccentFillDefault
+		end
+		return if down then p.ControlFillPressed elseif hover then p.ControlFillHover else p.ControlFillDefault
+	end
 	if highlighted then
-		if not down and not hover then return p.AccentFillDefault end
+		if not down and not hover then
+			return p.AccentFillDefault
+		end
 		return accentState(p.AccentFillDefault, surface, if down then 0.2 else 0.1, p.TextOnAccent)
 	end
 	if p.IsDark then
 		return over(surface, white, if down then 0x08 elseif hover then 0x15 else 0x0F)
 	end
-	if not hover and not down then return over(surface, white, 0xB3) end
-	return over(surface, rgb(249,249,249), if down then 0x4D else 0x80)
+	if not hover and not down then
+		return over(surface, white, 0xB3)
+	end
+	return over(surface, rgb(249, 249, 249), if down then 0x4D else 0x80)
 end
 
 local function snapshotAccent(value: Accent?): FrozenAccent?
@@ -357,6 +376,9 @@ local function ensureSurfaceContrast(color: Color3, base: FrozenPalette): Color3
 end
 
 local function withAccent(base: FrozenPalette, accent: FrozenAccent): FrozenPalette
+	if base.IsContrast then
+		return base
+	end
 	local copy = table.clone(base) :: Palette
 	local darkMode = base.IsDark
 	local fill: Color3
@@ -389,9 +411,118 @@ local function withAccent(base: FrozenPalette, accent: FrozenAccent): FrozenPale
 	return table.freeze(copy)
 end
 
-return table.freeze({
+-- Windows contrast themes use a small set of semantic brushes. Keep every
+-- text-bearing surface near the canvas, even on hover and press.
+local function contrast(
+	bg: Color3,
+	ink: Color3,
+	muted: Color3,
+	selected: Color3,
+	link: Color3,
+	focus: Color3
+): FrozenPalette
+	local darkMode = luminance(bg) < 0.5
+	local hover, pressed = bg:Lerp(ink, 0.035), bg:Lerp(ink, 0.065)
+	local on = if darkMode then black else white
+	local p: Palette = {
+		IsDark = darkMode,
+		IsContrast = true,
+		FocusStroke = focus,
+		LayerFillDefault = bg,
+		LayerFillAlt = bg,
+		CardFillDefault = bg,
+		CardStroke = muted,
+		FlyoutFillDefault = bg,
+		FlyoutStrokeTransparency = 0,
+		DialogFill = bg,
+		DialogStroke = ink,
+		DialogStrokeTransparency = 0,
+		ControlFillDefault = bg,
+		ControlSolid = bg,
+		ControlAlt = bg,
+		ControlAltHover = hover,
+		ControlAltPressed = pressed,
+		ControlFillHover = hover,
+		ControlFillFocused = bg,
+		ControlFillPressed = pressed,
+		ControlFillDisabled = bg,
+		SubtleFillHover = pressed,
+		SubtleFillHoverTransparency = 0.1,
+		SubtleFillPressed = hover,
+		SubtleFillPressedTransparency = 0.1,
+		StrokeDefault = muted,
+		StrokeStrong = ink,
+		SliderTrack = muted,
+		Divider = muted,
+		TextPrimary = ink,
+		TextSecondary = ink:Lerp(muted, 0.35),
+		TextDisabled = muted,
+		TextOnAccent = on,
+		AccentBase = selected,
+		AccentFillDefault = selected,
+		AccentText = link,
+		AccentTextHover = focus,
+		AccentTextPressed = selected,
+		AccentFillHover = selected:Lerp(ink, 0.18),
+		AccentFillPressed = selected:Lerp(ink, 0.32),
+		CloseHover = rgb(104, 12, 28),
+		ClosePressed = rgb(72, 0, 14),
+		StatusInfo = link,
+		StatusInfoFill = bg,
+		StatusSuccess = selected,
+		StatusSuccessFill = bg,
+		StatusWarning = focus,
+		StatusWarningFill = bg,
+		StatusError = if darkMode then rgb(255, 186, 193) else rgb(112, 0, 23),
+		StatusErrorFill = bg,
+		Scrim = black,
+		ScrimTransparency = 0.45,
+		Shadow = black,
+		ShadowTransparency = 1,
+	}
+	return table.freeze(p)
+end
+local palettes: { [string]: FrozenPalette } = {
 	Dark = table.freeze(dark),
 	Light = table.freeze(light),
+	Aquatic = contrast(
+		rgb(12, 28, 40),
+		white,
+		rgb(183, 199, 207),
+		rgb(126, 237, 212),
+		rgb(147, 213, 255),
+		rgb(255, 227, 122)
+	),
+	Desert = contrast(
+		rgb(255, 248, 232),
+		rgb(28, 23, 18),
+		rgb(83, 71, 65),
+		rgb(110, 42, 10),
+		rgb(0, 65, 114),
+		rgb(75, 21, 112)
+	),
+	Dusk = contrast(
+		rgb(29, 25, 47),
+		rgb(255, 249, 246),
+		rgb(199, 189, 208),
+		rgb(255, 196, 134),
+		rgb(179, 203, 255),
+		rgb(153, 255, 224)
+	),
+	["Night sky"] = contrast(
+		black,
+		white,
+		rgb(166, 166, 166),
+		rgb(255, 237, 0),
+		rgb(128, 222, 255),
+		rgb(255, 154, 236)
+	),
+}
+return table.freeze({
+	Dark = palettes.Dark,
+	Light = palettes.Light,
+	Palettes = table.freeze(palettes),
+	contrastRatio = contrastRatio,
 	withAccent = withAccent,
 	snapshotAccent = snapshotAccent,
 	luminance = luminance,

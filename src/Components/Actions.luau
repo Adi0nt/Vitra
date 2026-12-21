@@ -347,7 +347,9 @@ local function fillMenu(
 					if right + width + 8 <= bounds.X then right else pos.X - width - 4,
 					math.clamp(pos.Y - 6, 8, math.max(8, bounds.Y - h - 8))
 				)
-				local stroke = UI.surface(sub, panel, Theme.Radius.Surface)
+				panel.BackgroundTransparency = 0
+				UI.round(sub, panel, Theme.Radius.Surface)
+				local stroke = UI.hairline(sub.owner, panel, sub.ctx.scale)
 				UI.paint(sub, function(p)
 					UI.paintFlyout(p, panel, stroke)
 				end)

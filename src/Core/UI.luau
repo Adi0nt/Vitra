@@ -17,7 +17,10 @@ export type Accelerators = {
 	listener: Maid.Maid,
 }
 export type Context = {
-	acrylic: boolean?,
+	owner: Maid.Maid?,
+	preview: ((Theme.Name) -> (Palette, boolean, number))?,
+	acrylic: (boolean | (() -> number))?,
+	textRevision: (() -> number)?,
 	motion: (() -> MotionMode)?,
 	continuousMotion: (() -> boolean)?,
 	view: Frame,
@@ -92,15 +95,20 @@ end
 -- The Studio beta can expose the class even when the renderer skips blur.
 -- Only enable this experimental treatment when explicitly requested in Studio.
 local nativeBlur: boolean? = nil
-function UI.acrylic(owner: Maid.Maid, panel: GuiObject, enabled: boolean?)
-	if not enabled then return end
-	if nativeBlur == nil then
-		nativeBlur = supports("UIBlur", blurProperties) and game:GetService("RunService"):IsStudio()
-	end
-	if nativeBlur then
-		create(owner, "UIBlur", panel, blurProperties)
-		panel.BackgroundTransparency = 0.065
-	end
+function UI.acrylic(owner: Maid.Maid, panel: GuiObject, amount: (boolean | (() -> number))?)
+	if not amount then return end
+	local blur: any = nil
+	Flux.effect(owner, function()
+		local alpha = if type(amount) == "function" then amount() else 0.065
+		if alpha > 0 and nativeBlur == nil then
+			nativeBlur = supports("UIBlur", blurProperties) and game:GetService("RunService"):IsStudio()
+		end
+		if alpha > 0 and nativeBlur and not blur then
+			blur = create(owner, "UIBlur", panel, blurProperties)
+		end
+		if blur then blur.Enabled = alpha > 0 end
+		panel.BackgroundTransparency = alpha
+	end)
 end
 UI.hasNativeShadow=hasNativeShadow
 UI.hasInnerStroke=innerStrokeOk
@@ -115,7 +123,7 @@ local sharedFocusRings: { [Context]: FocusCache } = setmetatable({}, { __mode = 
 local function focusVisual(ctx: Context, radius: number | "Pill"): Frame
 	local cache = sharedFocusRings[ctx]
 	if not cache then
-		local ringOwner = Maid.new()
+		local ringOwner = if ctx.owner then ctx.owner:Fork() else Maid.new()
 		cache = { owner = ringOwner, rings = {} }
 		ringOwner:Give(function()
 			if sharedFocusRings[ctx] == cache then
@@ -144,7 +152,7 @@ local function focusVisual(ctx: Context, radius: number | "Pill"): Frame
 		l.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	end)
 	Flux.effect(cache.owner, function()
-		stroke.Color = ctx.palette().TextPrimary
+		stroke.Color = ctx.palette().FocusStroke
 		stroke.Thickness = 2 / ctx.scale()
 	end)
 	cache.rings[radius] = ring
@@ -400,7 +408,7 @@ end
 -- translucent overlay so it follows the fill rather than the content card.
 function UI.paintFlyout(p: Palette, panel: GuiObject, stroke: UIStroke)
 	panel.BackgroundColor3 = p.FlyoutFillDefault
-	stroke.Color = Color3.new()
+	stroke.Color = if p.IsContrast then p.StrokeStrong else Color3.new()
 	stroke.Transparency = p.FlyoutStrokeTransparency
 end
 -- WinUI 3 elevation halo for floating surfaces (flyouts, dialogs, toasts).
@@ -669,7 +677,7 @@ function UI.button(
 			else p.TextPrimary
 		b.TextTransparency = 0
 		local customBorder = if borderOverride then borderOverride(p) else nil
-		edge.Enabled = not disabled and not down and borderOverride == nil
+		edge.Enabled = not p.IsContrast and not disabled and not down and borderOverride == nil
 		if edge.Enabled then
 			local brush = if highlighted then (if p.IsDark then darkAccent else lightAccent)
 				else (if p.IsDark then darkControl else lightControl)
@@ -922,7 +930,7 @@ function UI.field(
 		else
 			tint({ BackgroundColor3 = fill }, Theme.Motion.Hover)
 		end
-		local goalColor = if focused then p.AccentFillDefault else p.StrokeStrong
+		local goalColor = if focused then (if p.IsContrast then p.FocusStroke else p.AccentFillDefault) else p.StrokeStrong
 		local goalSize = UDim2.new(1, -6, 0, if focused then 2 else 1)
 		if snap then
 			cancelAnimate()
@@ -949,7 +957,7 @@ function UI.field(
 		paintFocus(s.ctx.palette())
 	end))
 	UI.paint(s, function(p)
-		box.TextColor3 = p.TextPrimary
+		box.TextColor3 = if box.Interactable == false and p.IsContrast then p.TextDisabled else p.TextPrimary
 		box.PlaceholderColor3 = p.TextSecondary
 		paintFocus(p, true)
 	end)
@@ -1475,7 +1483,8 @@ function UI.row(
 	height: number,
 	icon: string?,
 	description: string?,
-	inlineControl: boolean?
+	inlineControl: boolean?,
+	inlineWidth: number?
 ): Scope
 	local s = UI.child(parent)
 	local row = UI.frame(s, parent.host, title, UDim2.new(1, 0, 0, height))
@@ -1547,11 +1556,17 @@ function UI.row(
 		local detail = if description and description ~= "" then UI.label(s, row, description, true) else nil
 		local glyph = UI.icon(s, row, icon, 16, 20, nil, 18)
 		local lastW, lastScale, lastRowH = -1, -1, -1
+		local revision = -1
 		local lastLabelW, lastLabelText, lastLabelExtra = -1, "", 0
 		local lastMeasureW, lastMeasureText, lastExtra = -1, "", 0
 		local function layout()
 			local sc = s.ctx.scale()
 			local w = row.AbsoluteSize.X / sc
+			local nextRevision = if s.ctx.textRevision then s.ctx.textRevision() else 0
+			if nextRevision ~= revision then
+				revision = nextRevision
+				lastW, lastLabelW, lastMeasureW = -1, -1, -1
+			end
 			local labelText = label.Text
 			local detailText = if detail then detail.Text else ""
 			if w == lastW and sc == lastScale and labelText == lastLabelText and detailText == lastMeasureText then
@@ -1560,8 +1575,8 @@ function UI.row(
 			lastW, lastScale = w, sc
 			local narrow = w < 350 and not isInline
 			local left = if glyph and w >= 235 then 50 else 16
-			local below = isInline and w < 350 and detail ~= nil
-			local trailingW = if isInline then 104 else math.min(220, math.floor(w * 0.45)) + 32
+			local below = isInline and inlineWidth == nil and w < 350 and detail ~= nil
+			local trailingW = if isInline then (inlineWidth or 104) else math.min(220, math.floor(w * 0.45)) + 32
 			local labelOffset = -left - (if narrow then 16 else trailingW)
 			local labelWidth = math.max(1, math.floor(w + labelOffset) - 2)
 			if labelWidth ~= lastLabelW or labelText ~= lastLabelText then
@@ -1831,7 +1846,8 @@ function UI.popup(
 	else
 		UI.shadow(s, overlay, panel, Theme.Radius.Surface, 2)
 	end
-	local stroke = UI.surface(s, panel, Theme.Radius.Surface)
+	UI.round(s, panel, Theme.Radius.Surface)
+	local stroke = UI.hairline(s.owner, panel, ctx.scale)
 	UI.paint(s, function(p)
 		if options and options.modal then
 			panel.BackgroundColor3 = p.DialogFill
@@ -1936,7 +1952,7 @@ local function ensureTooltip(s: Scope): SharedTip
 	if existing then
 		return existing
 	end
-	local tipOwner = Maid.new()
+	local tipOwner = if s.ctx.owner then s.ctx.owner:Fork() else Maid.new()
 	local tip = create(tipOwner, "TextLabel", s.ctx.view, function(l: TextLabel)
 		l.Name = "HoverTooltip"
 		l.Visible = false

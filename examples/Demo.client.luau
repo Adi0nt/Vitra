@@ -6,7 +6,13 @@ local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local accountName = "John Doe"
 local accountImage: string? = nil
+local demoPaint: { () -> () } = {}
 local window = Vitra:CreateWindow({
+	AppearanceChanged = function()
+		for _, paint in demoPaint do
+			paint()
+		end
+	end,
 	Parent = playerGui,
 	Title = "Vitra",
 	Icon = "vitra:settings",
@@ -193,10 +199,25 @@ actions:AddButton({
 })
 
 local appearance = personalize:AddTab({ Title = "Appearance", Icon = "vitra:brush" })
-local display = appearance:AddSection({ Title = "Display" })
-local chooseTheme: (boolean) -> ()
-local navigation: (boolean) -> ()
-local applyAccent: (Color3) -> ()
+local defaults = window:GetAppearance()
+local display = appearance:AddSection({
+	Title = "Select a theme",
+	Description = "The four contrast themes use fixed colors. Your accent returns with Light or Dark.",
+})
+local themes = display:AddThemePicker({
+	Title = "Theme previews",
+	Default = window:GetTheme(),
+	Callback = function(name)
+		window:SetTheme(name)
+	end,
+})
+local colorsSection = appearance:AddSection({ Title = "Colors" })
+local accent = colorsSection:AddSettingsExpander({
+	Title = "Accent color",
+	Icon = "color",
+	Description = "Choose a preset or create a custom color.",
+	Default = true,
+})
 -- Snapshot from Windows UISettings.GetColorValue. No client OS access needed.
 local steelBlue: Vitra.AccentRamp = {
 	AccentDark3 = Color3.fromRGB(9, 29, 78),
@@ -209,210 +230,156 @@ local steelBlue: Vitra.AccentRamp = {
 }
 local colors = {
 	{ Name = "Marigold", Color = Color3.fromRGB(255, 185, 0) },
+	{ Name = "Gold", Color = Color3.fromRGB(255, 140, 0) },
 	{ Name = "Orange", Color = Color3.fromRGB(247, 99, 12) },
 	{ Name = "Red", Color = Color3.fromRGB(232, 17, 35) },
+	{ Name = "Brick", Color = Color3.fromRGB(196, 43, 28) },
+	{ Name = "Coral", Color = Color3.fromRGB(255, 67, 67) },
+	{ Name = "Pink", Color = Color3.fromRGB(234, 0, 94) },
 	{ Name = "Rose", Color = Color3.fromRGB(227, 0, 140) },
+	{ Name = "Plum", Color = Color3.fromRGB(154, 0, 137) },
 	{ Name = "Orchid", Color = Color3.fromRGB(177, 102, 232) },
 	{ Name = "Violet", Color = Color3.fromRGB(107, 105, 214) },
+	{ Name = "Indigo", Color = Color3.fromRGB(78, 54, 162) },
+	{ Name = "Navy", Color = Color3.fromRGB(0, 78, 140) },
 	{ Name = "Ocean blue", Color = Color3.fromRGB(0, 120, 212) },
 	{ Name = "Sky", Color = Color3.fromRGB(0, 183, 195) },
+	{ Name = "Teal", Color = Color3.fromRGB(0, 131, 143) },
 	{ Name = "Sea green", Color = Color3.fromRGB(0, 168, 128) },
 	{ Name = "Forest", Color = Color3.fromRGB(16, 124, 16) },
+	{ Name = "Grass", Color = Color3.fromRGB(19, 161, 14) },
+	{ Name = "Olive", Color = Color3.fromRGB(73, 130, 5) },
+	{ Name = "Sage", Color = Color3.fromRGB(86, 124, 115) },
 	{ Name = "Steel blue", Color = steelBlue.Accent },
+	{ Name = "Slate", Color = Color3.fromRGB(74, 84, 89) },
 	{ Name = "Graphite", Color = Color3.fromRGB(105, 121, 126) },
 }
-local accentActions = {}
-for _, index in { 7, 11, 5, 9 } do
-	local entry = colors[index]
-	table.insert(accentActions, {
-		Title = entry.Name,
-		Swatch = entry.Color,
-		Callback = function()
-			applyAccent(entry.Color)
-		end,
-	})
+local syncing = false
+local function applyAccent(c: Color3)
+	window:SetAccent(if c == steelBlue.Accent then steelBlue else c)
 end
-display:AddMenuBar({
-	Menus = {
-		{
-			Title = "Theme",
-			Items = {
-				{
-					Title = "Light",
-					Accelerator = "Ctrl+Shift+L",
-					Callback = function()
-						chooseTheme(true)
-					end,
-				},
-				{
-					Title = "Dark",
-					Accelerator = "Ctrl+Shift+D",
-					Callback = function()
-						chooseTheme(false)
-					end,
-				},
-			},
-		},
-		{ Title = "Accent", Items = accentActions },
-		{
-			Title = "View",
-			Items = {
-				{
-					Title = "Icons only",
-					Icon = "menu",
-					Callback = function()
-						navigation(true)
-					end,
-				},
-				{
-					Title = "Icons and labels",
-					Icon = "list",
-					Callback = function()
-						navigation(false)
-					end,
-				},
-			},
-		},
-	},
-})
-local status = display:AddInfoBar({
-	Title = "Session preferences",
-	Content = "Changes apply to this window until you leave.",
-	Closable = false,
-})
-local demoPaint: { () -> () } = {}
-local themeToggle = display:AddToggle({
-	Title = "Light theme",
-	Description = "Use light colors throughout Vitra",
-	Icon = "brush",
-	Default = false,
-	Callback = function(on: boolean)
-		window:SetTheme(if on then "Light" else "Dark")
-		for _, paintFn in demoPaint do
-			paintFn()
-		end
-		status:SetContent(if on then "Light theme is active." else "Dark theme is active.")
-	end,
-})
-chooseTheme = function(light: boolean)
-	themeToggle:SetValue(light)
-end
-local customColor = colors[7].Color
-local swatches = display:AddColorPalette({
+local swatches = accent.Content:AddColorPalette({
 	Title = "Windows colors",
-	ShowAccent = true,
 	Colors = colors,
-	Callback = function(color)
-		applyAccent(color)
-	end,
+	ShowAccent = true,
+	ShowRecent = true,
+	Default = Vitra.Theme.Dark.AccentBase,
+	Callback = applyAccent,
 })
-local function activateAccent(enabled: boolean)
-	window:SetAccent(if not enabled then nil elseif customColor == steelBlue.Accent then steelBlue else customColor)
-	swatches:SetValue(if enabled then customColor else nil, true)
-	status:SetContent(
-		if enabled
-			then "Custom color #" .. string.upper(customColor:ToHex()) .. " adapts to the active theme."
-			else "Using the default theme accent."
-	)
-end
-display:AddToggle({
-	Title = "Accent title bar and window borders",
+local custom = accent.Content:AddColorPicker({
+	Title = "Custom colors",
+	ButtonText = "View colors",
+	Confirm = true,
+	Default = Vitra.Theme.Dark.AccentBase,
+	Callback = applyAccent,
+})
+local titleBar = colorsSection:AddToggle({
+	Title = "Show accent color on title bars and window borders",
 	Icon = "monitor",
-	Default = window:GetAccentTitleBar(),
-	Callback = function(enabled)
-		window:SetAccentTitleBar(enabled)
-	end,
-})
-local custom = display:AddToggleSplitButton({
-	Label = "Custom accent",
-	Title = "Use custom color",
-	Icon = "color",
-	Items = accentActions,
-	Callback = activateAccent,
-})
-local accentPicker = display:AddColorPicker({
-	Title = "Accent color",
-	Description = "Choose a color or use a preset above",
-	Icon = "brush",
-	Default = customColor,
-	Callback = function(color: Color3)
-		customColor = color
-		if custom:GetValue() then
-			activateAccent(true)
-		else
-			custom:SetValue(true)
+	Callback = function(value)
+		if not syncing then
+			window:SetAccentTitleBar(value)
 		end
 	end,
 })
-applyAccent = function(color: Color3)
-	accentPicker:SetValue(color)
-	custom:SetValue(true)
-end
-display:AddButton({
-	Label = "Default accent",
-	Title = "Reset accent",
-	Callback = function()
-		custom:SetValue(false)
-		status:SetContent("Restored the default Windows accent color.")
+local effects = appearance:AddSection({ Title = "Visual effects" })
+local backdrop = effects:AddDropdown({
+	Title = "Backdrop",
+	Icon = "monitor",
+	Default = defaults.Backdrop,
+	Description = "Mica and Acrylic use layered colors. Live Roblox clients cannot blur behind windows.",
+	Values = { "Solid", "Mica", "Acrylic" },
+	Callback = function(value: string)
+		if not syncing and (value == "Solid" or value == "Mica" or value == "Acrylic") then
+			local settings = window:GetAppearance()
+			settings.Backdrop = value
+			window:ApplyAppearance(settings)
+		end
+	end,
+} :: Vitra.SingleDropdownOptions & Vitra.ControlOptions)
+local transparency = effects:AddToggle({
+	Title = "Transparency effects",
+	Default = window:GetTransparencyEffects(),
+	Description = "Applies to Mica and Acrylic. Contrast themes stay opaque.",
+	Callback = function(value)
+		if syncing then
+			return
+		end
+		local settings = window:GetAppearance()
+		settings.TransparencyEffects = value
+		window:ApplyAppearance(settings)
 	end,
 })
-display:AddDropdown({
+local scale = effects:AddDropdown({
 	Title = "Interface scale",
 	Values = { "Automatic", "75%", "85%", "90%", "100%", "110%", "125%" },
 	Default = "Automatic",
-	Callback = function(choice)
+	Callback = function(choice: string)
+		if syncing then
+			return
+		end
 		local percent = tonumber(string.match(choice, "%d+") or "")
 		window:SetScale(if percent then percent / 100 else nil)
 	end,
-})
-display:AddDropdown({
+} :: Vitra.SingleDropdownOptions & Vitra.ControlOptions)
+local motion = effects:AddDropdown({
 	Title = "Motion",
 	Description = "Reduced keeps color fades and skips movement.",
-	Values = { "Full", "Reduced", "Off" },
-	Default = window:GetMotion(),
-	Callback = function(choice)
+	Values = { "Roblox preference", "Full", "Reduced", "Off" },
+	Default = "Roblox preference",
+	Callback = function(choice: string)
+		if syncing then
+			return
+		end
 		if choice == "Full" or choice == "Reduced" or choice == "Off" then
 			window:SetMotion(choice)
+		else
+			local settings = window:GetAppearance()
+			settings.Motion = nil
+			window:ApplyAppearance(settings)
 		end
 	end,
-})
-navigation = function(collapsed: boolean)
-	window:SetSidebarCollapsed(collapsed)
-	status:SetContent(
-		if collapsed then "Navigation is showing icons only." else "Navigation is showing icons and labels."
-	)
-end
-display:AddSplitButton({
-	Label = "Window layout",
-	Icon = "monitor",
-	Title = "Collapse navigation",
+} :: Vitra.SingleDropdownOptions & Vitra.ControlOptions)
+effects:AddSettingsCard({
+	Title = "Reset appearance",
+	Icon = "brush",
+	Description = "Restore defaults and clear recent colors.",
+	Action = "Reset to defaults",
 	Callback = function()
-		navigation(true)
+		window:ApplyAppearance(defaults)
 	end,
-	Items = {
-		{
-			Title = "Expand navigation",
-			Icon = "menu",
-			Callback = function()
-				navigation(false)
-			end,
-		},
-		{
-			Title = "Minimize window",
-			Icon = "minimize",
-			Callback = function()
-				window:SetMinimized(true)
-			end,
-		},
-	},
 })
+table.insert(demoPaint, function()
+	syncing = true
+	local settings = window:GetAppearance()
+	themes:SetValue(settings.Theme, true)
+	local selected = if settings.Accent then window:GetAccent() else Vitra.Theme.Dark.AccentBase
+	swatches:SetValue(selected, true)
+	local recent: { Color3 } = {}
+	for _, hex in settings.RecentColors or {} do
+		table.insert(recent, Color3.fromHex(hex))
+	end
+	swatches:SetRecentColors(recent)
+	custom:SetValue(selected, nil, true)
+	titleBar:SetValue(settings.AccentTitleBar)
+	backdrop:SetValue(settings.Backdrop)
+	transparency:SetValue(window:GetTransparencyEffects())
+	scale:SetValue(if settings.Scale then tostring(math.round(settings.Scale * 100)) .. "%" else "Automatic")
+	motion:SetValue(settings.Motion or "Roblox preference")
+	syncing = false
+end)
 local notices = appearance:AddSection({ Title = "Notifications" })
+local notificationStatus = notices:AddInfoBar({
+	Title = "Notification previews",
+	Content = "New previews close after five seconds.",
+	Closable = false,
+})
 local pin = notices:AddToggleButton({
 	Label = "Keep previews open",
 	Icon = "bell",
 	Title = "Pin previews",
 	Callback = function(on: boolean)
-		status:SetContent(
+		notificationStatus:SetContent(
 			if on then "New previews stay open until dismissed." else "New previews close after five seconds."
 		)
 	end,
@@ -878,7 +845,7 @@ contentInfo.Font = Vitra.Theme.Typography.Body
 contentInfo.Text = "Toggle the navigation icon to collapse or expand the inspector pane."
 contentInfo.Parent = inspector.Content
 local function activePalette()
-	return if window:GetTheme() == "Light" then Vitra.Theme.Light else Vitra.Theme.Dark
+	return window:GetPalette()
 end
 local function paintInspector()
 	local p = activePalette()
@@ -946,21 +913,25 @@ layoutSec:AddButton({
 	Label = "Custom content",
 	Title = "Show flyout",
 	Callback = function(anchor)
+		local note: TextLabel
 		window:Flyout({
 			Anchor = anchor,
 			Width = 260,
 			Height = 72,
 			Build = function(content)
-				local note = Instance.new("TextLabel")
+				note = Instance.new("TextLabel")
+
 				note.Name = "FlyoutNote"
 				note.BackgroundTransparency = 1
 				note.Size = UDim2.fromScale(1, 1)
 				note.TextWrapped = true
 				note.TextSize = Vitra.Theme.Typography.BodySize - 1
 				note.Font = Vitra.Theme.Typography.Body
-				note.TextColor3 = activePalette().TextPrimary
 				note.Text = "A flyout holds any instances you add to it."
 				note.Parent = content
+			end,
+			Paint = function(_, p)
+				note.TextColor3 = p.TextPrimary
 			end,
 		})
 	end,

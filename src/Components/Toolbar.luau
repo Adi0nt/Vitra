@@ -76,7 +76,9 @@ local function textBox(s: UI.Scope, entry: Entry, item: Item)
 		local on = enabled()
 		box.TextEditable = on
 		box.Interactable = on
-		box.TextTransparency = if on then 0 else 0.5
+		local p = s.ctx.palette()
+		box.TextTransparency = if on or p.IsContrast then 0 else 0.5
+		box.TextColor3 = if not on and p.IsContrast then p.TextDisabled else p.TextPrimary
 	end)
 	box.Text = item.Text or ""
 	s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(function()
