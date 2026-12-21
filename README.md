@@ -44,6 +44,7 @@ More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus r
 - [Demo Place](#demo-place)
 - [Project Layout](#project-layout)
 - [Third-Party Notices](#third-party-notices)
+- [Credits](#credits)
 - [License](#license)
 
 ## Installation & Quick Start
@@ -551,6 +552,10 @@ Vitra/
 - **[Flux 0.6.0](https://github.com/kohltastrophe/flux/releases/tag/v0.6.0)** — MIT License (notice embedded in [`src/Core/FluxRuntime.luau`](src/Core/FluxRuntime.luau)).
 - Window reference scaling is inspired by [Fluent Renewed](https://github.com/ActualMasterOogway/Fluent-Renewed/blob/main/src/init.luau).
 - Color, neutral alpha, and motion values follow Microsoft's WinUI 3 guidance ([color](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/color), [theme resources](https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml), [timing & easing](https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing)).
+
+## Credits
+
+Built by [Adiont](https://github.com/Adi0nt) with help from Claude (Anthropic), Codex (OpenAI) and Gemini (Google).
 
 ## License
 
