@@ -3,6 +3,7 @@ local textService = game:GetService("TextService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local UI = require(script.Parent.Parent.Core.UI)
 local AutoSuggest = require(script.Parent.AutoSuggest)
+local Toggle = require(script.Parent.Toggle)
 export type Single = {
 	Title: string,
 	Icon: string?,
@@ -13,8 +14,11 @@ export type Single = {
 	Search: boolean?,
 	-- The value can be typed. Text that matches no entry is kept as written.
 	Editable: boolean?,
+	-- Shown while nothing is chosen.
 	Placeholder: string?,
 	Callback: ((string) -> ())?,
+	-- Puts a switch beside the list, for a feature with one choice to make.
+	Switch: Toggle.SwitchOptions?,
 }
 export type Multi = {
 	Title: string,
@@ -24,12 +28,19 @@ export type Multi = {
 	Default: { string }?,
 	Multi: true,
 	Search: boolean?,
+	Placeholder: string?,
 	Callback: (({ string }) -> ())?,
+	Switch: Toggle.SwitchOptions?,
 }
 export type Options = Multi | Single
 -- With a mount the button fills that frame instead of trailing a settings row.
 local function new(parent: UI.Scope, o: Options, mount: Frame?)
-	local s = if mount then UI.child(parent, mount) else UI.row(parent, o.Title, 60, o.Icon, o.Description)
+	local options: Toggle.SwitchOptions? = if mount then nil else o.Switch
+	local beside = if options then Toggle.room else nil
+	local s = if mount
+		then UI.child(parent, mount)
+		else UI.row(parent, o.Title, 60, o.Icon, o.Description, nil, nil, nil, beside)
+	local control = if options then Toggle.beside(s, options) else nil
 	local editable = o.Multi ~= true and (o :: any).Editable == true
 	local b: TextButton
 	-- What the list opens against: the button, or the whole field.
@@ -42,7 +53,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		if mount then
 			shell.Size = UDim2.fromScale(1, 1)
 		else
-			UI.trailing(s, shell)
+			UI.trailing(s, shell, nil, nil, beside)
 		end
 		field.Size = UDim2.new(1, -36, 1, 0)
 		b = UI.ghostButton(s, shell, "Choose", UDim2.fromOffset(30, 24))
@@ -53,12 +64,12 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 			return p.TextSecondary
 		end, 12)
 	else
-		b = UI.button(s, s.host, "Choose", false, 12, 38)
+		b = UI.button(s, s.host, "Choose", false, 12, 38, nil, nil, if control then control.read else nil)
 		anchor = b
 		if mount then
 			b.Size = UDim2.fromScale(1, 1)
 		else
-			UI.trailing(s, b)
+			UI.trailing(s, b, nil, nil, beside)
 		end
 		b.TextXAlignment = Enum.TextXAlignment.Left
 		arrow = UI.glyph(s, b, "down", 0, 0, function(p)
@@ -80,7 +91,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 			return
 		end
 		if #selected == 0 then
-			b.Text = "Choose"
+			b.Text = o.Placeholder or "Choose"
 			return
 		end
 		local joined = table.concat(selected, ", ")
@@ -285,7 +296,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		end
 		Flux.effect(pop.owner, update)
 	end))
-	return {
+	return Toggle.withSwitch({
 		SetValue = function(_, v: string | { string })
 			apply(v)
 		end,
@@ -335,7 +346,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		Destroy = function(_self: unknown)
 			s.owner:Destroy()
 		end,
-	},
+	}, control),
 		b
 end
 return table.freeze({ new = new })

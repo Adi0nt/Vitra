@@ -4508,7 +4508,7 @@ do
 				end,
 			},
 		})
-		local row, slide, button = objects.Boost, objects.Slider, objects.SliderSwitch
+		local row, slide, button = objects.Boost, objects.Slider, objects.RowSwitch
 		local fill, dot, track, drag = objects.Fill, objects.Dot, objects.Track, objects.Drag
 		local pill, state = objects.Switch, nil
 		for _, obj in registry do
@@ -4539,6 +4539,8 @@ do
 		for _, width in { 815, 480, 479, 400, 350, 349, 300, 815 } do
 			row.AbsoluteSize = rb.Vector2.new(width, 56)
 			row.Changed.fire()
+			-- A narrow row then grows taller, which Roblox reports as a second change.
+			row.Changed.fire()
 			local narrow = width < 350
 			local right = width + slide.Position.X.Offset + slide.Size.X.Offset
 			local left = width + button.Position.X.Offset - button.Size.X.Offset
@@ -4561,7 +4563,65 @@ do
 		assert(row.Interactable == false and pill.BackgroundColor3 == dark.CardFillDefault)
 		-- A plain slider has no switch and keeps its place.
 		local plain = section:AddSlider({ Title = "Plain", Min = 0, Max = 1 })
-		assert(plain:IsOn() and objects.SliderSwitch == button and objects.Slider.Position.X.Offset == -236)
+		assert(plain:IsOn() and objects.RowSwitch == button and objects.Slider.Position.X.Offset == -236)
+	end
+	-- So can a dropdown, with one choice or several.
+	do
+		local log = {}
+		local switch = {
+			Default = true,
+			Callback = function(on)
+				table.insert(log, on)
+			end,
+		}
+		local mode = section:AddDropdown({
+			Title = "Mode",
+			Values = { "Low", "High" },
+			Default = "Low",
+			Callback = function(value)
+				table.insert(log, value)
+			end,
+			Switch = switch,
+		})
+		local row, list, button = objects.Mode, objects.Choose, objects.RowSwitch
+		assert(button.Parent == row and mode:IsOn() and list.TextColor3 == dark.TextPrimary)
+		button.Activated.fire()
+		assert(not mode:IsOn() and list.TextColor3 == dark.TextSecondary and log[1] == false)
+		-- The choice can be made before the feature is switched on.
+		list.AbsolutePosition, list.AbsoluteSize = rb.Vector2.new(500, 300), rb.Vector2.new(220, 32)
+		list.Activated.fire()
+		assert(objects.High.Parent and not objects.Flyout.disposed)
+		objects.High.Activated.fire()
+		assert(mode:GetValue() == "High" and list.Text == "High" and not mode:IsOn() and log[2] == "High")
+		mode:SetValues({ "High", "Max" })
+		mode:SetOn(true)
+		assert(#log == 3 and log[3] == true and mode:GetValue() == "High" and list.TextColor3 == dark.TextPrimary)
+		for _, width in { 815, 400, 300 } do
+			row.AbsoluteSize = rb.Vector2.new(width, 56)
+			row.Changed.fire()
+			row.Changed.fire()
+			local right = width + list.Position.X.Offset + list.Size.X.Offset
+			assert(
+				right == if width < 350 then width - 16 else width + button.Position.X.Offset - button.Size.X.Offset - 8
+			)
+		end
+		local many =
+			section:AddDropdown({ Title = "Many", Values = { "A", "B" }, Multi = true, Default = { "A" }, Switch = {} })
+		assert(not many:IsOn() and many:GetValue()[1] == "A" and objects.RowSwitch.Parent == objects.Many)
+		local typed =
+			section:AddDropdown({ Title = "Typed", Values = { "A" }, Editable = true, Default = "Z", Switch = {} })
+		typed:SetOn(true)
+		assert(typed:IsOn() and typed:GetValue() == "Z" and objects.RowSwitch.Parent == objects.Typed)
+		button = objects.RowSwitch
+		assert(section:AddDropdown({ Title = "Alone", Values = { "A" } }):IsOn() and objects.RowSwitch == button)
+		-- A filter can say what an empty choice means.
+		assert(objects.Choose.Text == "Choose")
+		local filter = section:AddDropdown({ Title = "Filter", Values = { "A" }, Multi = true, Placeholder = "All" })
+		assert(objects.Choose.Text == "All")
+		filter:SetValue({ "A" })
+		assert(objects.Choose.Text == "A")
+		filter:SetValue({})
+		assert(objects.Choose.Text == "All")
 	end
 	win:Destroy()
 	print("Settings cards, disabled controls, combo box and JSON colors passed")

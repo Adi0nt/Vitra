@@ -684,7 +684,9 @@ function UI.button(
 	padLeft: number?,
 	padRight: number?,
 	borderOverride: ((Palette) -> Color3?)?,
-	checked: (() -> boolean)?
+	checked: (() -> boolean)?,
+	-- Quiets the label while false. The button still works, so the label has to stay readable.
+	active: (() -> boolean)?
 ): TextButton
 	local b = create(s.owner, "TextButton", parent, function(v: TextButton)
 		v.Name = text
@@ -722,7 +724,7 @@ function UI.button(
 		b.TextColor3 = if disabled
 			then (if filled then p.TextOnAccentDisabled else p.TextDisabled)
 			elseif highlighted then (if down then p.TextOnAccentSecondary else p.TextOnAccent)
-			elseif down then p.TextSecondary
+			elseif down or (active and not active()) then p.TextSecondary
 			else p.TextPrimary
 		b.TextTransparency = 0
 		local customBorder = if borderOverride then borderOverride(p) else nil

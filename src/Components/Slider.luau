@@ -287,49 +287,14 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		end,
 	}
 end
--- The switch's button reaches this far past the switch on both sides, for its focus ring.
-local SWITCH_PAD = 8
--- Narrower rows leave out On and Off to keep room for the name.
-local SWITCH_TEXT_WIDTH = 480
-local function switchRoom(width: number): number
-	return if width < SWITCH_TEXT_WIDTH then 56 else 104
-end
-local function withSwitch<T>(handle: T, control: { read: () -> boolean, set: (boolean) -> () }?)
-	local h: any = handle
-	-- A slider without a switch is always on.
-	h.IsOn = function(_: unknown): boolean
-		return control == nil or control.read()
-	end
-	h.SetOn = function(_: unknown, on: boolean)
-		if control then
-			control.set(on)
-		end
-	end
-	return h :: T & { IsOn: (self: any) -> boolean, SetOn: (self: any, on: boolean) -> () }
-end
 local function new(parent: UI.Scope, o: Options)
 	assert(o.Max > o.Min, "Slider Max must exceed Min")
 	local options = o.Switch
-	local beside = if options then switchRoom else nil
+	local beside = if options then Toggle.room else nil
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description, nil, nil, nil, beside)
 	local host = UI.frame(s, s.host, "Slider", UDim2.fromOffset(0, 0))
 	UI.trailing(s, host, nil, nil, beside)
-	if not options then
-		return withSwitch(track(s, host, o, true), nil)
-	end
-	local control = Toggle.switch(s, "SliderSwitch", options, SWITCH_PAD)
-	local button = control.button
-	-- Level with the slider, or with the name when a narrow card puts the slider under it.
-	local function place()
-		local w = s.host.AbsoluteSize.X / s.ctx.scale()
-		local text = w >= SWITCH_TEXT_WIDTH
-		control.state.Visible = text
-		button.Size = UDim2.fromOffset(if text then 104 else 56, UI.controlHeight() + 4)
-		button.AnchorPoint = Vector2.new(1, 0.5)
-		button.Position = UDim2.new(1, SWITCH_PAD - 16, if w < 350 then 0 else 0.5, if w < 350 then 20 else 0)
-	end
-	Flux.effect(s.owner, place)
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
-	return withSwitch(track(s, host, o, true, { active = control.read }), control)
+	local control = if options then Toggle.beside(s, options) else nil
+	return Toggle.withSwitch(track(s, host, o, true, { active = if control then control.read else nil }), control)
 end
 return table.freeze({ new = new, track = track })

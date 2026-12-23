@@ -11,8 +11,7 @@ export type Options = {
 	Callback: ((boolean) -> ())?,
 }
 export type SwitchOptions = { Default: boolean?, Callback: ((boolean) -> ())? }
--- A switch and its On or Off text at the right of a new button. Rows that hold another control beside
--- the switch share this, so every switch looks and moves the same. inset is the space to its right.
+-- A switch and its On or Off text at the right of a new button. inset is the space to its right.
 local function switch(s: UI.Scope, name: string, o: SwitchOptions, inset: number)
 	local b = create(s.owner, "TextButton", s.host, function(v: TextButton)
 		v.Name = name
@@ -146,4 +145,42 @@ local function new(parent: UI.Scope, o: Options)
 		end,
 	}
 end
-return table.freeze({ new = new, switch = switch })
+-- Beside another control in the same row. The button reaches this far past the switch on both sides,
+-- for its focus ring.
+local PAD = 8
+-- Narrower rows leave out On and Off to keep room for the name.
+local TEXT_WIDTH = 480
+-- What UI.row and UI.trailing set aside for the switch in a row this wide.
+local function room(width: number): number
+	return if width < TEXT_WIDTH then 56 else 104
+end
+local function beside(s: UI.Scope, o: SwitchOptions)
+	local control = switch(s, "RowSwitch", o, PAD)
+	local button = control.button
+	-- Level with the other control, or with the name when a narrow card puts that control under it.
+	local function place()
+		local w = s.host.AbsoluteSize.X / s.ctx.scale()
+		local text = w >= TEXT_WIDTH
+		control.state.Visible = text
+		button.Size = UDim2.fromOffset(if text then 104 else 56, UI.controlHeight() + 4)
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.new(1, PAD - 16, if w < 350 then 0 else 0.5, if w < 350 then 20 else 0)
+	end
+	Flux.effect(s.owner, place)
+	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+	return control
+end
+-- Adds the switch to the other control's handle. A row without one is always on.
+local function withSwitch<T>(handle: T, control: { read: () -> boolean, set: (boolean) -> () }?)
+	local h: any = handle
+	h.IsOn = function(_: unknown): boolean
+		return control == nil or control.read()
+	end
+	h.SetOn = function(_: unknown, on: boolean)
+		if control then
+			control.set(on)
+		end
+	end
+	return h :: T & { IsOn: (self: any) -> boolean, SetOn: (self: any, on: boolean) -> () }
+end
+return table.freeze({ new = new, room = room, beside = beside, withSwitch = withSwitch })
