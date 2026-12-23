@@ -460,7 +460,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			end))
 		end
 		local function paint(snap: boolean)
-			local p = s.ctx.palette()
+			local p = UI.palette(s)
 			selection(selected()[index] == true, o.AlternatingRows == true and index % 2 == 0, snap)
 			for j, cell in cells do
 				cell.TextColor3 = if disabled then p.TextDisabled else UI.toneColor(p, tones[j])
@@ -754,8 +754,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			headings[j].Size = UDim2.new(1, if arrows[j].Visible then -40 else -24, 1, 0)
 			arrows[j].Rotation = if direction == "Ascending" then 180 else 0
 			headings[j].TextColor3 = if arrows[j].Visible
-				then s.ctx.palette().TextPrimary
-				else s.ctx.palette().TextSecondary
+				then UI.palette(s).TextPrimary
+				else UI.palette(s).TextSecondary
 			x += widths[c.Id]
 			if position == frozen then
 				-- Keep at least one usable cell accessible on narrow screens.
@@ -1226,7 +1226,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			local highlight = UI.tween(s, line)
 			local over = false
 			local function paintEdge()
-				local p = s.ctx.palette()
+				local p = UI.palette(s)
 				highlight({
 					BackgroundColor3 = if over then p.AccentFillDefault else p.Divider,
 					Size = UDim2.fromOffset(if over then 2 else 1, if over then 24 else 16),
@@ -1291,7 +1291,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 	end))
 	-- Header ink follows the theme and the sorted column.
 	Flux.effect(s.owner, function()
-		local p = s.ctx.palette()
+		local p = UI.palette(s)
 		for j, heading in headings do
 			heading.TextColor3 = if arrows[j].Visible then p.TextPrimary else p.TextSecondary
 		end

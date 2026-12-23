@@ -145,7 +145,8 @@ local function new(parent: UI.Scope, o: Options)
 
 	UI.paint(s, function(p)
 		bar.BackgroundColor3 = p.SliderTrack
-		fill.BackgroundColor3 = p.AccentFillDefault
+		-- A disabled fill is the background color in contrast themes. Show the whole track instead.
+		fill.BackgroundColor3 = if p.AccentFillDefault == p.CardFillDefault then p.SliderTrack else p.AccentFillDefault
 		lowDot.BackgroundColor3 = p.AccentFillDefault
 		highDot.BackgroundColor3 = p.AccentFillDefault
 		lowThumb.BackgroundColor3 = p.ControlSolid
@@ -298,6 +299,10 @@ local function new(parent: UI.Scope, o: Options)
 		activeThumb = nil
 		updateDots()
 	end))
+	UI.onDisabled(s, function()
+		dragInput, activeThumb, hoverThumb = nil, nil, nil
+		updateDots()
+	end)
 	return {
 		GetValue = function(_: unknown): (number, number)
 			return lowSig(), highSig()

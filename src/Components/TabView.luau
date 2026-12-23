@@ -284,7 +284,7 @@ local function new(parent: UI.Scope, o: Options)
 		local entry: Entry
 		local function paint()
 			local active = selectedSig() == entry
-			local p = s.ctx.palette()
+			local p = UI.palette(s)
 			btn.BackgroundColor3 = if active
 				then p.LayerFillDefault
 				elseif down() then p.SubtleFillPressed

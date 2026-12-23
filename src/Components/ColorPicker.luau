@@ -336,7 +336,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 			local a = alphaSig()
 			local hsv = hsvSig()
 			local rgb = rgbSig()
-			local p = s.ctx.palette()
+			local p = UI.palette(s)
 			spectrum.BackgroundColor3 = Color3.fromHSV(hsv.h, 1, 1)
 			spectrumStroke.Color = p.StrokeDefault
 			reticle.Position = UDim2.fromScale(hsv.s, 1 - hsv.v)

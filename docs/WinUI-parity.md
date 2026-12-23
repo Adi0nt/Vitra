@@ -4,9 +4,10 @@ Compared with the [Gallery control catalog](https://github.com/microsoft/WinUI-G
 
 | Gallery area | Vitra coverage and limits |
 | --- | --- |
-| Settings | SettingsCard and SettingsExpander follow the Windows Community Toolkit pattern. They reuse the responsive row and expander layouts, support trailing controls and indent expanded content. |
+| Settings | SettingsCard and SettingsExpander follow the Windows Community Toolkit pattern, including clickable cards. They reuse the responsive row and expander layouts, support trailing controls and indent expanded content. |
 | Personalization | Six selectable theme previews, checked accent swatches, six recent colors, a custom color preview with hex entry, an accent title bar and border, and reset. Appearance snapshots work with Config. Windows theme and accent discovery are unavailable to experiences. |
 | Materials | Solid, Mica and Acrylic use layered fills. Mica and Acrylic tint every neutral surface with the accent. Opt-in `GlassBlur` for Acrylic can soften the 3D scene on supported graphics settings. It cannot blur other UI. A supported Studio beta can preview blur on overlay navigation and flyouts. |
+| Disabled controls | Every section control has `Disabled` and `SetEnabled`, using WinUI's disabled brushes. Command bars, toolbars and data grids disable items instead of the whole control. |
 | Accessibility | Aquatic, Desert, Dusk and Night sky are approximations with fixed brushes, opaque surfaces and a 7:1 text contrast target. Custom accents resume in Light and Dark. Vitra follows [Roblox motion, transparency and text preferences](https://create.roblox.com/docs/production/publishing/accessibility). |
 | Collections | DataGrid covers the table use case. Fixed-height virtualization supports indexed data. Rows support keyed selection, icons and status colours. Headings have a menu for sorting, sizing, moving and visibility. Columns, list rows and grid tiles can be dragged into a new order, or moved with the column menu and Alt+Shift+arrows. Items cannot be dragged from one control to another. |
 | Commands | CommandBar has disabled and toggle commands, icon-only buttons and an overflow menu that keeps their state. Toolbar combines search, dropdowns and commands in one wrapping strip. It is a Vitra control with no direct WinUI equivalent. |
@@ -29,6 +30,9 @@ Sizes, states and type follow the numbers in the WinUI 3 control templates. Buil
 | Text | Roblox draws Builder Sans at about 0.835 of its nominal size. Captions are 14, body 16, headings 23 and page titles 32, which match WinUI's 12, 14, 20 and 28 px styles. |
 | Icons | Sizes are Segoe Fluent Icons sizes: 16 px in navigation, title bars and menus, 20 px on settings rows, 12 px for chevrons and checks. Fluent System masks have a margin that the Segoe font lacks, so each one is drawn larger to match its ink. |
 | Buttons, fields, combo boxes, pickers | 32 px tall, or 40 px on touch-only devices |
+| Settings cards | Separate cards with a 4 px corner and 4 px gaps. Rows are 56 or 60 px instead of the toolkit's 68 px to suit small windows. |
+| Scroll indicators | Hidden until the pointer enters the view or it scrolls |
+| Tooltips | Above the target, or below when there is no room |
 | Buttons in rows | Text plus 12 px at each side. Drop-down and split buttons also fit their label. |
 | Text fields | 11 px to the text. Search boxes keep a 12 px search icon at the right. |
 | Check boxes and radio buttons | 20 px marks |
@@ -37,7 +41,7 @@ Sizes, states and type follow the numbers in the WinUI 3 control templates. Buil
 | Info bars and notifications | 16 px status disc, 14 px gap to the text |
 | Navigation items | 36 px with 4 px gaps, 16 px icons and a 16 px selection pill. Selected items use the filled icon. Groups point down when closed and up when open. Top navigation items fit their label. |
 | Menus | 28 px rows, or 36 px on touch-only devices, inset by 4 px, with full-width separators |
-| List popups | 32 px rows inset by 4 px |
+| List popups | 32 px rows inset by 4 px. A combo box opens over its button with the current item on top of it. Search, multiple choice and editable lists open below. |
 | Document tabs | 32 px strip, 100 to 240 px wide, caption text, dividers between resting tabs |
 | Dialogs | 320 to 548 px wide with an 80 px command area. They open by settling from 105% to 100%. |
 | Date and time pickers | Looping columns with 40 px rows that move past a fixed accent band, check and close buttons |
@@ -45,7 +49,9 @@ Sizes, states and type follow the numbers in the WinUI 3 control templates. Buil
 
 ## Studio verification
 
-These checks predate the metrics above. Those have been through the Lune simulation and an offline renderer that draws the real layout with Roblox's own Builder Sans files, not through Studio.
+The [screenshots](screenshots/) come from Studio at 125% interface scale. That pass covered separate settings cards, the disabled slider in Light, Dark, Night sky and Desert, a clickable card, a combo box opening over its button, menus, a dialog, tooltips above their target, focus rings, JSON colors with a caret and selection, and windows 380 and 320 px wide. Focus was set from a script instead of a controller. Sizes not visible in those captures have only been through the Lune simulation and an offline renderer that draws the real layout with Roblox's own Builder Sans files.
+
+The checks below predate the metrics above.
 
 Appearance was checked on desktop and in Studio phone and tablet simulations. The custom color draft survived all six theme changes before confirmation. Arrow keys and Enter selected a theme. The glass pane tracked the window within a pixel at five interface scales and in both phone orientations. Pixel measurements put the blur's soft edge within about 6 px of each window edge on a 2034×1124 viewport, with straight edges at 70° and 110° field of view. With the window in each corner and a camera that moved 0.008 studs in a later `PreRender` listener, every edge stayed 1 to 4 px inside the window. A later Studio run on a checkerboard wall measured the spill at 13 by 7 px on views 544 to 1192 px tall and 5 by 5 px on views 432 to 532 px tall, whatever the width. With the matching insets, edges stayed within about 2 px of the frame in the center, in the corners and at five view heights, within about 4 px at 11,000 studs from the origin and 5 px at 75,000. Blur strength was unchanged for panes 0.12 to 0.57 studs out. Views taller than 1192 px, high pixel densities and devices with a near plane beyond 0.1 studs still need measuring. Two windows shared one effect, including cleanup when hidden or destroyed. Studio sent simulated controller keys as keyboard input. Physical controller navigation, touch, player text-size settings and graphics quality on live clients still need device testing.
 

@@ -125,7 +125,7 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 		if not cell or not cell.button.Visible then
 			return
 		end
-		local p = pop.ctx.palette()
+		local p = UI.palette(pop)
 		local chosen = cell.iso == current
 		local isToday = cell.iso == today
 		local hot = hovered == index

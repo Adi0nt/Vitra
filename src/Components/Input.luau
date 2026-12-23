@@ -253,6 +253,9 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 	local underline = UI.underline(s, shell)
 	local tint, cancelTint = UI.tween(s, shell)
 	local focused, hover = false, false
+	UI.onDisabled(s, function()
+		hover = false
+	end)
 	local function clampLen(text: string): string
 		local limit = o.MaxLength
 		if not limit then
@@ -282,7 +285,7 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 		else
 			tint({ BackgroundColor3 = fill }, Theme.Motion.Hover)
 		end
-		underline(p, focused, true, snap)
+		underline(p, focused, UI.isEnabled(s), snap)
 	end
 	local function commit(text: string)
 		if text == value then
@@ -295,19 +298,19 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 	end
 	s.owner:Give(shell.MouseEnter:Connect(function()
 		hover = true
-		paintFocus(s.ctx.palette())
+		paintFocus(UI.palette(s))
 	end))
 	s.owner:Give(shell.MouseLeave:Connect(function()
 		hover = false
-		paintFocus(s.ctx.palette())
+		paintFocus(UI.palette(s))
 	end))
 	s.owner:Give(box.Focused:Connect(function()
 		focused = true
-		paintFocus(s.ctx.palette())
+		paintFocus(UI.palette(s))
 	end))
 	s.owner:Give(box.FocusLost:Connect(function()
 		focused = false
-		paintFocus(s.ctx.palette())
+		paintFocus(UI.palette(s))
 		local nextText = clampLen(box.Text)
 		if nextText ~= box.Text then
 			box.Text = nextText

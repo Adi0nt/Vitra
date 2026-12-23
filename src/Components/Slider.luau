@@ -116,7 +116,8 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 			dotStroke.Color = p.StrokeDefault
 			dotStroke.Transparency = if p.IsDark then 0.55 else 0.30
 		end
-		fill.BackgroundColor3 = p.AccentFillDefault
+		-- A disabled fill is the background color in contrast themes. Show the whole track instead.
+		fill.BackgroundColor3 = if p.AccentFillDefault == p.CardFillDefault then p.SliderTrack else p.AccentFillDefault
 		dot.BackgroundColor3 = p.AccentFillDefault
 		thumb.BackgroundColor3 = p.ControlSolid
 		thumbStroke.Color = p.StrokeDefault
@@ -246,6 +247,10 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		drag = nil
 		updateDot()
 	end))
+	UI.onDisabled(s, function()
+		drag, hover = nil, false
+		updateDot()
+	end)
 	return {
 		SetValue = function(_, v: number, silent: boolean?)
 			set(v, silent)

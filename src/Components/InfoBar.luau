@@ -20,7 +20,7 @@ export type Handle = {
 	Destroy: (unknown) -> (),
 }
 local function new(parent: UI.Scope, o: Options): Handle
-	local s = UI.row(parent, o.Title, 0)
+	local s = UI.row(parent, o.Title, 0, nil, nil, nil, nil, true)
 	local card = s.host
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	UI.round(s, card, Theme.Radius.Surface)
@@ -52,7 +52,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 	-- WinUI keeps a short message on the title's line and drops it below once it no longer fits.
 	local function arrange()
 		local width = text.AbsoluteSize.X / s.ctx.scale()
-		local titleW, bodyW = UI.textWidth(title.Text) + 4, UI.textWidth(body.Text) + 4
+		local titleW, bodyW = UI.textWidth(title.Text, nil, true) + 4, UI.textWidth(body.Text) + 4
 		local inline = body.Text == ""
 			or (width > 0 and titleW + 12 + bodyW <= width and not string.find(title.Text .. body.Text, "\n", 1, true))
 		flow.FillDirection = if inline then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical

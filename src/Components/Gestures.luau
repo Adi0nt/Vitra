@@ -117,6 +117,7 @@ local function repeatButton(parent: UI.Scope, o: RepeatOptions): UI.Handle
 		end
 	end))
 	s.owner:Give(button.MouseLeave:Connect(stop))
+	UI.onDisabled(s, stop)
 	s.owner:Give(input.WindowFocusReleased:Connect(stop))
 	s.owner:Give(stop)
 	return {
@@ -138,7 +139,7 @@ local function swipe(parent: UI.Scope, o: SwipeOptions): SwipeHandle
 	panel.ZIndex = 2
 	UI.surface(s, panel, Theme.Radius.Control)
 	Flux.effect(s.owner, function()
-		panel.BackgroundColor3 = s.ctx.palette().FlyoutFillDefault
+		panel.BackgroundColor3 = UI.palette(s).FlyoutFillDefault
 	end)
 	local face = UI.ghostButton(s, panel, "SwipeFace", UDim2.fromScale(1, 1))
 	local label = UI.label(s, face, o.Title, false)

@@ -362,9 +362,71 @@ local function snapshotAccent(value: Accent?): FrozenAccent?
 	return table.freeze(ramp)
 end
 
--- Pick the higher-contrast foreground even for user-provided Windows ramps.
+-- WinUI paints a control that is not enabled with its own set of brushes. Mapping the palette
+-- once lets every painter keep asking for the brush it normally uses.
+local disabledPalettes: { [FrozenPalette]: FrozenPalette } = setmetatable({}, { __mode = "k" }) :: any
+local function disabled(p: FrozenPalette): FrozenPalette
+	local existing = disabledPalettes[p]
+	if existing then
+		return existing
+	end
+	local copy = table.clone(p) :: any
+	local brushes: { [string]: string } = {
+		TextPrimary = "TextDisabled",
+		TextSecondary = "TextDisabled",
+		TextTertiary = "TextDisabled",
+		AccentText = "TextDisabled",
+		AccentTextHover = "TextDisabled",
+		AccentTextPressed = "TextDisabled",
+		TextOnAccent = "TextOnAccentDisabled",
+		TextOnAccentSecondary = "TextOnAccentDisabled",
+		AccentFillDefault = "AccentFillDisabled",
+		AccentFillHover = "AccentFillDisabled",
+		AccentFillPressed = "AccentFillDisabled",
+		ControlFillDefault = "ControlFillDisabled",
+		ControlFillHover = "ControlFillDisabled",
+		ControlFillFocused = "ControlFillDisabled",
+		ControlFillPressed = "ControlFillDisabled",
+		ControlAlt = "CardFillDefault",
+		ControlAltHover = "CardFillDefault",
+		ControlAltPressed = "CardFillDefault",
+		StrokeStrong = "StrokeStrongDisabled",
+		SliderTrack = "StrokeStrongDisabled",
+	}
+	for target, source in brushes do
+		copy[target] = (p :: any)[source]
+	end
+	local result = table.freeze(copy) :: FrozenPalette
+	disabledPalettes[p] = result
+	return result
+end
+
+export type Syntax = { read Key: Color3, read String: Color3, read Number: Color3, read Keyword: Color3 }
+-- Based on the JSON colors in the Visual Studio Code themes. The dark ones are lifted to 4.5:1 on a
+-- text field, with or without a Mica or Acrylic tint. Contrast themes only have a few brushes, so they reuse the ones made for text.
+local darkSyntax: Syntax = table.freeze({
+	Key = rgb(156, 220, 254),
+	String = rgb(246, 196, 173),
+	Number = rgb(181, 206, 168),
+	Keyword = rgb(150, 208, 255),
+})
+local lightSyntax: Syntax = table.freeze({
+	Key = rgb(4, 81, 165),
+	String = rgb(163, 21, 21),
+	Number = rgb(8, 110, 72),
+	Keyword = rgb(0, 0, 255),
+})
+local function syntax(p: FrozenPalette): Syntax
+	if p.IsContrast then
+		return { Key = p.AccentText, String = p.TextPrimary, Number = p.StatusWarning, Keyword = p.StatusSuccess }
+	end
+	return if p.IsDark then darkSyntax else lightSyntax
+end
+
+-- Windows puts white on its default blue, where black scores slightly higher. Prefer white while it
+-- keeps 4.5:1, then switch to black, which is always the higher-contrast ink past that point.
 local function accentInk(fill: Color3): Color3
-	return if luminance(fill) > math.sqrt(0.0525) - 0.05 then black else white
+	return if contrastRatio(fill, white) >= 4.5 then white else black
 end
 
 local function ensureInkContrast(color: Color3): Color3
@@ -595,6 +657,8 @@ return table.freeze({
 	luminance = luminance,
 	accentInk = accentInk,
 	buttonFill = buttonFill,
+	disabled = disabled,
+	syntax = syntax,
 	Radius = table.freeze({ Control = 4, Surface = 8 }),
 	StrokeWidth = 1,
 	ControlHeight = 32,

@@ -607,7 +607,7 @@ a.Content.MouseEnter.fire()
 a.Content.MouseMoved.fire(1279, 50)
 assert(a.Content.ScrollBarThickness == 7 and a.Content.ScrollBarImageTransparency == 0.05)
 a.Content.MouseLeave.fire()
-assert(a.Content.ScrollBarThickness == 3 and a.Content.ScrollBarImageTransparency == 0.82)
+assert(a.Content.ScrollBarThickness == 3 and a.Content.ScrollBarImageTransparency == 1)
 local generalRule, generalFade = objects.HeaderDivider, objects.PageFade
 assert(not generalRule.Visible and not generalFade.Visible)
 local generalHeading = objects.PageTitle
@@ -2835,7 +2835,7 @@ do
 	two:Destroy()
 end
 local dynamic = Window.new({ Parent = {}, Title = "Responsive", Size = rb.Vector2.new(850, 540) })
-local group = dynamic:AddTab({ Title = "Corners" }):AddSection()
+local group = dynamic:AddTab({ Title = "Corners" }):AddSection({ Layout = "Group" })
 local top = group:AddInput({ Title = "First" })
 assert(not objects.Divider.Visible)
 group:AddToggle({ Title = "Next" })
@@ -3250,7 +3250,7 @@ do
 	ddMulti:Destroy()
 
 	-- Row-level SetVisible / IsVisible updates dividers like WinUI SettingsCard collapse.
-	local visSec = dynamic:AddTab({ Title = "VisibilityTab" }):AddSection()
+	local visSec = dynamic:AddTab({ Title = "VisibilityTab" }):AddSection({ Layout = "Group" })
 	local r1 = visSec:AddToggle({ Title = "RowOne" })
 	local d1 = objects.Divider
 	local r2 = visSec:AddToggle({ Title = "RowTwo" })
@@ -4361,4 +4361,136 @@ do
 	assert(objects.OK.Position.X.Scale >= 0.5 or objects.OK.AnchorPoint.X == 1)
 	host:Destroy()
 	print("Glass window layout and dialog sizing passed")
+end
+do
+	local win = Window.new({ Parent = {}, Title = "Cards", Scale = 1, Motion = "Off", Size = rb.Vector2.new(850, 540) })
+	local dark = core.Theme.Dark
+	local section = win:AddTab({ Title = "Cards" }):AddSection({ Title = "Rows" })
+	local calls = 0
+	local toggle = section:AddToggle({
+		Title = "First",
+		Default = true,
+		Callback = function()
+			calls += 1
+		end,
+	})
+	local switch, thumb, first = objects.Switch, objects.Thumb, objects.First
+	-- Every row is its own 4px card, spaced by the list instead of divided.
+	assert(first.Parent == objects.CardRows and objects.CardRows.UIListLayout.Padding.Offset == 4)
+	assert(first.UICorner.CornerRadius.Offset == 4 and first.BackgroundColor3 == dark.CardFillDefault)
+	assert(objects.CardBorder.Parent == first and (not objects.Divider or objects.Divider.Parent ~= first))
+	local firstBorder = objects.CardBorder
+	section:AddInfoBar({ Title = "Note", Content = "Draws its own surface" })
+	assert(objects.CardBorder == firstBorder)
+	assert(not pcall(function()
+		section.AddToggle(win:AddTab({ Title = "Bad" }):AddSection({ Layout = "Grid" :: any }), { Title = "No" })
+	end))
+	local wide = win:AddTab({ Title = "Tool", FullWidth = true }):AddSection()
+	wide:AddToggle({ Title = "Joined" })
+	assert(objects.CardBorder.Parent == objects.Card and objects.Divider.Parent == objects.Joined)
+
+	-- Disabling reaches the row, its colors and anything the control was doing.
+	assert(toggle:IsEnabled() and switch.BackgroundColor3 == dark.AccentFillDefault)
+	toggle:SetEnabled(false)
+	assert(not toggle:IsEnabled() and first.Interactable == false)
+	assert(switch.BackgroundColor3 == dark.AccentFillDisabled and thumb.BackgroundColor3 == dark.TextOnAccentDisabled)
+	toggle:SetValue(false)
+	assert(calls == 1 and thumb.BackgroundColor3 == dark.TextDisabled, "Code can still change a disabled control")
+	win:SetTheme("Light")
+	assert(thumb.BackgroundColor3 == core.Theme.Light.TextDisabled)
+	win:SetTheme("Dark")
+	toggle:SetEnabled(true)
+	assert(first.Interactable and thumb.BackgroundColor3 == dark.TextSecondary)
+
+	local presses = {}
+	local bind = section:AddKeybind({
+		Title = "Hold",
+		Mode = "Hold",
+		Default = rb.Enum.KeyCode.G,
+		Callback = function(on)
+			table.insert(presses, on)
+		end,
+	})
+	local key = { UserInputType = rb.Enum.UserInputType.Keyboard, KeyCode = rb.Enum.KeyCode.G }
+	input.InputBegan.fire(key, false)
+	bind:SetEnabled(false)
+	assert(#presses == 2 and presses[1] == true and presses[2] == false, "Disabling releases a held key")
+	input.InputEnded.fire(key, false)
+	input.InputBegan.fire(key, false)
+	assert(#presses == 2)
+
+	local off = section:AddButton({ Title = "Off", Disabled = true })
+	assert(not off:IsEnabled() and objects.Off.BackgroundColor3 == dark.ControlFillDisabled)
+	-- An expander passes its state to the controls inside it, which keep their own.
+	local expander = section:AddExpander({ Title = "More", Default = true })
+	local inside = expander.Content:AddToggle({ Title = "Inside" })
+	local insideThumb = objects.Thumb
+	expander:SetEnabled(false)
+	assert(not inside:IsEnabled() and insideThumb.BackgroundColor3 == dark.TextDisabled)
+	expander:SetEnabled(true)
+	assert(inside:IsEnabled() and insideThumb.BackgroundColor3 == dark.TextSecondary)
+	-- Item-level SetEnabled on a command bar is untouched.
+	local bar = section:AddCommandBar({ Primary = { { Id = "go", Title = "Go" } } })
+	bar:SetEnabled("go", false)
+	assert(not bar:IsEnabled("go"))
+
+	-- A clickable card is one button with a chevron.
+	local opened = 0
+	section:AddSettingsCard({
+		Title = "Open",
+		Clickable = true,
+		Callback = function()
+			opened += 1
+		end,
+	})
+	local chevron = nil
+	for _, obj in registry do
+		if not obj.disposed and obj.Name == "ActionIcon" then
+			chevron = obj
+		end
+	end
+	assert(objects.SettingsCardButton.ZIndex == 0 and chevron and chevron.Parent == objects.Open)
+	objects.SettingsCardButton.Activated.fire()
+	assert(opened == 1)
+	assert(not pcall(function()
+		section:AddSettingsCard({ Title = "Both", Clickable = true, Action = "Go" })
+	end))
+
+	-- A combo box opens over its button. Search and multiple choice open below it.
+	local combo = section:AddDropdown({ Title = "Pick", Values = { "One", "Two", "Three" }, Default = "Two" })
+	local button = objects.Choose
+	button.AbsolutePosition, button.AbsoluteSize = rb.Vector2.new(500, 300), rb.Vector2.new(220, 32)
+	button.Activated.fire()
+	-- 5px of padding, one 36px row, then half of the 32px row.
+	assert(objects.Flyout.Position.Y.Offset == 300 + 16 - (5 + 36 + 16))
+	assert(not objects.Flyout.ClipsDescendants and objects.Inner.Size.Y.Scale == 1)
+	objects.Three.Activated.fire()
+	assert(combo:GetValue() == "Three")
+	section:AddDropdown({ Title = "Find", Values = { "One", "Two" }, Default = "Two", Search = true })
+	button = objects.Choose
+	button.AbsolutePosition, button.AbsoluteSize = rb.Vector2.new(500, 200), rb.Vector2.new(220, 32)
+	button.Activated.fire()
+	assert(objects.Flyout.Position.Y.Offset == 236)
+	objects.Backdrop.Activated.fire()
+
+	-- The JSON editor colors its text and leaves a selection to Roblox.
+	local editor = section:AddJsonEditor({ Title = "Code", Default = '{"a": 1}' })
+	local box, colored, mask = objects.Input, objects.JsonColors, objects.JsonMask
+	assert(colored.Visible and not mask.Visible and box.TextTransparency == 1)
+	assert(string.find(colored.Text, '<font color="#' .. core.Theme.syntax(dark).Key:ToHex(), 1, true))
+	box.Focused.fire()
+	assert(mask.Visible and box.TextTransparency == 0, "Roblox hides the caret with the text")
+	box.SelectionStart, box.CursorPosition = 2, 5
+	box.Changed.fire()
+	assert(string.find(colored.Text, '<font transparency="1">&quot;a&quot;</font>', 1, true))
+	assert(string.find(mask.Text, '<font transparency="1">&quot;a&quot;</font>', 1, true))
+	box.SelectionStart = -1
+	box.FocusLost.fire()
+	assert(not mask.Visible and not string.find(colored.Text, "transparency", 1, true))
+	editor:SetDraft('"' .. string.rep("x", 20000) .. '"')
+	assert(not colored.Visible and box.TextTransparency == 0, "Long drafts stay plain")
+	editor:SetEnabled(false)
+	assert(not colored.Visible and box.TextColor3 == dark.TextDisabled)
+	win:Destroy()
+	print("Settings cards, disabled controls, combo box and JSON colors passed")
 end

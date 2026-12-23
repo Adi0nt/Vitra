@@ -96,7 +96,7 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 			local hover, setHover = Flux.signal(false)
 			Flux.effect(pipOwner, function()
 				local active = read() == i
-				local p = s.ctx.palette()
+				local p = UI.palette(s)
 				dot.BackgroundColor3 = if active or hover() then p.TextSecondary else p.StrokeStrong
 				local d = if active then 6 elseif hover() then 5 else 4
 				tween({ Size = UDim2.fromOffset(d, d) }, Theme.Motion.Control)
@@ -252,7 +252,7 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 		end
 		Flux.effect(s.owner, function()
 			local active = read() == name
-			local p = s.ctx.palette()
+			local p = UI.palette(s)
 			lbl.TextColor3 = if active then p.TextPrimary else p.TextSecondary
 		end)
 		s.owner:Give(btn.Activated:Connect(function()

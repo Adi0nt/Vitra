@@ -45,7 +45,12 @@ export type DividerEntry = { row: Frame, line: Frame }
 -- The scrolling page or splitter pane that a Height = "Fill" control stretches into.
 export type Page = { view: GuiObject, list: UIListLayout, inset: () -> number, wide: boolean?, minimum: number? }
 export type Tone = "Accent" | "Secondary" | "Info" | "Success" | "Warning" | "Error"
-export type RowVisibility = { setVisible: (boolean) -> (), isVisible: () -> boolean }
+export type RowState = {
+	setVisible: (boolean) -> (),
+	isVisible: () -> boolean,
+	setEnabled: (boolean) -> (),
+	isEnabled: () -> boolean,
+}
 export type Scope = {
 	owner: Maid.Maid,
 	ctx: Context,
@@ -56,7 +61,11 @@ export type Scope = {
 	resizePopup: ((number, number) -> ())?,
 	initialSelection: GuiObject?,
 	dividers: { DividerEntry }?,
-	lastRow: RowVisibility?,
+	-- Each row is its own card, as in Windows Settings, instead of sharing one with dividers.
+	cards: boolean?,
+	-- False while this row, or an expander around it, is disabled.
+	enabled: (() -> boolean)?,
+	lastRow: RowState?,
 	lastControl: Scope?,
 }
 export type Handle = { Destroy: (self: unknown) -> () }
@@ -224,7 +233,33 @@ function UI.trapFocus(
 	redirect()
 end
 function UI.child(s: Scope, host: GuiObject?): Scope
-	return { owner = s.owner:Fork(), ctx = s.ctx, host = host or s.host, surface = s.surface, page = s.page }
+	return {
+		owner = s.owner:Fork(),
+		ctx = s.ctx,
+		host = host or s.host,
+		surface = s.surface,
+		page = s.page,
+		enabled = s.enabled,
+	}
+end
+function UI.isEnabled(s: Scope): boolean
+	return s.enabled == nil or s.enabled()
+end
+-- The window's palette, or its disabled brushes inside a disabled row.
+function UI.palette(s: Scope): Palette
+	local p = s.ctx.palette()
+	return if UI.isEnabled(s) then p else Theme.disabled(p)
+end
+-- A disabled row stops sending pointer events, so hover, press and drag states must end here.
+function UI.onDisabled(s: Scope, reset: () -> ())
+	local enabled = s.enabled
+	if enabled then
+		Flux.effect(s.owner, function()
+			if not enabled() then
+				reset()
+			end
+		end)
+	end
 end
 function UI.toneColor(p: Palette, tone: Tone?): Color3
 	return if tone == "Accent"
@@ -236,9 +271,15 @@ function UI.toneColor(p: Palette, tone: Tone?): Color3
 		elseif tone == "Error" then p.StatusError
 		else p.TextPrimary
 end
-function UI.textWidth(text: string, size: number?): number
+-- Pass semibold for headings. Bold is the nearest face this API measures, and is never narrower.
+function UI.textWidth(text: string, size: number?, semibold: boolean?): number
 	return math.ceil(
-		textService:GetTextSize(text, size or Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(10000, 40)).X
+		textService:GetTextSize(
+			text,
+			size or Theme.Typography.BodySize,
+			if semibold then Theme.Typography.Heading else Theme.Typography.Body,
+			Vector2.new(10000, 40)
+		).X
 	)
 end
 -- Give a row whatever height its page or pane has left. Subtract the row's own
@@ -289,7 +330,7 @@ function UI.fillHeight(s: Scope, requested: number?, apply: (number) -> ())
 end
 function UI.paint(s: Scope, fn: Painter)
 	Flux.effect(s.owner, function()
-		fn(s.ctx.palette())
+		fn(UI.palette(s))
 	end)
 end
 function UI.tween(s: Scope, target: Instance)
@@ -403,7 +444,7 @@ function UI.surface(s: Scope, f: GuiObject, radius: number | "Pill"): UIStroke
 	end)
 	Flux.effect(s.owner, function()
 		line.Thickness = Theme.StrokeWidth / s.ctx.scale()
-		line.Color = s.ctx.palette().StrokeDefault
+		line.Color = UI.palette(s).StrokeDefault
 	end)
 	f.BackgroundTransparency = 0
 	return line
@@ -666,8 +707,11 @@ function UI.button(
 	local animate, cancelAnimate = UI.tween(s, b)
 	local hover, down = false, false
 	local lastPalette: Palette? = nil
+	UI.onDisabled(s, function()
+		hover, down = false, false
+	end)
 	local function update(p: Palette, snap: boolean?)
-		local disabled = b.Interactable == false
+		local disabled = b.Interactable == false or not UI.isEnabled(s)
 		local filled = accent or (checked ~= nil and checked())
 		local highlighted = filled and not disabled
 		local color = if disabled
@@ -711,27 +755,27 @@ function UI.button(
 		if b.Interactable == false then
 			hover, down = false, false
 		end
-		update(s.ctx.palette(), true)
+		update(UI.palette(s), true)
 	end))
 	s.owner:Give(b.MouseEnter:Connect(function()
 		if b.Interactable == false then return end
 		hover = true
-		update(s.ctx.palette())
+		update(UI.palette(s))
 	end))
 	s.owner:Give(b.MouseLeave:Connect(function()
 		if b.Interactable == false then return end
 		hover, down = false, false
-		update(s.ctx.palette())
+		update(UI.palette(s))
 	end))
 	s.owner:Give(b.MouseButton1Down:Connect(function()
 		if b.Interactable == false then return end
 		down = true
-		update(s.ctx.palette())
+		update(UI.palette(s))
 	end))
 	s.owner:Give(b.MouseButton1Up:Connect(function()
 		if b.Interactable == false then return end
 		down = false
-		update(s.ctx.palette())
+		update(UI.palette(s))
 	end))
 	return b
 end
@@ -757,6 +801,9 @@ function UI.ghostButton(
 	UI.focusRing(s, b, Theme.Radius.Control)
 	local animate, cancelAnimate = UI.tween(s, b)
 	local hover, down, selected = false, false, false
+	UI.onDisabled(s, function()
+		hover, down = false, false
+	end)
 	local function update(p: Palette, snap: boolean?)
 		local tertiary = if selected then hover and not down else down
 		local goalColor = if destructive
@@ -784,24 +831,24 @@ function UI.ghostButton(
 	end)
 	s.owner:Give(b.MouseEnter:Connect(function()
 		hover = true
-		update(s.ctx.palette())
+		update(UI.palette(s))
 	end))
 	s.owner:Give(b.MouseLeave:Connect(function()
 		hover, down = false, false
-		update(s.ctx.palette())
+		update(UI.palette(s))
 	end))
 	s.owner:Give(b.MouseButton1Down:Connect(function()
 		down = true
-		update(s.ctx.palette())
+		update(UI.palette(s))
 	end))
 	s.owner:Give(b.MouseButton1Up:Connect(function()
 		down = false
-		update(s.ctx.palette())
+		update(UI.palette(s))
 	end))
 	return b, function(active: boolean, snap: boolean?)
 		if selected ~= active then
 			selected = active
-			update(s.ctx.palette(), snap)
+			update(UI.palette(s), snap)
 		end
 	end
 end
@@ -822,6 +869,10 @@ function UI.pointer(s: Scope, b: GuiButton): (() -> boolean, () -> boolean)
 	s.owner:Give(b.MouseButton1Up:Connect(function()
 		setDown(false)
 	end))
+	UI.onDisabled(s, function()
+		setHover(false)
+		setDown(false)
+	end)
 	return hover, down
 end
 -- A hit area without a fill. WinUI check boxes, selector items and breadcrumbs only recolor their content.
@@ -1033,6 +1084,9 @@ function UI.field(
 	local underline = UI.underline(s, shell)
 	local tint, cancelTint = UI.tween(s, shell)
 	local focused, hover = false, false
+	UI.onDisabled(s, function()
+		hover = false
+	end)
 	local clear: TextButton? = nil
 	local function showClear()
 		if clear then
@@ -1059,7 +1113,7 @@ function UI.field(
 	end
 	local function paintFocus(p: Palette, snap: boolean?)
 		showClear()
-		local disabled = box.Interactable == false
+		local disabled = box.Interactable == false or not UI.isEnabled(s)
 		local visible = numberName == nil or focused or hover
 		if numberName then
 			shell.BackgroundTransparency = if visible then 0 else 1
@@ -1082,22 +1136,22 @@ function UI.field(
 	end
 	s.owner:Give(shell.MouseEnter:Connect(function()
 		hover = true
-		paintFocus(s.ctx.palette())
+		paintFocus(UI.palette(s))
 	end))
 	s.owner:Give(shell.MouseLeave:Connect(function()
 		hover = false
-		paintFocus(s.ctx.palette())
+		paintFocus(UI.palette(s))
 	end))
 	s.owner:Give(box.Focused:Connect(function()
 		focused = true
-		paintFocus(s.ctx.palette())
+		paintFocus(UI.palette(s))
 	end))
 	s.owner:Give(box.FocusLost:Connect(function()
 		focused = false
-		paintFocus(s.ctx.palette())
+		paintFocus(UI.palette(s))
 	end))
 	s.owner:Give(box:GetPropertyChangedSignal("Interactable"):Connect(function()
-		paintFocus(s.ctx.palette(), true)
+		paintFocus(UI.palette(s), true)
 	end))
 	UI.paint(s, function(p)
 		paintFocus(p, true)
@@ -1643,7 +1697,7 @@ function UI.rowSelection(s: Scope, row: TextButton, select: (boolean, boolean?) 
 	s.owner:Give(row.MouseButton1Up:Connect(function() press(false) end))
 	s.owner:Give(row.MouseLeave:Connect(function() press(false) end))
 	return function(active: boolean, alternating: boolean, snap: boolean)
-		local p = s.ctx.palette()
+		local p = UI.palette(s)
 		plate.BackgroundColor3 = p.SubtleFillPressed
 		plate.BackgroundTransparency = if alternating and not active then p.SubtleFillPressedTransparency else 1
 		mark.BackgroundColor3 = p.AccentFillDefault
@@ -1680,6 +1734,20 @@ function UI.cardDivider(s: Scope, row: Frame, name: string): Frame
 	return line
 end
 
+-- WinUI SettingsCard: a 4px corner, a hairline and the card fill.
+function UI.card(s: Scope, row: Frame)
+	UI.round(s, row, Theme.Radius.Control)
+	row.BackgroundTransparency = 0
+	-- Keep the outline above full-width backgrounds inside the row.
+	local border = UI.frame(s, row, "CardBorder", UDim2.fromScale(1, 1))
+	border.ZIndex = 2
+	UI.round(s, border, Theme.Radius.Control)
+	local stroke = UI.hairline(s.owner, border, s.ctx.scale)
+	UI.paint(s, function(p)
+		row.BackgroundColor3 = p.CardFillDefault
+		stroke.Color = p.CardStroke
+	end)
+end
 function UI.row(
 	parent: Scope,
 	title: string,
@@ -1687,12 +1755,23 @@ function UI.row(
 	icon: string?,
 	description: string?,
 	inlineControl: boolean?,
-	inlineWidth: number?
+	inlineWidth: number?,
+	-- The row draws its own surface, or none, so it gets no settings card.
+	bare: boolean?
 ): Scope
 	local s = UI.child(parent)
+	local around = parent.enabled
+	local ownEnabled, setOwnEnabled = Flux.signal(true)
+	local function enabled(): boolean
+		return ownEnabled() and (around == nil or around())
+	end
+	s.enabled = enabled
 	local row = UI.frame(s, parent.host, title, UDim2.new(1, 0, 0, height))
 	row.Visible = true
 	local isInline = inlineControl == true or height == 56
+	if parent.cards and not bare then
+		UI.card(s, row)
+	end
 	-- Only the group paints its background. A row never overlaps the
 	-- outside corners or cuts a notch into the next row.
 	local dividers = parent.dividers
@@ -1734,6 +1813,8 @@ function UI.row(
 			end
 			refreshDividers()
 		end)
+	end
+	if dividers or parent.cards then
 		parent.lastRow = {
 			setVisible = function(visible: boolean)
 				if s.owner:IsDestroyed() or row.Visible == visible then
@@ -1747,6 +1828,30 @@ function UI.row(
 			end,
 			isVisible = function(): boolean
 				return not s.owner:IsDestroyed() and row.Visible ~= false
+			end,
+			setEnabled = function(value: boolean)
+				if s.owner:IsDestroyed() or ownEnabled() == value then
+					return
+				end
+				if not value then
+					if s.ctx.popupAnchor and s.ctx.popupAnchor:IsDescendantOf(row) then
+						UI.dismiss(s.ctx)
+					end
+					local box = input:GetFocusedTextBox()
+					if box and box:IsDescendantOf(row) then
+						box:ReleaseFocus()
+					end
+					local selected = guiService.SelectedObject
+					if selected and selected:IsDescendantOf(row) then
+						guiService.SelectedObject = nil
+					end
+				end
+				-- Roblox applies this to everything inside the row.
+				row.Interactable = value
+				setOwnEnabled(value)
+			end,
+			isEnabled = function(): boolean
+				return not s.owner:IsDestroyed() and enabled()
 			end,
 		}
 	end
@@ -1854,7 +1959,7 @@ function UI.row(
 	end
 	return s
 end
-function UI.trailing(s: Scope, v: GuiObject, preferredWidth: ((number, boolean) -> number)?): () -> ()
+function UI.trailing(s: Scope, v: GuiObject, preferredWidth: ((number, boolean) -> number)?, inset: number?): () -> ()
 	local lastW, lastScale, lastRowH = -1, -1, -1
 	local function layout()
 		local sc = s.ctx.scale()
@@ -1872,15 +1977,16 @@ function UI.trailing(s: Scope, v: GuiObject, preferredWidth: ((number, boolean) 
 		local controlH = UI.controlHeight()
 		v.Size = UDim2.fromOffset(width, controlH)
 		v.Position =
-			UDim2.new(1, -width - 16, 0, if narrow then math.max(10, rowH - (controlH + 10)) else math.round((rowH - controlH) / 2))
+			UDim2.new(1, -width - (inset or 16), 0, if narrow then math.max(10, rowH - (controlH + 10)) else math.round((rowH - controlH) / 2))
 	end
 	Flux.effect(s.owner, layout)
 	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
 	s.owner:Give(s.host:GetPropertyChangedSignal("Size"):Connect(layout))
 	return layout
 end
--- Reserve the same gutter while the thumb expands so wrapping stays stable.
-function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number, hide: boolean?)
+-- WinUI hides the indicator until the pointer enters the view or the view scrolls. Reserve the same
+-- gutter while the thumb expands so wrapping stays stable. Views that also scroll sideways set both.
+function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number, both: boolean?)
 	local fade = UI.tween(s, scroll)
 	local hot, over = false, false
 	local timer: thread? = nil
@@ -1896,14 +2002,13 @@ function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number, hide:
 				ScrollBarImageTransparency = if hot
 					then 0.05
 					elseif over or scrolling then 0.35
-					elseif hide then 1
-					else 0.82,
+					else 1,
 			},
 			Theme.Motion.Control
 		)
 	end
 	scroll.ScrollBarThickness = thin
-	scroll.ScrollBarImageTransparency = if hide then 1 else 0.82
+	scroll.ScrollBarImageTransparency = 1
 	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.None
 	UI.paint(s, function(p)
 		scroll.ScrollBarImageColor3 = p.StrokeStrong
@@ -1917,7 +2022,7 @@ function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number, hide:
 	s.owner:Give(scroll.MouseMoved:Connect(function(x, y)
 		local distance = scroll.AbsolutePosition.X + scroll.AbsoluteSize.X - x
 		local bottom = scroll.AbsolutePosition.Y + scroll.AbsoluteSize.Y - (y or 0)
-		local near = (hide and bottom >= 0 and bottom <= 10 * s.ctx.scale())
+		local near = (both and bottom >= 0 and bottom <= 10 * s.ctx.scale())
 			or distance >= 0 and distance <= 10 * s.ctx.scale()
 		if hot == near then
 			return
@@ -1978,7 +2083,7 @@ function UI.popup(
 	anchor: GuiObject?,
 	width: number,
 	height: number,
-	options: { pad: number?, modal: boolean?, alignLeft: boolean?, lightDismiss: boolean?, escaped: (() -> ())? }?
+	options: { pad: number?, modal: boolean?, alignLeft: boolean?, lightDismiss: boolean?, escaped: (() -> ())?, cover: number? }?
 ): Scope
 	local ctx = parent.ctx
 	local isSameAnchor = anchor ~= nil and ctx.popupAnchor == anchor
@@ -2072,6 +2177,10 @@ function UI.popup(
 		end)
 		else nil
 	local settle: ((number) -> ())? = nil
+	local cover = if options then options.cover else nil
+	local inner = UI.frame(s, panel, "Inner", UDim2.new(1, -2 * pad, 1, -2 * pad))
+	inner.Position = UDim2.fromOffset(pad, pad)
+	inner.ZIndex = 2
 	local shown = 0
 	local open = UI.transition(s.owner, 0, function(t)
 		shown = t
@@ -2091,7 +2200,9 @@ function UI.popup(
 			local pos = (anchor.AbsolutePosition - modalHost.AbsolutePosition) / ctx.scale()
 			x = if options and options.alignLeft then pos.X else pos.X + anchor.AbsoluteSize.X / ctx.scale() - w
 			y = pos.Y + anchor.AbsoluteSize.Y / ctx.scale() + 4
-			if y + h > size.Y - margin then
+			if cover then
+				y = pos.Y + anchor.AbsoluteSize.Y / ctx.scale() / 2 - cover
+			elseif y + h > size.Y - margin then
 				local above = pos.Y - h - 4
 				if above >= margin then
 					y = above
@@ -2103,7 +2214,8 @@ function UI.popup(
 			math.clamp(x, margin, math.max(margin, size.X - w - margin)),
 			math.clamp(y, margin, math.max(margin, size.Y - h - margin))
 		)
-		panel.Size = Layout.pixels(Vector2.new(w, h), modalHost.AbsoluteSize, ctx.scale())
+		local full = Layout.pixels(Vector2.new(w, h), modalHost.AbsoluteSize, ctx.scale())
+		panel.Size = full
 		local goal = Layout.pixels(position, modalHost.AbsoluteSize, ctx.scale())
 		if zoom then
 			local scaled = zoom
@@ -2111,6 +2223,26 @@ function UI.popup(
 				local extra = 0.05 * (1 - t)
 				scaled.Scale = 1 + extra
 				panel.Position = goal - UDim2.fromOffset(w * extra / 2, h * extra / 2)
+			end
+			if entering then
+				entering = false
+				open(1, Theme.Motion.Slide)
+			else
+				settle(shown)
+			end
+		elseif cover and anchor then
+			-- A combo box list unfolds from its box while the rows stay in place.
+			local top = (anchor.AbsolutePosition.Y - modalHost.AbsolutePosition.Y) / ctx.scale()
+			local bottom = top + anchor.AbsoluteSize.Y / ctx.scale()
+			settle = function(t: number)
+				local from = math.min(0, position.Y - top) * (1 - t)
+				local to = math.max(0, position.Y + h - bottom) * (1 - t)
+				local moving = t < 1
+				panel.ClipsDescendants = moving
+				panel.Position = if moving then UDim2.fromOffset(goal.X.Offset, goal.Y.Offset - from) else goal
+				panel.Size = if moving then UDim2.fromOffset(w, h + from - to) else full
+				inner.Position = UDim2.fromOffset(pad, pad + from)
+				inner.Size = if moving then UDim2.new(1, -2 * pad, 0, h - 2 * pad) else UDim2.new(1, -2 * pad, 1, -2 * pad)
 			end
 			if entering then
 				entering = false
@@ -2147,9 +2279,7 @@ function UI.popup(
 			end
 		end
 	end))
-	s.host = UI.frame(s, panel, "Inner", UDim2.new(1, -2 * pad, 1, -2 * pad))
-	s.host.Position = UDim2.fromOffset(pad, pad)
-	s.host.ZIndex = 2
+	s.host = inner
 	if lightDismiss and guiService.SelectedObject and guiService.SelectedObject ~= ctx.pointerFocus then
 		-- Callers populate the flyout after popup returns. Prefer its current
 		-- value, then the first enabled action, once the contents are mounted.
@@ -2302,13 +2432,14 @@ function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string
 			local tw, th = target.AbsoluteSize.X / f, target.AbsoluteSize.Y / f
 			w = math.min(w, math.max(1, viewSize.X - 8), 338)
 			local x = pos.X + (tw - w) * 0.5
+			-- WinUI places a tooltip above its target unless there is no room.
 			local y = pos.Y + th + 6
 			if placement == "Right" or placement == "Left" then
 				y = pos.Y + (th - h) / 2
 				local left = pos.X - w - 6
 				local right = pos.X + tw + 6
 				x = if (placement == "Left" and left >= 4) or right + w > viewSize.X - 4 then left else right
-			elseif (placement == "Top" or y + h > viewSize.Y - 4) and pos.Y - h - 6 >= 4 then
+			elseif (placement ~= "Bottom" or y + h > viewSize.Y - 4) and pos.Y - h - 6 >= 4 then
 				y = pos.Y - h - 6
 			end
 			tip.Size = UDim2.fromOffset(w, h)

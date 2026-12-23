@@ -61,6 +61,25 @@ local function new(parent: UI.Scope, o: Options)
 	box.AutomaticSize = Enum.AutomaticSize.None
 	box.Size = UDim2.new(1, -4, 0, editorH - 14)
 	box.Text = saved
+	-- Roblox hides the caret and selection along with a TextBox's text. While editing, the text
+	-- stays visible under a copy in the fill color, and the colored copy goes on top of that.
+	local function layer(name: string, order: number): TextLabel
+		local label = UI.label(s, scroll, "", false, name)
+		label.Active = false
+		label.ZIndex = order
+		label.RichText = true
+		label.Font = box.Font
+		label.TextSize = box.TextSize
+		label.TextYAlignment = Enum.TextYAlignment.Top
+		label.TextTruncate = Enum.TextTruncate.None
+		label.TextWrapped = true
+		label.Size = box.Size
+		-- UI.field's text padding.
+		UI.padText(s, label, 11, 7)
+		return label
+	end
+	local mask = layer("JsonMask", 2)
+	local colored = layer("JsonColors", 3)
 	local status = UI.label(s, body, "", true, "JsonStatus")
 	status.LayoutOrder = 3
 	UI.wrap(status)
@@ -107,8 +126,8 @@ local function new(parent: UI.Scope, o: Options)
 	end
 	local function wrapWidth(): number
 		local sc = s.ctx.scale()
-		-- Box inset (4) and UI.field's two 10px text paddings.
-		return if scroll.AbsoluteSize.X > 0 then math.max(1, math.floor(scroll.AbsoluteSize.X - 24 * sc)) else 320 * sc
+		-- Box inset (4) and UI.field's 11 and 7px text paddings.
+		return if scroll.AbsoluteSize.X > 0 then math.max(1, math.floor(scroll.AbsoluteSize.X - 22 * sc)) else 320 * sc
 	end
 	local function measureHeight(text: string, width: number): number
 		local sample = if text == "" or text:sub(-1) == "\n" then text .. " " else text
@@ -126,6 +145,8 @@ local function new(parent: UI.Scope, o: Options)
 		local scale = s.ctx.scale()
 		local contentH = math.ceil(math.max(viewHeight(), lastMeasuredH + 8 * scale) / scale)
 		box.Size = UDim2.new(1, -4, 0, contentH)
+		mask.Size = box.Size
+		colored.Size = box.Size
 		scroll.CanvasSize = UDim2.fromOffset(0, contentH)
 	end
 	local function followCaret()
@@ -150,11 +171,43 @@ local function new(parent: UI.Scope, o: Options)
 			scroll.CanvasPosition = Vector2.new(0, math.clamp(top, 0, maxY))
 		end
 	end
+	-- Drafts this long go without colors. Rich text would outgrow what a label can hold.
+	local COLOR_LIMIT = 16000
+	local function highlight()
+		local p = UI.palette(s)
+		local text = box.Text
+		local usable = text ~= "" and #text <= COLOR_LIMIT and UI.isEnabled(s)
+		mask.Visible = usable and focused
+		colored.Visible = usable
+		box.TextTransparency = if usable and not focused then 1 else 0
+		if not usable then
+			return
+		end
+		local colors = Theme.syntax(p)
+		local first, last = box.CursorPosition or -1, box.SelectionStart or -1
+		if not focused or first < 1 or last < 1 then
+			first, last = 0, 0
+		elseif first > last then
+			first, last = last, first
+		end
+		colored.TextColor3 = p.TextPrimary
+		colored.Text = JsonText.rich(text, {
+			Key = "#" .. colors.Key:ToHex(),
+			String = "#" .. colors.String:ToHex(),
+			Number = "#" .. colors.Number:ToHex(),
+			Keyword = "#" .. colors.Keyword:ToHex(),
+		}, first, last)
+		if focused then
+			mask.TextColor3 = p.ControlFillFocused
+			mask.Text = JsonText.rich(text, nil, first, last)
+		end
+	end
 	local function update()
 		syncHeight()
+		highlight()
 		local _, problem = JsonText.parse(box.Text)
 		local dirty = box.Text ~= saved
-		local p = s.ctx.palette()
+		local p = UI.palette(s)
 		status.Text = problem or (if dirty then "Valid JSON · Unapplied changes" else "Valid JSON")
 		status.TextColor3 = if problem then p.StatusError else p.TextSecondary
 		format.Interactable = problem == nil
@@ -169,12 +222,27 @@ local function new(parent: UI.Scope, o: Options)
 	end))
 	s.owner:Give(box.Focused:Connect(function()
 		focused = true
+		highlight()
 		followCaret()
 	end))
 	s.owner:Give(box.FocusLost:Connect(function()
 		focused = false
+		highlight()
 	end))
-	s.owner:Give(box:GetPropertyChangedSignal("CursorPosition"):Connect(followCaret))
+	-- Only a selection changes the colored text, so moving the caret alone does not rebuild it.
+	local selecting = false
+	local function selectionChanged()
+		local now = focused and (box.SelectionStart or -1) > 0 and box.SelectionStart ~= box.CursorPosition
+		if now or selecting then
+			selecting = now
+			highlight()
+		end
+	end
+	s.owner:Give(box:GetPropertyChangedSignal("SelectionStart"):Connect(selectionChanged))
+	s.owner:Give(box:GetPropertyChangedSignal("CursorPosition"):Connect(function()
+		selectionChanged()
+		followCaret()
+	end))
 	s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(update))
 	local function draft(text: string)
 		box.Text = text

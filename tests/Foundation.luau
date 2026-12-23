@@ -51,6 +51,8 @@ for _, base in {theme.Light,theme.Dark} do
 		end
 	end
 end
+assert(theme.accentInk(roblox.Color3.fromRGB(0, 120, 212)) == roblox.Color3.new(1, 1, 1))
+assert(theme.accentInk(roblox.Color3.fromRGB(255, 185, 0)) == roblox.Color3.new())
 assert(theme.Dark.Divider.R > theme.Dark.CardFillDefault.R)
 assert(theme.Light.Divider.R < theme.Light.CardFillDefault.R)
 assert(theme.Dark.ControlAlt.R < theme.Dark.CardFillDefault.R)
@@ -117,6 +119,49 @@ end)
 assert(table.concat(order) == "213" and #root:GetChildren() == 0)
 assert(not pcall(Creator.new, owner, factory, root, function() end))
 root:Destroy()
+-- JSON colors on valid and unfinished drafts.
+do
+	local Json = loadSource("src/Core/JsonText.luau", {})()
+	local function kinds(text: string): string
+		local out = {}
+		for _, token in Json.tokens(text) do
+			table.insert(out, token.kind .. "=" .. text:sub(token.first, token.last))
+		end
+		return table.concat(out, " ")
+	end
+	assert(kinds('{"a" : "b", "d":[-1.5e+3,true,null]}') == 'Key="a" String="b" Key="d" Number=-1.5e+3 Keyword=true Keyword=null')
+	assert(kinds([["x\"y"]]) == [[String="x\"y"]])
+	assert(kinds('{"open\n  "next": 1') == 'String="open Key="next" Number=1', "An open string ends with its line")
+	assert(kinds("truex 01a - 1.") == "" and kinds("") == "" and kinds('"') == 'String="' and kinds('"\\') == 'String="\\')
+	local text = '<{"a&b": \'1\'}>\n'
+	local function strip(value: string): string
+		return (value:gsub("<[^>]+>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", '"'):gsub("&apos;", "'"):gsub("&amp;", "&"))
+	end
+	local colors = { Key = "#111111", String = "#222222", Number = "#333333", Keyword = "#444444" }
+	for from = 0, #text + 1 do
+		for to = from, #text + 1 do
+			assert(strip(Json.rich(text, colors, from, to)) == text, "Rich text keeps every character")
+			assert(strip(Json.rich(text, nil, from, to)) == text)
+		end
+	end
+end
+-- Syntax colors and disabled brushes in every theme.
+do
+	for name, palette in theme.Palettes do
+		for _, amount in { 0, 0.045, 0.12 } do
+			local p = theme.withMaterial(palette, nil, amount)
+			for kind, color in theme.syntax(p) :: any do
+				for _, field in { p.ControlFillDefault, p.ControlFillHover, p.ControlFillFocused } do
+					assert(theme.contrastRatio(color, field) >= 4.5, `{name} {kind} is hard to read`)
+				end
+			end
+		end
+		local muted = theme.disabled(palette)
+		assert(muted == theme.disabled(palette) and table.isfrozen(muted))
+		assert(muted.TextPrimary == palette.TextDisabled and muted.AccentFillDefault == palette.AccentFillDisabled)
+		assert(muted.CardFillDefault == palette.CardFillDefault)
+	end
+end
 -- Optional Config serialization and pluggable storage checks.
 do
 	local jsonMock = {

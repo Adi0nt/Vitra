@@ -99,7 +99,7 @@ end
 local function divider(parent: UI.Scope, o: DividerOptions?): UI.Handle & { SetTitle: ((unknown, string) -> ())? }
 	local cfg: DividerOptions = o or {}
 	local hasTitle = cfg.Title ~= nil and cfg.Title ~= ""
-	local s = UI.row(parent, cfg.Title or "Rule", 0)
+	local s = UI.row(parent, cfg.Title or "Rule", 0, nil, nil, nil, nil, true)
 	s.host.Size = UDim2.new(1, 0, 0, if hasTitle then 34 else 13)
 	if hasTitle then
 		local align = cfg.Alignment or "Left"

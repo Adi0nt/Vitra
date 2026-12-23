@@ -36,6 +36,9 @@ local function new(parent: UI.Scope, o: Options)
 	end, true, s.ctx.motion)
 	local tint, cancelTint = UI.tween(s, track)
 	local hover, down = false, false
+	UI.onDisabled(s, function()
+		hover, down = false, false
+	end)
 	local state = UI.label(s, b, "", false)
 	state.TextXAlignment = Enum.TextXAlignment.Right
 	state.Size = UDim2.fromOffset(36, 20)
@@ -45,7 +48,7 @@ local function new(parent: UI.Scope, o: Options)
 	local function paint(snap: boolean?)
 		local value = read()
 		state.Text = if value then "On" else "Off"
-		local p = s.ctx.palette()
+		local p = UI.palette(s)
 		local thumbGoal = {
 			Size = if down
 				then UDim2.fromOffset(17, 14)
@@ -58,8 +61,10 @@ local function new(parent: UI.Scope, o: Options)
 			else (if down then p.ControlAltPressed elseif hover then p.ControlAltHover else p.ControlAlt)
 		local trackTrans = 0
 		-- On state uses pure accent fill with no grey outline; Off state shows crisp StrokeStrong border.
-		trackStroke.Color = if value then p.AccentFillDefault else p.StrokeStrong
-		trackStroke.Transparency = if value then 1 else 0
+		trackStroke.Color = p.StrokeStrong
+		-- A disabled switch has no fill in contrast themes, so it keeps an outline.
+		local hollow = p.AccentFillDefault == p.CardFillDefault
+		trackStroke.Transparency = if value and not hollow then 1 else 0
 		local goal = if value then (if down then 0.9 else 1) else (if down then 0.1 else 0)
 		travel(goal, if snap then 0 elseif down then Theme.Motion.Press else Theme.Motion.Control)
 		if snap then

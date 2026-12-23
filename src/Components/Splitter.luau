@@ -54,7 +54,7 @@ local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (
 	local start, base, time = 0, 0, -1
 	local animate = UI.tween(s, edge)
 	local function paint()
-		local p = s.ctx.palette()
+		local p = UI.palette(s)
 		local thickness = if active then 3 elseif hover then 2 else Theme.StrokeWidth
 		animate({
 			Size = if horizontal then UDim2.new(1, 0, 0, thickness) else UDim2.new(0, thickness, 1, 0),

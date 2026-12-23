@@ -67,6 +67,7 @@ local personalize = window:AddGroup({ Title = "Personalize", Icon = "color", Exp
 local controls = personalize:AddTab({ Title = "Shortcuts", Icon = "vitra:keyboard" })
 local keys = controls:AddSection({ Title = "Keyboard and mouse" })
 local options = tab:AddSection({ Title = "Preferences" })
+local setVolumeEnabled: (boolean) -> ()
 local music = options:AddToggle({
 	Title = "Music",
 	Description = "Play background music",
@@ -74,9 +75,10 @@ local music = options:AddToggle({
 	Default = true,
 	Callback = function(on: boolean)
 		summary:SetDesc(if on then "Music on" else "Music off")
+		setVolumeEnabled(on)
 	end,
 })
-options:AddSlider({
+local volume = options:AddSlider({
 	Title = "Volume",
 	Icon = "volume",
 	Min = 0,
@@ -87,6 +89,9 @@ options:AddSlider({
 		summary:SetDesc(string.format("Volume: %.1f%%", value))
 	end,
 })
+function setVolumeEnabled(on: boolean)
+	volume:SetEnabled(on)
+end
 local regionOptions: Vitra.SingleDropdownOptions & Vitra.ControlOptions = {
 	Title = "Region",
 	Icon = "globe",
@@ -161,6 +166,15 @@ options:AddColorPicker({
 	end,
 })
 local actions = tab:AddSection({})
+actions:AddSettingsCard({
+	Title = "Personalization",
+	Description = "Theme, colors and visual effects",
+	Icon = "brush",
+	Clickable = true,
+	Callback = function()
+		window:SelectTab("Appearance")
+	end,
+})
 actions:AddButton({
 	Title = "Disable music",
 	Label = "Audio",

@@ -12,11 +12,13 @@ A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dar
 | :---: | :---: |
 | ![Vitra dark theme on General page](docs/screenshots/01-general.jpg) | ![Vitra light theme on Library page](docs/screenshots/08-library-p2-light.jpg) |
 | **Accent Title Bar & Swatches** | **MenuFlyout Overlay** |
-| ![Earlier Vitra appearance page with accent title bar](docs/screenshots/02-appearance-accentbar-dark.jpg) | ![Vitra MenuFlyout overlay in dark mode](docs/screenshots/09-menuflyout-dark.jpg) |
+| ![Vitra appearance page with accent title bar](docs/screenshots/02-appearance-accentbar-dark.jpg) | ![Vitra MenuFlyout overlay in dark mode](docs/screenshots/09-menuflyout-dark.jpg) |
 | **Overlay navigation** | **Document tabs** |
 | ![Minimal navigation opened over the page](docs/screenshots/18-navigation-overlay-light.jpg) | ![Document tabs with scroll buttons on a narrow window](docs/screenshots/19-document-tabs-light.jpg) |
+| **JSON editor** | **Disabled controls** |
+| ![JSON editor with colored keys, strings, numbers and literals](docs/screenshots/20-json-editor-dark.jpg) | ![Volume slider disabled while music is off](docs/screenshots/22-disabled-light.jpg) |
 
-More captures (Shortcuts, Practice, Schedule, Explore, CommandBarFlyout, focus rings, accent presets, and responsive phone/narrow layouts) are available in [`docs/screenshots/`](docs/screenshots/).
+More captures (Shortcuts, Practice, Schedule, Explore, combo box, CommandBarFlyout, focus rings, accent presets, and responsive phone/narrow layouts) are available in [`docs/screenshots/`](docs/screenshots/).
 
 ## Highlights
 
@@ -186,14 +188,16 @@ local window = Vitra:CreateWindow({
 
 ## Sections & Controls
 
-Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device and volume." })` for a heading with a muted, wrapping caption. Both fields are optional. Use `tab:AddSection()` for a card without a header. Page titles stay visible while scrolling. Section headers and cards are centered and capped at `1000 px` logical width on maximized/ultrawide windows while keeping the scrollbar at the window edge.
+Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device and volume." })` for a heading with a muted, wrapping caption. Both fields are optional. Use `tab:AddSection()` for cards without a header. Page titles stay visible while scrolling. Section headers and cards are centered and capped at `1000 px` logical width on maximized/ultrawide windows while keeping the scrollbar at the window edge.
 
+- Each row is its own card with a 4 px gap, as in Windows Settings. `Layout = "Group"` joins a section's rows into one card with dividers, which is also the default on `FullWidth` pages. Pass `Layout = "Cards"` to separate them there.
 - Long setting titles wrap above their descriptions. Range sliders reserve space for both formatted endpoints and move the readout above the track when space is tight.
 - Multi-select dropdowns show a count such as `5 selected` when the selected names do not fit. `GetValue()` still returns the full selection.
 - `Editable = true` turns a single-select dropdown into a text field. Typing lists matching entries, the arrow opens all of them, and Enter or leaving the field commits. Text that matches an entry in any capitals takes that entry; other text is kept as typed, so check it in `Callback`. Blank text restores the last value.
 - Settings rows accept optional `Description` and `Icon`. Use `Label` on button rows to show a separate setting name with a trailing action.
 - Controls reflow below their labels when a card is narrower than `350 px`.
-- Every component handle exposes `:Destroy()`, `:SetVisible(visible)`, and `:IsVisible()` (hiding a row automatically reflows adjacent card dividers).
+- Every component handle exposes `:Destroy()`, `:SetVisible(visible)`, and `:IsVisible()` (hiding a row closes its gap, or moves the dividers in a group).
+- `Disabled = true` creates a control disabled, and `:SetEnabled(enabled)` and `:IsEnabled()` change or read it later. A disabled row uses WinUI's disabled colors, ignores the pointer, keyboard shortcuts and controllers, and ends a drag or held key. Your code can still call `SetValue`. Disabling an expander disables everything inside it. `AddCommandBar` and `AddToolbar` enable items by ID instead, and the `Disabled` option of `AddDataGrid` is a function that picks rows.
 - Value controls expose `:GetValue()` and `:SetValue()`.
 - Paragraphs support `:SetTitle()`, `:SetDesc()`, `RichText`, and `Alignment`.
 
@@ -223,7 +227,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddInput` | `Default`, `Placeholder`, `Numeric`, `Finished` | String (including numeric input) |
 | `AddPasswordBox` | `Default`, `Placeholder`, `Finished` | String (visual masking only; `:SetRevealed()` / `:IsRevealed()`) |
 | `AddTextArea` | `Default`, `Placeholder`, `MaxLength`, `Height`, `Finished`, `Description` | String |
-| `AddJsonEditor` | `Description`, `Default` (JSON string, default `"{}"`), `Height` | Validated JSON string with Format / Revert / Apply, line & column errors, and explicit multiline scrolling (`:GetDraft()`, `:SetDraft()`, `:Validate()`, `:Format()`, `:Apply()`, `:Revert()`) |
+| `AddJsonEditor` | `Description`, `Default` (JSON string, default `"{}"`), `Height` | Validated JSON string with Format / Revert / Apply, line & column errors, syntax colors for keys, strings, numbers and literals (drafts up to 16,000 characters), and explicit multiline scrolling (`:GetDraft()`, `:SetDraft()`, `:Validate()`, `:Format()`, `:Apply()`, `:Revert()`) |
 | `AddAutoSuggestBox` | `Placeholder`, `Default`, `Suggestions` | Live text (`Callback`) and selection/Enter (`QuerySubmitted`) |
 | `AddTagBox` | `Default` (`{ string }`), `Placeholder`, `MaxTags`, `Description` | Updated list of tag strings |
 | `AddKeybind` | `Default` (`KeyCode` or `MouseButton1–3`), `Mode` (`"Toggle" \| "Hold"`) | Active `boolean` |
@@ -251,12 +255,12 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddToggleSplitButton` | `Label`, `Title`, `Items`, `Icon`, `Description`, `Default` | `boolean` via `GetValue`, `SetValue`, and `Callback`. Menu actions run independently. |
 | `AddMenuBar` | `Menus` (each has `Title` and nonempty `Items` with `Title`, optional `Icon`, `Accelerator`, `Callback`) | Each action runs after its menu closes |
 | `AddCommandBar` | Optional `Title`, `Primary`, `Secondary` (`{ Id, Title, Icon, IconOnly, Disabled, Toggle, Checked, Accelerator, Tooltip, Callback }`) | Each command has its own `Callback`. `:SetEnabled(id, enabled)`, `:IsEnabled(id)`, `:SetChecked(id, checked)`, `:IsChecked(id)`. |
-| `AddSettingsCard` | `Title`, `Icon`, `Description`, `Action` and `Callback`, or `Trailing(frame, owner, paint)` | `Content` holds the trailing control. The control moves below the label on narrow pages. |
+| `AddSettingsCard` | `Title`, `Icon`, `Description`, `Action` and `Callback`, or `Trailing(frame, owner, paint)`. `Clickable = true` makes the whole card run `Callback` and shows `ActionIcon` (a chevron by default) | `Content` holds the trailing control. The control moves below the label on narrow pages. |
 | `AddSettingsExpander` | `Title`, `Icon`, `Description`, optional `Trailing`, `Default`, `Callback` | Boolean. Add indented rows to `Content`. |
 | `AddExpander` | `HeaderBuilder(frame)`, `Description`, `Icon`, `Default` (expanded when `true`) | `boolean`. Exposes `Content` for nested section controls (excluding nested expanders). |
 | `AddSplitView` | Optional `Title`, `PaneTitle`, `PaneWidth`, `Resizable`, `MinWidth`, `MaxWidth`, `Resized`, `Height`, `DefaultOpen`, `DisplayMode` (`"Inline" \| "Overlay"`) | Pane open `boolean`. Auto-overlays and collapses below `380 px`. Exposes `Pane`, `Content`, `:IsOpen()`, `:SetOpen()`. |
 | `AddParagraph` | `Icon`, `Description`, `RichText`, `Alignment` (`"Left" \| "Center" \| "Right"`) | Display only (`:SetTitle()`, `:SetDesc()`) |
-| `AddDivider` | Optional `Title`, `RichText`, `Alignment` | Recessed card band when untitled; compact muted subheader when titled (`:SetTitle()`). |
+| `AddDivider` | Optional `Title`, `RichText`, `Alignment` | Thin band between rows when untitled; compact muted subheader when titled (`:SetTitle()`). |
 
 #### Navigation, Collections & Status
 
@@ -294,7 +298,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 
 Scroll annotations take `{ Offset = 300, Label = "B" }` entries in vertical canvas units. Pull down from the top or call `:Refresh()` to run `RefreshRequested(done)`. Call `done()` when work finishes to allow another request.
 
-All section controls accept `Tooltip` (string or function), `TooltipPlacement` (Top, Bottom, Left, Right) and `ContextFlyout` (menu item array). Hover delay is 400 ms. Menu entries support `Items` for nested menus, `Toggle`, `Checked`, `CheckedChanged`, `RadioGroup`, `Accelerator` chords such as `Ctrl+K` while that menu level is open, `Disabled` and `Separator`.
+All section controls accept `Tooltip` (string or function), `TooltipPlacement` (Top, Bottom, Left, Right; above the control when omitted) and `ContextFlyout` (menu item array). Hover delay is 400 ms. Menu entries support `Items` for nested menus, `Toggle`, `Checked`, `CheckedChanged`, `RadioGroup`, `Accelerator` chords such as `Ctrl+K` while that menu level is open, `Disabled` and `Separator`.
 
 ### Keyboard accelerators
 
@@ -420,6 +424,7 @@ window:CommandBarFlyout({
 
 Vitra follows [Windows color guidance](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/color) with an HSL approximation of the WinUI accent ramp calibrated against 10 captured Windows 11 palettes. Neutral surfaces use alpha values from [WinUI theme resources](https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml) composited over their intended backgrounds.
 
+- Text on an accent fill is white while that keeps 4.5:1 contrast, as on the default Windows blue, and black otherwise.
 - Controls use lighter shades in dark mode and darker shades in light mode, with separate foreground shades for links/accent labels.
 - Custom accent hover and press states use 90% and 80% fill opacity with light-mode contrast adjustment.
 - Semantic status colors (success, warning, error) stay independent of the accent.

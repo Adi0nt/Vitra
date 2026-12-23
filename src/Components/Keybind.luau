@@ -126,6 +126,7 @@ local function new(parent: UI.Scope, o: Options)
 			i == s.ctx.capturedInput
 			or processed
 			or s.ctx.popup
+			or not UI.isEnabled(s)
 			or down
 			or not k
 			or k ~= keySig()
@@ -150,6 +151,12 @@ local function new(parent: UI.Scope, o: Options)
 	s.owner:Give(function()
 		if s.ctx.capture == cancel then
 			s.ctx.capture = nil
+		end
+		release()
+	end)
+	UI.onDisabled(s, function()
+		if s.ctx.capture == cancel then
+			cancel()
 		end
 		release()
 	end)

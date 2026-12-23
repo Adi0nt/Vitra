@@ -188,7 +188,16 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		local popWidth = math.max(180, math.round(anchor.AbsoluteSize.X / s.ctx.scale()))
 		-- Rows are 32px with a 4px gap, up to WinUI's 504px list.
 		local listHeight = math.clamp(#items * 36 - 4, 32, 494)
-		local pop = UI.popup(s, anchor, popWidth, 10 + offset + listHeight, { pad = 5 })
+		-- WinUI opens the list over the box with the current item on top of it. Lists with several
+		-- choices or their own field open below, so the box stays readable.
+		local current = table.find(items, read()[1] or "")
+		local content = #items * 36 - 4
+		local middle = ((current or 1) - 1) * 36 + 16
+		local scrolled = math.clamp(middle - listHeight / 2, 0, math.max(0, content - listHeight))
+		local pop = UI.popup(s, anchor, popWidth, 10 + offset + listHeight, {
+			pad = 5,
+			cover = if o.Multi or o.Search or editable then nil else 5 + middle - scrolled,
+		})
 		if pop.owner:IsDestroyed() then
 			return
 		end
@@ -258,14 +267,12 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 			end))
 		end
 		-- Open a long list at its current value.
-		local current = table.find(items, read()[1] or "")
-		if current and #items * 36 - 4 > listHeight then
+		if current and content > listHeight then
 			local revealed = false
 			pop.owner:Give(scroll:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
 				if not revealed and scroll.AbsoluteCanvasSize.Y > scroll.AbsoluteSize.Y then
 					revealed = true
-					local y = (current * 36 - 20) * s.ctx.scale() - scroll.AbsoluteSize.Y / 2
-					scroll.CanvasPosition = Vector2.new(0, math.max(0, y))
+					scroll.CanvasPosition = Vector2.new(0, scrolled * s.ctx.scale())
 				end
 			end))
 		end

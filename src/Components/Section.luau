@@ -47,11 +47,16 @@ export type SettingsCardOptions = {
 	Description: string?,
 	Trailing: TrailingBuilder?,
 	Action: string?,
+	-- The whole card is a button that runs Callback, with an icon at its end.
+	Clickable: boolean?,
+	ActionIcon: string?,
 	Callback: (() -> ())?,
 }
 export type SettingsCardHandle = { Content: Frame, Destroy: (self: SettingsCardHandle) -> () }
 
-export type Options = { Title: string?, Description: string? }
+-- Cards gives every row its own card, as Windows Settings does. Group joins them with dividers.
+export type Layout = "Cards" | "Group"
+export type Options = { Title: string?, Description: string?, Layout: Layout? }
 export type ExpanderOptions = {
 	HeaderBuilder: ((Frame) -> ())?,
 	Trailing: TrailingBuilder?,
@@ -61,12 +66,14 @@ export type ExpanderOptions = {
 	Default: boolean?,
 	Callback: ((boolean) -> ())?,
 }
-export type ControlOptions = {
+-- DataGrid already uses Disabled for its rows, so it takes these without the shared option.
+export type HintOptions = {
 	Tooltip: (string | (() -> string))?,
 	TooltipPlacement: ("Top" | "Bottom" | "Left" | "Right")?,
 	ContextFlyout: { Actions.MenuItem }?,
 }
-local function decorate(s: UI.Scope, o: ControlOptions?)
+export type ControlOptions = HintOptions & { Disabled: boolean? }
+local function decorate(s: UI.Scope, o: HintOptions?)
 	local target = s.lastControl
 	s.lastControl = nil
 	if not target or not o then
@@ -84,9 +91,27 @@ local function decorate(s: UI.Scope, o: ControlOptions?)
 		end))
 	end
 end
-local function withVisibility<T>(s: UI.Scope, handle: T): T
+export type VisibleHandle = {
+	SetVisible: (self: any, visible: boolean) -> (),
+	IsVisible: (self: any) -> boolean,
+}
+export type RowHandle = VisibleHandle & {
+	SetEnabled: (self: any, enabled: boolean) -> (),
+	IsEnabled: (self: any) -> boolean,
+}
+-- withState adds these methods once the control exists. This only describes them.
+local function row<T>(handle: T): T & RowHandle
+	return handle :: any
+end
+local function visible<T>(handle: T): T & VisibleHandle
+	return handle :: any
+end
+local function withState<T>(s: UI.Scope, handle: T, o: any): T
 	local row = s.lastRow
 	s.lastRow = nil
+	if row and type(o) == "table" and o.Disabled == true then
+		row.setEnabled(false)
+	end
 	if row and type(handle) == "table" then
 		local h: any = handle
 		if h.SetVisible == nil then
@@ -99,14 +124,23 @@ local function withVisibility<T>(s: UI.Scope, handle: T): T
 				return row.isVisible()
 			end
 		end
+		-- CommandBar and Toolbar enable their items by ID instead.
+		if h.SetEnabled == nil then
+			h.SetEnabled = function(_: unknown, value: boolean)
+				row.setEnabled(value)
+			end
+			h.IsEnabled = function(_: unknown): boolean
+				return row.isEnabled()
+			end
+		end
 	end
 	return handle
 end
-local function trailing(s: UI.Scope, build: TrailingBuilder?, action: string?): Frame
+local function trailing(s: UI.Scope, build: TrailingBuilder?, action: string?, inset: number?): Frame
 	local mount = UI.frame(s, s.host, "SettingsControl", UDim2.new())
 	UI.trailing(s, mount, function(maxW: number)
-		return if action then math.max(64, UI.textWidth(action) + 24) else maxW
-	end)
+		return if action then math.max(64, UI.textWidth(action) + 24) else maxW - (inset or 16) + 16
+	end, inset)
 	if build then
 		build(mount, s.owner, function(paint)
 			UI.paint(s, paint)
@@ -116,8 +150,29 @@ local function trailing(s: UI.Scope, build: TrailingBuilder?, action: string?): 
 end
 local function settingsCard(parent: UI.Scope, o: SettingsCardOptions): SettingsCardHandle
 	assert(not (o.Action and o.Trailing), "Choose either Action or Trailing")
-	local row = UI.row(parent, o.Title, 60, o.Icon, o.Description)
-	local mount = trailing(row, o.Trailing, o.Action)
+	local clickable = o.Clickable == true
+	assert(not (o.Action and clickable), "Choose either Action or Clickable")
+	local plain = clickable and not o.Trailing
+	local row = UI.row(parent, o.Title, 60, o.Icon, o.Description, plain, if plain then 48 else nil)
+	if clickable then
+		-- Sits under the labels, so its hover and press fills cover the whole card.
+		local surface = UI.ghostButton(row, row.host, "SettingsCardButton", UDim2.fromScale(1, 1))
+		surface.ZIndex = 0
+		local chevron = UI.icon(row, row.host, o.ActionIcon or "chevronRight", 0, 0, nil, 12)
+		if chevron then
+			chevron.Name = "ActionIcon"
+			chevron.AnchorPoint = Vector2.new(1, 0.5)
+			chevron.Position = UDim2.new(1, -18, 0.5, 0)
+		end
+		row.owner:Give(surface.Activated:Connect(function()
+			if o.Callback then
+				o.Callback()
+			end
+		end))
+	end
+	local mount = if plain
+		then UI.frame(row, row.host, "SettingsControl", UDim2.new())
+		else trailing(row, o.Trailing, o.Action, if clickable then 42 else nil)
 	if o.Action then
 		local button = UI.button(row, mount, o.Action, false)
 		button.Size = UDim2.fromScale(1, 1)
@@ -137,178 +192,178 @@ end
 local function controls(s: UI.Scope)
 	local result = {
 		AddSettingsCard = function(_, o: SettingsCardOptions & ControlOptions)
-			return settingsCard(s, o)
+			return row(settingsCard(s, o))
 		end,
 		AddThemePicker = function(_, o: ThemePicker.Options & ControlOptions)
-			return ThemePicker.new(s, o)
+			return row(ThemePicker.new(s, o))
 		end,
 		AddSwipeControl = function(_, o: Gestures.SwipeOptions & ControlOptions)
-			return Gestures.swipe(s, o)
+			return row(Gestures.swipe(s, o))
 		end,
 		AddSemanticZoom = function(_, o: Gestures.ZoomOptions & ControlOptions)
-			return Gestures.zoom(s, o)
+			return row(Gestures.zoom(s, o))
 		end,
 		AddRepeatButton = function(_, o: Gestures.RepeatOptions & ControlOptions)
-			return Gestures.repeatButton(s, o)
+			return row(Gestures.repeatButton(s, o))
 		end,
 		AddScrollViewer = function(_, o: ScrollViewer.Options & ControlOptions)
-			return ScrollViewer.new(s, o)
+			return row(ScrollViewer.new(s, o))
 		end,
 		AddPropertyGrid = function(_, o: PropertyGrid.Options & ControlOptions)
-			return PropertyGrid.new(s, o)
+			return row(PropertyGrid.new(s, o))
 		end,
 		AddTextBlock = function(_, o: TextBlock.Options & ControlOptions)
-			return TextBlock.new(s, o)
+			return row(TextBlock.new(s, o))
 		end,
 		AddSelectableTextBlock = function(_, o: TextBlock.Options & ControlOptions)
-			return TextBlock.new(s, o, true)
+			return row(TextBlock.new(s, o, true))
 		end,
 		AddToolbar = function(_, o: Toolbar.Options & ControlOptions)
-			return Toolbar.new(s, o)
+			return visible(Toolbar.new(s, o))
 		end,
-		AddDataGrid = function(_, o: DataGrid.Options & ControlOptions)
-			return DataGrid.new(s, o)
+		AddDataGrid = function(_, o: DataGrid.Options & HintOptions)
+			return row(DataGrid.new(s, o))
 		end,
 		AddPersonPicture = function(_, o: Identity.PersonOptions & ControlOptions)
-			return Identity.person(s, o)
+			return row(Identity.person(s, o))
 		end,
 		AddInfoBadge = function(_, o: Identity.BadgeOptions & ControlOptions)
-			return Identity.info(s, o)
+			return row(Identity.info(s, o))
 		end,
 		AddGridView = function(_, o: Gallery.Options & ControlOptions)
-			return Gallery.new(s, o, false)
+			return row(Gallery.new(s, o, false))
 		end,
 		AddFlipView = function(_, o: Gallery.Options & ControlOptions)
-			return Gallery.new(s, o, true)
+			return row(Gallery.new(s, o, true))
 		end,
 		AddCalendarView = function(_, o: Pickers.Options & ControlOptions)
-			return Pickers.inline(s, o)
+			return row(Pickers.inline(s, o))
 		end,
 		AddDatePicker = function(_, o: Pickers.Options & ControlOptions)
-			return Pickers.new(s, o, true, true)
+			return row(Pickers.new(s, o, true, true))
 		end,
 		AddCalendarDatePicker = function(_, o: Pickers.Options & ControlOptions)
-			return Pickers.new(s, o, true)
+			return row(Pickers.new(s, o, true))
 		end,
 		AddTimePicker = function(_, o: Pickers.Options & ControlOptions)
-			return Pickers.new(s, o, false)
+			return row(Pickers.new(s, o, false))
 		end,
 		AddSelectorBar = function(_, o: SelectorBar.Options & ControlOptions)
-			return SelectorBar.new(s, o)
+			return row(SelectorBar.new(s, o))
 		end,
 		AddDropDownButton = function(_, o: Actions.MenuOptions & ControlOptions)
-			return Actions.dropdown(s, o)
+			return row(Actions.dropdown(s, o))
 		end,
 		AddToggleButton = function(_, options: Actions.ToggleOptions & ControlOptions)
-			return Actions.toggle(s, options)
+			return row(Actions.toggle(s, options))
 		end,
 		AddMenuBar = function(_, options: Actions.BarOptions & ControlOptions)
-			return Actions.bar(s, options)
+			return row(Actions.bar(s, options))
 		end,
 		AddToggleSplitButton = function(_, options: Actions.ToggleSplitOptions & ControlOptions)
-			return Actions.toggleSplit(s, options)
+			return row(Actions.toggleSplit(s, options))
 		end,
 		AddSplitButton = function(_, options: Actions.SplitOptions & ControlOptions)
-			return Actions.split(s, options)
+			return row(Actions.split(s, options))
 		end,
 		AddHyperlinkButton = function(_, options: Actions.LinkOptions & ControlOptions)
-			return Actions.link(s, options)
+			return row(Actions.link(s, options))
 		end,
 		AddInfoBar = function(_, options: InfoBar.Options & ControlOptions)
-			return InfoBar.new(s, options)
+			return row(InfoBar.new(s, options))
 		end,
 		AddCheckBox = function(_, options: Choice.CheckOptions & ControlOptions)
-			return Choice.check(s, options)
+			return row(Choice.check(s, options))
 		end,
 		AddRadioButtons = function(_, options: Choice.RadioOptions & ControlOptions)
-			return Choice.radio(s, options)
+			return row(Choice.radio(s, options))
 		end,
 		AddNumberBox = function(_, options: NumberBox.Options & ControlOptions)
-			return NumberBox.new(s, options)
+			return row(NumberBox.new(s, options))
 		end,
 		AddRatingControl = function(_, options: Feedback.RatingOptions & ControlOptions)
-			return Feedback.rating(s, options)
+			return row(Feedback.rating(s, options))
 		end,
 		AddProgressBar = function(_, options: Feedback.ProgressOptions & ControlOptions)
-			return Feedback.progress(s, options)
+			return row(Feedback.progress(s, options))
 		end,
 		AddProgressRing = function(_, options: Feedback.RingOptions & ControlOptions)
-			return Feedback.progressRing(s, options)
+			return row(Feedback.progressRing(s, options))
 		end,
 		AddPasswordBox = function(_, options: Input.PasswordOptions & ControlOptions)
-			return Input.password(s, options)
+			return row(Input.password(s, options))
 		end,
 		AddJsonEditor = function(_, options: JsonEditor.Options & ControlOptions)
-			return JsonEditor.new(s, options)
+			return row(JsonEditor.new(s, options))
 		end,
 		AddTextArea = function(_, options: Input.TextAreaOptions & ControlOptions)
-			return Input.textArea(s, options)
+			return row(Input.textArea(s, options))
 		end,
 		AddListView = function(_, options: ListView.Options & ControlOptions)
-			return ListView.new(s, options)
+			return row(ListView.new(s, options))
 		end,
 		AddTabView = function(_, options: TabView.Options & ControlOptions)
-			return TabView.new(s, options)
+			return row(TabView.new(s, options))
 		end,
 		AddSplitView = function(_, options: SplitView.Options & ControlOptions)
-			return SplitView.new(s, options)
+			return row(SplitView.new(s, options))
 		end,
 		AddItemsRepeater = function(_, options: ItemsRepeater.Options<any> & ControlOptions)
-			return ItemsRepeater.new(s, options)
+			return row(ItemsRepeater.new(s, options))
 		end,
 		AddAutoSuggestBox = function(_, options: AutoSuggest.Options & ControlOptions)
-			return AutoSuggest.new(s, options)
+			return row(AutoSuggest.new(s, options))
 		end,
 		AddBreadcrumbBar = function(_, options: BreadcrumbBar.Options & ControlOptions)
-			return BreadcrumbBar.new(s, options)
+			return row(BreadcrumbBar.new(s, options))
 		end,
 		AddCommandBar = function(_, options: CommandBar.Options & ControlOptions)
-			return CommandBar.new(s, options)
+			return visible(CommandBar.new(s, options))
 		end,
 		AddPipsPager = function(_, options: NavigationExtras.PipsOptions & ControlOptions)
-			return NavigationExtras.pipsPager(s, options)
+			return row(NavigationExtras.pipsPager(s, options))
 		end,
 		AddSegmented = function(_, options: NavigationExtras.SegmentedOptions & ControlOptions)
-			return NavigationExtras.segmented(s, options)
+			return row(NavigationExtras.segmented(s, options))
 		end,
 		AddRangeSlider = function(_, options: RangeSlider.Options & ControlOptions)
-			return RangeSlider.new(s, options)
+			return row(RangeSlider.new(s, options))
 		end,
 		AddTreeView = function(_, options: TreeView.Options & ControlOptions)
-			return TreeView.new(s, options)
+			return row(TreeView.new(s, options))
 		end,
 		AddTagBox = function(_, options: TagBox.Options & ControlOptions)
-			return TagBox.new(s, options)
+			return row(TagBox.new(s, options))
 		end,
 		AddParagraph = function(_, options: Paragraph.Options & ControlOptions)
-			return Paragraph.new(s, options)
+			return row(Paragraph.new(s, options))
 		end,
 		AddDivider = function(_, options: (Paragraph.DividerOptions & ControlOptions)?)
-			return Paragraph.divider(s, options)
+			return row(Paragraph.divider(s, options))
 		end,
 		AddButton = function(_, options: Button.Options & ControlOptions)
-			return Button.new(s, options)
+			return row(Button.new(s, options))
 		end,
 		AddToggle = function(_, options: Toggle.Options & ControlOptions)
-			return Toggle.new(s, options)
+			return row(Toggle.new(s, options))
 		end,
 		AddSlider = function(_, options: Slider.Options & ControlOptions)
-			return Slider.new(s, options)
+			return row(Slider.new(s, options))
 		end,
 		AddDropdown = function(_self: unknown, options: Dropdown.Options & ControlOptions)
-			return (Dropdown.new(s, options))
+			return row(Dropdown.new(s, options))
 		end,
 		AddInput = function(_, options: Input.Options & ControlOptions)
-			return Input.new(s, options)
+			return row(Input.new(s, options))
 		end,
 		AddKeybind = function(_, options: Keybind.Options & ControlOptions)
-			return Keybind.new(s, options)
+			return row(Keybind.new(s, options))
 		end,
 		AddColorPalette = function(_, options: ColorPicker.PaletteOptions & ControlOptions)
-			return ColorPicker.palette(s, options)
+			return row(ColorPicker.palette(s, options))
 		end,
 		AddColorPicker = function(_, options: ColorPicker.Options & ControlOptions)
-			return ColorPicker.new(s, options)
+			return row(ColorPicker.new(s, options))
 		end,
 		Destroy = function(_self: unknown)
 			s.owner:Destroy()
@@ -321,7 +376,7 @@ local function controls(s: UI.Scope)
 				s.lastRow = nil
 				local handle = (fn :: (unknown, ...unknown) -> unknown)(self, ...)
 				decorate(s, ...)
-				return withVisibility(s, handle)
+				return withState(s, handle, (...))
 			end
 		end
 	end
@@ -333,13 +388,14 @@ local function splitter(s: UI.Scope, o: Splitter.Options & ControlOptions)
 	s.lastRow = nil
 	local handle, pane = Splitter.new(s, o)
 	decorate(s, o)
-	return withVisibility(
+	return withState(
 		s,
 		setmetatable({
 			Controls = function(_: unknown, frame: Frame)
 				return controls(pane(frame))
 			end,
-		}, { __index = handle })
+		}, { __index = handle }),
+		o
 	)
 end
 export type SplitterHandle = typeof(splitter(nil :: any, nil :: any))
@@ -403,6 +459,12 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 	end)
 	local arrow = UI.glyph(s, plate, "down", 10, 10, nil, 12)
 	local clip = UI.frame(s, s.host, "ExpanderClip", UDim2.new(1, 0, 0, 0))
+	if parent.cards then
+		-- Follow the card's lower corners.
+		local corner = UI.corner(s.owner, clip, Theme.Radius.Control)
+		corner.TopLeftRadius = UDim.new(0, 0)
+		corner.TopRightRadius = UDim.new(0, 0)
+	end
 	clip.Position = UDim2.fromOffset(0, 56)
 	clip.ClipsDescendants = true
 	local line = UI.cardDivider(s, clip, "ExpanderRule")
@@ -418,7 +480,7 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 	end
 	body.AutomaticSize = Enum.AutomaticSize.Y
 	local list = UI.list(s, body, 0)
-	local child: UI.Scope = { host = body, owner = s.owner, ctx = s.ctx, dividers = {} }
+	local child: UI.Scope = { host = body, owner = s.owner, ctx = s.ctx, dividers = {}, enabled = s.enabled }
 	local opened = o.Default == true
 	local amount = if opened then 1 else 0
 	local function layout()
@@ -509,38 +571,50 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 			UI.wrap(desc)
 		end
 	end
-	local card = UI.frame(s, group, "Card", UDim2.new(1, 0, 0, 0))
-	card.LayoutOrder = 1
-	card.AutomaticSize = Enum.AutomaticSize.Y
-	UI.round(s, card, Theme.Radius.Surface)
-	card.BackgroundTransparency = 0
-	local rows = UI.frame(s, card, "CardRows", UDim2.new(1, 0, 0, 0))
-	rows.AutomaticSize = Enum.AutomaticSize.Y
-	UI.list(s, rows, 0)
-	-- Keep the outline out of the list and above full-width row backgrounds.
-	local border = UI.frame(s, card, "CardBorder", UDim2.fromScale(1, 1))
-	border.ZIndex = 2
-	UI.round(s, border, Theme.Radius.Surface)
-	local stroke = UI.hairline(s.owner, border, s.ctx.scale)
-	s.dividers = {}
-	UI.paint(s, function(p)
-		card.BackgroundColor3 = p.CardFillDefault
-		-- CardStrokeColorDefault is uniform. A gradient fades partway down tall cards.
-		stroke.Color = p.CardStroke
-	end)
-	s.host = rows
+	-- A full-width tool page reads as one surface, so its controls stay joined.
+	local layout: Layout = (if o then o.Layout else nil) or (if s.page and s.page.wide then "Group" else "Cards")
+	assert(layout == "Cards" or layout == "Group", "Section Layout must be Cards or Group")
+	if layout == "Cards" then
+		local rows = UI.frame(s, group, "CardRows", UDim2.new(1, 0, 0, 0))
+		rows.LayoutOrder = 1
+		rows.AutomaticSize = Enum.AutomaticSize.Y
+		UI.list(s, rows, 4)
+		s.cards = true
+		s.host = rows
+	else
+		local card = UI.frame(s, group, "Card", UDim2.new(1, 0, 0, 0))
+		card.LayoutOrder = 1
+		card.AutomaticSize = Enum.AutomaticSize.Y
+		UI.round(s, card, Theme.Radius.Surface)
+		card.BackgroundTransparency = 0
+		local rows = UI.frame(s, card, "CardRows", UDim2.new(1, 0, 0, 0))
+		rows.AutomaticSize = Enum.AutomaticSize.Y
+		UI.list(s, rows, 0)
+		-- Keep the outline out of the list and above full-width row backgrounds.
+		local border = UI.frame(s, card, "CardBorder", UDim2.fromScale(1, 1))
+		border.ZIndex = 2
+		UI.round(s, border, Theme.Radius.Surface)
+		local stroke = UI.hairline(s.owner, border, s.ctx.scale)
+		s.dividers = {}
+		UI.paint(s, function(p)
+			card.BackgroundColor3 = p.CardFillDefault
+			-- CardStrokeColorDefault is uniform. A gradient fades partway down tall cards.
+			stroke.Color = p.CardStroke
+		end)
+		s.host = rows
+	end
 	return setmetatable({
 		AddSettingsExpander = function(_: unknown, options: SettingsExpanderOptions & ControlOptions)
 			s.lastRow = nil
-			local handle = expander(s, options, true)
+			local handle = row(expander(s, options, true))
 			decorate(s, options)
-			return withVisibility(s, handle)
+			return withState(s, handle, options)
 		end,
 		AddExpander = function(_: unknown, options: ExpanderOptions & ControlOptions)
 			s.lastRow = nil
-			local handle = expander(s, options)
+			local handle = row(expander(s, options))
 			decorate(s, options)
-			return withVisibility(s, handle)
+			return withState(s, handle, options)
 		end,
 	}, { __index = withSplitters(s) })
 end

@@ -101,4 +101,91 @@ local function parse(text: string, pretty: boolean?): (string?, string?)
 	end
 	return if pretty then table.concat(output) else text, nil
 end
-return table.freeze({ parse = parse })
+
+export type Kind = "Key" | "String" | "Number" | "Keyword"
+type Token = { first: number, last: number, kind: Kind }
+-- Find what can be colored in a draft that may not be valid yet. An unclosed string ends with its line.
+local function tokens(text: string): { Token }
+	local found: { Token } = {}
+	local pos = 1
+	while true do
+		local start = text:find('["%-%d%a]', pos)
+		if not start then
+			return found
+		end
+		local last: number = start
+		local kind: Kind? = nil
+		if text:sub(start, start) == '"' then
+			local at = start + 1
+			while true do
+				local stop = text:find('["\\\r\n]', at)
+				if not stop then
+					last = #text
+					break
+				end
+				local c = text:sub(stop, stop)
+				if c == "\\" and not text:find("^[\r\n]", stop + 1) then
+					at = stop + 2
+				else
+					last = if c == '"' then stop elseif c == "\\" then stop else stop - 1
+					break
+				end
+			end
+			last = math.min(last, #text)
+			kind = if text:find("^[ \t\r\n]*:", last + 1) then "Key" else "String"
+		else
+			local _, wordEnd = text:find("^[%w_%.%+%-]+", start)
+			last = wordEnd or start
+			local word = text:sub(start, last)
+			if word == "true" or word == "false" or word == "null" then
+				kind = "Keyword"
+			elseif
+				word:find("^%-?%d+$")
+				or word:find("^%-?%d+%.%d+$")
+				or word:find("^%-?%d+[eE][%+%-]?%d+$")
+				or word:find("^%-?%d+%.%d+[eE][%+%-]?%d+$")
+			then
+				kind = "Number"
+			end
+		end
+		if kind then
+			table.insert(found, { first = start, last = last, kind = kind })
+		end
+		pos = last + 1
+	end
+end
+local entities = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;" }
+-- Rich text with the same characters as the source, so it wraps the same way. The range from
+-- `from` up to `to` is left see-through, for a selection drawn underneath. No colors keeps one ink.
+local function rich(text: string, colors: { [Kind]: string }?, from: number?, to: number?): string
+	local output: { string } = {}
+	local a, b = from or 0, to or 0
+	local function plain(first: number, last: number, color: string?)
+		if first > last then
+			return
+		end
+		local escaped = text:sub(first, last):gsub("[&<>\"']", entities)
+		table.insert(output, if color then `<font color="{color}">{escaped}</font>` else escaped)
+	end
+	local function emit(first: number, last: number, color: string?)
+		if a >= b or last < a or first >= b then
+			plain(first, last, color)
+			return
+		end
+		plain(first, a - 1, color)
+		local escaped = text:sub(math.max(first, a), math.min(last, b - 1)):gsub("[&<>\"']", entities)
+		table.insert(output, `<font transparency="1">{escaped}</font>`)
+		plain(b, last, color)
+	end
+	local pos = 1
+	if colors then
+		for _, token in tokens(text) do
+			emit(pos, token.first - 1)
+			emit(token.first, token.last, colors[token.kind])
+			pos = token.last + 1
+		end
+	end
+	emit(pos, #text)
+	return table.concat(output)
+end
+return table.freeze({ parse = parse, tokens = tokens, rich = rich })

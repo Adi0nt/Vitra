@@ -31,7 +31,7 @@ local function badge(s: UI.Scope, host: GuiObject)
 		l.ZIndex = 4
 	end)
 	local function draw(value: BadgeValue, kind: BadgeKind, compact: boolean)
-		local p = s.ctx.palette()
+		local p = UI.palette(s)
 		pill.Visible = value ~= nil
 		if value == nil then
 			return 0
