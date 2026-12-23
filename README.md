@@ -199,6 +199,7 @@ Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device 
 - Every component handle exposes `:Destroy()`, `:SetVisible(visible)`, and `:IsVisible()` (hiding a row closes its gap, or moves the dividers in a group).
 - `Disabled = true` creates a control disabled, and `:SetEnabled(enabled)` and `:IsEnabled()` change or read it later. A disabled row uses WinUI's disabled colors, ignores the pointer, keyboard shortcuts and controllers, and ends a drag or held key. Your code can still call `SetValue`. Disabling an expander disables everything inside it. `AddCommandBar` and `AddToolbar` enable items by ID instead, and the `Disabled` option of `AddDataGrid` is a function that picks rows.
 - Value controls expose `:GetValue()` and `:SetValue()`.
+- Give a slider a `Switch` when it is the only setting of a feature that can be turned off, so both fit on one card. The slider uses the disabled colors while the switch is off and can still be set. Use `AddSettingsExpander` when the feature has more settings.
 - Paragraphs support `:SetTitle()`, `:SetDesc()`, `RichText`, and `Alignment`.
 
 ### Built-in icons
@@ -219,7 +220,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddCheckBox` | `Default` | `boolean` |
 | `AddRadioButtons` | `Values` (unique strings), `Default` (first item if omitted) | Selected string |
 | `AddToggleButton` | `Label`, `Default`, `Icon`, `Description` | `boolean` |
-| `AddSlider` | `Min`, `Max`, `Default`, `Rounding` (0–6 decimal places) | `number` |
+| `AddSlider` | `Min`, `Max`, `Default`, `Rounding` (0–6 decimal places), `Switch` (`{ Default, Callback(on) }`) | `number`. `Switch` puts a toggle switch beside the slider (`:SetOn(on)`, `:IsOn()`). |
 | `AddRangeSlider` | `Min`, `Max`, `DefaultLow`, `DefaultHigh`, `Rounding`, `Icon`, `Description` | `low, high` numbers |
 | `AddNumberBox` | `Min`, `Max`, `Step` (default `1`), `Default`, `Integer` | `number` |
 | `AddRatingControl` | `Default` (0–5) | Whole number (`0` clears) |

@@ -37,6 +37,7 @@ Sizes, states and type follow the numbers in the WinUI 3 control templates. Buil
 | Text fields | 11 px to the text. Search boxes keep a 12 px search icon at the right. |
 | Check boxes and radio buttons | 20 px marks |
 | Sliders | 4 px track that runs 9 px past the thumb at both ends, a 22 px thumb and a dot of 10 px at rest, 14 px on hover and 8 px when pressed |
+| Slider with a switch | One settings card with both controls at the right, 16 px apart. The On and Off text is left out below 480 px, and below 350 px the slider moves under the name. WinUI has no ready-made control for this. |
 | Rating | 16 px stars with 8 px between them |
 | Info bars and notifications | 16 px status disc, 14 px gap to the text |
 | Navigation items | 36 px with 4 px gaps, 16 px icons and a 16 px selection pill. Selected items use the filled icon. Groups point down when closed and up when open. Top navigation items fit their label. |

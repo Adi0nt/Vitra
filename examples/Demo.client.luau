@@ -92,6 +92,20 @@ local volume = options:AddSlider({
 function setVolumeEnabled(on: boolean)
 	volume:SetEnabled(on)
 end
+options:AddSlider({
+	Title = "Bass boost",
+	Min = 0,
+	Max = 12,
+	Default = 6,
+	Callback = function(value: number)
+		summary:SetDesc(string.format("Bass boost: %d dB", value))
+	end,
+	Switch = {
+		Callback = function(on: boolean)
+			summary:SetDesc(if on then "Bass boost on" else "Bass boost off")
+		end,
+	},
+})
 local regionOptions: Vitra.SingleDropdownOptions & Vitra.ControlOptions = {
 	Title = "Region",
 	Icon = "globe",

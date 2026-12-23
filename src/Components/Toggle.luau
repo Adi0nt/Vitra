@@ -10,10 +10,12 @@ export type Options = {
 	Default: boolean?,
 	Callback: ((boolean) -> ())?,
 }
-local function new(parent: UI.Scope, o: Options)
-	local s = UI.row(parent, o.Title, 56, o.Icon, o.Description, true)
+export type SwitchOptions = { Default: boolean?, Callback: ((boolean) -> ())? }
+-- A switch and its On or Off text at the right of a new button. Rows that hold another control beside
+-- the switch share this, so every switch looks and moves the same. inset is the space to its right.
+local function switch(s: UI.Scope, name: string, o: SwitchOptions, inset: number)
 	local b = create(s.owner, "TextButton", s.host, function(v: TextButton)
-		v.Name = "Toggle"
+		v.Name = name
 		v.Text = ""
 		v.AutoButtonColor = false
 		v.BackgroundTransparency = 1
@@ -22,7 +24,6 @@ local function new(parent: UI.Scope, o: Options)
 	UI.focusRing(s, b, Theme.Radius.Control)
 	local track = UI.frame(s, b, "Switch", UDim2.fromOffset(40, 20))
 	track.AnchorPoint = Vector2.new(0, 0.5)
-	track.Position = UDim2.new(1, -56, 0.5, 0)
 	UI.round(s, track, "Pill")
 	local trackStroke = UI.hairline(s.owner, track, s.ctx.scale)
 	local thumb = UI.frame(s, track, "Thumb", UDim2.fromOffset(12, 12))
@@ -43,7 +44,11 @@ local function new(parent: UI.Scope, o: Options)
 	state.TextXAlignment = Enum.TextXAlignment.Right
 	state.Size = UDim2.fromOffset(36, 20)
 	state.AnchorPoint = Vector2.new(0, 0.5)
-	state.Position = UDim2.new(1, -104, 0.5, 0)
+	local function align(scale: number, offset: number)
+		track.Position = UDim2.new(1, -inset - 40, scale, offset)
+		state.Position = UDim2.new(1, -inset - 88, scale, offset)
+	end
+	align(0.5, 0)
 	local lastPalette: typeof(Theme.Dark)? = nil
 	local function paint(snap: boolean?)
 		local value = read()
@@ -80,19 +85,6 @@ local function new(parent: UI.Scope, o: Options)
 			tint({ BackgroundColor3 = trackColor, BackgroundTransparency = trackTrans }, duration)
 		end
 	end
-	local hasDesc = o.Description ~= nil and o.Description ~= ""
-	local function alignInline()
-		local w = s.host.AbsoluteSize.X / s.ctx.scale()
-		if hasDesc and w > 0 and w < 350 then
-			track.Position = UDim2.new(1, -56, 0, 29)
-			state.Position = UDim2.new(1, -104, 0, 29)
-		else
-			track.Position = UDim2.new(1, -56, 0.5, 0)
-			state.Position = UDim2.new(1, -104, 0.5, 0)
-		end
-	end
-	alignInline()
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(alignInline))
 	UI.paint(s, function(p)
 		local snap = lastPalette ~= p
 		lastPalette = p
@@ -126,16 +118,32 @@ local function new(parent: UI.Scope, o: Options)
 		down = false
 		paint()
 	end))
+	return { button = b, state = state, align = align, read = read, set = set }
+end
+local function new(parent: UI.Scope, o: Options)
+	local s = UI.row(parent, o.Title, 56, o.Icon, o.Description, true)
+	local control = switch(s, "Toggle", o, 16)
+	local hasDesc = o.Description ~= nil and o.Description ~= ""
+	local function alignInline()
+		local w = s.host.AbsoluteSize.X / s.ctx.scale()
+		if hasDesc and w > 0 and w < 350 then
+			control.align(0, 29)
+		else
+			control.align(0.5, 0)
+		end
+	end
+	alignInline()
+	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(alignInline))
 	return {
 		SetValue = function(_, v: boolean)
-			set(v)
+			control.set(v)
 		end,
 		GetValue = function(_self: unknown)
-			return read()
+			return control.read()
 		end,
 		Destroy = function(_self: unknown)
 			s.owner:Destroy()
 		end,
 	}
 end
-return table.freeze({ new = new })
+return table.freeze({ new = new, switch = switch })

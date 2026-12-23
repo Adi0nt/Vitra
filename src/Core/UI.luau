@@ -1757,7 +1757,9 @@ function UI.row(
 	inlineControl: boolean?,
 	inlineWidth: number?,
 	-- The row draws its own surface, or none, so it gets no settings card.
-	bare: boolean?
+	bare: boolean?,
+	-- Room for a second control at the right, given the row's width.
+	beside: ((number) -> number)?
 ): Scope
 	local s = UI.child(parent)
 	local around = parent.enabled
@@ -1885,7 +1887,7 @@ function UI.row(
 			local left = if glyph and w >= 235 then 52 else 16
 			local below = isInline and inlineWidth == nil and w < 350 and detail ~= nil
 			local trailingW = if isInline then (inlineWidth or 104) else math.min(220, math.floor(w * 0.45)) + 32
-			local labelOffset = -left - (if narrow then 16 else trailingW)
+			local labelOffset = -left - (if narrow then 16 else trailingW) - (if beside then beside(w) else 0)
 			local labelWidth = math.max(1, math.floor(w + labelOffset) - 2)
 			if labelWidth ~= lastLabelW or labelText ~= lastLabelText then
 				local lMeasured =
@@ -1959,7 +1961,14 @@ function UI.row(
 	end
 	return s
 end
-function UI.trailing(s: Scope, v: GuiObject, preferredWidth: ((number, boolean) -> number)?, inset: number?): () -> ()
+-- beside is the room a second control takes at the right. A narrow row keeps that one by the label.
+function UI.trailing(
+	s: Scope,
+	v: GuiObject,
+	preferredWidth: ((number, boolean) -> number)?,
+	inset: number?,
+	beside: ((number) -> number)?
+): () -> ()
 	local lastW, lastScale, lastRowH = -1, -1, -1
 	local function layout()
 		local sc = s.ctx.scale()
@@ -1977,7 +1986,7 @@ function UI.trailing(s: Scope, v: GuiObject, preferredWidth: ((number, boolean) 
 		local controlH = UI.controlHeight()
 		v.Size = UDim2.fromOffset(width, controlH)
 		v.Position =
-			UDim2.new(1, -width - (inset or 16), 0, if narrow then math.max(10, rowH - (controlH + 10)) else math.round((rowH - controlH) / 2))
+			UDim2.new(1, -width - (inset or 16) - (if beside and not narrow then beside(w) else 0), 0, if narrow then math.max(10, rowH - (controlH + 10)) else math.round((rowH - controlH) / 2))
 	end
 	Flux.effect(s.owner, layout)
 	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))

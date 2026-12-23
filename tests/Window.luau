@@ -4491,6 +4491,78 @@ do
 	assert(not colored.Visible and box.TextTransparency == 0, "Long drafts stay plain")
 	editor:SetEnabled(false)
 	assert(not colored.Visible and box.TextColor3 == dark.TextDisabled)
+	-- A slider can carry its feature's switch.
+	do
+		local log = {}
+		local boost = section:AddSlider({
+			Title = "Boost",
+			Min = 0,
+			Max = 10,
+			Default = 4,
+			Callback = function(value)
+				table.insert(log, value)
+			end,
+			Switch = {
+				Callback = function(on)
+					table.insert(log, on)
+				end,
+			},
+		})
+		local row, slide, button = objects.Boost, objects.Slider, objects.SliderSwitch
+		local fill, dot, track, drag = objects.Fill, objects.Dot, objects.Track, objects.Drag
+		local pill, state = objects.Switch, nil
+		for _, obj in registry do
+			if obj.Parent == button and obj.Text == "Off" then
+				state = obj
+			end
+		end
+		assert(button.Parent == row and pill.Parent == button and state)
+		assert(boost:GetValue() == 4 and not boost:IsOn())
+		assert(fill.BackgroundColor3 == dark.AccentFillDisabled and dot.BackgroundColor3 == dark.AccentFillDisabled)
+		assert(track.BackgroundColor3 == dark.StrokeStrongDisabled)
+		-- The amount can be chosen before the feature is switched on.
+		track.AbsoluteSize = rb.Vector2.new(118, 4)
+		local touch = pointer(kinds.Touch, 109, 0)
+		drag.InputBegan.fire(touch)
+		input.InputEnded.fire(touch)
+		assert(boost:GetValue() == 10 and not boost:IsOn())
+		button.Activated.fire()
+		assert(boost:IsOn() and state.Text == "On" and fill.BackgroundColor3 == dark.AccentFillDefault)
+		assert(track.BackgroundColor3 == dark.SliderTrack and dot.BackgroundColor3 == dark.AccentFillDefault)
+		boost:SetOn(true)
+		boost:SetOn(false)
+		assert(#log == 3 and log[1] == 10 and log[2] == true and log[3] == false)
+		win:SetTheme("Light")
+		assert(fill.BackgroundColor3 == core.Theme.Light.AccentFillDisabled)
+		win:SetTheme("Dark")
+		-- The slider stops before the switch, and moves under the name when the row is narrow.
+		for _, width in { 815, 480, 479, 400, 350, 349, 300, 815 } do
+			row.AbsoluteSize = rb.Vector2.new(width, 56)
+			row.Changed.fire()
+			local narrow = width < 350
+			local right = width + slide.Position.X.Offset + slide.Size.X.Offset
+			local left = width + button.Position.X.Offset - button.Size.X.Offset
+			assert(state.Visible == (width >= 480))
+			assert(right == if narrow then width - 16 else left - 8)
+			assert(width + button.Position.X.Offset + pill.Position.X.Offset + 40 == width - 16)
+			assert(button.Position.Y.Scale == if narrow then 0 else 0.5)
+			if narrow then
+				assert(slide.Position.Y.Offset >= button.Position.Y.Offset + 12)
+			end
+			local label = nil
+			for _, obj in registry do
+				if obj.Parent == row and obj.Text == "Boost" then
+					label = obj
+				end
+			end
+			assert(16 + width + label.Size.X.Offset <= if narrow then left else width + slide.Position.X.Offset)
+		end
+		boost:SetEnabled(false)
+		assert(row.Interactable == false and pill.BackgroundColor3 == dark.CardFillDefault)
+		-- A plain slider has no switch and keeps its place.
+		local plain = section:AddSlider({ Title = "Plain", Min = 0, Max = 1 })
+		assert(plain:IsOn() and objects.SliderSwitch == button and objects.Slider.Position.X.Offset == -236)
+	end
 	win:Destroy()
 	print("Settings cards, disabled controls, combo box and JSON colors passed")
 end
