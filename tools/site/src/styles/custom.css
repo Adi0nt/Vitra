@@ -1,0 +1,446 @@
+/*
+ * Vitra documentation theme for Starlight 0.39.
+ *
+ * Colors come directly from Vitra's Light and Dark WinUI 3 neutral palettes
+ * (src/Core/Theme.luau), keeping >= 4.5:1 text contrast in both modes.
+ * Selawik (SIL OFL 1.1, license shipped in public/fonts/LICENSE.txt) is loaded
+ * as the webfont fallback behind Windows' native Segoe UI Variable Text / Segoe UI.
+ */
+
+@font-face {
+	font-family: 'Selawik';
+	src: url('../assets/fonts/selawk.ttf') format('truetype');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Selawik';
+	src: url('../assets/fonts/selawksb.ttf') format('truetype');
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+}
+
+/* ------------------------------------------------------------------ tokens */
+
+:root {
+	--sl-font: 'Segoe UI Variable Text', 'Segoe UI', 'Selawik', system-ui, -apple-system, sans-serif;
+	--sl-font-mono: 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+	--sl-content-width: 52rem;
+	--sl-line-height: 1.6;
+	--sl-line-height-headings: 1.25;
+	--sl-text-code: 0.84375rem;
+	--sl-text-code-sm: 0.875em;
+
+	--vt-radius: 4px;
+	--vt-radius-window: 8px;
+	--vt-measure: 44rem;
+}
+
+/* Dark theme — Vitra Dark palette (neutral WinUI 3 grays + #60cdff accent) */
+:root,
+:root[data-theme='dark'] {
+	--vt-shell: #202020;          /* LayerFillAlt */
+	--vt-page: #282828;           /* LayerFillDefault */
+	--vt-card: #333333;           /* CardFillDefault */
+	--vt-recessed: #2e2e2e;       /* ControlAlt */
+	--vt-control: #3f3f3f;        /* ControlFillDefault */
+	--vt-control-hover: #444444;  /* ControlFillHover */
+	--vt-control-stroke: #4c4c4c; /* visible control outline */
+	--vt-border: #3a3a3a;         /* quiet hairline */
+	--vt-border-strong: #8a8a8a;  /* StrokeStrong */
+
+	--vt-text: #ffffff;           /* TextPrimary */
+	--vt-text-body: #e4e4e4;      /* reading copy */
+	--vt-text-secondary: #c4c4c4; /* TextSecondary (>= 7:1 on #282828 and #333333) */
+
+	--vt-accent: #60cdff;         /* AccentFillDefault */
+	--vt-accent-hover: #7ad5ff;   /* lighter hover state */
+	--vt-accent-text: #7ed6ff;    /* AccentText (>= 8:1 on #282828) */
+	--vt-accent-wash: #1d3544;
+	--vt-on-accent: #000000;      /* TextOnAccent */
+
+	--sl-color-white: var(--vt-text);
+	--sl-color-gray-1: #efefef;
+	--sl-color-gray-2: var(--vt-text-body);
+	--sl-color-gray-3: var(--vt-text-secondary);
+	--sl-color-gray-4: var(--vt-border-strong);
+	--sl-color-gray-5: var(--vt-border);
+	--sl-color-gray-6: var(--vt-card);
+	--sl-color-gray-7: var(--vt-recessed);
+	--sl-color-black: var(--vt-shell);
+
+	--sl-color-accent-low: var(--vt-accent-wash);
+	--sl-color-accent: var(--vt-accent);
+	--sl-color-accent-high: #99ebff;
+	--sl-color-text-accent: var(--vt-accent-text);
+	--sl-color-text-invert: var(--vt-on-accent);
+
+	--sl-color-bg: var(--vt-page);
+	--sl-color-bg-nav: var(--vt-shell);
+	--sl-color-bg-sidebar: var(--vt-shell);
+	--sl-color-bg-inline-code: var(--vt-card);
+	--sl-color-bg-accent: var(--vt-accent);
+	--sl-color-hairline-light: var(--vt-border);
+	--sl-color-hairline: var(--vt-border);
+	--sl-color-hairline-shade: #1a1a1a;
+	--sl-color-backdrop-overlay: rgb(0 0 0 / 0.65);
+
+	--sl-color-blue-low: #1d3544;
+	--sl-color-blue: #60cdff;
+	--sl-color-blue-high: #99ebff;
+	--sl-color-green-low: #273620;
+	--sl-color-green: #6ccb5f;
+	--sl-color-green-high: #b8e8b0;
+	--sl-color-orange-low: #3e321a;
+	--sl-color-orange: #fce100;
+	--sl-color-orange-high: #ffed8a;
+	--sl-color-red-low: #442726;
+	--sl-color-red: #ff99a4;
+	--sl-color-red-high: #ffc5cc;
+}
+
+/* Light theme — Vitra Light palette (neutral WinUI 3 grays + #005fb8 accent) */
+:root[data-theme='light'] {
+	--vt-shell: #f3f3f3;          /* LayerFillAlt */
+	--vt-page: #f9f9f9;           /* LayerFillDefault */
+	--vt-card: #ffffff;           /* CardFillDefault / ControlSolid */
+	--vt-recessed: #eeeeee;       /* ControlAltHover */
+	--vt-control: #ffffff;        /* ControlFillDefault */
+	--vt-control-hover: #f5f5f5;  /* ControlFillHover */
+	--vt-control-stroke: #d4d4d4; /* clear control outline */
+	--vt-border: #e5e5e5;         /* LayerStroke / CardStroke */
+	--vt-border-strong: #8c8c8c;  /* StrokeStrong */
+
+	--vt-text: #1b1b1b;           /* TextPrimary */
+	--vt-text-body: #242424;      /* reading copy */
+	--vt-text-secondary: #5c5c5c; /* TextSecondary (>= 5.7:1 on #f3f3f3 and #f9f9f9) */
+
+	--vt-accent: #005fb8;         /* AccentFillDefault (6.57:1 with white) */
+	--vt-accent-hover: #00529e;   /* darker hover (7.9:1 with white) */
+	--vt-accent-text: #0055a4;    /* AccentText (7.1:1 on #f9f9f9, 6.4:1 on #eeeeee) */
+	--vt-accent-wash: #e6f0fa;
+	--vt-on-accent: #ffffff;      /* TextOnAccent */
+
+	--sl-color-white: var(--vt-text);
+	--sl-color-gray-1: #222222;
+	--sl-color-gray-2: var(--vt-text-body);
+	--sl-color-gray-3: var(--vt-text-secondary);
+	--sl-color-gray-4: var(--vt-border-strong);
+	--sl-color-gray-5: var(--vt-border);
+	--sl-color-gray-6: var(--vt-recessed);
+	--sl-color-gray-7: var(--vt-card);
+	--sl-color-black: var(--vt-card);
+
+	--sl-color-accent-low: var(--vt-accent-wash);
+	--sl-color-accent: var(--vt-accent);
+	--sl-color-accent-high: #003e92;
+	--sl-color-text-accent: var(--vt-accent-text);
+	--sl-color-text-invert: var(--vt-on-accent);
+
+	--sl-color-bg: var(--vt-page);
+	--sl-color-bg-nav: var(--vt-shell);
+	--sl-color-bg-sidebar: var(--vt-shell);
+	--sl-color-bg-inline-code: var(--vt-recessed);
+	--sl-color-bg-accent: var(--vt-accent);
+	--sl-color-hairline-light: var(--vt-border);
+	--sl-color-hairline: var(--vt-border);
+	--sl-color-hairline-shade: var(--vt-border);
+	--sl-color-backdrop-overlay: rgb(0 0 0 / 0.35);
+
+	--sl-color-blue-low: #e6f0fa;
+	--sl-color-blue: #005fb8;
+	--sl-color-blue-high: #003e92;
+	--sl-color-green-low: #dff6dd;
+	--sl-color-green: #0f7b0f;
+	--sl-color-green-high: #094f09;
+	--sl-color-orange-low: #fff4ce;
+	--sl-color-orange: #9d5d00;
+	--sl-color-orange-high: #663c00;
+	--sl-color-red-low: #fde7e9;
+	--sl-color-red: #c42b1c;
+	--sl-color-red-high: #801b11;
+}
+
+@media (min-width: 50em) {
+	:root {
+		--sl-text-h1: 2.125rem;
+		--sl-text-h2: 1.5rem;
+		--sl-text-h3: 1.25rem;
+		--sl-text-h4: 1.0625rem;
+	}
+}
+
+@media (max-width: 49.99em) {
+	:root {
+		--sl-text-h1: 1.75rem;
+		--sl-text-h2: 1.375rem;
+		--sl-text-h3: 1.125rem;
+		--sl-text-h4: 1rem;
+	}
+}
+
+/* -------------------------------------------------------------------- base */
+
+html,
+body {
+	overflow-x: clip;
+}
+
+:focus-visible {
+	outline: 2px solid var(--vt-accent);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+::selection {
+	background: var(--vt-accent);
+	color: var(--vt-on-accent);
+}
+
+.site-title {
+	--sl-nav-gap: 0.5625rem;
+	color: var(--vt-text);
+	font-size: 1.0625rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+.site-title img {
+	height: 1.5rem;
+	width: auto;
+}
+
+/* WinUI 3 navigation selection: subtle fill + 3x16 vertical accent pill. */
+#starlight__sidebar a {
+	border-radius: var(--vt-radius);
+	position: relative;
+}
+
+#starlight__sidebar a[aria-current='page'],
+#starlight__sidebar a[aria-current='page']:hover,
+#starlight__sidebar a[aria-current='page']:focus {
+	background: rgb(255 255 255 / 0.06);
+	color: var(--vt-text);
+	font-weight: 600;
+}
+
+:root[data-theme='light'] #starlight__sidebar a[aria-current='page'],
+:root[data-theme='light'] #starlight__sidebar a[aria-current='page']:hover,
+:root[data-theme='light'] #starlight__sidebar a[aria-current='page']:focus {
+	background: rgb(0 0 0 / 0.045);
+	color: var(--vt-text);
+}
+
+#starlight__sidebar a[aria-current='page']::before {
+	content: '';
+	position: absolute;
+	inset-inline-start: 0;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 3px;
+	height: 16px;
+	border-radius: 2px;
+	background: var(--vt-accent);
+}
+
+#starlight__sidebar a:hover {
+	color: var(--vt-text);
+	background: rgb(255 255 255 / 0.04);
+}
+
+:root[data-theme='light'] #starlight__sidebar a:hover {
+	background: rgb(0 0 0 / 0.03);
+}
+
+#starlight__sidebar .group-label .large {
+	font-size: var(--sl-text-sm);
+	font-weight: 600;
+}
+
+/* ------------------------------------------------------------- page content */
+
+.sl-markdown-content :is(p, ul, ol, blockquote):not(:where(.not-content *)) {
+	max-width: var(--vt-measure);
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4):not(:where(.not-content *)) {
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+
+.sl-markdown-content a:not(:where(.not-content *, .sl-anchor-link)) {
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+}
+
+.sl-markdown-content code:not(:where(.not-content *, pre *)) {
+	border-radius: 3px;
+	padding: 0.0625rem 0.3125rem;
+	font-family: var(--sl-font-mono);
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6) code:not(:where(.not-content *)) {
+	background: transparent;
+	padding: 0;
+	font-size: 0.93em;
+}
+
+:root[data-theme='light'] .sl-markdown-content a code {
+	color: #003e92;
+}
+
+.sl-markdown-content img:not(:where(.not-content *)) {
+	border-radius: 6px;
+	border: 1px solid var(--vt-border);
+	height: auto;
+}
+
+/* Wide and dense README tables: never crush columns, scroll sideways inside the box. */
+.sl-markdown-content .vt-table-wrap:not(:where(.not-content *)) {
+	width: 100%;
+	max-width: 100%;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	border: 1px solid var(--vt-border);
+	border-radius: var(--vt-radius);
+	background: var(--vt-card);
+	margin-block: 1.25rem;
+}
+
+.sl-markdown-content .vt-table-wrap table:not(:where(.not-content *)) {
+	display: table;
+	width: 100%;
+	min-width: 34rem;
+	border-collapse: collapse;
+	margin: 0;
+	font-size: var(--sl-text-sm);
+	line-height: 1.5;
+	font-variant-numeric: tabular-nums;
+	overflow: visible;
+}
+
+.sl-markdown-content .vt-table-wrap :is(th, td):not(:where(.not-content *)) {
+	padding: 0.625rem 0.875rem;
+	border: 0;
+	border-bottom: 1px solid var(--vt-border);
+	text-align: start;
+	vertical-align: top;
+	overflow-wrap: break-word;
+}
+
+.sl-markdown-content .vt-table-wrap thead th:not(:where(.not-content *)) {
+	background: var(--vt-recessed);
+	color: var(--vt-text);
+	font-weight: 600;
+	border-bottom: 1px solid var(--vt-border-strong);
+	white-space: nowrap;
+}
+
+.sl-markdown-content .vt-table-wrap tbody tr:last-child :is(th, td):not(:where(.not-content *)) {
+	border-bottom: 0;
+}
+
+.sl-markdown-content .vt-table-wrap :is(th, td):first-child:not(:where(.not-content *)) {
+	min-width: 8.5rem;
+}
+
+.sl-markdown-content .vt-table-wrap :is(th, td):nth-child(2):not(:where(.not-content *)) {
+	min-width: 12rem;
+}
+
+.sl-markdown-content .vt-table-wrap :is(th, td):nth-child(3):not(:where(.not-content *)) {
+	min-width: 14rem;
+}
+
+.sl-markdown-content .vt-table-wrap td code:not(:where(.not-content *)) {
+	font-size: 0.8125rem;
+	padding: 0.0625rem 0.25rem;
+}
+
+.sl-markdown-content .vt-table-wrap :is(th, td):first-child code:not(:where(.not-content *)) {
+	white-space: nowrap;
+}
+
+.sl-markdown-content .vt-table-wrap tbody tr:hover :is(th, td):not(:where(.not-content *)) {
+	background: var(--vt-recessed);
+}
+
+.expressive-code {
+	--ec-frm-edActTabIndTopCol: transparent;
+	max-width: 100%;
+}
+
+.pagination-links a {
+	border-color: var(--vt-border);
+	border-radius: var(--vt-radius);
+	background: var(--vt-card);
+	box-shadow: none;
+}
+
+.pagination-links a:hover {
+	border-color: var(--vt-accent);
+}
+
+.pagination-links .link-title {
+	font-size: var(--sl-text-lg);
+	font-weight: 600;
+}
+
+/* ------------------------------------------------------------- landing page */
+
+:root:has([data-home-landing]) {
+	--sl-content-width: 76rem;
+}
+
+:root:has([data-home-landing]) .page > .header {
+	padding-inline: max(var(--sl-nav-pad-x), calc((100% - 76rem) / 2));
+}
+
+@media (min-width: 50rem) {
+	:root:has([data-home-landing]) .page > .header > .header {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		column-gap: 2rem;
+	}
+}
+
+main:has([data-home-landing]) > .content-panel:not(:has([data-home-landing])):has(h1),
+main:has([data-home-landing]) .sl-container > .hero {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+:root:has([data-home-landing]) .pagination-links {
+	display: none;
+}
+
+main:has([data-home-landing]) .content-panel {
+	border-top: 0;
+	padding-block: 0;
+}
+
+/* ------------------------------------------------------------ small details */
+
+/* Tables share the card color of inline code, so code in them gets the page color. */
+:root:not([data-theme='light']) .sl-markdown-content .vt-table-wrap code:not(:where(.not-content *)) {
+	background: var(--vt-page);
+}
+
+/* A quiet menu button, like the other buttons of the header. */
+starlight-menu-button button {
+	background: transparent;
+	color: var(--vt-text);
+	box-shadow: none;
+	border-radius: var(--vt-radius);
+}

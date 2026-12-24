@@ -19,3 +19,15 @@ desktop.ini
 *.log
 *.tmp
 *.bak
+
+# Documentation site (Astro Starlight)
+/public/
+/tools/site/node_modules/
+/tools/site/.astro/
+/tools/site/dist/
+/tools/site/src/content/docs/
+/tools/site/src/assets/fonts/
+/tools/site/src/assets/screenshots/
+/tools/site/src/data/themes.json
+/tools/site/src/data/site.json
+/tools/site/public/fonts/

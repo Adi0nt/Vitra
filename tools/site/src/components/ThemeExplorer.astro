@@ -1,0 +1,1530 @@
+---
+import { themeSlug, withBase } from '../lib/site.mjs';
+import type { ThemeEntry, ThemeKind } from '../lib/types';
+
+interface Props {
+	themes: ThemeEntry[];
+	mode?: 'hero' | 'gallery';
+}
+
+const { themes, mode = 'gallery' } = Astro.props;
+
+function hexToRgba(hex: string, transparency: number): string {
+	const clean = hex.replace('#', '');
+	const r = parseInt(clean.slice(0, 2), 16);
+	const g = parseInt(clean.slice(2, 4), 16);
+	const b = parseInt(clean.slice(4, 6), 16);
+	const alpha = Math.max(0, Math.min(1, 1 - transparency));
+	return `rgb(${r} ${g} ${b} / ${Number(alpha.toFixed(3))})`;
+}
+
+function windowVars(t: ThemeEntry): Record<string, string> {
+	const c = t.colors;
+	const n = t.numbers;
+	return {
+		'--vx-layer-alt': c.LayerFillAlt,
+		'--vx-layer-default': c.LayerFillDefault,
+		'--vx-layer-stroke': c.LayerStroke,
+		'--vx-card-fill': c.CardFillDefault,
+		'--vx-card-stroke': c.CardStroke,
+		'--vx-control-fill': c.ControlFillDefault,
+		'--vx-control-hover': c.ControlFillHover,
+		'--vx-control-alt': c.ControlAlt,
+		'--vx-stroke-default': c.StrokeDefault,
+		'--vx-stroke-strong': c.StrokeStrong,
+		'--vx-accent-fill': c.AccentFillDefault,
+		'--vx-accent-hover': c.AccentFillHover,
+		'--vx-accent-text': c.AccentText,
+		'--vx-text-on-accent': c.TextOnAccent,
+		'--vx-text-primary': c.TextPrimary,
+		'--vx-text-secondary': c.TextSecondary,
+		'--vx-divider': c.Divider,
+		'--vx-slider-track': c.SliderTrack,
+		'--vx-status-success': c.StatusSuccess,
+		'--vx-subtle-hover': hexToRgba(c.SubtleFillHover, n.SubtleFillHoverTransparency),
+		'--vx-window-border': hexToRgba(c.DialogStroke, n.DialogStrokeTransparency),
+		'--vx-shadow-color': hexToRgba(c.Shadow, n.ShadowTransparency),
+		'--vx-focus': c.FocusStroke,
+	};
+}
+
+function styleString(vars: Record<string, string>): string {
+	return Object.entries(vars)
+		.map(([k, v]) => `${k}:${v}`)
+		.join(';');
+}
+
+function tileVars(t: ThemeEntry): string {
+	const c = t.colors;
+	const rim = t.kind === 'contrast' ? c.DialogStroke : c.StrokeStrong;
+	return styleString({
+		'--mt-alt': c.LayerFillAlt,
+		'--mt-page': c.LayerFillDefault,
+		'--mt-card': c.CardFillDefault,
+		'--mt-card-stroke': c.CardStroke,
+		'--mt-accent': c.AccentFillDefault,
+		'--mt-text': c.TextPrimary,
+		'--mt-muted': c.TextSecondary,
+		'--mt-rim': rim,
+	});
+}
+
+// A mix of dark and light that shows the range. A renamed theme falls back to the next one in the list.
+const HERO = ['Light', 'Dark', 'Dracula', 'Nord', 'Catppuccin Mocha', 'Windows XP'];
+function pickHeroThemes(all: ThemeEntry[]): ThemeEntry[] {
+	const picked = all.filter((t) => HERO.includes(t.name));
+	return [...picked, ...all.filter((t) => !picked.includes(t))].slice(0, HERO.length);
+}
+
+const initialTheme = themes.find((t) => t.name === 'Dark') ?? themes.find((t) => t.dark) ?? themes[0];
+const initialSlug = themeSlug(initialTheme.name);
+const initialVars = windowVars(initialTheme);
+
+const KIND_LABELS: Record<ThemeKind, string> = {
+	windows: 'Windows 11',
+	contrast: 'Contrast',
+	more: 'More themes',
+};
+
+const groups: Array<{ kind: ThemeKind; label: string; items: ThemeEntry[] }> =
+	mode === 'gallery'
+		? (['windows', 'contrast', 'more'] as ThemeKind[])
+				.map((kind) => ({
+					kind,
+					label: KIND_LABELS[kind],
+					items: themes.filter((t) => t.kind === kind),
+				}))
+				.filter((g) => g.items.length > 0)
+		: [{ kind: 'windows', label: 'Themes', items: pickHeroThemes(themes) }];
+
+const payload = themes.map((t) => ({
+	name: t.name,
+	slug: themeSlug(t.name),
+	kind: t.kind,
+	dark: t.dark,
+	vars: windowVars(t),
+	tokens: [
+		{ name: 'LayerFillAlt', value: t.colors.LayerFillAlt },
+		{ name: 'LayerFillDefault', value: t.colors.LayerFillDefault },
+		{ name: 'CardFillDefault', value: t.colors.CardFillDefault },
+		{ name: 'ControlFillDefault', value: t.colors.ControlFillDefault },
+		{ name: 'AccentFillDefault', value: t.colors.AccentFillDefault },
+		{ name: 'TextPrimary', value: t.colors.TextPrimary },
+	],
+}));
+
+const initialTokens = payload.find((p) => p.slug === initialSlug)?.tokens ?? [];
+const instanceId = `vx-${mode}`;
+---
+
+<div
+	class:list={['vx-explorer', `vx-mode-${mode}`, 'not-content']}
+	data-theme-explorer
+	data-mode={mode}
+	data-active-slug={initialSlug}
+>
+	<div class="vx-frame">
+		<div
+			class="vx-window"
+			data-vx-window
+			data-contrast={initialTheme.kind === 'contrast' ? 'true' : 'false'}
+			style={styleString(initialVars)}
+			role="region"
+			aria-label={`Vitra window preview using the ${initialTheme.name} theme`}
+		>
+			<div class="vx-titlebar" aria-hidden="true">
+				<div class="vx-title-left">
+					<span class="vx-icon-btn">
+						<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M13 8H3.5M7 4.2 3.2 8 7 11.8" />
+						</svg>
+					</span>
+					<span class="vx-icon-btn">
+						<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+							<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+						</svg>
+					</span>
+					<span class="vx-app-icon">
+						<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round">
+							<circle cx="8" cy="8" r="2.2" />
+							<path d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1" stroke-linecap="round" />
+						</svg>
+					</span>
+					<span class="vx-app-title">Vitra</span>
+				</div>
+
+				<div class="vx-search-box">
+					<span class="vx-search-placeholder">Search pages</span>
+					<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+						<circle cx="7" cy="7" r="4.25" />
+						<path d="m10.3 10.3 3.2 3.2" />
+					</svg>
+				</div>
+
+				<div class="vx-captions">
+					<span class="vx-caption-btn">
+						<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.2">
+							<path d="M2 6h8" />
+						</svg>
+					</span>
+					<span class="vx-caption-btn">
+						<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.2">
+							<rect x="2.25" y="2.25" width="7.5" height="7.5" rx="1" />
+						</svg>
+					</span>
+					<span class="vx-caption-btn">
+						<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+							<path d="m2.5 2.5 7 7m0-7-7 7" />
+						</svg>
+					</span>
+				</div>
+			</div>
+
+			<div class="vx-body" aria-hidden="true">
+				<div class="vx-nav">
+					<div class="vx-profile">
+						<span class="vx-avatar">JD</span>
+						<span class="vx-profile-copy">
+							<span class="vx-profile-name">John Doe</span>
+							<span class="vx-profile-detail">Local account</span>
+						</span>
+					</div>
+
+					<div class="vx-nav-list">
+						<div class="vx-nav-item is-selected">
+							<span class="vx-nav-pill"></span>
+							<svg class="vx-nav-icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+								<rect x="2" y="2.5" width="12" height="8.5" rx="1.5" />
+								<path d="M6 12.5h4a.6.6 0 0 1 0 1.2H6a.6.6 0 0 1 0-1.2Z" />
+							</svg>
+							<span class="vx-nav-label">General</span>
+						</div>
+
+						<div class="vx-nav-item">
+							<svg class="vx-nav-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M8 2.2a5.8 5.8 0 1 0 0 11.6c.9 0 1.5-.6 1.5-1.3 0-.4-.2-.7-.4-1-.2-.3-.3-.6-.3-.9 0-.6.5-1.1 1.1-1.1h1.3A2.6 2.6 0 0 0 13.8 7 5.2 5.2 0 0 0 8 2.2Z" />
+								<circle cx="5.5" cy="7.2" r="0.7" fill="currentColor" stroke="none" />
+								<circle cx="7.8" cy="5.3" r="0.7" fill="currentColor" stroke="none" />
+								<circle cx="10.4" cy="6.6" r="0.7" fill="currentColor" stroke="none" />
+							</svg>
+							<span class="vx-nav-label">Personalize</span>
+							<svg class="vx-nav-chevron" viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M3 7.5 6 4.5l3 3" />
+							</svg>
+						</div>
+
+						<div class="vx-nav-item is-child">
+							<svg class="vx-nav-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+								<path d="M4 2.5h8v5H4z" />
+								<path d="M6.8 7.5v5.2a1.2 1.2 0 1 0 2.4 0V7.5" />
+							</svg>
+							<span class="vx-nav-label">Appearance</span>
+						</div>
+
+						<div class="vx-nav-header">Activities</div>
+
+						<div class="vx-nav-item">
+							<svg class="vx-nav-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+								<path d="m8 2.3 1.7 3.5 3.8.6-2.7 2.6.6 3.8L8 11l-3.4 1.8.6-3.8-2.7-2.6 3.8-.6L8 2.3Z" />
+							</svg>
+							<span class="vx-nav-label">Practice</span>
+							<span class="vx-badge">2</span>
+						</div>
+
+						<div class="vx-nav-item">
+							<svg class="vx-nav-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+								<rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
+								<path d="M5.5 2v2.5M10.5 2v2.5M2.5 6.8h11" />
+							</svg>
+							<span class="vx-nav-label">Schedule</span>
+						</div>
+					</div>
+				</div>
+
+				<div class="vx-page">
+					<div class="vx-page-head">
+						<span class="vx-page-title">General</span>
+						<span class="vx-theme-readout" data-vx-theme-name>{initialTheme.name}</span>
+					</div>
+
+					<div class="vx-section-title">Preferences</div>
+
+					<div class="vx-cards">
+						<div class="vx-card">
+							<div class="vx-card-lead">
+								<svg class="vx-card-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+									<path d="m13.6 3.4 3 3-9.2 9.2-3.7.7.7-3.7 9.2-9.2Z" />
+								</svg>
+								<div class="vx-card-text">
+									<span class="vx-card-title">Display name</span>
+									<span class="vx-card-desc">Shown in the navigation pane</span>
+								</div>
+							</div>
+							<div class="vx-input">Guest</div>
+						</div>
+
+						<div class="vx-card">
+							<div class="vx-card-lead">
+								<svg class="vx-card-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M3.5 8h3l4-3.2v10.4l-4-3.2h-3V8Z" />
+									<path d="M13.5 7.2a4 4 0 0 1 0 5.6M15.8 5.2a6.8 6.8 0 0 1 0 9.6" />
+								</svg>
+								<div class="vx-card-text">
+									<span class="vx-card-title">Play music</span>
+									<span class="vx-card-desc">Background audio during play</span>
+								</div>
+							</div>
+							<div class="vx-toggle-wrap">
+								<span class="vx-toggle-state">On</span>
+								<span class="vx-toggle">
+									<span class="vx-toggle-thumb"></span>
+								</span>
+							</div>
+						</div>
+
+						<div class="vx-card">
+							<div class="vx-card-lead">
+								<svg class="vx-card-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+									<rect x="3" y="4" width="14" height="12" rx="2" />
+									<path d="M7 4v4h6V4M7 16v-4h6v4" />
+								</svg>
+								<div class="vx-card-text">
+									<span class="vx-card-title">Workspace</span>
+									<span class="vx-card-desc">Apply current settings</span>
+								</div>
+							</div>
+							<div class="vx-btn-group">
+								<span class="vx-btn">Reset</span>
+								<span class="vx-btn is-accent">Apply</span>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="vx-statusbar" aria-hidden="true">
+				<span class="vx-status-seg">
+					<svg class="vx-status-ok" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+						<circle cx="8" cy="8" r="6" />
+						<path d="m5.5 8.1 1.7 1.7 3.3-3.5" />
+					</svg>
+					<span>Ready</span>
+				</span>
+				<span class="vx-status-right">
+					<span class="vx-status-divider"></span>
+					<span class="vx-status-seg">100,000 records</span>
+					<span class="vx-status-divider"></span>
+					<span class="vx-status-seg">
+						<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3">
+							<ellipse cx="8" cy="4" rx="4.5" ry="1.8" />
+							<path d="M3.5 4v8c0 1 2 1.8 4.5 1.8s4.5-.8 4.5-1.8V4" />
+						</svg>
+						<span>Local data</span>
+					</span>
+				</span>
+			</div>
+		</div>
+	</div>
+
+	<div class="vx-code-bar">
+		<code class="vx-code" data-vx-code>window:SetTheme({JSON.stringify(initialTheme.name)})</code>
+		<div class="vx-code-actions">
+			<button type="button" class="vx-copy-btn" data-vx-copy aria-label="Copy SetTheme code">
+				<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+					<rect x="5.5" y="5.5" width="8" height="8" rx="1.2" />
+					<path d="M3.5 10.5H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5" />
+				</svg>
+				<span data-vx-copy-label>Copy</span>
+			</button>
+			{
+				mode === 'hero' && themes.length > groups[0].items.length && (
+					<a class="vx-all-link" href={withBase('/themes/')}>
+						All {themes.length} themes
+					</a>
+				)
+			}
+		</div>
+	</div>
+
+	<div class="vx-picker" role="region" aria-labelledby={`${instanceId}-picker-label`}>
+		{
+			mode === 'hero' ? (
+				<span class="sr-only" id={`${instanceId}-picker-label`}>
+					Select a theme to preview
+				</span>
+			) : (
+				<div class="vx-picker-head">
+					<h2 id={`${instanceId}-picker-label`}>Select a theme</h2>
+					<span class="vx-picker-count">{themes.length} built-in themes</span>
+				</div>
+			)
+		}
+
+		{
+			groups.map((group) => (
+				<div class="vx-group">
+					{mode === 'gallery' && <h3 class="vx-group-title">{group.label}</h3>}
+					<div class:list={['vx-grid', { 'vx-grid-hero': mode === 'hero' }]} data-vx-grid>
+						{group.items.map((theme) => {
+							const slug = themeSlug(theme.name);
+							const selected = slug === initialSlug;
+							return (
+								<button
+									type="button"
+									class="vx-tile"
+									data-vx-tile={slug}
+									aria-pressed={selected ? 'true' : 'false'}
+								>
+									<span class="vx-mini" style={tileVars(theme)} aria-hidden="true">
+										<span class="vx-mini-dot" />
+										<span class="vx-mini-nav-a" />
+										<span class="vx-mini-nav-b" />
+										<span class="vx-mini-page">
+											<span class="vx-mini-heading" />
+											<span class="vx-mini-card">
+												<span class="vx-mini-text" />
+												<span class="vx-mini-action" />
+											</span>
+										</span>
+										<span class="vx-mini-check">
+											<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+												<path d="m2.5 6.2 2.4 2.4 4.6-5" />
+											</svg>
+										</span>
+									</span>
+									<span class="vx-tile-name">{theme.name}</span>
+								</button>
+							);
+						})}
+					</div>
+				</div>
+			))
+		}
+	</div>
+
+	{
+		mode === 'gallery' && (
+			<dl class="vx-tokens" data-vx-tokens aria-label="Selected theme palette values">
+				{initialTokens.map((tok) => (
+					<div class="vx-token" data-token-key={tok.name}>
+						<dt>{tok.name}</dt>
+						<dd>
+							<span class="vx-swatch" data-token-swatch style={`background:${tok.value}`} aria-hidden="true" />
+							<code data-token-hex>{tok.value}</code>
+						</dd>
+					</div>
+				))}
+			</dl>
+		)
+	}
+
+	<p class="sr-only" role="status" aria-live="polite" data-vx-status></p>
+	<script is:inline type="application/json" data-vx-payload set:html={JSON.stringify(payload).replace(/</g, '\\u003c')} />
+</div>
+
+<style>
+	.vx-explorer {
+		display: grid;
+		gap: 0.75rem;
+		min-width: 0;
+	}
+
+	.vx-frame {
+		container-type: inline-size;
+		min-width: 0;
+	}
+
+	/* The window stays in view while the gallery scrolls, so every pick shows its result. */
+	.vx-mode-gallery .vx-frame {
+		position: sticky;
+		top: var(--sl-nav-height);
+		z-index: 2;
+		align-self: start;
+		margin-block: -12px;
+		padding-block: 12px;
+		background: var(--vt-page);
+	}
+
+	.vx-mode-gallery .vx-tile {
+		scroll-margin-block: 32rem 1rem;
+	}
+
+	@media (max-height: 820px), (max-width: 36rem) {
+		.vx-mode-gallery .vx-body {
+			min-height: 0;
+		}
+
+		.vx-mode-gallery .vx-card:last-child,
+		.vx-mode-gallery .vx-nav-item:last-child {
+			display: none;
+		}
+
+		.vx-mode-gallery .vx-tile {
+			scroll-margin-block: 26rem 1rem;
+		}
+	}
+
+	@media (max-height: 600px) {
+		.vx-mode-gallery .vx-frame {
+			position: static;
+		}
+
+		.vx-mode-gallery .vx-tile {
+			scroll-margin-block: 0;
+		}
+	}
+
+	/* ---- faithful Vitra window replica (drawn strictly from palette CSS vars) */
+
+	.vx-window {
+		background: var(--vx-layer-alt);
+		color: var(--vx-text-primary);
+		border: 1px solid var(--vx-window-border);
+		border-radius: 8px;
+		overflow: hidden;
+		font-family: var(--sl-font);
+		box-shadow: 0 12px 32px var(--vx-shadow-color), 0 2px 6px var(--vx-shadow-color);
+		transition: background-color 167ms ease, border-color 167ms ease, color 167ms ease;
+	}
+
+	.vx-window[data-contrast='true'] {
+		box-shadow: none;
+	}
+
+	.vx-titlebar {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.75rem;
+		height: 40px;
+		padding: 0 8px 0 10px;
+		background: var(--vx-layer-alt);
+	}
+
+	.vx-title-left {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.vx-icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+		color: var(--vx-text-primary);
+		opacity: 0.9;
+	}
+
+	.vx-app-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--vx-accent-fill);
+	}
+
+	.vx-app-title {
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--vx-text-primary);
+		white-space: nowrap;
+	}
+
+	.vx-search-box {
+		justify-self: center;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		width: min(100%, 248px);
+		height: 28px;
+		padding: 0 10px;
+		border-radius: 4px;
+		background: var(--vx-control-fill);
+		border: 1px solid var(--vx-stroke-default);
+		box-shadow: inset 0 -1px 0 var(--vx-stroke-strong);
+		color: var(--vx-text-secondary);
+		font-size: 12px;
+	}
+
+	.vx-search-placeholder {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.vx-captions {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.vx-caption-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 24px;
+		color: var(--vx-text-primary);
+	}
+
+	.vx-body {
+		display: grid;
+		grid-template-columns: 176px minmax(0, 1fr);
+		min-height: 296px;
+	}
+
+	.vx-nav {
+		background: var(--vx-layer-alt);
+		padding: 4px 8px 10px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.vx-profile {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 4px 6px;
+	}
+
+	.vx-avatar {
+		flex: none;
+		width: 30px;
+		height: 30px;
+		border-radius: 50%;
+		background: var(--vx-control-fill);
+		border: 1px solid var(--vx-stroke-default);
+		color: var(--vx-text-primary);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 11px;
+		font-weight: 600;
+	}
+
+	.vx-profile-copy {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		line-height: 1.25;
+	}
+
+	.vx-profile-name {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--vx-text-primary);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.vx-profile-detail {
+		font-size: 11px;
+		color: var(--vx-text-secondary);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.vx-nav-list {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.vx-nav-item {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		height: 36px;
+		padding: 0 10px 0 12px;
+		border-radius: 4px;
+		font-size: 13px;
+		color: var(--vx-text-primary);
+	}
+
+	.vx-nav-item.is-selected {
+		background: var(--vx-subtle-hover);
+	}
+
+	.vx-nav-item.is-child {
+		padding-inline-start: 28px;
+	}
+
+	.vx-nav-pill {
+		position: absolute;
+		inset-inline-start: 0;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 3px;
+		height: 16px;
+		border-radius: 2px;
+		background: var(--vx-accent-fill);
+	}
+
+	.vx-nav-icon {
+		flex: none;
+		color: var(--vx-text-primary);
+	}
+
+	.vx-nav-label {
+		flex: 1 1 auto;
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.vx-nav-chevron {
+		flex: none;
+		color: var(--vx-text-secondary);
+	}
+
+	.vx-nav-header {
+		padding: 6px 12px 2px;
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--vx-text-secondary);
+	}
+
+	.vx-badge {
+		flex: none;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
+		border-radius: 9px;
+		background: var(--vx-accent-fill);
+		color: var(--vx-text-on-accent);
+		font-size: 11px;
+		font-weight: 600;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.vx-page {
+		background: var(--vx-layer-default);
+		border-top: 1px solid var(--vx-layer-stroke);
+		border-inline-start: 1px solid var(--vx-layer-stroke);
+		border-top-left-radius: 8px;
+		padding: 16px 20px 18px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		min-width: 0;
+	}
+
+	.vx-page-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.vx-page-title {
+		font-size: 20px;
+		font-weight: 600;
+		line-height: 1.25;
+		color: var(--vx-text-primary);
+	}
+
+	.vx-theme-readout {
+		font-size: 12px;
+		color: var(--vx-text-secondary);
+		white-space: nowrap;
+	}
+
+	.vx-section-title {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--vx-text-primary);
+	}
+
+	.vx-cards {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.vx-card {
+		min-height: 68px;
+		padding: 12px 16px;
+		border-radius: 4px;
+		background: var(--vx-card-fill);
+		border: 1px solid var(--vx-card-stroke);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.vx-card-lead {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	.vx-card-icon {
+		flex: none;
+		color: var(--vx-text-primary);
+	}
+
+	.vx-card-text {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.vx-card-title {
+		font-size: 13px;
+		font-weight: 400;
+		color: var(--vx-text-primary);
+		line-height: 1.3;
+	}
+
+	.vx-card-desc {
+		font-size: 11px;
+		color: var(--vx-text-secondary);
+		line-height: 1.3;
+	}
+
+	.vx-input {
+		flex: none;
+		width: 148px;
+		height: 30px;
+		padding: 0 10px;
+		border-radius: 4px;
+		background: var(--vx-control-fill);
+		border: 1px solid var(--vx-stroke-default);
+		box-shadow: inset 0 -1px 0 var(--vx-stroke-strong);
+		color: var(--vx-text-primary);
+		font-size: 12px;
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.vx-toggle-wrap {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.vx-toggle-state {
+		font-size: 12px;
+		color: var(--vx-text-primary);
+	}
+
+	.vx-toggle {
+		width: 38px;
+		height: 20px;
+		border-radius: 10px;
+		background: var(--vx-accent-fill);
+		padding: 3px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	.vx-toggle-thumb {
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background: var(--vx-text-on-accent);
+	}
+
+	.vx-btn-group {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.vx-btn {
+		height: 30px;
+		padding: 0 12px;
+		border-radius: 4px;
+		background: var(--vx-control-fill);
+		border: 1px solid var(--vx-stroke-default);
+		color: var(--vx-text-primary);
+		font-size: 12px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		white-space: nowrap;
+	}
+
+	.vx-btn.is-accent {
+		background: var(--vx-accent-fill);
+		border-color: var(--vx-accent-fill);
+		color: var(--vx-text-on-accent);
+		font-weight: 600;
+	}
+
+	.vx-statusbar {
+		height: 28px;
+		padding: 0 12px;
+		background: var(--vx-layer-alt);
+		border-top: 1px solid var(--vx-divider);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		font-size: 11px;
+		color: var(--vx-text-secondary);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.vx-status-right {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+
+	.vx-status-seg {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		white-space: nowrap;
+	}
+
+	.vx-status-ok {
+		color: var(--vx-status-success);
+		flex: none;
+	}
+
+	.vx-status-divider {
+		width: 1px;
+		height: 14px;
+		background: var(--vx-divider);
+	}
+
+	/* Responsive window interior: follows Vitra's own compact/minimal breakpoints. */
+	@container (max-width: 540px) {
+		.vx-body {
+			grid-template-columns: 48px minmax(0, 1fr);
+		}
+
+		.vx-profile,
+		.vx-nav-label,
+		.vx-nav-chevron,
+		.vx-nav-header,
+		.vx-badge {
+			display: none;
+		}
+
+		.vx-nav {
+			padding: 6px 4px;
+		}
+
+		.vx-nav-item,
+		.vx-nav-item.is-child {
+			justify-content: center;
+			padding: 0;
+		}
+
+		.vx-search-box {
+			width: 32px;
+			padding: 0;
+			justify-content: center;
+		}
+
+		.vx-search-placeholder {
+			display: none;
+		}
+
+		.vx-page {
+			padding: 14px;
+		}
+
+		.vx-input {
+			width: 112px;
+		}
+	}
+
+	@container (max-width: 400px) {
+		.vx-body {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.vx-nav {
+			display: none;
+		}
+
+		.vx-page {
+			border-inline-start: 0;
+			border-top-left-radius: 0;
+		}
+
+		.vx-card {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 10px;
+			padding: 12px;
+		}
+
+		.vx-input {
+			width: 100%;
+		}
+
+		.vx-toggle-wrap,
+		.vx-btn-group {
+			justify-content: flex-end;
+		}
+
+		.vx-status-right {
+			display: none;
+		}
+	}
+
+	/* ---- code line + copy bar */
+
+	.vx-code-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 0.75rem;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--vt-border);
+		border-radius: 4px;
+		background: var(--vt-card);
+	}
+
+	.vx-code {
+		font-family: var(--sl-font-mono);
+		font-size: 0.84375rem;
+		color: var(--vt-text);
+		background: transparent;
+		padding: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.vx-code-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.vx-copy-btn {
+		appearance: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		height: 30px;
+		padding: 0 0.75rem;
+		border-radius: 4px;
+		border: 1px solid var(--vt-control-stroke);
+		background: var(--vt-control);
+		color: var(--vt-text);
+		font: inherit;
+		font-size: 0.8125rem;
+		font-weight: 400;
+		cursor: pointer;
+		transition: background-color 83ms ease, border-color 83ms ease;
+	}
+
+	.vx-copy-btn:hover {
+		background: var(--vt-control-hover);
+		border-color: var(--vt-border-strong);
+	}
+
+	.vx-copy-btn[data-copied='true'] {
+		border-color: var(--vt-accent);
+		color: var(--vt-accent-text);
+	}
+
+	.vx-all-link {
+		font-size: 0.8125rem;
+		font-weight: 600;
+		color: var(--vt-accent-text);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.vx-all-link:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	/* ---- gallery token readout */
+
+	.vx-tokens {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.5rem;
+		margin: 0;
+	}
+
+	@media (max-width: 36rem) {
+		.vx-tokens {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	.vx-token {
+		display: grid;
+		gap: 0.1875rem;
+		padding: 0.5rem 0.625rem;
+		border: 1px solid var(--vt-border);
+		border-radius: 4px;
+		background: var(--vt-card);
+	}
+
+	.vx-token dt {
+		font-size: 0.75rem;
+		color: var(--vt-text-secondary);
+		margin: 0;
+	}
+
+	.vx-token dd {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4375rem;
+		margin: 0;
+	}
+
+	.vx-swatch {
+		width: 14px;
+		height: 14px;
+		border-radius: 3px;
+		border: 1px solid var(--vt-border-strong);
+		flex: none;
+	}
+
+	.vx-token code {
+		font-family: var(--sl-font-mono);
+		font-size: 0.8125rem;
+		color: var(--vt-text);
+		background: transparent;
+		padding: 0;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* ---- theme picker tiles (modeled on Windows Settings > Personalization & ThemePicker.luau) */
+
+	.vx-picker {
+		display: grid;
+		gap: 1rem;
+	}
+
+	.vx-picker-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+		margin-top: 0.5rem;
+	}
+
+	.vx-picker-head h2 {
+		margin: 0;
+		font-size: 1.25rem;
+		font-weight: 600;
+		color: var(--vt-text);
+	}
+
+	.vx-picker-count {
+		font-size: 0.8125rem;
+		color: var(--vt-text-secondary);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.vx-group {
+		display: grid;
+		gap: 0.5rem;
+	}
+
+	.vx-group-title {
+		margin: 0;
+		font-size: 0.875rem;
+		font-weight: 600;
+		color: var(--vt-text-secondary);
+	}
+
+	.vx-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+		gap: 0.5rem;
+	}
+
+	.vx-grid-hero {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 0.5rem;
+	}
+
+	.vx-tile {
+		appearance: none;
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.375rem;
+		padding: 6px 6px 8px;
+		border-radius: 4px;
+		border: 1px solid var(--vt-border);
+		background: var(--vt-card);
+		color: var(--vt-text);
+		font: inherit;
+		text-align: center;
+		cursor: pointer;
+		transition: border-color 83ms ease, background-color 83ms ease;
+	}
+
+	.vx-tile:hover {
+		border-color: var(--vt-border-strong);
+		background: var(--vt-control-hover);
+	}
+
+	.vx-tile[aria-pressed='true'] {
+		border-color: var(--vt-accent);
+		box-shadow: inset 0 0 0 1px var(--vt-accent);
+	}
+
+	.vx-tile:focus-visible {
+		outline: 2px solid var(--vt-accent);
+		outline-offset: 2px;
+	}
+
+	.vx-mini {
+		position: relative;
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 10;
+		border-radius: 4px;
+		background: var(--mt-alt);
+		border: 1px solid var(--mt-rim);
+		overflow: hidden;
+	}
+
+	.vx-mini-dot {
+		position: absolute;
+		left: 7%;
+		top: 9%;
+		width: 9%;
+		height: 7%;
+		border-radius: 2px;
+		background: var(--mt-text);
+	}
+
+	.vx-mini-nav-a {
+		position: absolute;
+		left: 5%;
+		top: 34%;
+		width: 19%;
+		height: 11%;
+		border-radius: 2px;
+		background: var(--mt-accent);
+	}
+
+	.vx-mini-nav-b {
+		position: absolute;
+		left: 6%;
+		top: 53%;
+		width: 14%;
+		height: 6%;
+		border-radius: 2px;
+		background: var(--mt-muted);
+	}
+
+	.vx-mini-page {
+		position: absolute;
+		left: 29%;
+		top: 23%;
+		width: 71%;
+		height: 77%;
+		border-top-left-radius: 4px;
+		background: var(--mt-page);
+	}
+
+	.vx-mini-heading {
+		position: absolute;
+		left: 10%;
+		top: 15%;
+		width: 46%;
+		height: 10%;
+		border-radius: 2px;
+		background: var(--mt-text);
+	}
+
+	.vx-mini-card {
+		position: absolute;
+		left: 9%;
+		top: 36%;
+		width: 82%;
+		height: 46%;
+		border-radius: 3px;
+		background: var(--mt-card);
+		border: 1px solid var(--mt-card-stroke);
+	}
+
+	.vx-mini-text {
+		position: absolute;
+		left: 9%;
+		top: 40%;
+		width: 38%;
+		height: 18%;
+		border-radius: 2px;
+		background: var(--mt-muted);
+	}
+
+	.vx-mini-action {
+		position: absolute;
+		left: 59%;
+		top: 26%;
+		width: 32%;
+		height: 48%;
+		border-radius: 2px;
+		background: var(--mt-accent);
+	}
+
+	.vx-mini-check {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 18px;
+		height: 18px;
+		border-radius: 50%;
+		background: var(--vt-accent);
+		color: var(--vt-on-accent);
+		display: none;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.vx-tile[aria-pressed='true'] .vx-mini-check {
+		display: inline-flex;
+	}
+
+	.vx-tile-name {
+		font-size: 0.75rem;
+		line-height: 1.25;
+		color: var(--vt-text);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		padding-inline: 2px;
+	}
+
+	@media (max-width: 48rem) {
+		.vx-grid-hero {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 28rem) {
+		.vx-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.vx-grid-hero {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (scripting: none) {
+		.vx-copy-btn {
+			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.vx-window,
+		.vx-tile,
+		.vx-copy-btn {
+			transition: none;
+		}
+	}
+</style>
+
+<script>
+	interface ThemePayloadItem {
+		name: string;
+		slug: string;
+		kind: string;
+		dark: boolean;
+		vars: Record<string, string>;
+		tokens: Array<{ name: string; value: string }>;
+	}
+
+	function parseHashSlug(items: ThemePayloadItem[]): string | null {
+		const raw = window.location.hash.replace(/^#/, '');
+		if (!raw) return null;
+		const value = raw.startsWith('theme=') ? raw.slice('theme='.length) : raw;
+		let decoded = value;
+		try {
+			decoded = decodeURIComponent(value);
+		} catch {
+			// keep raw
+		}
+		const lower = decoded.toLowerCase();
+		const bySlug = items.find((t) => t.slug === lower);
+		if (bySlug) return bySlug.slug;
+		const byName = items.find((t) => t.name.toLowerCase() === lower);
+		return byName ? byName.slug : null;
+	}
+
+	function setupExplorer(root: HTMLElement) {
+		if (root.dataset.bound) return;
+		root.dataset.bound = 'true';
+
+		const payloadEl = root.querySelector<HTMLScriptElement>('script[data-vx-payload]');
+		const win = root.querySelector<HTMLElement>('[data-vx-window]');
+		const codeEl = root.querySelector<HTMLElement>('[data-vx-code]');
+		const nameEl = root.querySelector<HTMLElement>('[data-vx-theme-name]');
+		const copyBtn = root.querySelector<HTMLButtonElement>('[data-vx-copy]');
+		const copyLabel = root.querySelector<HTMLElement>('[data-vx-copy-label]');
+		const statusEl = root.querySelector<HTMLElement>('[data-vx-status]');
+		const tiles = [...root.querySelectorAll<HTMLButtonElement>('[data-vx-tile]')];
+		const tokenRows = [...root.querySelectorAll<HTMLElement>('[data-token-key]')];
+
+		if (!payloadEl?.textContent || !win) return;
+		const items = JSON.parse(payloadEl.textContent) as ThemePayloadItem[];
+		const bySlug = new Map(items.map((item) => [item.slug, item]));
+
+		let current = items[0];
+		let userPicked = false;
+		let copyTimer: number | undefined;
+
+		function applyTheme(slug: string, options: { updateHash?: boolean; announce?: boolean } = {}) {
+			const theme = bySlug.get(slug);
+			if (!theme || !win) return;
+			current = theme;
+			root.dataset.activeSlug = theme.slug;
+			win.dataset.contrast = theme.kind === 'contrast' ? 'true' : 'false';
+			win.setAttribute('aria-label', `Vitra window preview using the ${theme.name} theme`);
+
+			for (const [prop, val] of Object.entries(theme.vars)) {
+				win.style.setProperty(prop, val);
+			}
+
+			const snippet = `window:SetTheme(${JSON.stringify(theme.name)})`;
+			if (codeEl) codeEl.textContent = snippet;
+			if (nameEl) nameEl.textContent = theme.name;
+
+			for (const tile of tiles) {
+				tile.setAttribute('aria-pressed', String(tile.dataset.vxTile === theme.slug));
+			}
+
+			for (const row of tokenRows) {
+				const key = row.dataset.tokenKey;
+				const match = theme.tokens.find((t) => t.name === key);
+				if (!match) continue;
+				const swatch = row.querySelector<HTMLElement>('[data-token-swatch]');
+				const hex = row.querySelector<HTMLElement>('[data-token-hex]');
+				if (swatch) swatch.style.background = match.value;
+				if (hex) hex.textContent = match.value;
+			}
+
+			if (options.updateHash) {
+				const nextHash = `#theme=${theme.slug}`;
+				if (window.location.hash !== nextHash) {
+					history.replaceState(null, '', nextHash);
+				}
+			}
+			if (options.announce && statusEl) {
+				statusEl.textContent = `Previewing ${theme.name} theme.`;
+			}
+		}
+
+		for (const tile of tiles) {
+			tile.addEventListener('click', () => {
+				userPicked = true;
+				const slug = tile.dataset.vxTile;
+				if (slug) applyTheme(slug, { updateHash: true, announce: true });
+			});
+
+			tile.addEventListener('keydown', (event) => {
+				if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+				const idx = tiles.indexOf(tile);
+				if (idx < 0) return;
+				event.preventDefault();
+				const next = tiles[(idx + (event.key === 'ArrowRight' ? 1 : -1) + tiles.length) % tiles.length];
+				next.focus();
+				userPicked = true;
+				const slug = next.dataset.vxTile;
+				if (slug) applyTheme(slug, { updateHash: true, announce: true });
+			});
+		}
+
+		if (copyBtn && codeEl) {
+			copyBtn.addEventListener('click', async () => {
+				const text = codeEl.textContent ?? '';
+				let ok = false;
+				try {
+					await navigator.clipboard.writeText(text);
+					ok = true;
+				} catch {
+					const area = document.createElement('textarea');
+					area.value = text;
+					area.style.position = 'fixed';
+					area.style.opacity = '0';
+					document.body.appendChild(area);
+					area.select();
+					try {
+						const exec = (document as unknown as Record<string, (cmd: string) => boolean>)['execCommand'];
+						ok = typeof exec === 'function' ? exec.call(document, 'copy') : false;
+					} finally {
+						area.remove();
+					}
+				}
+				if (ok && copyLabel) {
+					window.clearTimeout(copyTimer);
+					copyBtn.dataset.copied = 'true';
+					copyLabel.textContent = 'Copied';
+					if (statusEl) statusEl.textContent = `Copied ${text}.`;
+					copyTimer = window.setTimeout(() => {
+						copyBtn.dataset.copied = 'false';
+						copyLabel.textContent = 'Copy';
+					}, 1800);
+				}
+			});
+		}
+
+		const fromHash = parseHashSlug(items);
+		if (fromHash) {
+			userPicked = true;
+			applyTheme(fromHash);
+		} else {
+			const siteTheme = document.documentElement.dataset.theme;
+			const preferred = siteTheme === 'light' ? 'light' : 'dark';
+			if (bySlug.has(preferred)) {
+				applyTheme(preferred);
+			}
+		}
+
+		window.addEventListener('hashchange', () => {
+			const next = parseHashSlug(items);
+			if (next && next !== current.slug) {
+				userPicked = true;
+				applyTheme(next, { announce: true });
+			}
+		});
+
+		const observer = new MutationObserver(() => {
+			if (userPicked || parseHashSlug(items)) return;
+			const siteTheme = document.documentElement.dataset.theme;
+			const preferred = siteTheme === 'light' ? 'light' : 'dark';
+			if (bySlug.has(preferred) && current.slug !== preferred) {
+				applyTheme(preferred);
+			}
+		});
+		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+	}
+
+	function initExplorers() {
+		document.querySelectorAll<HTMLElement>('[data-theme-explorer]').forEach(setupExplorer);
+	}
+
+	initExplorers();
+	document.addEventListener('astro:page-load', initExplorers);
+</script>
