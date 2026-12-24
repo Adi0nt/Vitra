@@ -1,8 +1,8 @@
 # Vitra
 
-A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark, Light and four contrast themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 72 components.
+A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark, Light, four contrast themes and 15 color themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 72 components.
 
-**Version:** `0.1.0` · **License:** [MIT](LICENSE)
+**Version:** `0.1.0` · **License:** [MIT](LICENSE) · **[Documentation](https://adi0nt.github.io/Vitra/)**
 
 ---
 
@@ -23,11 +23,12 @@ More captures (Shortcuts, Practice, Schedule, Explore, combo box, CommandBarFlyo
 ## Highlights
 
 - **72 components** — 62 section controls (63 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, and `Flyout`.
-- **WinUI 3 theming & accents** — Six frozen palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
+- **WinUI 3 theming & accents** — Dark, Light, the four Windows contrast themes and 15 color themes such as Dracula, Nord and Catppuccin Mocha. Optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
 - **Zero-upload Fluent icons** — 90 embedded Microsoft Fluent System Icons masks (65 distinct symbols and 25 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
 - **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with layered backdrops and optional Studio acrylic previews.
 - **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), compact and minimal navigation modes, touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
 - **Reactive, lightweight core** — Uses the Flux 0.6.0 reactive graph for effects while `Maid` owns UI instances, connections, and timers directly.
+- **Custom fonts** — Load Selawik, Segoe UI or any other `.ttf` or `.otf` file at runtime through the [sUNC](https://docs.sunc.io/) file functions, with text sizes matched automatically.
 - **Optional persistence** — Explicit `Vitra.Config` JSON save/load API with pluggable storage; Vitra never persists settings automatically.
 - **Strict Luau & offline tests** — Tested with Lune 0.11.1 (`Foundation`, `WindowLayout`, and full simulated `Window` + demo runs).
 
@@ -106,7 +107,7 @@ local window = Vitra:CreateWindow({
 
 Only `Title` is required. Key options:
 
-- `Subtitle`, `Icon` (image URL or built-in icon such as `vitra:settings`), `Theme` (`"Dark"`, `"Light"`, `"Aquatic"`, `"Desert"`, `"Dusk"` or `"Night sky"`), `Accent` (`Color3 | Vitra.AccentRamp`), `AccentTitleBar` (`boolean`, default `false`).
+- `Subtitle`, `Icon` (image URL or built-in icon such as `vitra:settings`), `Theme` (`"Dark"` by default, or any of the [built-in themes](#built-in-themes)), `Accent` (`Color3 | Vitra.AccentRamp`), `AccentTitleBar` (`boolean`, default `false`).
 - `Backdrop` (`"Solid"` by default, `"Mica"` or `"Acrylic"`), `GlassBlur`, `TransparencyEffects`, `Motion` and `AppearanceChanged(settings)`. See [appearance settings](#appearance-settings).
 - `Size` (`Vector2`, logical pixels), `Scale` (`0.65`–`2`, or automatic from safe area), `Resizable`, `SidebarCollapsed`.
 - `Profile` (`{ Name, Detail, Image }` for the expanded navigation pane).
@@ -275,7 +276,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddExpander` | `HeaderBuilder(frame)`, `Description`, `Icon`, `Default` (expanded when `true`) | `boolean`. Exposes `Content` for nested section controls (excluding nested expanders). |
 | `AddSplitView` | Optional `Title`, `PaneTitle`, `PaneWidth`, `Resizable`, `MinWidth`, `MaxWidth`, `Resized`, `Height`, `DefaultOpen`, `DisplayMode` (`"Inline" \| "Overlay"`) | Pane open `boolean`. Auto-overlays and collapses below `380 px`. Exposes `Pane`, `Content`, `:IsOpen()`, `:SetOpen()`. |
 | `AddParagraph` | `Icon`, `Description`, `RichText`, `Alignment` (`"Left" \| "Center" \| "Right"`) | Display only (`:SetTitle()`, `:SetDesc()`) |
-| `AddDivider` | Optional `Title`, `RichText`, `Alignment` | Thin band between rows when untitled; compact muted subheader when titled (`:SetTitle()`). |
+| `AddDivider` | Optional `Title`, `RichText`, `Alignment` | A line between cards, or a thin band between joined rows, when untitled; compact muted subheader when titled (`:SetTitle()`). |
 
 #### Navigation, Collections & Status
 
@@ -447,7 +448,38 @@ Vitra follows [Windows color guidance](https://learn.microsoft.com/en-us/windows
 - Controls use lighter shades in dark mode and darker shades in light mode, with separate foreground shades for links/accent labels.
 - Custom accent hover and press states use 90% and 80% fill opacity with light-mode contrast adjustment.
 - Semantic status colors (success, warning, error) stay independent of the accent.
-- Pass `nil` to `window:SetAccent(nil)` to restore the default blue. Custom colors persist across theme changes.
+- Pass `nil` to `window:SetAccent(nil)` to restore the accent of the theme, which is the default blue in Dark and Light. Custom colors persist across theme changes.
+
+### Built-in themes
+
+`window:SetTheme(name)` switches at any time. `Vitra.Theme.Names` lists every name in the order below, so a dropdown or a theme picker can offer all of them.
+
+| Group | Names |
+| --- | --- |
+| Windows 11 | `Light`, `Dark` |
+| Contrast | `Aquatic`, `Desert`, `Dusk`, `Night sky` |
+| Editor palettes | `Dracula`, `Nord`, `Gruvbox Dark`, `Catppuccin Mocha`, `Tokyo Night`, `One Dark`, `Monokai`, `GitHub Dark`, `Rosé Pine`, `Solarized Dark`, `Solarized Light` |
+| Seasons | `Halloween`, `Winter` |
+| Older Windows | `Windows XP`, `Windows Vista` |
+
+![Dracula, Nord, Catppuccin Mocha, Tokyo Night, Solarized Light and Windows XP](docs/screenshots/23-color-themes.jpg)
+
+```luau
+local section = window:AddTab({ Title = "Appearance" }):AddSection()
+section:AddDropdown({
+    Title = "Theme",
+    Values = Vitra.Theme.Names,
+    Default = window:GetTheme(),
+    Callback = function(name)
+        window:SetAccent(nil) -- Lets the theme use its own accent.
+        window:SetTheme(name)
+    end,
+})
+```
+
+- Each color theme starts from the backgrounds, text and accent of the original palette. Every other shade takes its place from Dark or Light, so hover, press, borders and disabled states behave the same way.
+- Links, status colors and the colors of the JSON editor are lightened or darkened where the original would fall below 4.5:1 on a Vitra surface.
+- For the blue title bar of Windows XP, turn on `AccentTitleBar`.
 
 ### Appearance settings
 
@@ -471,9 +503,9 @@ window:ApplyAppearance(defaults)
 assert(config:Load("profile"))
 ```
 
-The snapshot also carries `Scale`, `Motion`, `TransparencyEffects`, `GlassBlur`, `RecentColors` (up to six hex strings, newest first) and `Accent`. The accent is an RGB array of three numbers from 0 to 1 or a dictionary of seven such arrays keyed by ramp stop. Use `SetAccent` for a Color3 or ramp. Omit `Accent` for default blue, `Scale` for automatic sizing, and `Motion` or `TransparencyEffects` to follow Roblox preferences.
+The snapshot also carries `Scale`, `Motion`, `TransparencyEffects`, `GlassBlur`, `RecentColors` (up to six hex strings, newest first) and `Accent`. The accent is an RGB array of three numbers from 0 to 1 or a dictionary of seven such arrays keyed by ramp stop. Use `SetAccent` for a Color3 or ramp. Omit `Accent` for the accent of the theme, `Scale` for automatic sizing, and `Motion` or `TransparencyEffects` to follow Roblox preferences.
 
-`Vitra.Theme.Palettes[name]` holds each base palette. `window:GetPalette()` returns the current resolved palette. The Windows-inspired Aquatic, Desert, Dusk and Night sky palettes use opaque surfaces, distinct focus and selection brushes, and at least 7:1 text contrast on their intended surfaces, including disabled text. They preserve your custom accent for Dark and Light while using fixed colors for controls, window borders and the title bar. Roblox experiences cannot read a Windows theme or accent.
+`Vitra.Theme.Palettes[name]` holds each base palette. `window:GetPalette()` returns the current resolved palette. Aquatic, Desert, Dusk and Night sky use the system colors of the four Windows 11 contrast themes on opaque surfaces. Text keeps at least 7:1 contrast, and links, highlights and disabled text at least 4.5:1. Status colors become the text color there, so name the status in your own labels too. They preserve your custom accent for the other themes while using fixed colors for controls, window borders and the title bar. Roblox experiences cannot read a Windows theme or accent.
 
 ```luau
 local section = appearance:AddSection({ Title = "Personalization" })
@@ -495,6 +527,48 @@ more.Content:AddSettingsCard({
 
 Use `Trailing(frame, owner, paint)` to build a custom trailing control. Register instances and connections with `owner:Give` and call `paint(function(palette) ... end)` to keep colors current. A custom `window:Flyout` can supply `Paint(content, palette)` alongside `Build`. The picker, settings rows and color controls export Options and Handle types.
 
+### Custom fonts
+
+Roblox cannot use Segoe UI, so Vitra draws its text in Builder Sans. Where the [sUNC](https://docs.sunc.io/) file functions exist, it can load a font file instead. Set the font before creating the first window:
+
+```luau
+-- Selawik is Microsoft's open replacement for Segoe UI, with the same letter widths.
+local font, problem = Vitra.Fonts.load(Vitra.Fonts.Selawik)
+if font then
+    Vitra:SetFont(font)
+else
+    warn(problem) -- Builder Sans stays in use.
+end
+
+local window = Vitra:CreateWindow({ Title = "Vitra" })
+```
+
+For another font, list its files. `File` is a path in the workspace folder and `Url` is a direct download link, which is fetched once and kept:
+
+```luau
+local font = Vitra.Fonts.load({
+    Name = "Segoe UI",
+    Faces = {
+        { File = "fonts/segoeui.ttf" },
+        { File = "fonts/seguisb.ttf", Weight = Enum.FontWeight.SemiBold },
+    },
+})
+```
+
+| Option | Use |
+| --- | --- |
+| `Name` | Names the family and its files |
+| `Faces` | One entry per file, with `File` or `Url`, an optional `Weight` (Regular) and `Style` (Normal) |
+| `Folder` | Where downloads and the family file go. Defaults to `Vitra/Fonts` |
+| `Scale` | Multiplies every text size. By default it comes from the font's own metrics |
+| `Host` | Your own table of file functions, for an environment that names them differently |
+
+- Vitra uses the Regular, Medium and SemiBold weights. Roblox picks the nearest one it has, so Regular and SemiBold are enough.
+- `load` needs `isfile`, `isfolder`, `makefolder`, `readfile`, `writefile` and `getcustomasset`, and `request` for a `Url`. It yields while downloading. A regular Roblox client has none of these, and `load` then returns `nil` and the reason.
+- `SetFont` yields until the font is ready. It returns `false` and the reason if Roblox cannot read the font. It also takes a `Vitra.Typeface` for a font already on Roblox, such as `{ Family = "rbxassetid://12187365364" }`, and `nil` for Builder Sans.
+- The font applies to every window created afterwards. `SetFont` errors while a window is open. JSON and log text stays in the code font.
+- Segoe UI's license does not allow sharing the file. Use a copy from your own Windows installation.
+
 ### Backdrops and player preferences
 
 Solid is opaque and untinted. Mica applies a light accent tint and Acrylic a stronger one plus translucent flyouts. The tint covers every neutral surface, including the title bar, navigation, page, cards, controls and popups, so `GetPalette()` returns the tinted colors. It eases off where a very dark accent would make secondary text hard to read. Both approximate the materials with layered fills. `Acrylic = true` still selects Acrylic when `Backdrop` is omitted. Studio may preview the beta blur on supported surfaces.
@@ -507,7 +581,7 @@ Vitra follows the [Roblox accessibility preferences](https://create.roblox.com/d
 
 ### Accent title bar and window borders
 
-Pass `AccentTitleBar = true` to `CreateWindow`, toggle it in the demo's **Appearance** tab, or call `window:SetAccentTitleBar(true)` / `window:GetAccentTitleBar()` (default `false`). In Dark and Light, the title bar uses the original accent color while controls use the active theme shade; caption text and glyphs automatically switch between black and white for contrast.
+Pass `AccentTitleBar = true` to `CreateWindow`, toggle it in the demo's **Appearance** tab, or call `window:SetAccentTitleBar(true)` / `window:GetAccentTitleBar()` (default `false`). Outside the contrast themes, the title bar uses the original accent color while controls use the active theme shade; caption text and glyphs automatically switch between black and white for contrast.
 
 ### Exact Windows accent palette
 
@@ -583,7 +657,7 @@ At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/463626
 
 - **Flux & Maid:** Vitra embeds the reactive graph from [Flux 0.6.0](https://github.com/kohltastrophe/flux/releases/tag/v0.6.0). Flux scopes own reactive effects while `Maid` directly owns UI instances, disposal, input connections, and timers. `TweenService` drives transitions, and `Vitra.Creator` remains available for callers.
 - **Logical scaling:** Desktop windows use the smaller safe-area ratio relative to 1920×1080, with a floor of `0.9×` and a cap of `1×`. Near-1080p safe areas (ratio ≥ 0.94) use native pixels. A larger Player window therefore keeps the same control sizes as a near-1080p Studio viewport. Touch-only screens retain automatic scaling up to `1.5×`. Set `Scale = 1` for fixed native pixels on any viewport, or choose a fixed scale from `0.65` to `2`.
-- **Strict Luau:** All modules under `src/` use `--!strict`. The generated `src/Core/FluxRuntime.luau` and compact standalone `dist/Vitra.luau` disable type checking because the embedded Flux runtime strips internal types.
+- **Strict Luau:** All modules under `src/` use `--!strict`, except `src/Core/Fonts.luau`, which calls functions that Roblox does not define. The generated `src/Core/FluxRuntime.luau` and compact standalone `dist/Vitra.luau` disable type checking because the embedded Flux runtime strips internal types.
 
 ```luau
 local owner = Vitra.Maid.new()
@@ -621,13 +695,27 @@ rojo build demo.project.json -o VitraDemo.rbxl
 - To regenerate `src/Core/FluxRuntime.luau` (hash-verified against upstream), run `python tools/vendor-flux.py`, then rerun `lune run tools/bundle.luau`.
 - Offline tests simulate synchronous signals and instant tweens; verify rendering, animation timing, and real device input in Roblox Studio.
 
+### Documentation site
+
+The [documentation site](https://adi0nt.github.io/Vitra/) is an [Astro Starlight](https://starlight.astro.build) project in `tools/site`. Its pages are generated from the README and `docs/` on every build, so edit those files rather than the site. The colors of the theme gallery come from `src/Core/Theme.luau`. It needs Lune and Node 22.12 or later.
+
+```bash
+cd tools/site
+npm ci
+npm run dev                                 # Local preview
+npm run build                               # Build into public/ and check every link
+npm run check                               # Type check
+```
+
+`.github/workflows/docs.yml` publishes the site to GitHub Pages from `main`.
+
 ## Demo Place
 
 Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and press **Play**. It demonstrates the controls without persisting settings or changing game audio. Its pane groups pages under categories and expandable groups, and the title bar searches them:
 
 - **General:** `PersonPicture` (switches to initials for custom display names), `InfoBadge` alert counter, preferences, and Apply dialog.
 - **Shortcuts:** Keyboard and mouse keybinds.
-- **Appearance:** Six live theme previews, checked swatches, recent colors, a custom picker with hex entry, title bar and border accents, backdrops, transparency, motion, scale, reset and notification previews.
+- **Appearance:** Live previews of all 21 themes, checked swatches, recent colors, a custom picker with hex entry, title bar and border accents, backdrops, transparency, motion, scale, reset and notification previews.
 - **Practice:** Progress bar, progress ring, navigation badge, difficulty selection, and star ratings.
 - **Schedule:** Synchronized `DatePicker`, inline `CalendarView`, and `CalendarDatePicker` flyout with `SelectorBar`, `TimePicker`, and dropdown button for in-memory session planning.
 - **Explore:** `BreadcrumbBar`, `Segmented`, `PipsPager`, `CommandBar` with overflow menu and `TeachingTip`, live `AutoSuggestBox`, masked `PasswordBox`, indeterminate `ProgressRing`, `RangeSlider`, `TagBox`, and `TreeView`.
@@ -650,6 +738,8 @@ Vitra/
     VitraDemo.rbxl              Built demo place
   docs/
     screenshots/
+  assets/
+    fonts/                      Selawik, downloaded by Vitra.Fonts.Selawik (OFL 1.1)
   examples/
     Demo.client.luau
   tests/
@@ -664,6 +754,7 @@ Vitra/
     FluentIcons.LICENSE
     icons.cjs
     vendor-flux.py
+    site/                       Documentation site (Astro Starlight)
   src/
     init.luau                   ModuleScript entry point & exported types
     Core/
@@ -673,6 +764,7 @@ Vitra/
       Config.luau
       Creator.luau
       Flux.luau
+      Fonts.luau                Font files through the sUNC functions
       FluxRuntime.luau          Generated Flux 0.6.0 subset (MIT)
       IconMasks.luau            Generated Fluent icon masks (MIT)
       JsonText.luau
@@ -704,6 +796,8 @@ Vitra/
 
 - **[Microsoft Fluent System Icons](https://github.com/microsoft/fluentui-system-icons)** — MIT License ([`tools/FluentIcons.LICENSE`](tools/FluentIcons.LICENSE)).
 - **[Flux 0.6.0](https://github.com/kohltastrophe/flux/releases/tag/v0.6.0)** — MIT License (notice embedded in [`src/Core/FluxRuntime.luau`](src/Core/FluxRuntime.luau)).
+- **[Selawik 1.01](https://github.com/microsoft/Selawik)** — SIL Open Font License 1.1 ([`assets/fonts/LICENSE.txt`](assets/fonts/LICENSE.txt)). It is not part of the library file.
+- The editor themes use the published colors of [Dracula](https://draculatheme.com), [Nord](https://www.nordtheme.com), [Gruvbox](https://github.com/morhetz/gruvbox), [Catppuccin](https://github.com/catppuccin/palette), [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme), [One Dark](https://github.com/atom/one-dark-syntax), [Monokai](https://github.com/textmate/monokai.tmbundle), [GitHub](https://github.com/primer/github-vscode-theme), [Rosé Pine](https://rosepinetheme.com) and [Solarized](https://ethanschoonover.com/solarized/). Windows XP and Windows Vista are approximations and contain no Microsoft assets. None of these projects or companies made or endorsed Vitra.
 - Window reference scaling is inspired by [Fluent Renewed](https://github.com/ActualMasterOogway/Fluent-Renewed/blob/main/src/init.luau).
 - Color, neutral alpha, and motion values follow Microsoft's WinUI 3 guidance ([color](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/color), [theme resources](https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml), [timing & easing](https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing)).
 

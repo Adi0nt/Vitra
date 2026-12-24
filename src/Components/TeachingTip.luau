@@ -1,6 +1,5 @@
 --!strict
 local input = game:GetService("UserInputService")
-local textService = game:GetService("TextService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -40,10 +39,10 @@ local function new(parent: UI.Scope, o: Options)
 	local titleW = width - (if hasIcon then 88 else 60)
 	local bodyW = width - 24
 	local titleH = math.ceil(
-		textService:GetTextSize(o.Title, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(titleW, 1000)).Y
+		UI.measure(o.Title, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(titleW, 1000)).Y
 	)
 	local bodyH = math.ceil(
-		textService:GetTextSize(o.Content, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(bodyW, 2000)).Y
+		UI.measure(o.Content, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(bodyW, 2000)).Y
 	)
 	local hasButtons = o.Primary ~= nil or o.Secondary ~= nil
 	local height = 16 + math.max(20, titleH) + 6 + bodyH + 14 + (if hasButtons then 44 else 0)

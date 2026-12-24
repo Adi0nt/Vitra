@@ -1,5 +1,4 @@
 --!strict
-local textService = game:GetService("TextService")
 local input = game:GetService("UserInputService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -68,7 +67,7 @@ local function new(parent: UI.Scope, o: Options)
 		local label = if capturingSig()
 			then "Press a key..."
 			else (if keySig() then describe(keySig() :: Key) else "Click to bind")
-		local size = textService:GetTextSize(label, b.TextSize, b.Font, Vector2.new(1000, 34))
+		local size = UI.measure(label, b.TextSize, b.FontFace, Vector2.new(1000, 34))
 		return math.min(math.max(math.ceil(size.X) + 24, 64), maxW)
 	end
 	local refresh = UI.trailing(s, b, widthFor)

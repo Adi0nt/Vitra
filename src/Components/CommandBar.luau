@@ -1,5 +1,4 @@
 --!strict
-local textService = game:GetService("TextService")
 local Actions = require(script.Parent.Actions)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -30,7 +29,7 @@ export type FlyoutOptions = { Anchor: GuiObject?, Primary: { Command }, Secondar
 local function commandWidth(cmd: Command): number
 	local hasIcon = cmd.Icon ~= nil and cmd.Icon ~= ""
 	local textW = math.ceil(
-		textService:GetTextSize(cmd.Title, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(400, 32)).X
+		UI.measure(cmd.Title, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(400, 32)).X
 	)
 	return (if hasIcon then 30 else 10) + textW + 12
 end

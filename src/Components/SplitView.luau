@@ -26,8 +26,8 @@ local function new(parent: UI.Scope, o: Options)
 	local paneW = math.clamp(o.PaneWidth or 176, 120, 320)
 	s.host.Size = UDim2.new(1, 0, 0, bodyH + (if hasTitle then 54 else 24))
 
-	local wrap = UI.frame(s, s.host, "SplitView", UDim2.new(1, -24, 0, bodyH))
-	wrap.Position = UDim2.fromOffset(12, if hasTitle then 42 else 12)
+	local wrap = UI.frame(s, s.host, "SplitView", UDim2.new(1, -32, 0, bodyH))
+	wrap.Position = UDim2.fromOffset(16, if hasTitle then 42 else 12)
 	wrap.ClipsDescendants = true
 	wrap.BackgroundTransparency = 0
 	local wrapStroke = UI.surface(s, wrap, Theme.Radius.Control)

@@ -1,11 +1,16 @@
 --!strict
 local Theme = require(script.Core.Theme)
 local Config = require(script.Core.Config)
+local Fonts = require(script.Core.Fonts)
 export type Palette = Theme.Palette
 export type AccentRamp = Theme.AccentRamp
 export type ConfigHandle = Config.Config
 export type ConfigOptions = Config.Options
 export type StorageAdapter = Config.StorageAdapter
+export type Typeface = Fonts.Typeface
+export type FontFile = Fonts.Face
+export type FontOptions = Fonts.Options
+export type FontHost = Fonts.Host
 local Tab = require(script.Components.Tab)
 export type BadgeKind = Tab.BadgeKind
 export type BadgeValue = Tab.BadgeValue
@@ -128,9 +133,23 @@ return table.freeze({
 	CreateWindow = function(_self: unknown, options: Window.Options): Window.Window
 		return Window.new(options)
 	end,
+	-- Sets the text font for every window created afterwards, or Builder Sans with nil. Yields while
+	-- the font loads. Returns false and the reason if Roblox cannot load it, and keeps the old font.
+	SetFont = function(_self: unknown, font: Fonts.Typeface?): (boolean, string?)
+		assert(Window.count() == 0, "Set the font before creating a window")
+		if font then
+			local ok, problem = Fonts.preload(font)
+			if not ok then
+				return false, problem
+			end
+		end
+		Theme.setTypeface(if font then font.Family else nil, if font then font.Scale else nil)
+		return true, nil
+	end,
 	Version = "0.1.0",
 	Theme = Theme,
 	Config = Config,
+	Fonts = Fonts,
 	Maid = require(script.Core.Maid),
 	Creator = require(script.Core.Creator),
 })

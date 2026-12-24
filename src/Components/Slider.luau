@@ -63,11 +63,10 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 	end
 	local display = UI.sliderNumber(s, host, "SliderNumber", digits, read, function(value)
 		set(value)
-	end)
-	local textService = game:GetService("TextService")
+	end, if extra then extra.active else nil)
 	local fmt = "%." .. digits .. "f"
 	local function measure(n: number)
-		return textService:GetTextSize(
+		return UI.measure(
 			string.format(fmt, n),
 			Theme.Typography.CaptionSize,
 			Theme.Typography.Body,
@@ -197,8 +196,7 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		thumb.Position = UDim2.new(ratio, inset, 0.5, 0)
 		if tip then
 			tip.Text = string.format(fmt, value)
-			local bounds = game:GetService("TextService")
-				:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(1000, 28))
+			local bounds = UI.measure(tip.Text, tip.TextSize, tip.FontFace, Vector2.new(1000, 28))
 			tip.Size = UDim2.fromOffset(math.max(36, math.ceil(bounds.X) + 18), 28)
 			positionTip()
 		end

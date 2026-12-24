@@ -109,19 +109,21 @@ local function build(parent: UI.Scope, host: Frame, key: string, v: Segment): Ce
 		end,
 	}
 end
+local HEIGHT = 32
 local function new(parent: UI.Scope, o: Options, closed: () -> ()): Handle
 	local s = UI.child(parent)
 	s.owner:Give(closed)
-	local host = UI.frame(s, parent.host, "StatusBar", UDim2.new(1, 0, 0, 32))
-	host.Position = UDim2.new(0, 0, 1, -32)
+	local host = UI.frame(s, parent.host, "StatusBar", UDim2.new(1, 0, 0, HEIGHT))
+	host.Position = UDim2.new(0, 0, 1, -HEIGHT)
 	host.ClipsDescendants = true
 	host.ZIndex = 5
 	-- The footer edge spans the window, unlike the inset separators inside cards.
 	local top = UI.frame(s, host, "Top", UDim2.new(1, 0, 0, 1))
 	top.BackgroundTransparency = 0
 	UI.paint(s, function(p)
-		top.BackgroundColor3 = p.StrokeDefault
-		top.Size = UDim2.new(1, 0, 0, Theme.StrokeWidth / s.ctx.scale())
+		top.BackgroundColor3 = p.LayerStroke
+		-- As a share of the bar. An offset under one unit is cut to nothing above 100% scale.
+		top.Size = UDim2.fromScale(1, Theme.StrokeWidth / s.ctx.scale() / HEIGHT)
 	end)
 	local cells: { Cell } = {}
 	local function width(v: Segment): number?

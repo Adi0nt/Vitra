@@ -1,5 +1,4 @@
 --!strict
-local textService = game:GetService("TextService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -170,7 +169,7 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 	for i, name in names do
 		local hasIcon = icons[i] ~= nil and icons[i] ~= ""
 		local textW = math.ceil(
-			textService:GetTextSize(name, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(300, 28)).X
+			UI.measure(name, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(300, 28)).X
 		)
 		local w = math.max(48, textW + (if hasIcon then 38 else 22))
 		itemWidths[i] = w
@@ -196,7 +195,7 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 		local w = if track.AbsoluteSize.X > 0 then track.AbsoluteSize.X / s.ctx.scale() else totalIdeal
 		local slot = (w - 6) / #names
 		local goalPos = UDim2.fromOffset(3 + math.round((i - 1) * slot), 3)
-		local goalSize = UDim2.fromOffset(math.max(1, math.round(slot)), 28)
+		local goalSize = UDim2.new(0, math.max(1, math.round(slot)), 1, -6)
 		if snap then
 			cancel()
 			thumb.Position = goalPos
@@ -232,7 +231,7 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 		lbl.TextSize = Theme.Typography.BodySize
 		lbl.TextXAlignment = Enum.TextXAlignment.Center
 		local textW = math.ceil(
-			textService:GetTextSize(name, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(300, 28)).X
+			UI.measure(name, Theme.Typography.BodySize, Theme.Typography.Heading, Vector2.new(300, 28)).X
 		)
 		local glyph: GuiObject? = nil
 		if hasIcon then

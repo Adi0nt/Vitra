@@ -94,6 +94,7 @@ function setVolumeEnabled(on: boolean)
 end
 options:AddSlider({
 	Title = "Bass boost",
+	Icon = "volume",
 	Min = 0,
 	Max = 12,
 	Default = 6,
@@ -153,7 +154,7 @@ end)
 keys:AddKeybind({
 	Title = "Mute music",
 	Description = "Press to toggle",
-	Icon = "keyboard",
+	Icon = "music",
 	Default = Enum.KeyCode.M,
 	Mode = "Toggle",
 	Callback = function(muted: boolean)
@@ -163,7 +164,7 @@ keys:AddKeybind({
 keys:AddKeybind({
 	Title = "Push to talk",
 	Description = "Hold to speak",
-	Icon = "keyboard",
+	Icon = "volume",
 	Default = Enum.UserInputType.MouseButton2,
 	Mode = "Hold",
 	Callback = function(active: boolean)
@@ -239,6 +240,27 @@ local themes = display:AddThemePicker({
 	Title = "Theme previews",
 	Default = window:GetTheme(),
 	Callback = function(name)
+		window:SetTheme(name)
+	end,
+})
+local extra: { Vitra.ThemeName } = {}
+for i, name in Vitra.Theme.Names do
+	-- The first six are in the picker above.
+	if i > 6 then
+		table.insert(extra, name)
+	end
+end
+local moreThemes = display:AddSettingsExpander({
+	Title = "More themes",
+	Icon = "color",
+	Description = "Editor palettes, seasons and older versions of Windows.",
+})
+local morePicker = moreThemes.Content:AddThemePicker({
+	Title = "More theme previews",
+	Themes = extra,
+	Default = window:GetTheme(),
+	Callback = function(name)
+		window:SetAccent(nil)
 		window:SetTheme(name)
 	end,
 })
@@ -330,6 +352,7 @@ local backdrop = effects:AddDropdown({
 } :: Vitra.SingleDropdownOptions & Vitra.ControlOptions)
 local transparency = effects:AddToggle({
 	Title = "Transparency effects",
+	Icon = "eye",
 	Default = window:GetTransparencyEffects(),
 	Description = "Applies to Mica and Acrylic. Contrast themes stay opaque.",
 	Callback = function(value)
@@ -343,6 +366,7 @@ local transparency = effects:AddToggle({
 })
 local scale = effects:AddDropdown({
 	Title = "Interface scale",
+	Icon = "search",
 	Values = { "Automatic", "75%", "85%", "90%", "100%", "110%", "125%" },
 	Default = "Automatic",
 	Callback = function(choice: string)
@@ -355,6 +379,7 @@ local scale = effects:AddDropdown({
 } :: Vitra.SingleDropdownOptions & Vitra.ControlOptions)
 local motion = effects:AddDropdown({
 	Title = "Motion",
+	Icon = "play",
 	Description = "Reduced keeps color fades and skips movement.",
 	Values = { "Roblox preference", "Full", "Reduced", "Off" },
 	Default = "Roblox preference",
@@ -384,7 +409,11 @@ table.insert(demoPaint, function()
 	syncing = true
 	local settings = window:GetAppearance()
 	themes:SetValue(settings.Theme, true)
-	local selected = if settings.Accent then window:GetAccent() else Vitra.Theme.Dark.AccentBase
+	morePicker:SetValue(settings.Theme, true)
+	local base = Vitra.Theme.Palettes[settings.Theme]
+	local selected = if settings.Accent
+		then window:GetAccent()
+		else (if base.IsContrast then Vitra.Theme.Dark else base).AccentBase
 	swatches:SetValue(selected, true)
 	local recent: { Color3 } = {}
 	for _, hex in settings.RecentColors or {} do
@@ -417,11 +446,13 @@ local pin = notices:AddToggleButton({
 })
 local tint = notices:AddToggle({
 	Title = "Tint notification backgrounds",
+	Icon = "color",
 	Description = "Use the status color behind each message",
 	Default = false,
 })
 notices:AddDropdown({
 	Title = "Notification position",
+	Icon = "open",
 	Values = { "BottomRight", "BottomLeft", "Bottom", "TopRight", "TopLeft", "Top" },
 	Default = "BottomRight",
 	Callback = function(position)
@@ -463,9 +494,9 @@ local practice = window:AddTab({ Title = "Practice", Icon = "vitra:star", Badge 
 local session = practice:AddSection({ Title = "Practice session" })
 local completed = 0
 local target = 5
-local meter = session:AddProgressBar({ Title = "Round progress", Icon = "monitor" })
+local meter = session:AddProgressBar({ Title = "Round progress", Icon = "history" })
 local ring =
-	session:AddProgressRing({ Title = "Completion ring", Description = "Mirrors finished rounds", Default = 0 })
+	session:AddProgressRing({ Title = "Completion ring", Icon = "checkCircle", Description = "Mirrors finished rounds", Default = 0 })
 local function refresh()
 	local pct = 100 * completed / target
 	meter:SetValue(pct)
@@ -475,6 +506,7 @@ local function refresh()
 end
 session:AddNumberBox({
 	Title = "Rounds",
+	Icon = "number",
 	Integer = true,
 	Min = 1,
 	Max = 20,
@@ -488,6 +520,7 @@ session:AddNumberBox({
 local celebrate = session:AddCheckBox({ Title = "Notify me when the session ends", Default = true })
 session:AddButton({
 	Label = "Practice",
+	Icon = "star",
 	Title = "Finish round",
 	Style = "Accent",
 	Callback = function()
@@ -503,6 +536,7 @@ session:AddButton({
 })
 session:AddButton({
 	Label = "Start over",
+	Icon = "refresh",
 	Title = "Reset",
 	Callback = function()
 		completed = 0
@@ -512,9 +546,10 @@ session:AddButton({
 local review = practice:AddSection({ Title = "Session feedback" })
 local difficulty =
 	review:AddRadioButtons({ Title = "Difficulty", Values = { "Easy", "Normal", "Hard" }, Default = "Normal" })
-local stars = review:AddRatingControl({ Title = "Session rating" })
+local stars = review:AddRatingControl({ Title = "Session rating", Icon = "star" })
 review:AddButton({
 	Label = "Feedback",
+	Icon = "edit",
 	Title = "Preview",
 	Callback = function()
 		local score = stars:GetValue()
@@ -534,12 +569,12 @@ local function syncDate(value: string)
 		view:SetValue(value)
 	end
 end
-local day = plan:AddDatePicker({ Title = "Session date", Callback = syncDate })
-local start = plan:AddTimePicker({ Title = "Start time", Default = "09:00" })
+local day = plan:AddDatePicker({ Title = "Session date", Icon = "calendar", Callback = syncDate })
+local start = plan:AddTimePicker({ Title = "Start time", Icon = "clock", Default = "09:00" })
 local dates = schedule:AddSection({ Title = "Calendar" })
 local monthView = dates:AddCalendarView({ Title = "Choose a day", Default = day:GetValue(), Callback = syncDate })
 local quickDate =
-	dates:AddCalendarDatePicker({ Title = "Quick selection", Default = day:GetValue(), Callback = syncDate })
+	dates:AddCalendarDatePicker({ Title = "Quick selection", Icon = "calendar", Default = day:GetValue(), Callback = syncDate })
 dateViews = { day, monthView, quickDate }
 local saved = schedule:AddSection({ Title = "Saved session" })
 local description = saved:AddParagraph({
@@ -556,6 +591,7 @@ local function savePlan()
 end
 saved:AddDropDownButton({
 	Label = "Session actions",
+	Icon = "save",
 	Title = "Manage plan",
 	Style = "Accent",
 	Items = {
@@ -608,13 +644,14 @@ crumbs = navSection:AddBreadcrumbBar({
 })
 local layoutMode = navSection:AddSegmented({
 	Title = "View mode",
+	Icon = "grid",
 	Values = {
 		{ Title = "List", Icon = "list" },
 		{ Title = "Grid", Icon = "grid" },
 	},
 	Default = "List",
 })
-local pager = navSection:AddPipsPager({ Title = "Preview page", Count = 4, Default = 1 })
+local pager = navSection:AddPipsPager({ Title = "Preview page", Icon = "document", Count = 4, Default = 1 })
 local tipAnchor: typeof(window:TeachingTip({ Title = "", Content = "" }))? = nil
 navSection:AddCommandBar({
 	Title = "Quick commands",
@@ -673,6 +710,7 @@ navSection:AddCommandBar({
 })
 navSection:AddAutoSuggestBox({
 	Title = "Jump to area",
+	Icon = "search",
 	Description = "Filter settings sections",
 	Placeholder = "Search sections...",
 	Suggestions = { "General", "Shortcuts", "Appearance", "Practice", "Schedule", "Notifications", "Audio" },
@@ -692,11 +730,13 @@ security:AddPasswordBox({
 })
 local activity = security:AddProgressRing({
 	Title = "Sync status",
+	Icon = "refresh",
 	Description = "Indeterminate loading indicator",
 	Indeterminate = true,
 })
 security:AddToggle({
 	Title = "Syncing",
+	Icon = "plug",
 	Default = true,
 	Callback = function(on: boolean)
 		activity:SetIndeterminate(on)

@@ -1,5 +1,4 @@
 --!strict
-local textService = game:GetService("TextService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local UI = require(script.Parent.Parent.Core.UI)
 local AutoSuggest = require(script.Parent.AutoSuggest)
@@ -97,7 +96,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		local joined = table.concat(selected, ", ")
 		if o.Multi and #selected > 1 then
 			local avail = math.max(1, b.Size.X.Offset - 50)
-			local measured = textService:GetTextSize(joined, b.TextSize, b.Font, Vector2.new(10000, 32))
+			local measured = UI.measure(joined, b.TextSize, b.FontFace, Vector2.new(10000, 32))
 			if measured.X > avail then
 				b.Text = string.format("%d selected", #selected)
 				return

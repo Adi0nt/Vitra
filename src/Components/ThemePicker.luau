@@ -33,9 +33,9 @@ local function miniature(s: UI.Scope, button: TextButton, name: Theme.Name, sele
 	outline.ZIndex = 2
 	UI.round(s, outline, 6)
 	local rim = UI.hairline(s.owner, outline, s.ctx.scale)
-	local title = block(panel, "PreviewCaption", 0, 0, 1, 0.21, 5)
+	local title = block(panel, "PreviewCaption", 0, 0, 1, 0.21, 6)
 	local dot = block(panel, "PreviewIcon", 0.06, 0.08, 0.08, 0.06, 2)
-	local page = block(panel, "PreviewPage", 0.29, 0.23, 0.71, 0.77, 4)
+	local page = block(panel, "PreviewPage", 0.29, 0.23, 0.71, 0.77, 6)
 	local item = block(panel, "PreviewSelection", 0.04, 0.34, 0.2, 0.1, 2)
 	local line = block(panel, "PreviewNavigation", 0.05, 0.53, 0.14, 0.05, 2)
 	local heading = block(page, "PreviewHeading", 0.1, 0.14, 0.46, 0.09, 2)
@@ -67,7 +67,7 @@ local function miniature(s: UI.Scope, button: TextButton, name: Theme.Name, sele
 		panel.BackgroundColor3 = q.LayerFillAlt
 		title.BackgroundColor3 = if accented then q.AccentBase else panel.BackgroundColor3
 		dot.BackgroundColor3 = if accented then Theme.accentInk(q.AccentBase) else q.TextPrimary
-		rim.Color = if accented then q.AccentBase else q.StrokeStrong
+		rim.Color = if accented then q.AccentBase elseif q.IsContrast then q.DialogStroke else q.StrokeStrong
 		page.BackgroundColor3 = q.LayerFillDefault
 		page.BackgroundTransparency = alpha * 0.6
 		card.BackgroundColor3 = q.CardFillDefault
@@ -86,17 +86,19 @@ end
 
 local function new(parent: UI.Scope, o: Options): Handle
 	local names = table.clone(o.Themes or defaults)
-	assert(#names > 0 and (not o.Default or table.find(names, o.Default)), "Expected a selectable theme")
+	-- A theme from another picker is a valid value. It only leaves every tile here unselected.
+	local initial: Theme.Name = o.Default or names[1]
+	assert(#names > 0 and Theme.Palettes[initial], "Expected a theme")
 	for i, name in names do
 		assert(Theme.Palettes[name] and table.find(names, name) == i, "Invalid or duplicate theme")
 	end
 	local s = UI.row(parent, o.Title, 0)
-	local read, write = Flux.signal(o.Default or names[1])
+	local read, write = Flux.signal(initial)
 	local function set(name: Theme.Name, silent: boolean?)
 		if s.owner:IsDestroyed() or read() == name then
 			return
 		end
-		assert(table.find(names, name), "Theme not in picker")
+		assert(Theme.Palettes[name], "Unknown theme")
 		write(name)
 		if not silent and o.Callback then
 			o.Callback(name)

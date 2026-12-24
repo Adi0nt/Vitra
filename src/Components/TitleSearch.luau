@@ -1,7 +1,6 @@
 --!strict
 -- The WinUI title bar search box: page titles plus any extra suggestions.
 local input = game:GetService("UserInputService")
-local textService = game:GetService("TextService")
 local AutoSuggest = require(script.Parent.AutoSuggest)
 local Tab = require(script.Parent.Tab)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -23,6 +22,8 @@ export type Config = {
 	title: TextLabel,
 	-- Caption color, which follows an accent title bar.
 	ink: (typeof(Theme.Dark)) -> Color3,
+	-- The title bar's own color, which shows through the resting search box.
+	backing: (typeof(Theme.Dark)) -> Color3,
 	inset: number,
 	-- Where the title starts, after the back and pane buttons.
 	leading: number,
@@ -40,7 +41,7 @@ local HEIGHT = 32
 local function new(parent: UI.Scope, config: Config): Handle
 	local s = UI.child(parent, config.header)
 	local options = config.options
-	local box, shell = UI.field(s, config.header, options.Placeholder or "Search", nil, true, nil, "search")
+	local box, shell = UI.field(s, config.header, options.Placeholder or "Search", nil, true, nil, "search", config.backing)
 	shell.Name = "TitleSearch"
 	box.Name = "TitleSearchInput"
 	local toggle = UI.ghostButton(s, config.header, "TitleSearchButton", UDim2.fromOffset(40, 36))
@@ -118,7 +119,7 @@ local function new(parent: UI.Scope, config: Config): Handle
 		if title.Text ~= measured then
 			measured = title.Text
 			titleWidth =
-				textService:GetTextSize(measured, title.TextSize, Theme.Typography.Body, Vector2.new(10000, 20)).X
+				UI.measure(measured, title.TextSize, Theme.Typography.Body, Vector2.new(10000, 20)).X
 		end
 		local right = width - config.captions - 8
 		-- A long title gives up room before the search box does.

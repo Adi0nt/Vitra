@@ -183,7 +183,7 @@ local function new(parent: UI.Scope, o: Options)
 		if not usable then
 			return
 		end
-		local colors = Theme.syntax(p)
+		local colors = p.Syntax
 		local first, last = box.CursorPosition or -1, box.SelectionStart or -1
 		if not focused or first < 1 or last < 1 then
 			first, last = 0, 0

@@ -147,6 +147,7 @@ local function attach(
 	local footer = list(parent, navigation, "FooterItems", 4, ITEM_GAP)
 	rail.Selectable = false
 	footer.Selectable = false
+	local railPad = create(parent, "UIPadding", rail, function() end)
 	local footCount = 0
 	if horizontal then
 		for _, bar in { rail, footer } do
@@ -198,8 +199,7 @@ local function attach(
 		end
 		tooltipOwner = ownerEntry
 		tooltip.Text = labelText
-		local textService = game:GetService("TextService")
-		local bounds = textService:GetTextSize(labelText, tooltip.TextSize, tooltip.Font, Vector2.new(320, 28))
+		local bounds = UI.measure(labelText, tooltip.TextSize, tooltip.FontFace, Vector2.new(320, 28))
 		local w = math.max(40, math.ceil(bounds.X) + 18)
 		local viewSize = ctx.view.AbsoluteSize / factor
 		local x = (button.AbsolutePosition.X + button.AbsoluteSize.X - ctx.view.AbsolutePosition.X) / factor + 8
@@ -321,7 +321,6 @@ local function attach(
 		local top = if profile then 8 + math.round(56 * fraction) else 8
 		local edge = 4 + math.round(4 * fraction)
 		rail.Position = UDim2.fromOffset(edge, top)
-		rail.Size = UDim2.new(1, -edge * 2, 1, -top - 8)
 		footer.Visible = footCount > 0
 		local wanted = footCount * ITEM_STRIDE
 		if horizontal then
@@ -413,7 +412,10 @@ local function attach(
 			footer.Position = UDim2.new(1, -reserve - endPad, 0, 6)
 			footer.Size = UDim2.new(0, reserve, 1, -12)
 		else
-			rail.Size = UDim2.new(1, -edge * 2, 1, -top - 8 - reserve)
+			-- Without a footer the list scrolls to the bottom edge, with the margin inside it.
+			local below = if footCount > 0 then 8 + reserve else 0
+			railPad.PaddingBottom = UDim.new(0, if footCount > 0 then 0 else 8)
+			rail.Size = UDim2.new(1, -edge * 2, 1, -top - below)
 			footer.Position = UDim2.new(0, edge, 1, -reserve - 8)
 			footer.Size = UDim2.new(1, -edge * 2, 0, reserve)
 		end
@@ -536,6 +538,10 @@ local function attach(
 		-- CanvasPosition and AbsoluteSize both use screen pixels under UIScale.
 		local top = before * ctx.scale()
 		local bottom = top + ITEM_HEIGHT * ctx.scale()
+		if target == rail then
+			-- Keep the margin the list has at its end, so the item does not touch the edge.
+			bottom += railPad.PaddingBottom.Offset * ctx.scale()
+		end
 		local y = target.CanvasPosition.Y
 		if top < y or bottom > y + height then
 			target.CanvasPosition = Vector2.new(0, if top < y then top else bottom - height)
@@ -905,10 +911,10 @@ local function attach(
 			local compact = cw > 0 and cw < 420
 			local short = content.AbsoluteSize.Y / ctx.scale() < 340
 			-- Keep the title and cards on the same center line at the 1000px card cap.
-			local gutter = if compact then 14 else 24
+			local gutter = if compact then 14 elseif cw < 640 then Theme.Space.Page else 36
 			local margin = if options.FullWidth then gutter else math.max(gutter, math.floor((cw - 1000) / 2))
 			if setWide then
-				setWide(cw - 2 * margin >= 816)
+				setWide(cw - 2 * margin >= 792)
 			end
 			local top = if short then 6 elseif compact then 12 else 18
 			local titleHeight = if short then 28 else 36
@@ -919,10 +925,10 @@ local function attach(
 			topY = top + titleHeight + (if short then 6 else 14)
 			pagePad.PaddingRight = UDim.new(0, margin - 4)
 			pagePad.PaddingBottom = UDim.new(0, if compact then 16 else 20)
-			rule.Position = UDim2.fromOffset(margin, topY - 2)
-			rule.Size = UDim2.new(1, -2 * margin, 0, 1)
+			rule.Position = UDim2.fromOffset(0, topY - 1)
+			rule.Size = UDim2.new(1, 0, 0, 1)
 			place(progress)
-			page.Size = UDim2.new(1, -padLeft - 4, 1, -topY - 6)
+			page.Size = UDim2.new(1, -padLeft - 4, 1, -topY)
 		end
 		layoutPage()
 		owner:Give(content:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPage))
@@ -950,7 +956,7 @@ local function attach(
 		end
 		UI.paint(scope, function(p)
 			fade.BackgroundColor3 = p.LayerFillDefault
-			rule.BackgroundColor3 = p.CardStroke
+			rule.BackgroundColor3 = p.Divider
 		end)
 		local function activate(value: boolean)
 			active = value
@@ -1283,8 +1289,11 @@ local function attach(
 		local owner = addDecoration("NavigationHeader", HEADER_HEIGHT, function(_, scope, row)
 			label = UI.label(scope, row, title, false, "HeaderText")
 			label.FontFace = Theme.Typography.SemiBoldFace
-			label.Position = UDim2.fromOffset(12, 0)
-			label.Size = UDim2.new(1, -20, 1, 0)
+			label.Position = UDim2.fromOffset(12, 4)
+			label.Size = UDim2.new(1, -20, 1, -4)
+			UI.paint(scope, function(p)
+				label.TextColor3 = p.TextSecondary
+			end)
 		end)
 		return {
 			SetTitle = function(_self: Header, value: string)

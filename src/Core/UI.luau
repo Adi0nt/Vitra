@@ -63,10 +63,14 @@ export type Scope = {
 	dividers: { DividerEntry }?,
 	-- Each row is its own card, as in Windows Settings, instead of sharing one with dividers.
 	cards: boolean?,
+	-- How far an expander's surface reaches past its indented rows on the left and right.
+	bleed: (() -> (number, number))?,
 	-- False while this row, or an expander around it, is disabled.
 	enabled: (() -> boolean)?,
 	lastRow: RowState?,
 	lastControl: Scope?,
+	-- The least height a one-line row takes here.
+	height: number?,
 }
 export type Handle = { Destroy: (self: unknown) -> () }
 local UI = {}
@@ -156,17 +160,33 @@ local function focusVisual(ctx: Context, radius: number | "Pill"): Frame
 		f.Name = "FocusVisual"
 		f.BackgroundTransparency = 1
 		f.BorderSizePixel = 0
-		f.Size = UDim2.new(1, 4, 1, 4)
-		f.Position = UDim2.fromOffset(-2, -2)
+		-- FocusVisualMargin is -3: one pixel for the inner line, then two for the outer one.
+		f.Size = UDim2.new(1, 2, 1, 2)
+		f.Position = UDim2.fromOffset(-1, -1)
 		f.ZIndex = 99
 	end)
-	UI.corner(cache.owner, ring, if radius == "Pill" then "Pill" else radius + 2)
+	UI.corner(cache.owner, ring, if radius == "Pill" then "Pill" else radius + 1)
 	local stroke = create(cache.owner, "UIStroke", ring, function(l: UIStroke)
 		l.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	end)
+	-- A thin line in the opposite color keeps the ring visible on accent fills.
+	local inner = create(cache.owner, "Frame", ring, function(f: Frame)
+		f.Name = "FocusInner"
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Size = UDim2.fromScale(1, 1)
+	end)
+	UI.corner(cache.owner, inner, if radius == "Pill" then "Pill" else radius + 1)
+	local innerStroke = UI.hairline(cache.owner, inner, ctx.scale)
 	Flux.effect(cache.owner, function()
-		stroke.Color = ctx.palette().FocusStroke
-		stroke.Thickness = 2 / ctx.scale()
+		local p = ctx.palette()
+		stroke.Color = p.FocusStroke
+		stroke.Thickness = math.max(2, math.round(2 * ctx.scale())) / ctx.scale()
+		innerStroke.Color = if p.IsContrast
+			then p.LayerFillAlt
+			elseif p.IsDark then Color3.new()
+			else Color3.new(1, 1, 1)
+		innerStroke.Transparency = if p.IsContrast then 0 else 0.3
 	end)
 	cache.rings[radius] = ring
 	return ring
@@ -271,10 +291,30 @@ function UI.toneColor(p: Palette, tone: Tone?): Color3
 		elseif tone == "Error" then p.StatusError
 		else p.TextPrimary
 end
--- Pass semibold for headings. Bold is the nearest face this API measures, and is never narrower.
+-- GetTextSize only knows the fonts in Enum.Font, so a custom family goes through GetTextBoundsAsync.
+-- That one does not yield here, because Vitra:SetFont loads the family first.
+local bounds: GetTextBoundsParams? = nil
+function UI.measure(text: string, size: number, font: Enum.Font | Font, room: Vector2): Vector2
+	local kind = Theme.Typography
+	local heavy = font == kind.Heading or (typeof(font) == "Font" and font.Weight.Value >= 600)
+	if kind.Custom then
+		local params = bounds or Instance.new("GetTextBoundsParams")
+		bounds = params
+		params.Text = text
+		params.Size = size
+		params.Font = if heavy then kind.SemiBoldFace else kind.BodyFace
+		params.Width = room.X
+		local ok, result = pcall(textService.GetTextBoundsAsync, textService, params)
+		if ok then
+			return result
+		end
+	end
+	return textService:GetTextSize(text, size, if heavy then kind.Heading else kind.Body, room)
+end
+-- Pass semibold for headings. Bold is the nearest face Enum.Font has, and is never narrower.
 function UI.textWidth(text: string, size: number?, semibold: boolean?): number
 	return math.ceil(
-		textService:GetTextSize(
+		UI.measure(
 			text,
 			size or Theme.Typography.BodySize,
 			if semibold then Theme.Typography.Heading else Theme.Typography.Body,
@@ -453,7 +493,7 @@ end
 -- translucent overlay so it follows the fill rather than the content card.
 function UI.paintFlyout(p: Palette, panel: GuiObject, stroke: UIStroke)
 	panel.BackgroundColor3 = p.FlyoutFillDefault
-	stroke.Color = if p.IsContrast then p.StrokeStrong else Color3.new()
+	stroke.Color = if p.IsContrast then p.TextPrimary else Color3.new()
 	stroke.Transparency = p.FlyoutStrokeTransparency
 end
 -- WinUI 3 elevation halo for floating surfaces (flyouts, dialogs, toasts).
@@ -473,7 +513,7 @@ function UI.shadow(
 	if hasNativeShadow then
 		local sh: any = create(s.owner, "UIShadow", panel, function(v: any)
 			v.Name = "ElevationShadow"
-			shadowProperties(v,blur or 14,offsetY or 4)
+			shadowProperties(v,blur or 16,offsetY or 8)
 		end)
 		UI.paint(s, function(p)
 			sh.Color = p.Shadow
@@ -725,6 +765,7 @@ function UI.button(
 			then (if filled then p.TextOnAccentDisabled else p.TextDisabled)
 			elseif highlighted then (if down then p.TextOnAccentSecondary else p.TextOnAccent)
 			elseif down or (active and not active()) then p.TextSecondary
+			elseif p.IsContrast then p.StrokeStrong
 			else p.TextPrimary
 		b.TextTransparency = 0
 		local customBorder = if borderOverride then borderOverride(p) else nil
@@ -1018,7 +1059,7 @@ end
 -- The strong lower edge of a text control. WinUI draws it as part of the border, so it runs the
 -- full width and bends with the corners. A strip that clips a rounded rectangle does the same.
 function UI.underline(s: Scope, shell: Frame): (Palette, boolean, boolean, boolean?) -> ()
-	local strip = UI.frame(s, shell, "Focus", UDim2.new(1, 0, 0, 1))
+	local strip = UI.frame(s, shell, "Focus", UDim2.new())
 	strip.AnchorPoint = Vector2.new(0, 1)
 	strip.Position = UDim2.fromScale(0, 1)
 	strip.ClipsDescendants = true
@@ -1029,10 +1070,24 @@ function UI.underline(s: Scope, shell: Frame): (Palette, boolean, boolean, boole
 	UI.round(s, edge, Theme.Radius.Control)
 	local grow, stopGrow = UI.tween(s, strip)
 	local tint, stopTint = UI.tween(s, edge)
+	local thick = false
+	-- An offset would round to one or two pixels depending on where the row lands at a fractional
+	-- scale, so the height is a share of the field instead.
+	local function thickness(): UDim2
+		local scale = s.ctx.scale()
+		local height = if shell.AbsoluteSize.Y > 0 then shell.AbsoluteSize.Y else Theme.ControlHeight * scale
+		local pixels = if thick then math.max(2, math.round(2 * scale)) else Theme.StrokeWidth
+		return UDim2.fromScale(1, pixels / height)
+	end
+	s.owner:Give(shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		stopGrow()
+		strip.Size = thickness()
+	end))
 	return function(p: Palette, focused: boolean, visible: boolean, snap: boolean?)
 		strip.Visible = visible
+		thick = focused
 		local color = if focused then (if p.IsContrast then p.FocusStroke else p.AccentFillDefault) else p.StrokeStrong
-		local size = UDim2.new(1, 0, 0, if focused then 2 else 1)
+		local size = thickness()
 		if snap then
 			stopGrow()
 			stopTint()
@@ -1053,7 +1108,11 @@ function UI.field(
 	leftPad: number?,
 	clearable: boolean?,
 	numberName: string?,
-	trailingIcon: string?
+	trailingIcon: string?,
+	-- The surface behind the field, when it is not a card.
+	backing: ((Palette) -> Color3)?,
+	-- Reports whether the setting is in use. The value of an unused one is dimmed.
+	active: (() -> boolean)?
 ): (TextBox, Frame)
 	local shell = UI.frame(s, parent, "Field", UDim2.new(1, 0, 0, Theme.ControlHeight))
 	local stroke = UI.surface(s, shell, Theme.Radius.Control)
@@ -1121,11 +1180,16 @@ function UI.field(
 			shell.BackgroundTransparency = if visible then 0 else 1
 			stroke.Enabled = visible
 		end
-		box.TextColor3 = if disabled then p.TextDisabled elseif visible then p.TextPrimary else p.TextSecondary
+		box.TextColor3 = if disabled
+			then p.TextDisabled
+			elseif visible then p.TextPrimary
+			elseif active and not active() then p.TextDisabled
+			else p.TextSecondary
 		box.PlaceholderColor3 = if disabled then p.TextDisabled else p.TextSecondary
 		local fill = if disabled
 			then p.ControlFillDisabled
 			elseif focused then p.ControlFillFocused
+			elseif backing then Theme.buttonFill(p, backing(p), false, hover, false)
 			elseif hover then p.ControlFillHover
 			else p.ControlFillDefault
 		if snap then
@@ -1162,8 +1226,16 @@ function UI.field(
 end
 -- Typed values go through the same setter as a drag. Keep partial input
 -- local until focus leaves so a minus sign or decimal point can be entered.
-function UI.sliderNumber(s: Scope, host: GuiObject, name: string, digits: number, read: () -> number, commit: (number) -> ()): Frame
-	local box, shell = UI.field(s, host, "", 3, false, name)
+function UI.sliderNumber(
+	s: Scope,
+	host: GuiObject,
+	name: string,
+	digits: number,
+	read: () -> number,
+	commit: (number) -> (),
+	active: (() -> boolean)?
+): Frame
+	local box, shell = UI.field(s, host, "", 3, false, name, nil, nil, active)
 	box.TextXAlignment = Enum.TextXAlignment.Center
 	box.TextSize = Theme.Typography.CaptionSize
 	local fmt = "%." .. digits .. "f"
@@ -1716,26 +1788,38 @@ function UI.rowSelection(s: Scope, row: TextButton, select: (boolean, boolean?) 
 end
 -- Align separators with the content gutter and keep them one screen pixel
 -- thick even when a row wraps or an expander changes height.
-function UI.cardDivider(s: Scope, row: Frame, name: string): Frame
-	local line = UI.frame(s, row, name, UDim2.new(1, -32, 0, 0))
-	line.Position = UDim2.fromOffset(16, 0)
+-- Runs from edge to edge of the card, like the top border of a SettingsExpander item.
+function UI.cardDivider(s: Scope, row: Frame, name: string, bleed: (() -> (number, number))?): Frame
+	local line = UI.frame(s, row, name, UDim2.new(1, 0, 0, 0))
 	line.BackgroundTransparency = 0
 	UI.paint(s, function(p)
 		line.BackgroundColor3 = p.Divider
 	end)
-	local lastH = -1
+	local lastH, lastLeft, lastRight = -1, -1, -1
 	local function thickness()
 		local h = row.AbsoluteSize.Y
-		if h > 0 and h ~= lastH then
-			lastH = h
-			line.Size = UDim2.new(1, -32, Theme.StrokeWidth / h, 0)
+		local left, right = 0, 0
+		if bleed then
+			left, right = bleed()
+		end
+		if h > 0 and (h ~= lastH or left ~= lastLeft or right ~= lastRight) then
+			lastH, lastLeft, lastRight = h, left, right
+			line.Position = UDim2.fromOffset(-left, 0)
+			line.Size = UDim2.new(1, left + right, Theme.StrokeWidth / h, 0)
 		end
 	end
-	thickness()
+	Flux.effect(s.owner, thickness)
 	s.owner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(thickness))
 	return line
 end
 
+-- Where a row puts its 20px icon and the text beside it. A narrow row uses less of its width.
+function UI.columns(width: number, icon: boolean): (number, number)
+	if width < 350 then
+		return 16, if icon then 52 else 16
+	end
+	return 18, if icon then 58 else 16
+end
 -- WinUI SettingsCard: a 4px corner, a hairline and the card fill.
 function UI.card(s: Scope, row: Frame)
 	UI.round(s, row, Theme.Radius.Control)
@@ -1761,7 +1845,9 @@ function UI.row(
 	-- The row draws its own surface, or none, so it gets no settings card.
 	bare: boolean?,
 	-- Room for a second control at the right, given the row's width.
-	beside: ((number) -> number)?
+	beside: ((number) -> number)?,
+	-- The row is the top of a card that something else draws.
+	header: boolean?
 ): Scope
 	local s = UI.child(parent)
 	local around = parent.enabled
@@ -1776,6 +1862,9 @@ function UI.row(
 	if parent.cards and not bare then
 		UI.card(s, row)
 	end
+	local rowMinimum = if header or (parent.cards and not bare) then Theme.Row.Card else Theme.Row.Item
+	s.height = rowMinimum
+	s.bleed = parent.bleed
 	-- Only the group paints its background. A row never overlaps the
 	-- outside corners or cuts a notch into the next row.
 	local dividers = parent.dividers
@@ -1796,7 +1885,7 @@ function UI.row(
 		end
 	end
 	if dividers then
-		local divider = UI.cardDivider(s, row, "Divider")
+		local divider = UI.cardDivider(s, row, "Divider", parent.bleed)
 		local hasPrior = false
 		for i = #dividers, 1, -1 do
 			if dividers[i].row.Visible ~= false then
@@ -1886,14 +1975,14 @@ function UI.row(
 			end
 			lastW, lastScale = w, sc
 			local narrow = w < 350 and not isInline
-			local left = if glyph and w >= 235 then 52 else 16
+			local iconX, left = UI.columns(w, glyph ~= nil and w >= 235)
 			local below = isInline and inlineWidth == nil and w < 350 and detail ~= nil
 			local trailingW = if isInline then (inlineWidth or 104) else math.min(220, math.floor(w * 0.45)) + 32
 			local labelOffset = -left - (if narrow then 16 else trailingW) - (if beside then beside(w) else 0)
 			local labelWidth = math.max(1, math.floor(w + labelOffset) - 2)
 			if labelWidth ~= lastLabelW or labelText ~= lastLabelText then
 				local lMeasured =
-					textService:GetTextSize(labelText, label.TextSize, label.Font, Vector2.new(labelWidth, 10000))
+					UI.measure(labelText, label.TextSize, label.FontFace, Vector2.new(labelWidth, 10000))
 				lastLabelExtra = math.max(0, math.ceil(lMeasured.Y) + 2 - 20)
 				lastLabelW = labelWidth
 				lastLabelText = labelText
@@ -1913,7 +2002,7 @@ function UI.row(
 				local width = math.max(1, math.floor(w + inset) - 2)
 				if width ~= lastMeasureW or detailText ~= lastMeasureText then
 					local measured =
-						textService:GetTextSize(detailText, detail.TextSize, detail.Font, Vector2.new(width, 10000))
+						UI.measure(detailText, detail.TextSize, detail.FontFace, Vector2.new(width, 10000))
 					lastExtra = math.max(0, math.ceil(measured.Y) + 4 - 20)
 					lastMeasureW = width
 					lastMeasureText = detailText
@@ -1924,12 +2013,15 @@ function UI.row(
 				lastMeasureText = detailText
 			end
 			local rowH = (
-				if narrow then (if detail then 98 else 78) elseif below then 76 else (if detail then 60 else 56)
+				if narrow
+					then (if detail then 98 else 78)
+					elseif below then 76
+					else math.max(rowMinimum, if detail then 56 else 0)
 			) + labelExtra + extra + (if narrow and UI.isTouchOnly() then 6 else 0)
 			if glyph then
 				glyph.Visible = w >= 235
 				glyph.Position =
-					UDim2.fromOffset(16, if narrow then 11 elseif below then 20 else math.round((rowH - 20) / 2))
+					UDim2.fromOffset(iconX, if narrow then 11 elseif below then 20 else math.round((rowH - 20) / 2))
 			end
 			if narrow then
 				label.Position = UDim2.fromOffset(left, 10)
@@ -1943,7 +2035,7 @@ function UI.row(
 				end
 			elseif detail then
 				local blockH = 38 + labelExtra + extra
-				local topY = math.max(10, math.round((rowH - blockH) / 2))
+				local topY = math.max(9, math.round((rowH - blockH) / 2))
 				label.Position = UDim2.fromOffset(left, topY)
 				detail.Position = UDim2.fromOffset(left, topY + 18 + labelExtra)
 			else
@@ -2436,7 +2528,7 @@ function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string
 			-- Long values wrap at the WinUI 320px limit instead of losing their tail.
 			local viewSize = s.ctx.view.AbsoluteSize / f
 			local wrapWidth = math.max(1, math.min(320, viewSize.X - 24))
-			local bounds = textService:GetTextSize(labelText, tip.TextSize, tip.Font, Vector2.new(wrapWidth, 10000))
+			local bounds = UI.measure(labelText, tip.TextSize, tip.FontFace, Vector2.new(wrapWidth, 10000))
 			local w = math.max(40, math.ceil(bounds.X) + 18)
 			local h = math.clamp(math.ceil(bounds.Y) + 14, 28, 220)
 			local pos = (target.AbsolutePosition - s.ctx.view.AbsolutePosition) / f

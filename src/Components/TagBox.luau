@@ -1,5 +1,4 @@
 --!strict
-local textService = game:GetService("TextService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -97,7 +96,7 @@ local function new(parent: UI.Scope, o: Options)
 		local sub: UI.Scope = { owner = chipOwner, ctx = s.ctx, host = chipHost }
 		for i, tag in tags do
 			local textW = math.ceil(
-				textService:GetTextSize(tag, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(260, 26)).X
+				UI.measure(tag, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(260, 26)).X
 			) + 6 -- Allow for glyph rounding at fractional scales.
 			local slot = UI.frame(sub, chipHost, "Slot_" .. tag, UDim2.fromOffset(textW + 34, 32))
 			slot.LayoutOrder = i

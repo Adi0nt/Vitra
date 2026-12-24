@@ -1,6 +1,5 @@
 --!strict
 local input = game:GetService("UserInputService")
-local textService = game:GetService("TextService")
 local Flux = require(script.Parent.Parent.Core.Flux)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
@@ -84,7 +83,7 @@ local function new(parent: UI.Scope, o: Options)
 	local formatPair = "%." .. digits .. "f – %." .. digits .. "f"
 	local function pairWidth(value: number)
 		local text = string.format(formatPair, value, value)
-		return textService:GetTextSize(
+		return UI.measure(
 			text,
 			Theme.Typography.CaptionSize,
 			Theme.Typography.Body,
@@ -169,7 +168,7 @@ local function new(parent: UI.Scope, o: Options)
 		local val = if which == "low" then lowSig() else highSig()
 		local thumb = if which == "low" then lowThumb else highThumb
 		tip.Text = string.format("%." .. digits .. "f", val)
-		local bounds = textService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(1000, 28))
+		local bounds = UI.measure(tip.Text, tip.TextSize, tip.FontFace, Vector2.new(1000, 28))
 		tip.Size = UDim2.fromOffset(math.max(36, math.ceil(bounds.X) + 18), 28)
 		local ratio = if max > min then (val - min) / (max - min) else 0
 		local f = s.ctx.scale()

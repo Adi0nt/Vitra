@@ -6,13 +6,13 @@ local Flux = require(script.Parent.Parent.Core.Flux)
 export type CheckOptions = { Title: string, Default: boolean?, Callback: ((boolean) -> ())? }
 export type RadioOptions = { Title: string, Values: { string }, Default: string?, Callback: ((string) -> ())? }
 
-local function stack(s: UI.Scope)
+local function stack(s: UI.Scope, pad: number, inset: number)
 	s.host.AutomaticSize = Enum.AutomaticSize.Y
-	local body = UI.frame(s, s.host, "Choices", UDim2.new(1, -16, 0, 0))
-	body.Position = UDim2.fromOffset(8, 8)
+	local body = UI.frame(s, s.host, "Choices", UDim2.new(1, -8 - inset, 0, 0))
+	body.Position = UDim2.fromOffset(inset, pad)
 	body.AutomaticSize = Enum.AutomaticSize.Y
 	UI.list(s, body, 0)
-	local gap = UI.frame(s, body, "BottomInset", UDim2.fromOffset(1, 8))
+	local gap = UI.frame(s, body, "BottomInset", UDim2.fromOffset(1, pad))
 	gap.LayoutOrder = 1000000
 	s.host = body
 end
@@ -71,7 +71,8 @@ end
 
 local function check(parent: UI.Scope, o: CheckOptions)
 	local s = UI.row(parent, o.Title, 0)
-	stack(s)
+	-- The box shares a column with the icons of the rows around it.
+	stack(s, ((s.height or Theme.Row.Item) - 32) / 2, 10)
 	local read, write = Flux.signal(o.Default == true)
 	local function set(value: boolean)
 		if s.owner:IsDestroyed() or value == read() then
@@ -108,7 +109,7 @@ local function radio(parent: UI.Scope, o: RadioOptions)
 	local initial = o.Default or items[1]
 	assert(valid[initial], "Radio buttons require a valid selection")
 	local s = UI.row(parent, o.Title, 0)
-	stack(s)
+	stack(s, 8, 8)
 	local header = UI.frame(s, s.host, "GroupTitle", UDim2.new(1, 0, 0, 28))
 	header.AutomaticSize = Enum.AutomaticSize.Y
 	local heading = UI.label(s, header, o.Title, false)

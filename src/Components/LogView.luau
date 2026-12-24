@@ -70,8 +70,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 
 	-- Commands ---------------------------------------------------------------------------------
 
-	local bar = UI.frame(s, s.host, "LogCommands", UDim2.new(1, -24, 0, 36))
-	bar.Position = UDim2.fromOffset(12, top + 4)
+	local bar = UI.frame(s, s.host, "LogCommands", UDim2.new(1, -32, 0, 36))
+	bar.Position = UDim2.fromOffset(16, top + 4)
 	local right = 0
 	local function command(title: string, icon: string, run: () -> ()): UI.CommandButton
 		local part = UI.commandButton(s, bar, "Log" .. title, title, icon, true, {})
@@ -177,8 +177,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 
 	-- Messages -----------------------------------------------------------------------------------
 
-	local panel = UI.frame(s, s.host, "LogPanel", UDim2.new(1, -24, 0, height))
-	panel.Position = UDim2.fromOffset(12, top + BAR)
+	local panel = UI.frame(s, s.host, "LogPanel", UDim2.new(1, -32, 0, height))
+	panel.Position = UDim2.fromOffset(16, top + BAR)
 	panel.BackgroundTransparency = 0
 	UI.round(s, panel, Theme.Radius.Control)
 	local stroke = UI.hairline(s.owner, panel, s.ctx.scale)

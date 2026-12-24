@@ -159,6 +159,14 @@ local function settingsCard(parent: UI.Scope, o: SettingsCardOptions): SettingsC
 		-- Sits under the labels, so its hover and press fills cover the whole card.
 		local surface = UI.ghostButton(row, row.host, "SettingsCardButton", UDim2.fromScale(1, 1))
 		surface.ZIndex = 0
+		local bleed = row.bleed
+		if bleed then
+			Flux.effect(row.owner, function()
+				local left, right = bleed()
+				surface.Position = UDim2.fromOffset(-left, 0)
+				surface.Size = UDim2.new(1, left + right, 1, 0)
+			end)
+		end
 		local chevron = UI.icon(row, row.host, o.ActionIcon or "chevronRight", 0, 0, nil, 12)
 		if chevron then
 			chevron.Name = "ActionIcon"
@@ -415,6 +423,9 @@ local function withSplitters(s: UI.Scope)
 end
 
 export type SettingsExpanderOptions = ExpanderOptions
+local CHEVRON_WIDTH = 36
+-- Items in an open settings expander start under the header's title and end at its control.
+local ITEM_INDENT = 42
 local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?)
 	local s = UI.row(parent, o.Title, 0)
 	-- Only the chevron lights up. The header itself keeps the card fill, as in WinUI.
@@ -424,8 +435,19 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 	local measured: GuiObject? = nil
 	if (settings or o.Trailing) and not o.HeaderBuilder then
 		-- Use the same wrapping and narrow layout as a standalone settings row.
-		local host = UI.frame(s, s.host, "SettingsHeader", UDim2.new(1, -36, 0, 0))
-		local row = UI.row(UI.child(s, host), o.Title, 60, o.Icon, o.Description, not o.Trailing, 16)
+		local host = UI.frame(s, s.host, "SettingsHeader", UDim2.new(1, -CHEVRON_WIDTH, 0, 0))
+		local row = UI.row(
+			UI.child(s, host),
+			o.Title,
+			60,
+			o.Icon,
+			o.Description,
+			not o.Trailing,
+			16,
+			nil,
+			nil,
+			parent.cards == true
+		)
 		measured = row.host
 		if o.Trailing then
 			trailing(row, o.Trailing)
@@ -435,8 +457,8 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 		content.Position = UDim2.fromOffset(12, 0)
 		o.HeaderBuilder(content)
 	else
-		local icon = UI.icon(s, header, o.Icon, 12, 14, nil, 20)
-		local inset = if icon then 48 else 12
+		local icon = UI.icon(s, header, o.Icon, 14, 14, nil, 20)
+		local inset = if icon then 54 else 12
 		local title = UI.label(s, header, o.Title, false)
 		title.Position = UDim2.fromOffset(inset, 0)
 		title.Size = UDim2.new(1, -inset - 42, 1, 0)
@@ -478,13 +500,31 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 		clip.BackgroundColor3 = p.LayerFillDefault
 	end)
 	local body = UI.frame(s, clip, "ExpandedContent", UDim2.new(1, 0, 0, 0))
+	local bleed: (() -> (number, number))? = nil
 	if settings then
-		body.Position = UDim2.fromOffset(24, 0)
-		body.Size = UDim2.new(1, -24, 0, 0)
+		local leftInset, setLeft = Flux.signal(0)
+		local rightInset, setRight = Flux.signal(0)
+		local function place()
+			local width = s.host.AbsoluteSize.X / s.ctx.scale()
+			-- A narrow card gives the space back to the controls, first on the right. The left edge
+			-- follows the header, which leaves its wide layout below 350.
+			local left = if width >= 350 + CHEVRON_WIDTH then ITEM_INDENT else 0
+			local right = if width >= 420 then CHEVRON_WIDTH else 0
+			setLeft(left)
+			setRight(right)
+			body.Position = UDim2.fromOffset(left, 0)
+			body.Size = UDim2.new(1, -left - right, 0, 0)
+		end
+		Flux.effect(s.owner, place)
+		s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+		bleed = function()
+			return leftInset(), rightInset()
+		end
 	end
 	body.AutomaticSize = Enum.AutomaticSize.Y
 	local list = UI.list(s, body, 0)
-	local child: UI.Scope = { host = body, owner = s.owner, ctx = s.ctx, dividers = {}, enabled = s.enabled }
+	local child: UI.Scope =
+		{ host = body, owner = s.owner, ctx = s.ctx, dividers = {}, enabled = s.enabled, bleed = bleed }
 	local opened = o.Default == true
 	local amount = if opened then 1 else 0
 	local function layout()

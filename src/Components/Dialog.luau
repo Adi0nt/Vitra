@@ -1,5 +1,4 @@
 --!strict
-local textService = game:GetService("TextService")
 local input = game:GetService("UserInputService")
 local guiService = game:GetService("GuiService")
 local Theme = require(script.Parent.Parent.Core.Theme)
@@ -30,7 +29,7 @@ local function new(parent: UI.Scope, o: Options)
 	local slots = math.max(2, count)
 	-- WinUI sizes the dialog to its content, between 320 and 548px.
 	local function measure(text: string, size: number, font: Enum.Font, width: number): Vector2
-		return textService:GetTextSize(text, size, font, Vector2.new(width, 10000))
+		return UI.measure(text, size, font, Vector2.new(width, 10000))
 	end
 	local button = 0
 	for _, entry in actions do

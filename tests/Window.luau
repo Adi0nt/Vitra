@@ -545,7 +545,9 @@ w:SetScale(nil)
 assert(w:GetScale() == 0.9)
 w:SetScale(1)
 local border = objects.WindowBorder
-assert(not w:GetAccentTitleBar() and border.UIStroke.Color == core.Theme.Dark.StrokeDefault)
+-- Windows outlines a window with a translucent gray, not with the stroke its controls use.
+assert(not w:GetAccentTitleBar() and border.UIStroke.Color == core.Theme.Dark.DialogStroke)
+assert(border.UIStroke.Transparency == core.Theme.Dark.DialogStrokeTransparency)
 assert(border.Parent == shell and border.Size == rb.UDim2.fromScale(1, 1) and border.ZIndex > 1)
 assert(not shell.UIStroke and not border.Active and border.BackgroundTransparency == 1)
 w:SetAccentTitleBar(true)
@@ -553,14 +555,15 @@ assert(objects.TitleBar.BackgroundTransparency == 0)
 for _, color in { rb.Color3.new(1, 1, 1), rb.Color3.new(0, 0, 0) } do
 	w:SetAccent(color)
 	assert(objects.TitleBar.BackgroundColor3 == color and border.UIStroke.Color == color)
+	assert(border.UIStroke.Transparency == 0)
 	assert(objects.Title.TextColor3 == core.Theme.accentInk(color))
 	assert(objects.Bar.BackgroundColor3 == objects.Title.TextColor3)
 end
 w:SetAccent(nil)
 w:SetAccentTitleBar(false)
-assert(border.UIStroke.Color == core.Theme.Dark.StrokeDefault)
+assert(border.UIStroke.Color == core.Theme.Dark.DialogStroke)
 w:SetTheme("Light")
-assert(border.UIStroke.Color == core.Theme.Light.StrokeDefault)
+assert(border.UIStroke.Color == core.Theme.Light.DialogStroke and border.UIStroke.Transparency > 0)
 w:SetTheme("Dark")
 assert(objects.TitleBar.BackgroundTransparency == 1 and objects.Title.TextColor3 == core.Theme.Dark.TextPrimary)
 assert(shell.Position.X.Offset == 260)
@@ -600,6 +603,14 @@ assert(shell.Size.X.Offset == 344 and w.Navigation.Size.X.Offset == 0)
 assert(w.Content.Size.X.Offset == 0 and not w.Navigation.Visible)
 objects.ToggleNavigation.Activated.fire()
 assert(w.Navigation.Size.X.Offset == 232 and w.Content.Size.X.Offset == 0 and objects.DismissNavigation.Visible)
+do
+	-- An overlay pane floats over the page: rounded on its open side, outlined, and with no dimming.
+	local pane = objects.PaneSurface
+	assert(pane.Visible and pane.Parent == w.Navigation.Parent and pane.Size == w.Navigation.Size)
+	assert(pane.ZIndex < w.Navigation.ZIndex and objects.DismissNavigation.BackgroundTransparency == 1)
+	assert(pane.UICorner.CornerRadius.Offset == 8 and pane.UICorner.TopLeftRadius.Offset == 0)
+	assert(pane.UIStroke.Transparency == core.Theme.Light.FlyoutStrokeTransparency)
+end
 objects.DismissNavigation.Activated.fire()
 assert(not w.Navigation.Visible and not objects.DismissNavigation.Visible)
 local a = w:AddTab({ Title = "General", Icon = "rbxassetid://123" })
@@ -661,7 +672,8 @@ objects.TabList.AbsoluteSize = rb.Vector2.new(48, 48)
 w:SetMotion("Full")
 local c = w:AddTab({ Title = "More" })
 c:Select()
-assert(objects.TabList.CanvasPosition.Y == 68)
+-- The last item keeps the list's 8px end margin in view.
+assert(objects.TabList.CanvasPosition.Y == 76)
 c:Destroy()
 assert(b:IsSelected())
 b:Destroy()
@@ -970,10 +982,14 @@ do
 	w:SetTheme(savedTheme)
 	grid:SetColumnWidth("x", 12)
 	assert(grid:GetColumnWidth("x") == 65)
+	-- The last column has no line at rest.
+	assert(objects.Edge.BackgroundTransparency == 1)
+	objects.Resize_x.MouseEnter.fire()
+	assert(objects.Edge.BackgroundTransparency == 0)
 	objects.Resize_x.MouseMoved.fire(20, 10)
 	assert(objects.ResizeHint and not objects.ResizeHint.disposed)
 	objects.Resize_x.MouseLeave.fire()
-	assert(objects.ResizeHint.disposed)
+	assert(objects.ResizeHint.disposed and objects.Edge.BackgroundTransparency == 1)
 	objects.Resize_x.InputBegan.fire(pointer(kinds.MouseButton1, 20, 10))
 	input.InputChanged.fire(pointer(kinds.MouseMovement, 54, 10))
 	input.InputEnded.fire(pointer(kinds.MouseButton1, 54, 10))
@@ -2310,6 +2326,7 @@ do
 		end,
 	})
 	assert(tv:GetSelected() == "t1" and objects.TabBridge.Visible)
+	assert(objects.TabStrip.Size.Y.Offset == 40 and objects.NextTabPage.Position.Y.Offset == 12)
 	assert(objects.TabBridge.BackgroundColor3 == objects.TabContent.BackgroundColor3)
 	assert(not objects.TabIndicator and not objects.NextTabPage.Visible)
 	objects.TabStrip.AbsoluteSize = rb.Vector2.new(240, 32)
@@ -2434,7 +2451,11 @@ assert(not objects.SliderValue.Visible)
 local field = section:AddInput({ Title = "Count", Numeric = true, Finished = true })
 local box = objects.Input
 box.Focused.fire()
-assert(objects.Focus.Size.Y.Offset == 2 and objects.Field.BackgroundColor3 == core.Theme.Dark.ControlFillFocused)
+-- The line is a share of the field, so it is a whole number of pixels at any scale.
+local function lineHeight()
+	return math.round(objects.Focus.Size.Y.Scale * objects.Field.AbsoluteSize.Y * 1000) / 1000
+end
+assert(lineHeight() == 2 and objects.Field.BackgroundColor3 == core.Theme.Dark.ControlFillFocused)
 box.Text = "30"
 box.Changed.fire()
 assert(field:GetValue() == "" and objects.ClearText.Visible)
@@ -2447,7 +2468,7 @@ objects.ClearText.Activated.fire()
 box.Changed.fire()
 assert(box.Text == "" and not objects.ClearText.Visible and field:GetValue() == "30")
 box.FocusLost.fire()
-assert(field:GetValue() == "" and objects.Focus.Size.Y.Offset == 1)
+assert(field:GetValue() == "" and lineHeight() == 1)
 local combo = section:AddDropdown({ Title = "Test", Values = { "North", "South" }, Search = true })
 local chooseBtn = objects.Choose
 chooseBtn.Activated.fire()
@@ -3002,7 +3023,7 @@ for _, factor in { 0.9, 1.25, 2 } do
 	win:AddTab({ Title = "Two" })
 	local page = win:AddTab({ Title = "Three" })
 	page:Select()
-	near(nav.CanvasPosition.Y, 68)
+	near(nav.CanvasPosition.Y, 76)
 	local group = page:AddSection()
 	local docs = group:AddTabView({ Tabs = { { Title = "A" }, { Title = "B" } } })
 	local rail = objects.TabButtons
@@ -3083,7 +3104,7 @@ assert(not objects.Divider.Visible)
 group:AddToggle({ Title = "Next" })
 local divider = objects.Divider
 assert(divider.Visible and objects.Card.UICorner.CornerRadius.Offset == 8 and not objects.Next.UICorner)
-assert(divider.Position.X.Offset == 16 and divider.Size.X.Offset == -32)
+assert(divider.Position.X.Offset == 0 and divider.Size.X.Scale == 1 and divider.Size.X.Offset == 0)
 local cardBorder = objects.CardBorder
 assert(cardBorder.Parent == objects.Card and objects.Next.Parent == objects.CardRows)
 assert(cardBorder.Size == rb.UDim2.fromScale(1, 1) and cardBorder.ZIndex > 1)
@@ -3196,7 +3217,7 @@ local expEmpty = group:AddExpander({ Title = "EmptyExp", Icon = "" })
 assert(objects.Icon == nil and objects.Label.Position.X.Offset == 12)
 expEmpty:Destroy()
 local expImg = group:AddExpander({ Title = "ImgExp", Icon = "rbxassetid://888" })
-assert(objects.Icon ~= nil and objects.Icon.Image == "rbxassetid://888" and objects.Label.Position.X.Offset == 48)
+assert(objects.Icon ~= nil and objects.Icon.Image == "rbxassetid://888" and objects.Label.Position.X.Offset == 54)
 expImg:Destroy()
 -- P2 controls: MenuFlyout, CommandBarFlyout, SplitView, ItemsRepeater, and ProgressBar indeterminate.
 do
@@ -4298,14 +4319,21 @@ do
 		local x, y = core.Theme.luminance(a), core.Theme.luminance(b)
 		return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
 	end
-	for _, name in { "Light", "Dark", "Aquatic", "Desert", "Dusk", "Night sky" } do
+	local fixed = { "Aquatic", "Desert", "Dusk", "Night sky" }
+	assert(table.concat(core.Theme.Names, ","):find("Light,Dark,Aquatic,Desert,Dusk,Night sky,Dracula,", 1, true) == 1)
+	local total = 0
+	for _ in core.Theme.Palettes do
+		total += 1
+	end
+	assert(#core.Theme.Names == total and total == 21)
+	for _, name in core.Theme.Names do
 		local p = core.Theme.Palettes[name]
-		assert(table.isfrozen(p) and p.IsContrast == (name ~= "Light" and name ~= "Dark"))
+		assert(table.isfrozen(p) and p.IsContrast == (table.find(fixed, name) ~= nil), name)
 		for key, value in core.Theme.Dark do
 			assert(typeof(p[key]) == typeof(value), name .. " missing " .. key)
 		end
 		for _, fill in { p.AccentFillDefault, p.AccentFillHover, p.AccentFillPressed } do
-			assert(ratio(fill, p.TextOnAccent) >= (if p.IsContrast then 7 else 4.5))
+			assert(ratio(fill, p.TextOnAccent) >= 4.5)
 		end
 		for _, bg in
 			{
@@ -4325,12 +4353,14 @@ do
 				p.ControlSolid,
 			}
 		do
-			assert(ratio(bg, p.TextPrimary) >= 7)
+			local least = if p.IsContrast or name == "Light" or name == "Dark" then 7 else 6
+			assert(ratio(bg, p.TextPrimary) >= least, `{name} text: {ratio(bg, p.TextPrimary)}`)
 			if p.IsContrast then
+				assert(ratio(bg, p.TextSecondary) >= 7)
+				-- The system colors of the four themes in Windows.
 				for _, key in
 					{
-						"TextSecondary",
-						"TextDisabled",
+						"StrokeDefault",
 						"AccentText",
 						"AccentTextHover",
 						"AccentTextPressed",
@@ -4342,18 +4372,36 @@ do
 						"StatusInfo",
 					}
 				do
-					assert(ratio(bg, p[key]) >= 7, `{name} {key}: {ratio(bg, p[key])}`)
+					assert(ratio(bg, p[key]) >= 4.5, `{name} {key}: {ratio(bg, p[key])}`)
 				end
 			end
 		end
 		if p.IsContrast then
-			assert(
-				p.FocusStroke ~= p.AccentFillDefault
-					and p.TextDisabled ~= p.TextSecondary
-					and p.TextDisabled ~= p.TextPrimary
-			)
+			assert(p.FocusStroke ~= p.AccentFillDefault and p.TextDisabled ~= p.TextPrimary)
+			assert(ratio(p.CardFillDefault, p.TextDisabled) >= 4.5)
+			assert(ratio(p.CloseHover, p.TextOnAccent) >= 4.5 and ratio(p.ClosePressed, p.TextOnAccent) >= 4.5)
 			assert(core.Theme.withAccent(p, rb.Color3.new()) == p)
 			assert(ratio(p.AccentBase, core.Theme.accentInk(p.AccentBase)) >= 7)
+		elseif name ~= "Light" and name ~= "Dark" then
+			-- The borrowed colors read on every surface, also under Mica, Acrylic and a chosen accent.
+			for _, accent in { false, rb.Color3.fromHex("E81123"), rb.Color3.fromHex("001F5C") } do
+				for _, amount in { 0, 0.045, 0.12 } do
+					local q = core.Theme.withMaterial(p, accent or nil, amount)
+					for _, fill in { q.AccentFillDefault, q.AccentFillHover, q.AccentFillPressed } do
+						assert(ratio(fill, q.TextOnAccent) >= 4.5, name)
+					end
+					for _, surface in
+						{ "LayerFillAlt", "LayerFillDefault", "CardFillDefault", "FlyoutFillDefault", "DialogFill" }
+					do
+						for _, ink in
+							{ "TextPrimary", "TextSecondary", "AccentText", "StatusSuccess", "StatusWarning", "StatusError" }
+						do
+							local value = ratio(q[surface], q[ink])
+							assert(value >= 4.5, `{name} {ink} on {surface} at {amount}: {value}`)
+						end
+					end
+				end
+			end
 		end
 	end
 end
@@ -4424,6 +4472,50 @@ do
 	exp.Content:AddToggle({ Title = "Nested setting", Default = true })
 	local track = objects.Switch
 	assert(objects.ExpandedContent.Position.X.Offset > 0 and exp:GetValue())
+	do
+		-- SettingsCard is 68px tall with its text at 58. Items inside an expander are 52px and line up with it.
+		local cardRow, nested = objects["Sample card"], objects["Nested setting"]
+		assert(objects.ExpanderClip.Position.Y.Offset == 68 and nested.Size.Y.Offset == 52)
+		-- A description that wraps makes the card taller by the extra line.
+		assert(cardRow.Size.Y.Offset == 80)
+		local function textLeft(row, text)
+			for _, object in registry do
+				if object.Parent == row and object.Text == text then
+					return object.Position.X.Offset
+				end
+			end
+			return nil
+		end
+		assert(textLeft(cardRow, "Sample card") == 58)
+		assert(objects.ExpandedContent.Position.X.Offset + textLeft(nested, "Nested setting") == 58)
+		exp.Content:AddSettingsCard({ Title = "Open more", Clickable = true })
+		-- Rules and hover fills still reach both edges of the card.
+		for _, name in { "Divider", "SettingsCardButton" } do
+			local part = objects[name]
+			assert(part.Parent == objects["Open more"] and part.Position.X.Offset == -42, name)
+			assert(part.Size.X.Scale == 1 and part.Size.X.Offset == -objects.ExpandedContent.Size.X.Offset, name)
+		end
+		-- A narrow card gives the indent back to its controls.
+		local whole = objects.ExpanderClip.Parent
+		whole.AbsoluteSize = rb.Vector2.new(300, 200)
+		whole.Changed.fire()
+		assert(objects.ExpandedContent.Position.X.Offset == 0 and objects.Divider.Size.X.Offset == 0)
+		-- Between the two layouts the items stay under the header's title and use the space on the right.
+		whole.AbsoluteSize = rb.Vector2.new(400 * win:GetScale(), 200)
+		whole.Changed.fire()
+		assert(objects.ExpandedContent.Position.X.Offset == 42 and objects.ExpandedContent.Size.X.Offset == -42)
+		assert(objects.Divider.Position.X.Offset == -42 and objects.Divider.Size.X.Offset == 42)
+		whole.AbsoluteSize = rb.Vector2.new(800, 200)
+		whole.Changed.fire()
+		local group = win:AddTab({ Title = "Joined" }):AddSection({ Layout = "Group" })
+		group:AddToggle({ Title = "Joined row", Icon = "color" })
+		assert(objects["Joined row"].Size.Y.Offset == 52)
+		group:AddToggle({ Title = "Joined detail", Description = "More" })
+		assert(objects["Joined detail"].Size.Y.Offset == 56)
+		local inner = objects.FocusInner.UIStroke
+		assert(inner.Color == rb.Color3.new() and math.abs(inner.Transparency - 0.3) < 0.001)
+		assert(objects.FocusVisual.Position.X.Offset == -1 and objects.FocusVisual.Size.X.Offset == 2)
+	end
 	objects.Expand_Nested.Activated.fire()
 	assert(not exp:GetValue() and not objects.ExpanderClip.Visible)
 	exp:SetValue(true)
@@ -4447,6 +4539,13 @@ do
 	input.InputBegan.fire({ KeyCode = rb.Enum.KeyCode.ButtonA, UserInputType = kinds.Gamepad1 }, false)
 	assert(picker:GetValue() == "Dark" and win:GetTheme() == "Dark")
 	gui.SelectedObject = nil
+	-- A theme without a tile here is still a valid value, and no tile keeps its check.
+	win:SetTheme("Dracula")
+	picker:SetValue("Dracula", true)
+	assert(picker:GetValue() == "Dracula" and win:GetPalette().IsDark and not objects.ThemeCheck.Visible)
+	assert(not pcall(picker.SetValue, picker, "Nope"))
+	win:SetTheme("Dark")
+	picker:SetValue("Dark", true)
 	local oldCount = measurements
 	gui.PreferredTextSize = { Name = "Largest" }
 	gui.PreferredTransparency = 0
@@ -4502,7 +4601,7 @@ do
 	assert(panel.BackgroundTransparency > 0 and not panel.disposed)
 	win:SetTheme("Desert")
 	assert(panel.BackgroundTransparency == 0 and paintColor == core.Theme.Palettes.Desert.AccentFillDefault)
-	assert(panel.UIStroke.Color == core.Theme.Palettes.Desert.StrokeStrong)
+	assert(panel.UIStroke.Color == core.Theme.Palettes.Desert.TextPrimary)
 	flyout:Destroy()
 	for _, name in { "Aquatic", "Desert", "Dusk", "Night sky" } do
 		objects["Theme_" .. name].Activated.fire()
@@ -4719,7 +4818,7 @@ do
 	local editor = section:AddJsonEditor({ Title = "Code", Default = '{"a": 1}' })
 	local box, colored, mask = objects.Input, objects.JsonColors, objects.JsonMask
 	assert(colored.Visible and not mask.Visible and box.TextTransparency == 1)
-	assert(string.find(colored.Text, '<font color="#' .. core.Theme.syntax(dark).Key:ToHex(), 1, true))
+	assert(string.find(colored.Text, '<font color="#' .. dark.Syntax.Key:ToHex(), 1, true))
 	box.Focused.fire()
 	assert(mask.Visible and box.TextTransparency == 0, "Roblox hides the caret with the text")
 	box.SelectionStart, box.CursorPosition = 2, 5

@@ -171,11 +171,14 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		fill.BackgroundColor3 = p.AccentFillDefault
 	end)
 	UI.round(s, fill, "Pill")
-	local rule = UI.frame(s, header, "HeaderRule", UDim2.new(1, 0, 0, 1))
-	rule.Position = UDim2.new(0, 0, 1, -1)
+	local rule = UI.frame(s, header, "HeaderRule", UDim2.new())
+	rule.AnchorPoint = Vector2.new(0, 1)
+	rule.Position = UDim2.fromScale(0, 1)
 	rule.BackgroundTransparency = 0
 	UI.paint(s, function(p)
 		rule.BackgroundColor3 = p.Divider
+		-- One screen pixel as a share of the header. An offset of 1 can round to two.
+		rule.Size = UDim2.fromScale(1, Theme.StrokeWidth / s.ctx.scale() / 32)
 	end)
 	local loading, setLoading = Flux.signal(o.Loading == true)
 	local anim: Tween? = nil
@@ -210,6 +213,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			and (not o.Disabled or not o.Disabled(i, get(i)))
 	end
 	local widths: { [string]: number } = {}
+	local endColumn, setEndColumn = Flux.signal("")
 	local manual: { [string]: number } = {}
 	local headers: { TextButton } = {}
 	local headings: { TextLabel } = {}
@@ -735,8 +739,12 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			available -= widths[c.Id]
 		end
 		local x = 0
+		local last = ""
 		for position, j in sequence do
 			local c = o.Columns[j]
+			if not hidden[c.Id] then
+				last = c.Id
+			end
 			if
 				not hidden[c.Id]
 				and not manual[c.Id]
@@ -762,6 +770,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				frozenWidth = if x + 72 <= viewportWidth then x else 0
 			end
 		end
+		setEndColumn(last)
 		strip.Size = UDim2.fromOffset(x, 32)
 		empty.Visible = count == 0 and not loading()
 		-- The vertical scroll bar narrows the window, so columns that exactly fill it must not
@@ -1221,15 +1230,18 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			UI.resizeHint(s, grip, false)
 			grip.Position = UDim2.new(1, -9, 0, 0)
 			grip.ZIndex = 3
-			local line = UI.frame(s, grip, "Edge", UDim2.fromOffset(1, 16))
-			line.BackgroundTransparency = 0
+			local line = UI.frame(s, grip, "Edge", UDim2.new(1 / 9, 0, 0, 16))
 			local highlight = UI.tween(s, line)
 			local over = false
 			local function paintEdge()
 				local p = UI.palette(s)
+				local f = s.ctx.scale()
+				local thickness = if over then math.max(2, math.round(2 * f)) else 1
+				-- Nothing follows the last column, so its line only shows under the pointer.
+				line.BackgroundTransparency = if over or endColumn() ~= c.Id then 0 else 1
 				highlight({
 					BackgroundColor3 = if over then p.AccentFillDefault else p.Divider,
-					Size = UDim2.fromOffset(if over then 2 else 1, if over then 24 else 16),
+					Size = UDim2.new(thickness / f / 9, 0, 0, if over then 24 else 16),
 				}, Theme.Motion.Hover)
 			end
 			line.AnchorPoint = Vector2.new(0, 0.5)

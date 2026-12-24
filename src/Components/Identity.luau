@@ -212,16 +212,25 @@ end
 
 local function info(parent: UI.Scope, o: BadgeOptions)
 	local s = UI.row(parent, o.Title, 0)
-	s.host.Size = UDim2.new(1, 0, 0, 48)
-	local icon = UI.icon(s, s.host, o.Icon, 16, 14, nil, 20)
-	local left = if icon then 52 else 16
+	local height = s.height or Theme.Row.Item
+	local pad = (height - 20) / 2
+	s.host.Size = UDim2.new(1, 0, 0, height)
+	local icon = UI.icon(s, s.host, o.Icon, 18, pad, nil, 20)
 	local title = UI.label(s, s.host, o.Title, false, "BadgeTitle")
-	title.Position = UDim2.fromOffset(left, 14)
-	-- Padding on the row would pull the centered badge upward, so the label carries it.
-	title.Size = UDim2.new(1, -left - 56, 0, 34)
+	local function place()
+		local iconX, left = UI.columns(s.host.AbsoluteSize.X / s.ctx.scale(), icon ~= nil)
+		if icon then
+			icon.Position = UDim2.fromOffset(iconX, pad)
+		end
+		title.Position = UDim2.fromOffset(left, pad)
+		-- Padding on the row would pull the centered badge upward, so the label carries it.
+		title.Size = UDim2.new(1, -left - 56, 0, 20 + pad)
+	end
+	Flux.effect(s.owner, place)
+	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 	UI.wrap(title)
 	Flux.create(s.owner, "UIPadding", title, function(p: UIPadding)
-		p.PaddingBottom = UDim.new(0, 14)
+		p.PaddingBottom = UDim.new(0, pad)
 	end)
 	s.host.AutomaticSize = Enum.AutomaticSize.Y
 	local set, get = status(s, s.host, o.Value, o.Kind, false)

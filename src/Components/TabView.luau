@@ -27,6 +27,11 @@ export type Options = {
 	Callback: ((string) -> ())?,
 }
 
+local STRIP_PADDING = 8
+-- Contrast themes draw TabViewBorderBrush in the highlight color.
+local function outline(p: typeof(Theme.Dark)): Color3
+	return if p.IsContrast then p.AccentFillDefault else p.StrokeDefault
+end
 local function new(parent: UI.Scope, o: Options)
 	local hasTitle = o.Title ~= nil and o.Title ~= ""
 	local s = UI.row(parent, o.Title or "TabView", 0)
@@ -35,8 +40,8 @@ local function new(parent: UI.Scope, o: Options)
 	root.AutomaticSize = Enum.AutomaticSize.Y
 	UI.list(s, root, 0)
 	Flux.create(s.owner, "UIPadding", root, function(p: UIPadding)
-		p.PaddingLeft = UDim.new(0, 12)
-		p.PaddingRight = UDim.new(0, 12)
+		p.PaddingLeft = UDim.new(0, 16)
+		p.PaddingRight = UDim.new(0, 16)
 		p.PaddingTop = UDim.new(0, if hasTitle then 10 else 12)
 		p.PaddingBottom = UDim.new(0, 12)
 	end)
@@ -45,13 +50,18 @@ local function new(parent: UI.Scope, o: Options)
 		heading.FontFace = Theme.Typography.SemiBoldFace
 		heading.LayoutOrder = 0
 		Flux.create(s.owner, "UIPadding", heading, function(p: UIPadding)
-			p.PaddingLeft = UDim.new(0, 4)
 			p.PaddingBottom = UDim.new(0, 8)
 		end)
 	end
-	local header = UI.frame(s, root, "TabStrip", UDim2.new(1, 0, 0, 32))
+	-- 32px tabs under 8px of the strip (TabViewHeaderPadding).
+	local header = UI.frame(s, root, "TabStrip", UDim2.new(1, 0, 0, STRIP_PADDING + 32))
 	header.LayoutOrder = 1
 	header.ZIndex = 2
+	-- The strip shows the window base, so the selected tab reads as part of the page under it.
+	header.BackgroundTransparency = 0
+	local stripCorner = UI.corner(s.owner, header, Theme.Radius.Surface)
+	stripCorner.BottomLeftRadius = UDim.new(0, 0)
+	stripCorner.BottomRightRadius = UDim.new(0, 0)
 	local addSpace = if o.OnAdd then 40 else 0
 	local rail = Flux.create(s.owner, "ScrollingFrame", header, function(f: ScrollingFrame)
 		f.Name = "TabButtons"
@@ -61,7 +71,12 @@ local function new(parent: UI.Scope, o: Options)
 		f.CanvasSize = UDim2.fromOffset(0, 0)
 		f.AutomaticCanvasSize = Enum.AutomaticSize.X
 		f.ScrollBarThickness = 0
+		-- Studio still draws a bar with no thickness as a thin line.
+		f.ScrollBarImageTransparency = 1
 		f.Size = UDim2.new(1, -addSpace, 1, 0)
+	end)
+	Flux.create(s.owner, "UIPadding", rail, function(p: UIPadding)
+		p.PaddingTop = UDim.new(0, STRIP_PADDING)
 	end)
 	Flux.create(s.owner, "UIListLayout", rail, function(l: UIListLayout)
 		l.FillDirection = Enum.FillDirection.Horizontal
@@ -98,11 +113,14 @@ local function new(parent: UI.Scope, o: Options)
 		paneCorner.TopLeftRadius = UDim.new(0, 0)
 	end
 	UI.paint(s, function(p)
+		header.BackgroundColor3 = p.LayerFillAlt
 		pane.BackgroundColor3 = p.LayerFillDefault
-		paneStroke.Color = p.StrokeDefault
+		paneStroke.Color = outline(p)
 		bridge.BackgroundColor3 = pane.BackgroundColor3
 		for i, part in curves do
-			part.BackgroundColor3 = if i % 2 == 1 then pane.BackgroundColor3 else p.CardFillDefault
+			part.BackgroundColor3 = if i % 2 == 1 then pane.BackgroundColor3 else p.LayerFillAlt
+			-- The curves have no outline, so they would cut the visible one of a contrast theme.
+			part.Visible = not p.IsContrast
 		end
 	end)
 
@@ -155,7 +173,9 @@ local function new(parent: UI.Scope, o: Options)
 	local function scrollButton(forward: boolean)
 		local b =
 			UI.ghostButton(s, header, if forward then "NextTabPage" else "PreviousTabPage", UDim2.fromOffset(32, 24))
-		b.Position = if forward then UDim2.new(1, -addSpace - 32, 0, 4) else UDim2.fromOffset(0, 4)
+		b.Position = if forward
+			then UDim2.new(1, -addSpace - 32, 0, STRIP_PADDING + 4)
+			else UDim2.fromOffset(0, STRIP_PADDING + 4)
 		UI.glyph(s, b, if forward then "chevronRight" else "chevronLeft", 10, 6, function(p)
 			return p.TextSecondary
 		end, 12)
@@ -190,7 +210,7 @@ local function new(parent: UI.Scope, o: Options)
 			if overflow then
 				used = available
 			end
-			addButton.Position = UDim2.new(0, math.min(used, math.max(0, available)) + 4, 0, 4)
+			addButton.Position = UDim2.new(0, math.min(used, math.max(0, available)) + 4, 0, STRIP_PADDING + 4)
 		end
 		revealSelected()
 		placeBridge()
@@ -278,8 +298,9 @@ local function new(parent: UI.Scope, o: Options)
 			bodyText.TextWrapped = true
 			bodyText.TextTruncate = Enum.TextTruncate.None
 		end
-		local separator = UI.frame(sub, btn, "TabSeparator", UDim2.new(0, 1, 1, -16))
-		separator.Position = UDim2.new(1, -1, 0, 8)
+		local separator = UI.frame(sub, btn, "TabSeparator", UDim2.new())
+		separator.AnchorPoint = Vector2.new(1, 0)
+		separator.Position = UDim2.new(1, 0, 0, 8)
 		separator.BackgroundTransparency = 0
 		local entry: Entry
 		local function paint()
@@ -294,10 +315,11 @@ local function new(parent: UI.Scope, o: Options)
 				elseif down() then p.SubtleFillPressedTransparency
 				elseif hover() then p.SubtleFillHoverTransparency
 				else 1
-			stroke.Color = p.StrokeDefault
+			stroke.Color = outline(p)
 			stroke.Transparency = if active then 0 else 1
 			label.TextColor3 = if active then p.TextPrimary elseif down() then p.TextTertiary else p.TextSecondary
 			separator.BackgroundColor3 = p.Divider
+			separator.Size = UDim2.new(Theme.StrokeWidth / s.ctx.scale() / width, 0, 1, -16)
 			bodyFrame.Visible = active
 		end
 		local handle: TabItemHandle = {

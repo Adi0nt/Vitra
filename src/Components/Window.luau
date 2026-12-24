@@ -111,6 +111,7 @@ export type Window = {
 	Destroy: (self: Window) -> (),
 }
 local motion = Theme.Motion
+local windows = 0
 -- Focus is local to windows mounted under the same GUI parent.
 type FocusEntry = { setActive: (boolean) -> (), gui: ScreenGui, base: number }
 local groups: { [Instance]: { FocusEntry } } = setmetatable({}, { __mode = "k" }) :: any
@@ -161,6 +162,10 @@ local function trackFocus(owner: Maid.Maid, parent: Instance, shell: Frame, gui:
 end
 
 local function build(owner: Maid.Maid, options: Options): Window
+	windows += 1
+	owner:Give(function()
+		windows -= 1
+	end)
 	local parent = options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
 	local themeName: Theme.Name = if options.Theme and Theme.Palettes[options.Theme] then options.Theme else "Dark"
 	local customAccent: Theme.FrozenAccent? = Theme.snapshotAccent(options.Accent)
@@ -348,8 +353,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	if options.Subtitle then
 		local subtitle = caption(options.Subtitle, true)
 		local subtitleWidth =
-			game:GetService("TextService")
-				:GetTextSize(options.Subtitle, subtitle.TextSize, Theme.Typography.Body, Vector2.new(10000, 20)).X
+			UI.measure(options.Subtitle, subtitle.TextSize, Theme.Typography.Body, Vector2.new(10000, 20)).X
 		local separator = frame(drag, "CaptionDivider")
 		separator.BackgroundTransparency = 0
 		separator.Size = UDim2.fromOffset(1, 14)
@@ -493,19 +497,20 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local dismissPane = create(owner, "TextButton", body, function(b: TextButton)
 		b.Name = "DismissNavigation"
 		b.Size = UDim2.fromScale(1, 1)
-		b.BackgroundColor3 = Color3.new()
-		b.BackgroundTransparency = 0.78
+		b.BackgroundTransparency = 1
 		b.Text = ""
 		b.AutoButtonColor = false
 		b.Selectable = false
 		b.Visible = false
 		b.ZIndex = 3
 	end)
-	local dismissCorner = UI.corner(owner, dismissPane, 0)
-	local navSurface = frame(navigation, "PaneSurface")
-	local navCorner = UI.corner(owner, navSurface, 0)
-	navSurface.ZIndex = 0
+	-- Beside the pane rather than inside it, because the pane clips its items and would cut the shadow.
+	local navSurface = frame(body, "PaneSurface")
+	local navCorner = UI.corner(owner, navSurface, Theme.Radius.Surface)
+	navCorner.TopLeftRadius = UDim.new(0, 0)
+	navSurface.ZIndex = 3
 	navSurface.BackgroundTransparency = 0
+	local navStroke = UI.hairline(owner, navSurface, scale)
 	UI.acrylic(owner, navSurface, acrylicAmount)
 	local content = frame(body, "Content")
 	content.BackgroundTransparency = 0
@@ -535,7 +540,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	for i = 1, 2 do
 		local line = frame(grip, "Line")
 		line.AnchorPoint = Vector2.new(0.5, 0.5)
-		line.Position = UDim2.fromOffset(19 + i * 3, 19 + i * 3)
+		line.Position = UDim2.fromOffset(21 + i * 3, 21 + i * 3)
 		line.Size = UDim2.fromOffset(15 - i * 5, 1)
 		line.Rotation = -45
 		line.BackgroundTransparency = 1
@@ -552,7 +557,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 	end))
 	bind(function(p)
-		navSurface.BackgroundColor3 = p.FlyoutFillDefault
+		UI.paintFlyout(p, navSurface, navStroke)
 		-- Keep the tint and page layer independent of camera effects.
 		local alpha = amount()
 		shell.BackgroundColor3 = p.LayerFillAlt
@@ -560,11 +565,13 @@ local function build(owner: Maid.Maid, options: Options): Window
 		content.BackgroundTransparency = alpha * 0.6
 		header.BackgroundColor3 = p.AccentBase
 		header.BackgroundTransparency = if accented() then 0 else 1
-		rim.Color = if accented() then p.AccentBase else p.StrokeDefault
+		-- SurfaceStrokeColorDefault, the gray Windows draws around its windows.
+		rim.Color = if accented() then p.AccentBase else p.DialogStroke
+		rim.Transparency = if accented() then 0 else p.DialogStrokeTransparency
 		content.BackgroundColor3 = p.LayerFillDefault
-		contentTopEdge.BackgroundColor3 = p.CardStroke
-		contentLeftEdge.BackgroundColor3 = p.CardStroke
-		contentCornerStroke.Color = p.CardStroke
+		contentTopEdge.BackgroundColor3 = p.LayerStroke
+		contentLeftEdge.BackgroundColor3 = p.LayerStroke
+		contentCornerStroke.Color = p.LayerStroke
 		for _, line in gripLines do
 			line.BackgroundColor3 = p.StrokeStrong
 		end
@@ -650,7 +657,6 @@ local function build(owner: Maid.Maid, options: Options): Window
 			setPaneOpen(false)
 		end
 		dismissPane.Visible = overlay
-		dismissPane.BackgroundTransparency = 1 - 0.22 * expanded
 		navSurface.Visible = overlay
 		navigation.Visible = topNav or paneWidth > 0
 		navigation.Active = overlay
@@ -659,11 +665,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 		outlineCorner.CornerRadius = radius
 		headerCorner.TopLeftRadius = radius
 		headerCorner.TopRightRadius = radius
-		contentCorner.BottomRightRadius = radius
-		contentCorner.BottomLeftRadius = if hiddenRail then radius else UDim.new()
-		navCorner.BottomLeftRadius = radius
-		dismissCorner.BottomLeftRadius = radius
-		dismissCorner.BottomRightRadius = radius
+		-- With a status bar, the page and the pane end above the window's own corners.
+		local lower = if footer() > 0 then UDim.new() else radius
+		contentCorner.BottomRightRadius = lower
+		contentCorner.BottomLeftRadius = if hiddenRail then lower else UDim.new()
+		navCorner.BottomLeftRadius = lower
 		if closeCorner then
 			closeCorner.TopRightRadius = radius
 		end
@@ -685,6 +691,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 			edge.Visible = grip.Visible
 		end
 		navigation.Size = if topNav then UDim2.new(1, 0, 0, 48) else UDim2.new(0, paneWidth, 1, 0)
+		navSurface.Size = navigation.Size
 		if overlay then
 			setPaneOpen(true)
 		end
@@ -850,6 +857,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 		host = toastView,
 		ctx = setmetatable({ view = toastView }, { __index = ctx, __newindex = ctx }) :: any,
 	}
+	UI.shadow(root, body, navSurface, Theme.Radius.Surface, 3, nil, nil, nil, nil, function()
+		return if paneOpen() then 1 else 0
+	end)
 	UI.windowShadow(root, shell, function()
 		return if isMaximized() then 0 elseif active() then 1 else 0.45
 	end)
@@ -924,7 +934,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 		table.insert(closeLines, bar)
 	end
 	local function paintCloseGlyph()
-		local c = if closeHot() then Color3.new(1, 1, 1) else captionInk(palette())
+		local p = palette()
+		local c = if not closeHot()
+			then captionInk(p)
+			elseif p.IsContrast then p.TextOnAccent
+			else Color3.new(1, 1, 1)
 		for _, bar in closeLines do
 			bar.BackgroundColor3 = c
 		end
@@ -1097,6 +1111,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 			title = primary,
 			leading = leading,
 			ink = captionInk,
+			backing = function(p)
+				return if accented() then p.AccentBase else p.LayerFillAlt
+			end,
 			inset = inset,
 			captions = (if options.Resizable == false then 2 else 3) * capW,
 			capture = function(region: Frame)
@@ -1509,4 +1526,9 @@ local function new(options: Options): Window
 	end
 	return result
 end
-return table.freeze({ new = new })
+return table.freeze({
+	new = new,
+	count = function(): number
+		return windows
+	end,
+})

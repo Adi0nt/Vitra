@@ -150,7 +150,7 @@ do
 	for name, palette in theme.Palettes do
 		for _, amount in { 0, 0.045, 0.12 } do
 			local p = theme.withMaterial(palette, nil, amount)
-			for kind, color in theme.syntax(p) :: any do
+			for kind, color in p.Syntax :: any do
 				for _, field in { p.ControlFillDefault, p.ControlFillHover, p.ControlFillFocused } do
 					assert(theme.contrastRatio(color, field) >= 4.5, `{name} {kind} is hard to read`)
 				end
@@ -217,6 +217,123 @@ do
 	assert(flag == true and num == 99)
 	cfg:Unregister("flag")
 	assert(cfg:Snapshot().flag == nil)
+end
+-- Custom fonts, with the sUNC file functions replaced by a table.
+do
+	local serde = require("@lune/serde")
+	local environment: { [string]: any } = table.clone(roblox) :: any
+	local measured: { any } = {}
+	local broken = false
+	environment.Instance = {
+		new = function()
+			return { Destroy = function() end }
+		end,
+	}
+	environment.game = {
+		GetService = function(_, name)
+			return if name == "HttpService"
+				then {
+					JSONEncode = function(_, value)
+						return serde.encode("json", value)
+					end,
+				}
+				else {
+					GetTextBoundsAsync = function(_, params)
+						assert(not broken, "Temp read failed")
+						table.insert(measured, params.Font)
+					end,
+				}
+		end,
+	}
+	local fonts = loadSource("src/Core/Fonts.luau", environment)()
+	local files: { [string]: string }, folders: { [string]: boolean } = {}, {}
+	local requests, status = 0, 200
+	local regular = fs.readFile("assets/fonts/selawk.ttf")
+	local host = {
+		isfile = function(path)
+			return files[path] ~= nil
+		end,
+		isfolder = function(path)
+			return folders[path] == true
+		end,
+		makefolder = function(path)
+			local parent = path:match("^(.*)/")
+			assert(not parent or folders[parent], "Parents come first")
+			folders[path] = true
+		end,
+		readfile = function(path)
+			return assert(files[path])
+		end,
+		writefile = function(path, data)
+			files[path] = data
+		end,
+		getcustomasset = function(path)
+			assert(files[path], path)
+			return "rbxasset://custom/" .. path
+		end,
+		request = function(options)
+			requests += 1
+			assert(options.Method == "GET")
+			local file = options.Url:match("[^/]+$")
+			return { StatusCode = status, Body = if status == 200 then fs.readFile("assets/fonts/" .. file) else "<html>" }
+		end,
+	}
+	local function load(changes: { [string]: any }?)
+		local options = table.clone(fonts.Selawik)
+		options.Host = host
+		for key, value in changes or {} do
+			options[key] = value
+		end
+		return fonts.load(options)
+	end
+
+	local missing, reason = fonts.load(fonts.Selawik)
+	assert(missing == nil and reason:find("isfile"), reason)
+
+	-- A failed download must not leave its error page behind as a font.
+	status = 404
+	missing, reason = load()
+	assert(missing == nil and reason:find("404") and next(files) == nil, reason)
+	status, requests = 200, 0
+
+	local face = assert(load())
+	assert(face.Family == "rbxasset://custom/Vitra/Fonts/Selawik.json" and requests == 2)
+	assert(math.abs(face.Scale - 1) < 0.01, "Selawik already has the x-height Vitra sizes text for")
+	local family = serde.decode("json", files["Vitra/Fonts/Selawik.json"])
+	assert(#family.faces == 2 and family.faces[1].weight == 400 and family.faces[1].style == "normal")
+	assert(family.faces[2].assetId == "rbxasset://custom/Vitra/Fonts/Selawik-600.ttf")
+	assert(load() and requests == 2, "Fonts are downloaded once")
+	files["Vitra/Fonts/Selawik-400.ttf"] = "<html>"
+	assert(load() and requests == 3, "A damaged file is downloaded again")
+
+	-- Segoe UI has the same letters in a taller line box, so its text has to be set larger.
+	local hhea = assert(regular:find("hhea", 1, true))
+	local at = string.unpack(">I4", regular, hhea + 8) + 5
+	files["mine.ttf"] = regular:sub(1, at - 1) .. string.pack(">i2i2", 2210, -514) .. regular:sub(at + 4)
+	local tall = assert(load({ Faces = { { File = "mine.ttf" } } }))
+	assert(math.abs(tall.Scale - 1.106) < 0.01, tostring(tall.Scale))
+	assert(assert(load({ Scale = 1.05 })).Scale == 1.05)
+	files["mine.ttf"] = "wOF2"
+	missing, reason = load({ Faces = { { File = "mine.ttf" } } })
+	assert(missing == nil and reason:find("TrueType"), reason)
+	missing, reason = load({ Faces = { { File = "absent.ttf" } } })
+	assert(missing == nil and reason:find("absent.ttf"), reason)
+
+	assert(fonts.preload(face) and #measured == 3 and measured[3].Weight == roblox.Enum.FontWeight.SemiBold)
+	broken = true
+	local ok, problem = fonts.preload(face)
+	assert(not ok and problem:find("Temp read failed"), problem)
+
+	local kind = theme.Typography
+	assert(not kind.Custom and kind.BodySize == 16)
+	theme.setTypeface(tall.Family, tall.Scale)
+	assert(kind.Custom and kind.BodySize == 18 and kind.CaptionSize == 15 and kind.TitleSize == 35)
+	assert(kind.SemiBoldFace.Family == tall.Family)
+	assert(not pcall(function()
+		kind.BodySize = 1
+	end))
+	theme.setTypeface()
+	assert(not kind.Custom and kind.BodySize == 16 and kind.BodyFace.Family:find("BuilderSans"))
 end
 luau.compile(fs.readFile("examples/Demo.client.luau"))
 luau.compile(fs.readFile("src/init.luau"))

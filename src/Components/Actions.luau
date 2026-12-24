@@ -57,8 +57,7 @@ local function toggle(parent: UI.Scope, o: ToggleOptions)
 	local s = UI.row(parent, o.Label, 60, o.Icon, o.Description)
 	local read, write = Flux.signal(o.Default == true)
 	local button = UI.button(s, s.host, o.Title, false, nil, nil, nil, read)
-	local width = game:GetService("TextService")
-		:GetTextSize(o.Title, button.TextSize, button.Font, Vector2.new(1000, 32)).X
+	local width = UI.measure(o.Title, button.TextSize, button.FontFace, Vector2.new(1000, 32)).X
 	UI.trailing(s, button, function()
 		return math.max(96, math.ceil(width) + 24)
 	end)
@@ -89,11 +88,11 @@ end
 
 local function link(parent: UI.Scope, o: LinkOptions)
 	local s = UI.row(parent, o.Title, 0)
-	s.host.Size = UDim2.new(1, 0, 0, 48)
-	local width = game:GetService("TextService")
-		:GetTextSize(o.Title, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(1000, 32)).X
+	local height = s.height or Theme.Row.Item
+	s.host.Size = UDim2.new(1, 0, 0, height)
+	local width = UI.measure(o.Title, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(1000, 32)).X
 	local b = UI.ghostButton(s, s.host, o.Title, UDim2.new(1, -16, 0, 32))
-	b.Position = UDim2.fromOffset(8, 8)
+	b.Position = UDim2.fromOffset(8, (height - 32) / 2)
 	Flux.create(s.owner, "UISizeConstraint", b, function(c: UISizeConstraint)
 		c.MaxSize = Vector2.new(math.ceil(width) + 20, 32)
 	end)
@@ -129,11 +128,10 @@ local function menuHeight(items: { MenuItem }, start: number?): number
 	return math.min(504, h)
 end
 
-local textService = game:GetService("TextService")
 local MENU_WIDTH, MENU_MAX_WIDTH = 212, 380
 local function suffixWidth(accelerator: string): number
 	local size =
-		textService:GetTextSize(accelerator, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(300, 20))
+		UI.measure(accelerator, Theme.Typography.CaptionSize, Theme.Typography.Body, Vector2.new(300, 20))
 	return math.clamp(size.X + 4, 32, 96)
 end
 -- Commands at one level share a leading gutter once any of them needs it.
@@ -150,7 +148,7 @@ local function menuWidth(items: { MenuItem }): number
 	local inset, widest = menuInset(items), MENU_WIDTH
 	for _, item in items do
 		if item.Title then
-			local title = textService:GetTextSize(
+			local title = UI.measure(
 				item.Title,
 				Theme.Typography.BodySize,
 				Theme.Typography.Body,
@@ -260,6 +258,7 @@ local function fillMenu(
 			rule.BackgroundTransparency = 0
 			UI.paint(pop, function(p)
 				rule.BackgroundColor3 = p.Divider
+				rule.Size = UDim2.new(1, 2 * MENU_PAD, Theme.StrokeWidth / pop.ctx.scale(), 0)
 			end)
 			continue
 		end
@@ -281,7 +280,7 @@ local function fillMenu(
 				dot.BackgroundColor3 = if disabled then p.TextDisabled else p.TextPrimary
 			end)
 		elseif item.Checked then
-			UI.glyph(pop, row, "check", 11, (rowH - 12) / 2, function(p)
+			UI.glyph(pop, row, "check", 13, (rowH - 12) / 2, function(p)
 				return if disabled then p.TextDisabled else p.TextPrimary
 			end, 12)
 		elseif item.Swatch then
@@ -584,8 +583,7 @@ local function bar(parent: UI.Scope, o: BarOptions)
 	for i, m in o.Menus do
 		bindActions(s, m.Items)
 		local width = math.ceil(
-			game:GetService("TextService")
-				:GetTextSize(m.Title, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(1000, 32)).X
+			UI.measure(m.Title, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(1000, 32)).X
 		) + 22
 		local button = UI.ghostButton(s, rail, "Menu_" .. m.Title, UDim2.fromOffset(width, 32))
 		headers[i] = button
