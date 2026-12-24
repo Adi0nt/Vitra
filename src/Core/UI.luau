@@ -38,7 +38,7 @@ export type Context = {
 	accelerators: Accelerators?,
 	handledKey: InputObject?,
 	capture: (() -> ())?,
-	stack: Frame,
+	stack: { frame: Frame, place: (any) -> (), from: UDim2, order: number },
 	sequence: number,
 }
 export type DividerEntry = { row: Frame, line: Frame }

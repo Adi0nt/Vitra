@@ -420,6 +420,14 @@ local tint = notices:AddToggle({
 	Description = "Use the status color behind each message",
 	Default = false,
 })
+notices:AddDropdown({
+	Title = "Notification position",
+	Values = { "BottomRight", "BottomLeft", "Bottom", "TopRight", "TopLeft", "Top" },
+	Default = "BottomRight",
+	Callback = function(position)
+		window:SetNotificationPosition(position)
+	end,
+})
 local previews = notices:AddExpander({ Title = "Preview notifications", Icon = "info" })
 local palette = previews.Content
 local function previewNotification(kind: "Info" | "Success" | "Warning" | "Error", message: string)

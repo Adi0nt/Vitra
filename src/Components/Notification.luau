@@ -12,13 +12,27 @@ export type Options = {
 	Duration: number?,
 	Type: ("Info" | "Success" | "Warning" | "Error")?,
 }
-local function stack(owner: Maid.Maid, view: Frame): Frame
+export type Position = "BottomRight" | "BottomLeft" | "Bottom" | "TopRight" | "TopLeft" | "Top"
+export type Stack = {
+	frame: Frame,
+	place: (Position) -> (),
+	-- Where new cards slide in from, and whether newer ones go below (1) or above (-1).
+	from: UDim2,
+	order: number,
+}
+local corners: { [string]: Vector2 } = {
+	TopLeft = Vector2.new(0, 0),
+	Top = Vector2.new(0.5, 0),
+	TopRight = Vector2.new(1, 0),
+	BottomLeft = Vector2.new(0, 1),
+	Bottom = Vector2.new(0.5, 1),
+	BottomRight = Vector2.new(1, 1),
+}
+local function stack(owner: Maid.Maid, view: Frame, position: Position?): Stack
 	local holder = create(owner, "Frame", view, function(f: Frame)
 		f.Name = "Notifications"
 		f.BackgroundTransparency = 1
 		f.ClipsDescendants = not UI.hasNativeShadow
-		f.AnchorPoint = Vector2.one
-		f.Position = UDim2.new(1, -10, 1, -10)
 		f.Size = UDim2.new(1, -20, 1, -20)
 		f.ZIndex = 80
 	end)
@@ -31,12 +45,32 @@ local function stack(owner: Maid.Maid, view: Frame): Frame
 	create(owner, "UISizeConstraint", holder, function(c: UISizeConstraint)
 		c.MaxSize = Vector2.new(368, 10000)
 	end)
-	create(owner, "UIListLayout", holder, function(l: UIListLayout)
+	local list = create(owner, "UIListLayout", holder, function(l: UIListLayout)
 		l.SortOrder = Enum.SortOrder.LayoutOrder
-		l.VerticalAlignment = Enum.VerticalAlignment.Bottom
 		l.Padding = UDim.new(0, 8)
 	end)
-	return holder
+	local result: Stack = { frame = holder, from = UDim2.new(), order = 1 } :: any
+	-- The newest card is always nearest the edge the stack sits on.
+	function result.place(value: Position)
+		local corner = assert(corners[value], "Invalid notification position")
+		local order = if corner.Y == 0 then -1 else 1
+		holder.AnchorPoint = corner
+		holder.Position = UDim2.new(corner.X, 10 - 20 * corner.X, corner.Y, 10 - 20 * corner.Y)
+		list.VerticalAlignment = if corner.Y == 0 then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
+		result.from = if corner.X == 0.5
+			then UDim2.fromOffset(0, 24 * order)
+			else UDim2.fromOffset(96 * corner.X - 48, 0)
+		if order ~= result.order then
+			result.order = order
+			for _, slot in holder:GetChildren() do
+				if slot:IsA("GuiObject") then
+					slot.LayoutOrder = -slot.LayoutOrder
+				end
+			end
+		end
+	end
+	result.place(position or "BottomRight")
+	return result
 end
 local function status(s: UI.Scope, card: GuiObject, stroke: UIStroke, kind: string, floating: boolean?)
 	local function statusColor(p: typeof(Theme.Dark)): Color3
@@ -77,12 +111,12 @@ local function status(s: UI.Scope, card: GuiObject, stroke: UIStroke, kind: stri
 end
 local function new(parent: UI.Scope, o: Options)
 	local s = UI.child(parent)
-	local slot = UI.frame(s, s.ctx.stack, "ToastSlot", UDim2.new(1, 0, 0, 0))
+	local slot = UI.frame(s, s.ctx.stack.frame, "ToastSlot", UDim2.new(1, 0, 0, 0))
 	s.ctx.sequence += 1
-	slot.LayoutOrder = s.ctx.sequence
+	slot.LayoutOrder = s.ctx.sequence * s.ctx.stack.order
 	slot.AutomaticSize = Enum.AutomaticSize.Y
 	local card = UI.frame(s, slot, "Toast", UDim2.new(1, 0, 0, 0))
-	card.LayoutOrder = slot.LayoutOrder
+	card.LayoutOrder = s.ctx.sequence
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.ZIndex = 2
 	-- Native UIShadow follows AutomaticSize.Y and slide-in motion without sibling layout feedback.
@@ -143,9 +177,9 @@ local function new(parent: UI.Scope, o: Options)
 		return p.TextSecondary
 	end, 16)
 	UI.tooltip(s, close, "Dismiss notification")
-	-- Subtle horizontal slide-in entrance inside the layout-owned slot wrapper.
+	-- Subtle slide-in from the nearest edge, inside the layout-owned slot wrapper.
 	local enter = UI.tween(s, card)
-	card.Position = UDim2.fromOffset(48, 0)
+	card.Position = s.ctx.stack.from
 	enter({ Position = UDim2.fromOffset(0, 0) }, Theme.Motion.Slide)
 	s.owner:Give(close.Activated:Connect(function()
 		s.owner:Destroy()

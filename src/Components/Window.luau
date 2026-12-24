@@ -8,6 +8,7 @@ local Tab = require(script.Parent.Tab)
 local Core = script.Parent.Parent.Core
 local UI = require(Core.UI)
 local Notification = require(script.Parent.Notification)
+local Keybind = require(script.Parent.Keybind)
 local Dialog = require(script.Parent.Dialog)
 local TeachingTip = require(script.Parent.TeachingTip)
 local Actions = require(script.Parent.Actions)
@@ -32,6 +33,9 @@ export type FlyoutOptions = {
 	Build: (content: Frame, close: () -> ()) -> (),
 	Paint: ((Frame, typeof(Theme.Dark)) -> ())?,
 }
+-- The restored bounds in logical pixels, ready for JSON. Without X and Y the window is centered.
+export type Placement = { X: number?, Y: number?, Width: number, Height: number, Maximized: boolean? }
+export type NotificationPosition = Notification.Position
 export type Options = {
 	Parent: Instance?,
 	Title: string,
@@ -49,7 +53,10 @@ export type Options = {
 	Scale: number?,
 	Motion: UI.MotionMode?,
 	DisplayOrder: number?,
-	ToggleKey: Enum.KeyCode?,
+	ToggleKey: (Enum.KeyCode | Enum.UserInputType)?,
+	NotificationPosition: Notification.Position?,
+	-- Runs after the player moves, resizes, maximizes or restores the window.
+	PlacementChanged: ((Placement) -> ())?,
 	Resizable: boolean?,
 	SidebarCollapsed: boolean?,
 	NavigationMode: ("Left" | "Top")?,
@@ -96,6 +103,11 @@ export type Window = {
 	IsVisible: (self: Window) -> boolean,
 	SetMinimized: (self: Window, value: boolean) -> (),
 	SetSidebarCollapsed: (self: Window, value: boolean) -> (),
+	SetToggleKey: (self: Window, key: (Enum.KeyCode | Enum.UserInputType)?) -> (),
+	GetToggleKey: (self: Window) -> (Enum.KeyCode | Enum.UserInputType)?,
+	SetNotificationPosition: (self: Window, position: Notification.Position) -> (),
+	GetPlacement: (self: Window) -> Placement,
+	SetPlacement: (self: Window, placement: Placement) -> (),
 	Destroy: (self: Window) -> (),
 }
 local motion = Theme.Motion
@@ -251,6 +263,23 @@ local function build(owner: Maid.Maid, options: Options): Window
 		local factor = scale()
 		scaler.Scale = factor
 		view.Size = UDim2.fromScale(1 / factor, 1 / factor)
+	end)
+	-- Notifications have their own layer, so they still show while the window is hidden.
+	local toastGui = create(owner, "ScreenGui", nil, function(g: ScreenGui)
+		g.Name = "VitraNotifications"
+		g.ResetOnSpawn = false
+		g.DisplayOrder = (options.DisplayOrder or 1) + 100
+		g.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+		g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	end)
+	local toastView = frame(toastGui, "ToastCanvas")
+	local toastScaler = create(owner, "UIScale", toastView, function(v: UIScale)
+		v.Name = "ToastScale"
+	end)
+	Flux.effect(owner, function()
+		local factor = scale()
+		toastScaler.Scale = factor
+		toastView.Size = UDim2.fromScale(1 / factor, 1 / factor)
 	end)
 	local shell = frame(view, "Window")
 	shell.Active = true
@@ -554,6 +583,22 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local origin: Vector2? = nil
 	local position, full = Vector2.zero, requested
 	local minimized = false
+	local maximized = false
+	local function placement(): Placement
+		local at = origin
+		return {
+			X = at and at.X,
+			Y = at and at.Y,
+			Width = requested.X,
+			Height = requested.Y,
+			Maximized = maximized,
+		}
+	end
+	local function placed()
+		if options.PlacementChanged then
+			options.PlacementChanged(placement())
+		end
+	end
 	local glass: Maid.Maid? = nil
 	local function updateGlass()
 		local enabled = glassEnabled() and acrylicAmount() > 0 and gui.Enabled and not minimized
@@ -568,7 +613,6 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end
 	Flux.effect(owner, updateGlass)
 	owner:Give(gui:GetPropertyChangedSignal("Enabled"):Connect(updateGlass))
-	local maximized = false
 	local collapsed = options.SidebarCollapsed == true
 	local compact: boolean? = nil
 	local minimal: boolean? = nil
@@ -756,6 +800,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 			)
 		then
 			gesture = nil
+			if g.pos ~= position or g.size ~= full then
+				placed()
+			end
 		end
 	end))
 	owner:Give(Input.WindowFocusReleased:Connect(function()
@@ -789,7 +836,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		textRevision = revision,
 
 		sequence = 0,
-		stack = Notification.stack(owner, view),
+		stack = Notification.stack(owner, toastView, options.NotificationPosition),
 	}
 	owner:Give(Input.InputEnded:Connect(function(key)
 		if ctx.capturedInput == key then
@@ -797,6 +844,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 	end))
 	local root: UI.Scope = { owner = owner, host = view, ctx = ctx }
+	-- Tooltips on a notification belong to its layer. Everything else is shared with the window.
+	local toastRoot: UI.Scope = {
+		owner = owner,
+		host = toastView,
+		ctx = setmetatable({ view = toastView }, { __index = ctx, __newindex = ctx }) :: any,
+	}
 	UI.windowShadow(root, shell, function()
 		return if isMaximized() then 0 elseif active() then 1 else 0.45
 	end)
@@ -907,7 +960,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		paintCloseGlyph()
 	end)
 	Flux.effect(owner, layoutCaptionStrokes)
-	local function toggleMaximize()
+	local function switchMaximized()
 		if options.Resizable == false then
 			return
 		end
@@ -919,6 +972,10 @@ local function build(owner: Maid.Maid, options: Options): Window
 		sqFrame.Position = if maximized then UDim2.new(0.5, -1, 0.5, 1) else UDim2.fromScale(0.5, 0.5)
 		layoutCaptionStrokes()
 		layout()
+	end
+	local function toggleMaximize()
+		switchMaximized()
+		placed()
 	end
 	local lastTitleClick = 0
 	local lastTitlePos = Vector2.zero
@@ -1129,9 +1186,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 		setRevision(revision() + 1)
 	end)
 	observing = true
-	local window: Window = {
+	local toggleKey: (Enum.KeyCode | Enum.UserInputType)? = nil
+	local toggleListener: Maid.Maid? = nil
+	local window: Window
+	window = {
 		Notify = function(_self: Window, config: Notification.Options)
-			return Notification.new(root, config)
+			return Notification.new(toastRoot, config)
 		end,
 		Dialog = function(_self: Window, config: Dialog.Options)
 			return Dialog.new(root, config)
@@ -1366,6 +1426,52 @@ local function build(owner: Maid.Maid, options: Options): Window
 		SetSidebarCollapsed = function(_self: Window, value: boolean)
 			setCollapsed(value)
 		end,
+		SetToggleKey = function(_self: Window, key: (Enum.KeyCode | Enum.UserInputType)?)
+			toggleKey = key
+			if key == nil and toggleListener then
+				toggleListener:Destroy()
+				toggleListener = nil
+			elseif key ~= nil and not toggleListener and not owner:IsDestroyed() then
+				local listener = owner:Fork()
+				toggleListener = listener
+				listener:Give(Input.InputBegan:Connect(function(event, processed)
+					-- The key press that records a new toggle key must not also use it.
+					if processed or event == ctx.capturedInput or Keybind.identify(event) ~= toggleKey then
+						return
+					end
+					if Input:GetFocusedTextBox() ~= nil or ctx.capture ~= nil then
+						return
+					end
+					window:SetVisible(not window:IsVisible())
+				end))
+			end
+		end,
+		GetToggleKey = function(_self: Window)
+			return toggleKey
+		end,
+		SetNotificationPosition = function(_self: Window, value: Notification.Position)
+			if not owner:IsDestroyed() then
+				ctx.stack.place(value)
+			end
+		end,
+		GetPlacement = function(_self: Window): Placement
+			return placement()
+		end,
+		SetPlacement = function(_self: Window, value: Placement)
+			if owner:IsDestroyed() then
+				return
+			end
+			for _, number: any in { value.Width or false, value.Height or false, value.X or 0, value.Y or 0 } :: { any } do
+				assert(type(number) == "number" and math.abs(number) < math.huge, "Invalid window placement")
+			end
+			gesture = nil
+			requested = Vector2.new(value.Width, value.Height)
+			origin = if value.X and value.Y then Vector2.new(value.X, value.Y) else nil
+			if (value.Maximized == true) ~= maximized then
+				switchMaximized()
+			end
+			layout()
+		end,
 		Destroy = function(_self: Window)
 			owner:Destroy()
 		end,
@@ -1386,19 +1492,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 			owner:Destroy()
 		end)
 	end))
-	if options.ToggleKey then
-		local toggleKey = options.ToggleKey
-		owner:Give(Input.InputBegan:Connect(function(key, processed)
-			if processed or key.KeyCode ~= toggleKey or key.UserInputType ~= Enum.UserInputType.Keyboard then
-				return
-			end
-			if Input:GetFocusedTextBox() ~= nil or ctx.capture ~= nil then
-				return
-			end
-			window:SetVisible(not window:IsVisible())
-		end))
-	end
+	window:SetToggleKey(options.ToggleKey)
 	gui.Parent = parent
+	toastGui.Parent = parent
 	setViewport(safe.AbsoluteSize)
 	layout()
 	return window

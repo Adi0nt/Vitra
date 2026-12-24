@@ -11,6 +11,8 @@ export type Options = {
 	Default: Key?,
 	Mode: ("Toggle" | "Hold")?,
 	Callback: ((boolean) -> ())?,
+	-- Runs when the player records another key or clears it.
+	Changed: ((Key?) -> ())?,
 }
 local keyNames: { [string]: string } = {
 	MouseButton1 = "Left mouse button",
@@ -118,10 +120,13 @@ local function new(parent: UI.Scope, o: Options)
 				-- Clicking away gives up. Left click works the window itself, so it is never recorded.
 				if k == Enum.KeyCode.Escape or k == Enum.UserInputType.MouseButton1 or (clicked and not over()) then
 					cancel()
-				elseif k == Enum.KeyCode.Backspace then
-					set(nil)
 				else
-					set(k)
+					local previous = keySig()
+					local recorded: Key? = if k == Enum.KeyCode.Backspace then nil else k
+					set(recorded)
+					if o.Changed and recorded ~= previous then
+						o.Changed(recorded)
+					end
 				end
 			end
 			return
@@ -176,4 +181,4 @@ local function new(parent: UI.Scope, o: Options)
 		end,
 	}
 end
-return table.freeze({ new = new })
+return table.freeze({ new = new, identify = identify })

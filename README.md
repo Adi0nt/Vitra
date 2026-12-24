@@ -113,7 +113,9 @@ Only `Title` is required. Key options:
 - `BackButton` (`boolean`) adds a title bar back button that returns through visited pages, also on Alt+Left.
 - `Search` (`true` or `{ Placeholder, Suggestions, Callback, QuerySubmitted }`) adds a [title bar search box](#title-bar-search).
 - `Parent` (defaults to local `PlayerGui`), `DisplayOrder` (defaults to `1` so mobile movement controls stay behind the window; set `0` to share the default layer).
-- `ToggleKey` (`Enum.KeyCode?` — ignores key presses while typing in a `TextBox`, capturing a keybind, or when the event is already game-processed).
+- `ToggleKey` (`Enum.KeyCode` or a mouse `Enum.UserInputType` — ignores key presses while typing in a `TextBox`, capturing a keybind, or when the event is already game-processed).
+- `NotificationPosition` (`"BottomRight"` by default, `"BottomLeft"`, `"Bottom"`, `"TopRight"`, `"TopLeft"` or `"Top"`).
+- `PlacementChanged(placement)` runs after the player moves, resizes, maximizes or restores the window. See [window placement](#window-placement).
 
 ### Window behavior & methods
 
@@ -124,9 +126,21 @@ Only `Title` is required. Key options:
 - Selected navigation items use filled icons where available. Vertical page scrollbars fade at rest and widen on pointer approach. Document tabs share their selected surface with the page and show scroll arrows when space runs out.
 - The window fits inside the safe area with a preferred minimum of `320 × 240 px`.
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
-- **Methods:** `AddStatusBar`, `AddTab`, `AddGroup`, `AddHeader`, `AddSeparator`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `GetAppearance`, `ApplyAppearance`, `GetPalette`, `GetTransparencyEffects`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Flyout`, `AddAccelerator`, `GoBack`, `CanGoBack`, `Destroy`.
+- **Methods:** `AddStatusBar`, `AddTab`, `AddGroup`, `AddHeader`, `AddSeparator`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `GetAppearance`, `ApplyAppearance`, `GetPalette`, `GetTransparencyEffects`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `SetToggleKey(key | nil)`, `GetToggleKey`, `SetNotificationPosition`, `GetPlacement`, `SetPlacement`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Flyout`, `AddAccelerator`, `GoBack`, `CanGoBack`, `Destroy`.
 - **Mount frames:** `window.Content` and `window.Navigation`. Closing destroys the window and its descendants.
-- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `NavigationGroupOptions`, `NavigationGroupHandle`, `NavigationHeaderHandle`, `NavigationSeparatorHandle`, `SearchOptions`, `FlyoutOptions`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
+- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `NavigationGroupOptions`, `NavigationGroupHandle`, `NavigationHeaderHandle`, `NavigationSeparatorHandle`, `SearchOptions`, `FlyoutOptions`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `WindowPlacement`, `NotificationPosition`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
+
+### Window placement
+
+`window:GetPlacement()` returns the restored bounds in logical pixels as a JSON-ready table: `X`, `Y`, `Width`, `Height` and `Maximized`. `X` and `Y` are missing while the window is still centered. Pass it back to `SetPlacement` to reopen the window where the player left it. Bounds that no longer fit are moved inside the safe area.
+
+```luau
+local window = Vitra:CreateWindow({
+    Title = "Vitra",
+    PlacementChanged = function(placement) saved = placement end,
+})
+if saved then window:SetPlacement(saved) end
+```
 
 ## Tabs
 
@@ -365,7 +379,7 @@ Collapsing an expander preserves child values; destroying it disposes its childr
 - **Dialogs** size to their text between `320` and `548 px` wide. Buttons share the footer equally, and a single button sits on the right.
 - **PasswordBox:** Visual bullet masking with a reveal toggle for UI convenience (not cryptographic secret storage).
 - **Inputs & Dropdowns:** Text fields and dropdown search include a clear button that returns focus. Set `Finished = true` to commit on focus loss. Numeric fields allow signed decimals and empty text. Single-select dropdowns use an accent indicator; multi-select dropdowns use checkboxes and stay open while toggling items. Use the exported `Vitra.MultiDropdownOptions` type to preserve literal `true` when type checking.
-- **Keybind:** Click to record a keyboard key, or the right or middle mouse button while over the button. Escape or clicking away cancels, and Backspace clears. Left click is never recorded, but `Default` and `SetValue` accept it. Hold bindings end on release or focus loss.
+- **Keybind:** Click to record a keyboard key, or the right or middle mouse button while over the button. Escape or clicking away cancels, and Backspace clears. Left click is never recorded, but `Default` and `SetValue` accept it. Hold bindings end on release or focus loss. `Changed(key)` runs when the player records a different key or clears it.
 - **Slider & RangeSlider:** Show the current value while dragging, and allow clicking/focusing the readout numbers to type exact values with the same clamping, rounding, and Escape-to-cancel behavior.
 
 ## Overlays
@@ -414,6 +428,7 @@ window:CommandBarFlyout({
 })
 ```
 
+- Notifications have their own layer above the window. They still show while the window is hidden, and close when it is destroyed. The newest is nearest the screen edge.
 - `Dialog` and `Notify` return destroyable handles. `Secondary`, `Close`, `Default` and `SubContent` are optional.
 - `Flyout` shows your own content beside a control: `window:Flyout({ Anchor = button, Width = 280, Height = 160, Build = function(content, close) end })`. Vitra themes the surface, not the instances you add.
 - `TeachingTip` is non-blocking (no modal scrim); Escape or the close button dismisses without invoking either action.

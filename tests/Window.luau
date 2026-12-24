@@ -74,7 +74,7 @@ local function instance(class: string): any
 	local object: any = {
 		Enabled = true,
 		IsA = function(_, name)
-			return class == name or (name == "GuiObject" and class ~= "ScreenGui")
+			return class == name or (name == "GuiObject" and class ~= "ScreenGui" and class:sub(1, 2) ~= "UI")
 		end,
 		Destroy = function(self)
 			if not self.disposed then
@@ -91,6 +91,15 @@ local function instance(class: string): any
 				node = node.Parent
 			end
 			return false
+		end,
+		GetChildren = function(self)
+			local children = {}
+			for _, other in registry do
+				if other.Parent == self and not other.disposed then
+					table.insert(children, other)
+				end
+			end
+			return children
 		end,
 		FindFirstAncestorWhichIsA = function(self, cls)
 			return if cls == "ScrollingFrame" then { AbsolutePosition = rb.Vector2.zero } else nil
@@ -2748,6 +2757,126 @@ do
 	tip:Destroy()
 	toggled:Destroy()
 	assert(not toggled:IsVisible())
+end
+do
+	-- The toggle key can be changed from a Keybind, and recording it does not use it.
+	local keys, changes = rb.Enum.KeyCode, {}
+	local win = Window.new({ Parent = {}, Title = "Keys", Scale = 1 })
+	local gui = objects.Vitra
+	local binding = win:AddTab({ Title = "Keys" }):AddSection({ Title = "Keys" }):AddKeybind({
+		Title = "Show window",
+		Default = keys.Insert,
+		Changed = function(key)
+			table.insert(changes, if key then key.Name else "none")
+			win:SetToggleKey(key)
+		end,
+	})
+	local function press(key, first)
+		local event = { UserInputType = kinds.Keyboard, KeyCode = key }
+		if first then
+			objects.Bind.Activated.fire()
+		end
+		input.InputBegan.fire(event, false)
+		input.InputEnded.fire(event)
+	end
+	assert(win:GetToggleKey() == nil)
+	press(keys.Insert)
+	assert(win:IsVisible(), "Nothing toggles the window until it has a key")
+	win:SetToggleKey(keys.Insert)
+	press(keys.P, true)
+	assert(win:GetToggleKey() == keys.P and win:IsVisible(), "Recording a key must not press it")
+	press(keys.Insert)
+	assert(win:IsVisible(), "The old key stops working")
+	press(keys.P)
+	assert(not win:IsVisible())
+	press(keys.P)
+	assert(win:IsVisible())
+	press(keys.P, true)
+	press(keys.Escape, true)
+	binding:SetValue(keys.K)
+	assert(#changes == 1, "Changed is only for a different key that the player recorded")
+	press(keys.Backspace, true)
+	assert(table.concat(changes, " ") == "P none" and win:GetToggleKey() == nil)
+	press(keys.P)
+	assert(win:IsVisible())
+
+	-- Notifications keep showing while the window is hidden, and end with it.
+	local layer = objects.VitraNotifications
+	win:SetVisible(false)
+	win:Notify({ Title = "Hidden", Content = "Still shown", Duration = 0 })
+	local card = objects.Toast
+	assert(gui.Enabled == false and layer.Enabled ~= false and layer.DisplayOrder > gui.DisplayOrder)
+	assert(card:IsDescendantOf(layer) and not card:IsDescendantOf(gui))
+	local holder = objects.Notifications
+	for name, spot in
+		{
+			BottomRight = { 1, 1, "Bottom" },
+			BottomLeft = { 0, 1, "Bottom" },
+			Bottom = { 0.5, 1, "Bottom" },
+			TopRight = { 1, 0, "Top" },
+			TopLeft = { 0, 0, "Top" },
+			Top = { 0.5, 0, "Top" },
+		}
+	do
+		win:SetNotificationPosition(name)
+		assert(holder.AnchorPoint == rb.Vector2.new(spot[1], spot[2]), name)
+		assert(holder.Position == rb.UDim2.new(spot[1], 10 - 20 * spot[1], spot[2], 10 - 20 * spot[2]), name)
+		assert(holder.UIListLayout.VerticalAlignment == rb.Enum.VerticalAlignment[spot[3]], name)
+		local older = objects.ToastSlot
+		win:Notify({ Title = name, Content = "Next", Duration = 0 })
+		local newer = objects.ToastSlot
+		assert((newer.LayoutOrder > older.LayoutOrder) == (spot[3] == "Bottom"), "The newest is nearest the edge")
+	end
+	assert(not pcall(win.SetNotificationPosition, win, "Middle"))
+	win:Destroy()
+	assert(card.disposed and layer.disposed)
+end
+do
+	-- Moving, resizing and maximizing report where the window is, and that can be restored.
+	local reports = {}
+	local function open()
+		local win = Window.new({
+			Parent = {},
+			Title = "Placed",
+			Size = rb.Vector2.new(600, 400),
+			Scale = 1,
+			PlacementChanged = function(value)
+				table.insert(reports, value)
+			end,
+		})
+		return win, objects.Window
+	end
+	local win, frame = open()
+	local first = win:GetPlacement()
+	assert(first.X == nil and first.Width == 600 and first.Height == 400 and first.Maximized == false)
+	objects.DragRegion.InputBegan.fire(pointer(kinds.MouseButton1, 100, 100))
+	input.InputEnded.fire(pointer(kinds.MouseButton1, 100, 100))
+	assert(#reports == 0, "A click on the title bar moves nothing")
+	objects.DragRegion.InputBegan.fire(pointer(kinds.MouseButton1, 300, 100))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 340, 90))
+	assert(#reports == 0, "A move is reported once it ends")
+	input.InputEnded.fire(pointer(kinds.MouseButton1, 340, 90))
+	objects.Resize.InputBegan.fire(pointer(kinds.MouseButton1, 0, 0))
+	input.InputChanged.fire(pointer(kinds.MouseMovement, 40, 20))
+	input.InputEnded.fire(pointer(kinds.MouseButton1, 40, 20))
+	assert(#reports == 2 and reports[2].Width == 640 and reports[2].Height == 420)
+	local size, position = frame.Size, frame.Position
+	objects.Maximize.Activated.fire()
+	assert(#reports == 3 and reports[3].Maximized and reports[3].Width == 640, "The restored size is kept while maximized")
+	win:Destroy()
+
+	local again, other = open()
+	again:SetPlacement(reports[2])
+	assert(other.Size == size and other.Position == position and #reports == 3)
+	again:SetPlacement(reports[3])
+	assert(other.Size ~= size and again:GetPlacement().Maximized)
+	again:SetPlacement(first)
+	assert(other.Size.X.Offset == 600 and again:GetPlacement().X == nil and #reports == 3)
+	for _, bad in { { Width = 0 / 0, Height = 1 }, { Width = "600", Height = 1 }, { Width = math.huge, Height = 1 }, {} } do
+		assert(not pcall(again.SetPlacement, again, bad))
+	end
+	assert(other.Size.X.Offset == 600)
+	again:Destroy()
 end
 for _, factor in { 0.75, 1, 1.25 } do
 	local win = Window.new({ Parent = {}, Title = "Scaled", Size = rb.Vector2.new(600, 400), Scale = factor })
