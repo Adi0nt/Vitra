@@ -852,6 +852,26 @@ editor:AddJsonEditor({
 		window:Notify({ Title = "JSON applied", Content = tostring(#text) .. " bytes saved in memory." })
 	end,
 })
+do
+	local activity = {
+		{ Level = "Info", Text = "Opened the workspace.", Time = "0.2s" },
+		{ Level = "Info", Text = "Loaded 24 regions and 3 saved sessions.", Time = "0.4s" },
+		{ Level = "Warning", Text = "The network is slow. Previews load when it recovers.", Time = "3.1s", Count = 4 },
+		{ Level = "Error", Text = "Could not save session 3: the name is already in use.", Time = "8.6s" },
+		{ Level = "Info", Text = "Saved session 4.", Time = "9.0s" },
+	}
+	libTab:AddSection({ Title = "Activity log", Description = "What happened in this session." }):AddLogView({
+		Items = activity,
+		Height = 180,
+		EmptyText = "Nothing has happened yet",
+		Copy = function(entries)
+			window:Notify({ Title = "Activity log", Content = `{#entries} messages are ready to paste.` })
+		end,
+		Cleared = function()
+			window:Notify({ Title = "Activity log", Content = "The log is empty." })
+		end,
+	})
+end
 local layoutSec = libTab:AddSection({ Title = "Inspector, repeater, and flyouts" })
 local inspectorLayout = layoutSec:AddSplitView({
 	Title = "Inline SplitView",

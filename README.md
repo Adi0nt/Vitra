@@ -1,6 +1,6 @@
 # Vitra
 
-A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark, Light and four contrast themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 71 components.
+A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark, Light and four contrast themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 72 components.
 
 **Version:** `0.1.0` · **License:** [MIT](LICENSE)
 
@@ -22,9 +22,9 @@ More captures (Shortcuts, Practice, Schedule, Explore, combo box, CommandBarFlyo
 
 ## Highlights
 
-- **71 components** — 61 section controls (62 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, and `Flyout`.
+- **72 components** — 62 section controls (63 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, and `Flyout`.
 - **WinUI 3 theming & accents** — Six frozen palettes, optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
-- **Zero-upload Fluent icons** — 89 embedded Microsoft Fluent System Icons masks (64 distinct symbols and 25 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
+- **Zero-upload Fluent icons** — 90 embedded Microsoft Fluent System Icons masks (65 distinct symbols and 25 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
 - **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with layered backdrops and optional Studio acrylic previews.
 - **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), compact and minimal navigation modes, touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
 - **Reactive, lightweight core** — Uses the Flux 0.6.0 reactive graph for effects while `Maid` owns UI instances, connections, and timers directly.
@@ -128,7 +128,7 @@ Only `Title` is required. Key options:
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
 - **Methods:** `AddStatusBar`, `AddTab`, `AddGroup`, `AddHeader`, `AddSeparator`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `GetAppearance`, `ApplyAppearance`, `GetPalette`, `GetTransparencyEffects`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `SetToggleKey(key | nil)`, `GetToggleKey`, `SetNotificationPosition`, `GetPlacement`, `SetPlacement`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Flyout`, `AddAccelerator`, `GoBack`, `CanGoBack`, `Destroy`.
 - **Mount frames:** `window.Content` and `window.Navigation`. Closing destroys the window and its descendants.
-- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `NavigationGroupOptions`, `NavigationGroupHandle`, `NavigationHeaderHandle`, `NavigationSeparatorHandle`, `SearchOptions`, `FlyoutOptions`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `WindowPlacement`, `NotificationPosition`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
+- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `NavigationGroupOptions`, `NavigationGroupHandle`, `NavigationHeaderHandle`, `NavigationSeparatorHandle`, `SearchOptions`, `FlyoutOptions`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `WindowPlacement`, `NotificationPosition`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `LogViewOptions`, `LogViewHandle`, `LogEntry`, `LogLevel`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
 
 ### Window placement
 
@@ -220,7 +220,7 @@ Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device 
 
 Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names, `vitra:<name>`, or Roblox image strings (`rbxassetid://`, `rbxthumb://`, `rbxasset://`, `http://`, `https://`). Empty strings render no icon.
 
-- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock`, `arrowLeft`, `arrowRight`, `play`, `stop`, `filter`, `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `tag`, `braces`, `text`, `number`, `checkbox`, `table`, `pin`, `plug`, `open`, `checkCircle`, `errorCircle` (plus filled variants for `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `plug`, `pin`, `star`, `monitor`, `keyboard`, `brush`, `calendar`, `search`, `folder`, `settings`, `home`, `person`, `bell`, `globe`, `grid`, `music`, `shield`, and `check`). Append `Filled` to request one explicitly.
+- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock`, `arrowLeft`, `arrowRight`, `play`, `pause`, `stop`, `filter`, `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `tag`, `braces`, `text`, `number`, `checkbox`, `table`, `pin`, `plug`, `open`, `checkCircle`, `errorCircle` (plus filled variants for `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `plug`, `pin`, `star`, `monitor`, `keyboard`, `brush`, `calendar`, `search`, `folder`, `settings`, `home`, `person`, `bell`, `globe`, `grid`, `music`, `shield`, and `check`). Append `Filled` to request one explicitly.
 - **Vector glyphs:** `sword`, `wind`.
 - **Aliases:** `user` → `person`, `earth` / `world` → `globe`.
 
@@ -306,10 +306,13 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | [AddPropertyGrid](docs/PropertyGrid.md) | `Properties`, `Height`, `Copy`, `Toggled`, `PropertyMenu` | Set and filter properties, expand categories, copy values |
 | [Window:AddStatusBar](docs/StatusBar.md) | `Segments` with text, icon, kind, progress, busy state or separator | Replace segments or remove footer |
 | AddTextBlock / AddSelectableTextBlock | `Text`, `Height`, `Copy`, `Monospace`, `Selectable` | Get, set and copy text |
+| AddLogView | Optional `Title`, `Items` (`{ Level, Text, Time, Count }`, where `Level` is `"Info"`, `"Warning"` or `"Error"`), `Height`, `EmptyText`, `Copy(entries)`, `Cleared()` | `:SetItems(entries)`, `:GetShown()`, `:SetLevelShown(level, shown)`, `:IsLevelShown(level)`, `:SetPaused(paused)`, `:IsPaused()` |
 | AddScrollViewer | `Height`, `Direction`, `CanvasSize`, `Annotations`, `RefreshRequested`, `PullThreshold` | `View`, `Content`, `:ScrollTo(Vector2)`, `:SetAnnotations(marks)`, `:Refresh()`, `:IsRefreshing()` |
 | AddRepeatButton | `Title`, `Callback`, `Accent`, `Delay`, `Interval` | Fires on press, then every 0.08 seconds after a 0.4 second delay by default |
 | AddSwipeControl | `Title`, `Left`, `Right`, `Height` | Reveal an action with a drag, arrow key or `:Open("Left")`. Each action has a `Title` and `Callback`. Use `:Close()` to dismiss. |
 | AddSemanticZoom | `Height`, `ZoomedOut`, `Changed` | Populate `Detail` and `Overview` frames. Pinch, Ctrl+wheel, the toggle or `:SetZoomedOut(boolean)` switches views. Read `:IsZoomedOut()`. |
+
+A log view wraps its messages in the code font, tints warnings and errors, and draws only the lines in view. Its bar shows how many messages each level has, and pressing a level hides or shows it. The view follows new messages until the player scrolls up. Pausing holds the list until it is resumed. `Copy` receives the entries on show, so the app decides how they read, and both commands are left out without their callback. Pass the whole history to `:SetItems()` each time. Vitra keeps no older messages, so limit how many you store.
 
 Scroll annotations take `{ Offset = 300, Label = "B" }` entries in vertical canvas units. Pull down from the top or call `:Refresh()` to run `RefreshRequested(done)`. Call `done()` when work finishes to allow another request.
 
@@ -630,7 +633,7 @@ Open `dist/VitraDemo.rbxl` (or build `VitraDemo.rbxl`) in Roblox Studio and pres
 - **Explore:** `BreadcrumbBar`, `Segmented`, `PipsPager`, `CommandBar` with overflow menu and `TeachingTip`, live `AutoSuggestBox`, masked `PasswordBox`, indeterminate `ProgressRing`, `RangeSlider`, `TagBox`, and `TreeView`.
 - **Data:** A full-width tool page over a generated 100,000-row source, with a `Toolbar`, a `DataGrid` and inspector that fill the window, back and forward links, property filtering and a status bar.
 - **Editing:** Grouped row editing, lazily loaded categories, press-and-hold and swipe actions.
-- **Library:** Responsive `GridView` linked to `FlipView`, closable/addable `TabView`, selectable `ListView` with detail text, multiline `TextArea` with counter, `JsonEditor` with Format/Revert/Apply, inline `SplitView` inspector, wrapping `ItemsRepeater` chip strip, and `MenuFlyout` / `CommandBarFlyout` triggers. The grid tiles and region list can be dragged into a new order, as can the Data page's column headings.
+- **Library:** Responsive `GridView` linked to `FlipView`, closable/addable `TabView`, selectable `ListView` with detail text, `LogView` with level filters, multiline `TextArea` with counter, `JsonEditor` with Format/Revert/Apply, inline `SplitView` inspector, wrapping `ItemsRepeater` chip strip, and `MenuFlyout` / `CommandBarFlyout` triggers. The grid tiles and region list can be dragged into a new order, as can the Data page's column headings.
 
 ## Project Layout
 
@@ -684,6 +687,7 @@ Vitra/
       Feedback.luau             Gallery.luau              Identity.luau
       InfoBar.luau              Input.luau                ItemsRepeater.luau
       JsonEditor.luau           Keybind.luau              ListView.luau
+      LogView.luau
       NavigationExtras.luau     Notification.luau         NumberBox.luau
       Paragraph.luau            Pickers.luau              RangeSlider.luau
       Section.luau              SelectorBar.luau          Slider.luau

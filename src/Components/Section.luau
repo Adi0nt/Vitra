@@ -21,6 +21,7 @@ local RangeSlider = require(script.Parent.RangeSlider)
 local TreeView = require(script.Parent.TreeView)
 local TagBox = require(script.Parent.TagBox)
 local ListView = require(script.Parent.ListView)
+local LogView = require(script.Parent.LogView)
 local TabView = require(script.Parent.TabView)
 local SplitView = require(script.Parent.SplitView)
 local ItemsRepeater = require(script.Parent.ItemsRepeater)
@@ -301,6 +302,9 @@ local function controls(s: UI.Scope)
 		end,
 		AddListView = function(_, options: ListView.Options & ControlOptions)
 			return row(ListView.new(s, options))
+		end,
+		AddLogView = function(_, options: LogView.Options & ControlOptions)
+			return row(LogView.new(s, options))
 		end,
 		AddTabView = function(_, options: TabView.Options & ControlOptions)
 			return row(TabView.new(s, options))

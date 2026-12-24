@@ -503,6 +503,7 @@ for _, name in
 		"TreeView",
 		"TagBox",
 		"ListView",
+		"LogView",
 		"TabView",
 		"DataGrid",
 		"PropertyGrid",
@@ -755,6 +756,100 @@ do
 	measured:SetItems({ 90, 30 })
 	assert(objects.Viewport.CanvasSize.Y.Offset == 128)
 	measured:Destroy()
+end
+do
+	-- A log keeps its place, its filters and its layout without rebuilding a row per message.
+	local base, links = liveObjects, liveConnections
+	local copied: { any }, cleared = {}, 0
+	local log = section:AddLogView({
+		Height = 108,
+		EmptyText = "Nothing yet",
+		Copy = function(entries)
+			copied = entries
+		end,
+		Cleared = function()
+			cleared += 1
+		end,
+	})
+	local view = objects.Viewport
+	assert(objects.LogEmpty.Visible and objects.LogEmpty.Text == "Nothing yet")
+	assert(not objects.LogCopy.Interactable and not objects.LogClear.Interactable)
+	view.AbsoluteSize, view.AbsoluteCanvasSize = rb.Vector2.new(400, 100), rb.Vector2.new(400, 100)
+	local entries = {
+		{ Level = "Info", Text = "Ready", Time = "0.1s" },
+		{ Level = "Error", Text = "Two\nlines", Time = "0.4s", Count = 3 },
+	}
+	log:SetItems(entries)
+	assert(not objects.LogEmpty.Visible and view.CanvasSize.Y.Offset == 28 + 42, "Lines follow their text")
+	assert(objects.LogText.Text == "Two\nlines" and objects.LogNote.Text == "×3  0.4s")
+	local palette = core.Theme[w:GetTheme()]
+	assert(objects.Line.BackgroundTransparency == 0 and objects.Line.BackgroundColor3 == palette.StatusErrorFill)
+	assert(objects.LogCopy.Interactable and objects.LogClear.Interactable)
+	-- Counts cover every message. The narrow bar drops the names.
+	local function part(parent, name)
+		for _, object in registry do
+			if object.Parent == parent and object.Name == name and not object.disposed then
+				return object
+			end
+		end
+		error(name)
+	end
+	local function count(name)
+		return part(objects[name], "Label").Text
+	end
+	assert(count("ShowErrors") == "Errors 1" and count("ShowMessages") == "Messages 1")
+	objects.LogCommands.AbsoluteSize = rb.Vector2.new(200, 36)
+	objects.LogCommands.Changed.fire()
+	assert(count("ShowErrors") == "1")
+	-- Hidden levels leave the list and the copy, but not the counts.
+	objects.ShowMessages.Activated.fire()
+	assert(not log:IsLevelShown("Info") and #log:GetShown() == 1 and count("ShowMessages") == "1")
+	objects.LogCopy.Activated.fire()
+	assert(#copied == 1 and copied[1].Text == "Two\nlines")
+	log:SetLevelShown("Error", false)
+	assert(objects.LogEmpty.Visible and objects.LogEmpty.Text == "Every message is hidden")
+	assert(not objects.LogCopy.Interactable and objects.LogClear.Interactable)
+	log:SetLevelShown("Error", true)
+	log:SetLevelShown("Info", true)
+	-- The view follows new messages until it is scrolled up.
+	-- With the pointer over it, so a scroll does not fade the bar in.
+	view.MouseEnter.fire()
+	local function fill(count: number)
+		local list = {}
+		for i = 1, count do
+			list[i] = { Level = "Info", Text = `Line {i}` }
+		end
+		log:SetItems(list)
+		view.AbsoluteCanvasSize = rb.Vector2.new(400, view.CanvasSize.Y.Offset)
+		view.Changed.fire()
+	end
+	fill(50)
+	assert(view.CanvasPosition.Y == 50 * 28 - 100 and not objects["Go to newest"].Visible)
+	view.CanvasPosition = rb.Vector2.new(0, 300)
+	view.Changed.fire()
+	assert(objects["Go to newest"].Visible)
+	fill(60)
+	assert(view.CanvasPosition.Y == 300, "New messages moved the reader")
+	objects["Go to newest"].Activated.fire()
+	assert(view.CanvasPosition.Y == 60 * 28 - 100 and not objects["Go to newest"].Visible)
+	-- Pausing holds the list. Clearing still empties it.
+	objects.LogPause.Activated.fire()
+	assert(log:IsPaused() and part(objects.LogPause, "CheckedPlate").Visible)
+	fill(5)
+	assert(#log:GetShown() == 60)
+	objects.LogPause.Activated.fire()
+	assert(not log:IsPaused() and #log:GetShown() == 5)
+	log:SetPaused(true)
+	fill(6)
+	objects.LogClear.Activated.fire()
+	assert(cleared == 1 and #log:GetShown() == 0 and objects.LogEmpty.Text == "Nothing yet")
+	log:SetPaused(false)
+	assert(#log:GetShown() == 0, "Clearing kept messages from the pause")
+	assert(not pcall(log.SetLevelShown, log, "Fatal", true))
+	log:Destroy()
+	log:SetItems(entries)
+	log:SetPaused(true)
+	assert(liveObjects == base and liveConnections == links)
 end
 do
 	local base, links = liveObjects, liveConnections

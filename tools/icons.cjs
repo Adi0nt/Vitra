@@ -11,7 +11,7 @@ const icons = {
     add:"add", refresh:"arrow_clockwise", copy:"copy", link:"link", star:"star", starFilled:"star",
     eye:"eye", eyeOff:"eye_off", chevronRight:"chevron_right", chevronLeft:"chevron_left",
     more:"more_horizontal", lightbulb:"lightbulb", grid:"grid", list:"text_bullet_list_ltr",
-    arrowLeft:"arrow_left", arrowRight:"arrow_right", play:"play", stop:"stop", filter:"filter", history:"history",
+    arrowLeft:"arrow_left", arrowRight:"arrow_right", play:"play", pause:"pause", stop:"stop", filter:"filter", history:"history",
     bookmark:"bookmark", code:"code", database:"database", document:"document", bug:"bug", cube:"cube", tag:"tag",
     braces:"braces", text:"text_t", number:"number_symbol", checkbox:"checkbox_checked", table:"table", pin:"pin", plug:"plug_connected", open:"open", checkCircle:"checkmark_circle", errorCircle:"error_circle",
 }
