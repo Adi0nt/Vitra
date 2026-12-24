@@ -14,6 +14,37 @@ SHA256 = "e94707876dd004ed91397ba749b9012650b440bd25f781979e3d7a5a7ebdffe5"
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("Graph", "Compat", "Clock", "Clean", "Safe", "Context", "Flags", "Bind", "Edit")
 
+# Graph's numeric constants. The names are declared nowhere else in the module.
+NUMBER = r"(?:-?\d+(?: \^ \d+)?|math\.huge)"
+CONSTANTS = re.compile(
+    rf"^const ([A-Z][A-Z0-9_]*(?:, [A-Z][A-Z0-9_]*)*) = ({NUMBER}(?:, {NUMBER})*)$", re.M
+)
+
+
+def inline_constants(source):
+    """Write Graph's numeric constants in place.
+
+    Luau gives folded constants a register each at debug level 2, which takes the module past
+    the limit of 200 locals. Some executors compile at that level.
+    """
+    values = {}
+
+    def declare(match):
+        kept = []
+        for name, value in zip(match[1].split(", "), match[2].split(", "), strict=True):
+            if value == "math.huge":
+                kept.append(f"const {name} = {value}")
+                continue
+            base, _, power = value.partition(" ^ ")
+            number = int(base) ** int(power or 1)
+            values[name] = f"({number})" if number < 0 else str(number)
+        return " ".join(kept)
+
+    source = CONSTANTS.sub(declare, source)
+    if len(values) != 29:
+        raise ValueError(f"Expected 29 Graph constants, found {len(values)}")
+    return re.sub(rf"\b(?:{'|'.join(values)})\b", lambda match: values[match[0]], source)
+
 
 def main():
     if len(sys.argv) > 1:
@@ -30,6 +61,8 @@ def main():
             source = package.read(f"src/{name}.luau").decode()
             # Type-only dependency. Darklua 0.19 parses local declarations.
             source = source.replace('const Type = require("./Type")', "")
+            if name == "Graph":
+                source = inline_constants(source)
             source = re.sub(r"\bconst\b", "local", source)
             (stage / f"{name}.luau").write_bytes(source.encode())
         (stage / "main.luau").write_text(

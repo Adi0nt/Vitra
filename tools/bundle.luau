@@ -99,6 +99,17 @@ local function build()
 	local trimmed = source:gsub("[ \t]+\n", "\n")
 	assert(luau.compile(source) == luau.compile(trimmed), "Whitespace changed bundle bytecode")
 	source = trimmed
+	-- Executors choose their own compiler settings. Debug level 2 keeps a register for every
+	-- constant, so a module can fit under the limit of 200 locals at one level and not another.
+	for optimizationLevel = 0, 2 do
+		for debugLevel = 0, 2 do
+			local compiled, message = pcall(luau.compile, source, {
+				optimizationLevel = optimizationLevel,
+				debugLevel = debugLevel,
+			})
+			assert(compiled, `Bundle fails at optimization {optimizationLevel}, debug {debugLevel}: {message}`)
+		end
+	end
 	local module = roblox.Instance.new("ModuleScript")
 	module.Name = "Vitra"
 	module.Source = source

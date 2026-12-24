@@ -243,748 +243,743 @@ if not p then error(q,0)end return q end,h)end end return table.freeze({create=d
 return c.c end end do local function b()local c=a.c()local d=a.b()local e=a.d()
 local f=a.e()local g=a.a()local h,i,j=d.typeof,d.traceback,d.warn local k,l,m,n=
 c._internal.kindOf,c._internal.register,c._internal.isCleanable,c._internal.
-clean local o,p,q,r,s,t,u,v,w,x,y=1,2,3,4,5,6,7,8,9,10,11 local z,A,B,C=3,5,6,3
-local D,E,F,G=1,4,5,6 local H,I,J,K,L,M,N=math.huge,-1,-1,-2,-3,-4,-1073741824
-local O,P,Q,R=100,32,2,2^30 local S,T,U,V,W={},{},{},{},{}local X=
-'Flux detected a circular dependency between computeds'local Y,Z,_,aa,ab=1,0,H,M
-,0 local ac=setmetatable({},{__mode='k'})local ad=table.create(4096,false)local
-ae,af,ag,ah,ai={},1,0,0,false local aj=nil local ak,al,am,an=0,0,false,false
-local ao,ap,aq={},{},{}local ar,as,at,au,av=nil,0,nil,-1,0 local aw,ax,ay,az=nil
-,nil,false,nil local aA,aB,aC=nil,nil,nil local aD,aE={},{0,nil,-1,true,false,-1
-}local aF,aG,aH,aI,aJ=0,-1,-1,nil,false local aK=nil local aL,aM,aN,aO=0,0,0,0
-local aP,aQ,aR,aS,aT,aU,aV=false,false,false,false,false,false,false local aW,aX
-=nil,nil@native local function aY()return _~=H or af<=ag end@native local
-function aZ()if aj~=nil and not ai and aY()then(aj)()end end@native local
-function a_(a0)if aX~=a0 then aX=a0 e._internal.setCurrent(a0)end end@native
-local function a0(a1)local a2=a1[p]if a2==nil then local a3=a1[r]return a3~=nil
-and a3>0 end return a2~=H and a2~=I and a1[r]~=nil and a1[r]~=false end@native
-local function a1(a2)return a0(rawget(a2,1))end@native local function a2()return
-if ay then aw else(ar or aw)end@native local function a3(a4)local a5=a4[p]return
-if a5==nil then a4[r]==nil else not a4[if a5==H then D else u]end@native local
-function a4(a5,a6)return a5==a6 or(type(a5)=='number'and a5~=a5 and type(a6)==
-'number'and a6~=a6)end@native local function a5(a6)return a6[r]~=false and a6[r]
-~=nil end local function a6()aL-=1 if aL==0 then aP=false end end local function
-a7()aM-=1 if aM==0 then aQ=false end end local function a8(a9,ba,bb)for bc=ba,bb
-do a9[bc]=nil end end local function a9()end@native local function ba()if aK~=
-nil and ar==nil and aF==0 and not ai then while aK~=nil do local bb=aK aK=nil
-for bc=1,#bb do bb[bc]()end end end end e._internal.setHooks(function(bb)local
-bc=aU aX,ax,aU=bb,nil,true return bc end,function(bb)aX,ax,aU=bb,nil,ay or bb~=
-nil end)@native local function bb(bc)if not bc[w]then local bd=bc[p]bc[w],ad[bd]
-=ad[bd]or true,bc if bd<_ then _,aa=bd,bd+N end if bd>ab then ab=bd end end end
-@native local function bc(bd,be,bf,bg,bh)if bg>0 then local bi=bh[s]if bi==bg
-then return true elseif be==Q and bi<bg then return false end end for bi=if bd[p
-]==H then G else y,(if be==Q then bf[1]else be)-2,2 do if bd[bi]==bh then return
-true end end if be==Q then for bi=3,bf[2]do if bf[bi]==bh then return true end
-end end return false end local function bd(be,...)an,am=true,true local bf=(aq[
-be]or 0)+1 aq[be]=bf if bf>O then ar,as,at,az=be,be[v],nil,be error(
+clean local o=math.huge local p,q,r,s,t={},{},{},{},{}local u=
+'Flux detected a circular dependency between computeds'local v,w,x,y,z=1,0,o,(-4
+),0 local A=setmetatable({},{__mode='k'})local B=table.create(4096,false)local C
+,D,E,F,G={},1,0,0,false local H=nil local I,J,K,L=0,0,false,false local M,N,O={}
+,{},{}local P,Q,R,S,T=nil,0,nil,-1,0 local U,V,W,X=nil,nil,false,nil local Y,Z,_
+=nil,nil,nil local aa,ab={},{0,nil,-1,true,false,-1}local ac,ad,ae,af,ag=0,-1,-1
+,nil,false local ah=nil local ai,aj,ak,al=0,0,0,0 local am,an,ao,ap,aq,ar,as=
+false,false,false,false,false,false,false local at,au=nil,nil@native local
+function av()return x~=o or D<=E end@native local function aw()if H~=nil and not
+G and av()then(H)()end end@native local function ax(ay)if au~=ay then au=ay e.
+_internal.setCurrent(ay)end end@native local function ay(az)local aA=az[2]if aA
+==nil then local aB=az[4]return aB~=nil and aB>0 end return aA~=o and aA~=(-1)
+and az[4]~=nil and az[4]~=false end@native local function az(aA)return ay(
+rawget(aA,1))end@native local function aA()return if W then U else(P or U)end
+@native local function aB(aC)local aD=aC[2]return if aD==nil then aC[4]==nil
+else not aC[if aD==o then 1 else 7]end@native local function aC(aD,aE)return aD
+==aE or(type(aD)=='number'and aD~=aD and type(aE)=='number'and aE~=aE)end@native
+local function aD(aE)return aE[4]~=false and aE[4]~=nil end local function aE()
+ai-=1 if ai==0 then am=false end end local function aF()aj-=1 if aj==0 then an=
+false end end local function aG(aH,aI,aJ)for aK=aI,aJ do aH[aK]=nil end end
+local function aH()end@native local function aI()if ah~=nil and P==nil and ac==0
+and not G then while ah~=nil do local aJ=ah ah=nil for aK=1,#aJ do aJ[aK]()end
+end end end e._internal.setHooks(function(aJ)local aK=ar au,V,ar=aJ,nil,true
+return aK end,function(aJ)au,V,ar=aJ,nil,W or aJ~=nil end)@native local function
+aJ(aK)if not aK[9]then local aL=aK[2]aK[9],B[aL]=B[aL]or true,aK if aL<x then x,
+y=aL,aL+(-1073741824)end if aL>z then z=aL end end end@native local function aK(
+aL,aM,aN,aO,aP)if aO>0 then local aQ=aP[5]if aQ==aO then return true elseif aM==
+2 and aQ<aO then return false end end for aQ=if aL[2]==o then 6 else 11,(if aM==
+2 then aN[1]else aM)-2,2 do if aL[aQ]==aP then return true end end if aM==2 then
+for aQ=3,aN[2]do if aN[aQ]==aP then return true end end end return false end
+local function aL(aM,...)L,K=true,true local aN=(O[aM]or 0)+1 O[aM]=aN if aN>100
+then P,Q,R,X=aM,aM[8],nil,aM error(
 'Flux detected a cyclic or unstable computed in stabilize()',0)end end@native
-local function be(bf)if bf[q]~=0 then bf[q]=0 if bf[p]==H then ag+=1 ae[ag]=bf
-else bb(bf)end end end@native local function bf(bg,bh,bi,...)if bh~=nil then
-local bj=aD[bh]if bj~=nil and(not bj[4]or bc(bh,bj[1],bj[2],bj[3],bg))then bj[5]
-=true end return false end for bj,bk in aD do if(not bi or not bk[5])and bk[4]
-and bc(bj,bk[1],bk[2],bk[3],bg)then if not bi then return true end bk[5]=true
-end end return false end@native local function bg(bh,bi,bj)if bh==bj then if ar
-~=nil or bc(bh,as,at,au,bi)then aC=bh end elseif aF>0 and aD[bh]~=nil then bf(bi
-,bh,true)else be(bh)end end@native local function bh(bi,bj)local bk,bl=ar,aA for
-bm=B,bj+A do local bn=bi[bm]if bn~=bk then if bl==nil then be(bn)else bg(bn,bi,
-bl)end end end end@native local function bi(bj)local bk=ar if bk and bc(bk,as,at
-,au,bj)then if bk[p]==H then aC=bk else be(bk)end elseif bk==nil and aA~=aB and
-aC~=aA and(az==nil or az==aA)and bc(aA,as,at,au,bj)then aC=aA end if aF>0 and Y
-~=aH then bf(bj,nil,true)end end local function bj(bk,bl,bm,bn,bo,bp,bq,...)if
-bq and aF>0 and aD[bk]~=nil then return nil end local br=if aF==0 then aE else{
-bl,bm,bn,bo,false,aH}if aF==0 then br[1],br[2],br[3],br[4],br[5],br[6],aH=bl,bm,
-bn,bo,false,aH,bp else aH=-1 end aD[bk],aF,aB=br,aF+1,U if bq then aA=U end
-return br end local function bk(bl,bm,...)local bn=bm[5]aH,aD[bl],aF=bm[6],nil,
-aF-1 if bm==aE then aE[2],aE[4],aE[5]=nil,true,false end if aF==0 then aB=nil
-end return bn end local function bl(bm,bn)bm[p]=bn if bm[q]<=M then bm[q]=bn+N
-end end local function bm(bn,bo)local bp,bq=(xpcall)(bn,i)if not bp then j(`[Flux] {
-bo} error:\n{bq}`)end end local bn do local bo,bp={},{}local bq=false@native
-function bn(br,bs,bt)local bu=bt==nil if not bu then if br==bt then return false
-end bl(br,bs)local bv=br[r]if not bv or(bv[p]and bv[p]>(bs))then return true end
-end local bv,bw,bx=if bq then{}else bo,if bq then{}else bp,bq local by=if bu
-then{}else nil bq,bv[1],bw[1]=true,br,bs or br[p]local bz=1 while bz>0 do local
-bA,bB=bv[bz],bw[bz]bv[bz],bz=nil,bz-1 local bC=bA[r]if bu then if by[bA]or not
-bB or bB==H or not bC then continue end by[bA]=true else if bA==bt then a8(bv,1,
-bz)bq=bx return false elseif bA~=br then if bA[p]>=bB then continue end bl(bA,bB
-)end if not bC then continue end end local bD=not bC[p]for bE=C,if bD then bC[1]
-else C do local bF=if bD then bC[bE]else bC local bG=bF[p]if bu then if bG~=H
-then if bG<=bB then bl(bF,bB+1)by[bF]=nil end bz+=1 bv[bz],bw[bz]=bF,bF[p]end
-elseif bG<=bB then bz+=1 bv[bz],bw[bz]=bF,bB+1 end end end bq=bx return true end
-end local bo=0 local bp local bq local br do local bs={}local bt,bu=1,0 local
-function bv(bw,bx)local by,bz,bA,bB,bC,bD,bE,bF=ar,az,aA,aw,ay,aX,aU,ax ar,az,aA
-,aw,ay,aU,ax=nil,nil,aB,nil,false,false,nil a_(nil)if bw then bm(bw,bx)else
-while bt<=bu do local bG=bs[bt]bs[bt],bt=nil,bt+1 local bH=bG.hooks if bH then
-bH[4]=false if bH[5]then bG.hooks=nil end local bI=a0(bG)if bI~=bH[3]then bH[3]=
-bI local bJ=bH[if bI then 1 else 2]if bJ then bm(bJ,if bI then'onObserved'else
-'onUnobserved')end end end end bt,bu=1,0 end a_(bD)ar,az,aA,aw,ay,aU,ax=by,bz,bA
-,bB,bC,bE,bF end bp=bv function bq(...)if bo==1 and bu>=bt then bv(nil,nil)end
-bo-=1 end function br(bw,...)local bx=bw.hooks if not bx or(not bx[1]and not bx[
-2])then return elseif not bx[4]then bx[4],bu=true,bu+1 bs[bu]=bw end if bo==0
-then bo=1 bq()end end end@native local function bs(bt,bu,bv,bw)local bx=bt[p]==H
-for by=if bx then G else y,bt[if bx then E else v]-2,2 do if bt[by]==bu and bt[
-by+1]==bv then bt[by+1]=bw return end end end local bt={}local bu local bv
-@native local function bw(bx,by)local bz=bx[p]if not bz then local bA=bx[r]if bA
-==nil then return 0 end local bB=bA+1 bx[r],bx[bB+A]=bB,by if aP and bB==1 then
-br(bx)end return bB elseif bx==by then return-1 end local bA=bx[r]local bB if bA
-==nil then return 0 elseif not bA then bB=C if not bu(bx,by)then return-1 end bz
-=bx[p]elseif bA==V then return-1 elseif bA[p]then bx[r],bB={4,false,bA,by,nil,
-nil,nil,nil},4 else bB=bA[1]+1 bA[1],bA[bB]=bB,by end if bz>=by[p]then local bC=
-by[r]if bC and bC~=V then if not bn(by,bz+1,bx)then if not bA then bx[r]=false
-bv(bx)elseif bA[p]then bx[r]=bA else bA[bB],bA[1]=nil,bB-1 end if by[r]then bn(
-by)end return-1 end else by[p]=bz+1 end end return bB end@native local function
-bx(by,bz,bA)if not by[p]then local bB=by[r]if bB==nil then return end local bC=
-bB+A if bA~=bB then local bD=by[bC]by[bA+A]=bD bs(bD,by,bB,bA)end by[bC],by[r]=
-nil,bB-1 if aP and bB==1 then br(by)end return end local bB=by[r]if bB==bz then
-by[r]=false bv(by)return elseif not bB or bB[p]then return end local bC=bB[1]if
-bA~=bC then local bD=bB[bC]bB[bA]=bD bs(bD,by,bC,bA)end bB[bC]=nil if bC==C then
-by[r]=false bv(by)else bB[1]=bC-1 end end do local by,bz,bA={},{},{}local bB=
-false local function bC()if aP then bo+=1 return true end return false end
-@native local function bD(bE,bF,bG)local bH=bE[q]if bH==Y then bE[q]=bE[p]+N
-elseif bH~=K and bH~=L then local bI=bH==0 or bH==J if not bI then for bJ=y,bF,2
-do local bK=bE[bJ]local bL=if bK[p]then bK[t]else bK[z]if bL==nil or bL>bH then
-bI=true break end end end if bI then bE[q],Y=0,Y+1 bb(bE)aZ()end end if bG then
-br(bE)bq()end end local function bE(bF,bG,bH,bI,bJ,bK,bL,bM)bH[bK]=bL for bN=bK,
-1,-1 do local bO=bG[bN]bG[bN]=nil for bP=bH[bN]-2,y,-2 do bx(bO[bP],bO,bO[bP+1])
-bO[bP+1]=0 end bO[r]=false if bI[bN]then bq()end end bB=bJ if bM and bF[p]~=H
-and bF[r]then bn(bF)end return false end local function bF(bG,bH,bI,bJ,bK)for bL
-=bI,y,-2 do bx(bG[bL],bG,bG[bL+1])bG[bL+1]=0 end bG[r]=false if bJ then bq()end
-if bK and bH[p]~=H and bH[r]then bn(bH)end return false end@native local
-function bG(bH,bI)local bJ,bK=bC(),bB local bL,bM,bN=if bK then{}else by,if bK
-then{}else bz,if bK then{}else bA bH[r],bB,bL[1],bM[1],bN[1]=if bJ then bI else
-V,true,bH,y,bJ local bO=1 while bO>0 do local bP,bQ,bR=bL[bO],bM[bO],false local
-bS=bP[v]-2 while bQ<=bS do local bT=bP[bQ]if not bT[p]then local bU=bT[r]if bU
-then local bV=bU+1 bT[r],bT[bV+A],bP[bQ+1]=bV,bP,bV if bN[bO]and bV==1 then br(
-bT)end else bP[bQ+1]=0 end bQ+=2 elseif bT[r]==false then local bU=bC()bT[r],bM[
-bO],bO=if bU then bP else V,bQ,bO+1 bL[bO],bM[bO],bN[bO],bR=bT,y,bU,true break
-else local bU=bw(bT,bP)if bU<0 then return bE(bI,bL,bM,bN,bK,bO,bQ,false)end bP[
-bQ+1],bQ=bU,bQ+2 end end if not bR then local bT=bN[bO]bP[r]=if bO>1 then bL[bO-
-1]else bI if not bT and bP[q]==Y then bP[q]=bP[p]+N else bD(bP,bS,bT)end bL[bO],
-bO=nil,bO-1 if bO>0 then local bU,bV,bW=bL[bO],bM[bO],bP[p]bU[bV+1],bM[bO]=C,bV+
-2 if bW>=bU[p]then if bU[r]==V then bU[p]=bW+1 elseif not bn(bU,bW+1,bP)then
-return bE(bI,bL,bM,bN,bK,bO,bV+2,true)end end end end end bB=bK return true end
-@native function bu(bH,bI,bJ)local bK=bJ or 0 if bK>=64 then return bG(bH,bI)end
-local bL=aP if bL then bo+=1 end bH[r]=if bL then bI else V local bM=bH[v]-2 for
-bN=y,bM,2 do local bO=bH[bN]if not bO[p]then local bP=bO[r]if bP then local bQ=
-bP+1 bO[r],bO[bQ+A],bH[bN+1]=bQ,bH,bQ if bL and bQ==1 then br(bO)end else bH[bN+
-1]=0 end elseif bO[r]==false then if not bu(bO,bH,bK+1)then return bF(bH,bI,bN-2
-,bL,false)end bH[bN+1]=C local bP=bO[p]if bP>=bH[p]then if bH[r]==V then bH[p]=
-bP+1 elseif not bn(bH,bP+1,bO)then return bF(bH,bI,bN,bL,true)end end else local
-bP=bw(bO,bH)if bP<0 then return bF(bH,bI,bN-2,bL,false)end bH[bN+1]=bP end end
-bH[r]=bI if not bL and bH[q]==Y then bH[q]=bH[p]+N else bD(bH,bM,bL)end return
-true end@native local function bH(bI)local bJ,bK=bC(),bB local bL,bM,bN=if bK
-then{}else by,if bK then{}else bz,if bK then{}else bA bB,bL[1],bM[1],bN[1]=true,
-bI,bI[v]-2,bJ local bO=1 while bO>0 do local bP,bQ,bR,bS=bL[bO],bM[bO],bN[bO],
-false while bQ>=y do local bT,bU=bP[bQ],bP[bQ+1]local bV=bT[r]if bV==bU and not
-bR then bT[bU+A],bT[r],bQ=nil,bU-1,bQ-2 elseif bV==bP then local bW=bC()bT[r],bM
-[bO],bO=false,bQ-2,bO+1 bL[bO],bM[bO],bN[bO],bS=bT,bT[v]-2,bW,true break else
-bx(bT,bP,bU)bQ-=2 end end if not bS then local bT=bP[q]if bT<=aa or(bT>0 and _==
-H)then bP[q]=Y elseif bT<=M then Y+=1 bP[q]=Y-1 elseif bT==J then bP[q]=0 elseif
-bT==L then bP[q]=K end if bR then br(bP)bq()end bL[bO],bO=nil,bO-1 end end bB=bK
-end@native function bv(bI,bJ)local bK=bJ or 0 if bK>=64 then bH(bI)return end
-local bL=aP if bL then bo+=1 end for bM=bI[v]-2,y,-2 do local bN,bO=bI[bM],bI[bM
-+1]local bP=bN[r]if bP==bO and not bL then bN[bO+A],bN[r]=nil,bO-1 elseif bP==bI
-then bN[r]=false bv(bN,bK+1)else bx(bN,bI,bO)end end local bM=bI[q]if bM<=aa or(
-bM>0 and _==H)then bI[q]=Y elseif bM<=M then Y+=1 bI[q]=Y-1 elseif bM==J then bI
-[q]=0 elseif bM==L then bI[q]=K end if bL then br(bI)bq()end end end local by do
-local bz={}local bA=false@native local function bB(bC,bD,bE)bx(bC,bD,bE)if bC[x]
-==false then bC[x]=nil end end@native function by(bC,bD,bE,bF,bG,bH)local bI=aP
-and bH if bI then bo+=1 end local bJ=false if not bG then if bF>bE then if bH
-then for bK=bE,bF-2,2 do local bL=bw(bC[bK],bC)if bL<0 then a8(bC,bK,bF-1)bF,as,
-at,bJ=bK,bK,nil,true break end bC[bK+1]=bL end end else for bK=bE-2,bF,-2 do if
-bH then bB(bC[bK],bC,bC[bK+1])end bC[bK],bC[bK+1]=nil,nil end end bC[bD]=bF
-elseif not bH then local bK=bF for bL=3,bG[2]do bC[bK],bC[bK+1],bG[bL],bK=bG[bL]
-,0,nil,bK+2 end bt,bC[bD]=bG,bK a8(bC,bK,bE-1)else local bK,bL=bG[2],bE-bF if bL
-==2 and bK==3 then local bM,bN,bO=bC[bF],bC[bF+1],bG[3]bG[3],bt=nil,bG local bP=
-bw(bO,bC)if bP<0 then as,at,bJ=bE,nil,true else bC[bF],bC[bF+1]=bO,bP bB(bM,bC,
-bN)end else local bM,bN=if bA then{}else bz,bA bA=true table.move(bC,bF,bE-1,1,
-bM)local bO,bP=bF,1 for bQ=3,bK do local bR=bG[bQ]bG[bQ]=nil local bS,bT=0,bP+2
-if bT<=bL and bM[bT]==bR then bS,bM[bT],bP=bM[bT+1],false,bT else for bU=1,bL,2
-do if bM[bU]==bR then bS,bM[bU],bP=bM[bU+1],false,bU break end end if bS==0 then
-local bU=bw(bR,bC)if bU<0 then a8(bG,bQ+1,bK)as,at,bJ=bO,nil,true break end bS,
-bP=bU,if bP==1 then-1 else bP end end bC[bO],bC[bO+1],bO=bR,bS,bO+2 end bt,bC[bD
-]=bG,bO a8(bC,bO,bE-1)for bQ=bL-1,1,-2 do local bR=bM[bQ]if bR then bM[bQ]=false
-bB(bR,bC,bM[bQ+1])end end bA=bN end end if bI then bq()end if bJ then error(X,0)
-end end end@native local function bz(bA,bB)local bC=bA[p]==H for bD=if bC then G
-else y,bA[if bC then E else v]-2,2 do if bA[bD]==bB then bA[bD]=W return end end
-end local bA do local bB=0 local function bC(bD,bE,bF,bG)for bH=bE,#bD do bB=bH
-local bI=bD[bH]if type(bI)=='function'then(bI)(bF,bG)else n(bI)end end end
-function bA(bD,bE,bF,bG)local bH,bI,bJ,bK=ar,aw,ay,bB ar,ax,aw,ay=nil,nil,nil,
-false local bL=1 while true do local bM,bN=(xpcall)(bC,i,bD,bL,bE,bF)if bM then
-break end j(`[Flux] {bG} error:\n{bN}`)bL=bB+1 end ar,aw,ay,bB,ax=bH,bI,bJ,bK,
-nil end end local bB local bC local bD local bE do@native local function bF(bG,
-bH,bI)for bJ=bI-2,bH,-2 do bx(bG[bJ],bG,bG[bJ+1])bG[bJ],bG[bJ+1]=nil,nil end end
-@native function bC(bG,bH,bI)ax=nil if not aP and not aQ and Z==0 then local bJ=
-aO>0 local bK=bG[1]while bK>=2 do local bL=bG[bK]if not bL[r]then if bL[u]then
-if not bL[x]then if bJ and bL.equals then aO-=1 aT=aO>0 end for bM=y,bL[v]-1 do
-bL[bM]=nil end bL[u],bL[v],bL[q],bL[o],bL[r]=nil,R,M,nil,nil else bB(bL)end end
-elseif bL[p]==H and bL[D]and not bL[F]then local bM=bL[E]bL[D],bL[q],bL[E]=nil,H
-,R if bM==G+2 then local bN,bO=bL[G],bL[G+1]local bP=bN[r]if bP==bL and bG[bK-1]
-==bN and not bN[x]and bN[u]then if bJ and bN.equals then aO-=1 aT=aO>0 end local
-bQ=bN[v]for bR=bQ-2,y,-2 do local bS,bT=bN[bR],bN[bR+1]if bS[r]==bT then bS[bT+A
-],bS[r]=nil,bT-1 else bx(bS,bN,bT)end bN[bR],bN[bR+1]=nil,nil end bN[u],bN[v],bN
-[q],bN[o],bN[r],bK=nil,R,M,nil,nil,bK-1 elseif bP==bO then bN[bO+A],bN[r]=nil,bO
--1 else bx(bN,bL,bO)end bL[G],bL[G+1]=nil,nil elseif bM>G then bF(bL,G,bM)end
-else bB(bL)end if aP or aQ or Z>0 then for bM=bK-1,2,-1 do bB(bG[bM])end break
-end bK-=1 end else for bJ=bG[1],2,-1 do bB(bG[bJ])end end if aR and bG.fns then
-bA(bG.fns,bH,bI,'cleanup')end end@native function bD(bG,bH,bI,bJ)local bK=bG[bH]
-bG[bH]=false bC(bK,bI,bJ)end local function bG(bH,bI)if bH then a7()bA(bH,bI,
-true,'onDestroy')end end local function bH(bI)if aP and bI.hooks then local bJ=
-bI.hooks if bJ[4]then bJ[5]=true else bI.hooks=nil end a6()end end@native
-function bB(bI)local bJ=bI[p]local bK,bL,bM=nil,nil,nil if bJ==nil then local bN
-=bI[r]if bN==nil then return end local bO,bP=bI.hooks,bI.owned bL,bK=bI.destroys
-,bI[o]if bO then a6()if bO[3]then bM,bO[1],bO[2],bO[3]=bO[2],nil,nil,false end
-end if bI.equals then aN-=1 aS=aN>0 end for bQ=B,bN+A do bz(bI[bQ],bI)end table.
-clear(bI)if bP then bC(bP,bK,true)end if bM then bp(bM,'onUnobserved')end bG(bL,
-bK)return elseif bJ==I then if bI[u]==false then return end bI[u]=false if bI[x]
-then bD(bI,x,nil,true)end if ah>4096 and af>ag and aw==nil and ar==nil and not
-ai then ae,ah={},0 end else local bN=bJ==H local bO,bP,bQ=if bN then D else u,if
-bN then F else x,if bN then E else v if bI[bO]==nil then return end local bR=aP
-if bR then bo+=1 end if not bN then bK=bI[o]if aO>0 and bI.equals then aO-=1 aT=
-aO>0 or Z>0 end if Z>0 then bE(bI)end end local bS,bT=if bN then true else bI[r]
-,bI[bQ]bI[bO],bI[q],bI[bQ]=nil,if bN then H else M,R if bI[bP]then bD(bI,bP,bK,
-true)end if bN then bF(bI,G,bT)else if bS then local bU=not bS[p]for bV=C,if bU
-then bS[1]else C do bz(if bU then bS[bV]else bS,bI)end bI[r]=false bF(bI,y,bT)if
-bR then br(bI)end else a8(bI,y,bT-1)end bI[o],bI[r]=nil,nil end if bR then bq()
-end end bH(bI)if aQ and bI.destroys then bL,bI.destroys=bI.destroys,nil bG(bL,bK
-)end end end@native local function bF(bG,...)local bH=bG[p]if bH==nil then local
-bI=bG.owned if bI then bG.owned=nil bC(bI,nil,true)end return end local bI=if bH
-==H then F else x if bG[bI]then bD(bG,bI,nil,true)end end@native local function
-bG(bH,bI)local bJ,bK,bL,bM=ar,az,aA,not bH[p]for bN=C,if bM then bH[1]else C do
-local bO=if bM then bH[bN]else bH if bO~=bJ and bO~=bK then if bL==nil then be(
-bO)else bg(bO,bI,bL)end end end end@native local function bH(bI,bJ,bK,bL)if bL
-then if aF>0 and Y~=aH then bf(bI,nil,true)end elseif ar or aA~=aB or(aF>0 and Y
-~=aH)then bi(bI)end if bJ and not bK then bG(bJ,bI)aZ()end end@native local
-function bI(bJ,bK)Y+=1 bJ[t]=Y bH(bJ,bJ[r],false,bK==true)end function bE(bJ)
-local bK=ac[bJ]if bK==nil then return false end ac[bJ],Z=nil,Z-1 if Z==0 then aT
-=aO>0 end return bK==bJ[t]end@native local function bJ(bK,bL,bM,bN,bO)bK[o],bK[t
-]=bL,Y if Z>0 then bE(bK)end bH(bK,bM,bN,bO)end local function bK(bL,bM,bN,bO,bP
-)local bQ,bR=if bN then bN[1]else bM,bL[p]==H if not bL[if bR then D else u]then
-bF(bL)return end local bS=if bR then E else v local bT=bL[bS]if bN or bQ~=bT
-then local bU,bV=as,at local bW,bX=pcall(by,bL,bS,bT,bQ,bN,bR or bL[r]~=false)as
-,at=bU,bV if not bW then j(`[Flux] error reconciling failed node dependencies:\n{
-bX}`)end end if bR then return end bL.err,bL[q]=bO,if bL[r]then L else K if aW==
-bL then aW=nil end bI(bL,bP)if not ac[bL]then Z,aT=Z+1,true end ac[bL]=bL[t]end
-@native local function bL(bM,bN,bO,bP)local bQ=aT and aW==bM if bQ then aW=nil
-end if not bM[u]then bM[o]=nil bF(bM)return false end by(bM,v,bO,if bP then bP[1
-]else bN,bP,bM[r]~=false)if not bM[u]then return false elseif bQ then aW=bM end
-return true end local function bM(bN,bO,bP,bQ,bR,bS,...)local bT=aW==bN if bT
-then aW=nil end if(not a4(bO,bP)or bT)and(bP==bP or bO~=T)then bJ(bN,bO,bQ,bR,bS
-)elseif Z>0 and bE(bN)then bI(bN,bS)bN[q]=Y end end@native local function bN(bO)
-local bP=aI local bQ=bP==bO aI=nil local bR,bS=bO[q]==J,0 if bR and bO[x]==nil
-then bO[x]=false end while true do bO[q]=Y if bO[x]then bD(bO,x,bO[o],false)if
-not bO[u]then break end end local bT,bU,bV,bW,bX=ar,as,at,au,az local bY,bZ=aU,
-aA local b_,b0,b1=nil,nil,false if bY then b_,b0,b1=aX,aw,ay ay,aU=false,false
-if b_~=nil then a_(nil)end end local b2=if bZ~=aB and aC~=bZ and(bX==nil or bX==
-bZ)then bj(bZ,bU,bV,bW,true,aG,true)else nil az,au,ar,as,at,ax=bO,-1,bO,y,nil,
-nil local b3=bO[u](bO[o])local b4,b5=as,at ar,as,at,au,ax,aA=bT,bU,bV,bW,nil,bZ
-if bY then if b_~=nil or aX~=nil then a_(b_)end aw,ay,aU=b0,b1,b1 or b_~=nil
-elseif aU then a_(nil)ay,aU=false,false end if b2~=nil and bk(bZ,b2)then aC=bZ
-end local b6,b7=bO[r],bO[v]if b4~=b7 then if not b6 and b4>b7 then bO[v]=b4 else
-if not aT and bO[u]then by(bO,v,b7,if b5 then b5[1]else b4,b5,b6~=false)if not
-bO[u]then az=bX break end elseif not bL(bO,b4,b7,b5)then az=bX break end b6=bO[r
-]end end az=bX local b8,b9=bO[q]==0,bO[o]bO[q]=if b6 and bO[p]<=_ then bO[p]+N
-else Y if aT then bM(bO,b3,b9,b6,bR,bQ)elseif b3~=b9 and(type(b3)~='number'or b3
-==b3 or type(b9)~='number'or b9==b9)then bO[o]=b3 bO[t]=Y if(b6 and not bR)or ar
-or aA~=aB or aF>0 then bH(bO,b6,bR,bQ)end end if not b8 then break end bR,bS=
-false,bS+1 if bS>O then ar,as,at,az=bO,bO[v],nil,bO error(
-'Flux detected a cyclic or unstable computed',0)end end aI=bP end local bO,bP={}
-,{}local bQ=false local bR do@native local function bS(bT)local bU,bV=bT[q],a5(
-bT)return if(bV and bU==J)or(not bV and bU<=0)then 0 else y end@native function
-bR(bT)local bU,bV=ar,bQ local bW,bX=if bV then{}else bO,if bV then{}else bP ar,
-bQ,bW[1],bX[1]=nil,true,bT,bS(bT)local bY=1 while bY>0 do local bZ=bW[bY]local
-b_,b0,b1=bX[bY],false,false local b2=a5(bZ)if b_<0 then b_=-b_ local b3=bZ[b_]if
-not b3 then bW[bY],bY=nil,bY-1 continue end b_=if b3[t]==nil or b3[t]>bZ[q]then
-0 else b_+2 end if bZ[u]and b_>0 then local b3,b4=bZ[q],bZ[v]-2 while b_<=b4 do
-local b5=bZ[b_]if not b5 then break end local b6,b7=b5[q],b5[p]local b8=b7~=nil
-and b6>aa and b6~=Y if b2 then b_+=2 if b8 and b7>=_ and(b6~=L or b7>_)then bX[
-bY],bY=b_,bY+1 bW[bY],bX[bY],b1=b5,if b6==J then 0 else y,true break end else if
-b6==K or(b8 and(b6~=L or(b5[r]and b7>_)))then local b9=a5(b5)if(b9 and(b6==J or
-b6>=K or b7>_))or(not b9 and b5[u])then bX[bY],bY=if b6==K then 0 else-b_,bY+1
-bW[bY],bX[bY],b1=b5,bS(b5),true break elseif b9 and b6~=L then b5[q]=b7+N elseif
-b6==K then b0=true break end end local b9=if b7 then b5[t]else b6 if b9==nil or
-b9>b3 then b0=true break end b_+=2 end end end if not b1 then bW[bY],bY=nil,bY-1
-if bY==0 then ar=bU end if bZ[u]then local b3=bZ[q]if b_==0 or(b2 and b3<=0 and
-b3>=K)or(not b2 and b0)then bN(bZ)elseif b3~=L then bZ[q]=if b2 and bZ[p]<=_
-then bZ[p]+N else Y end end end end bQ,ar=bV,bU end end@native local function bS
-(bT,bU,bV,bW,bX)local bY,bZ,b_,b0,b1,b2,b3=ar,as,at,au,az,aA,aH local b4=b2~=aB
-and aF>0 and aD[b2]~=nil local b5,b6,b7,b8,b9,ca,cb=aI,aJ,aU,aX,aw,ay,bQ local
-cc,cd=pcall(bT,bU)if cc then return end if not cb and bQ then bQ=false table.
-clear(bO)end local ce,cf,cg=az,as,at ar,as,at,au,az,aA,ax=bY,bZ,b_,b0,b1,b2,nil
-local ch=if not b4 and b2~=nil and b2~=U then aD[b2]else nil if ch~=nil then
-local ci=bk(b2,ch)aH=b3 if ci then aC=b2 end end a_(if b7 then b8 else nil)aw,ay
-,aU,aI,aJ=if b7 then b9 else aw,if b7 then ca else false,b7,nil,false if ce~=b1
-and ce then bK(ce,cf,cg,cd,b5==ce)end local ci=ce and ce[q]if bV and bV<64 and
-ce~=bU and(ci==K or ci==L)and bU[u]then local cj=ci==K if cj then ce[q]=L end aI
-,aJ=b5,b6 cc,cd=pcall(bS,bT,bU,bV+1,bW,bX)if cj and ce[q]==L then ce[q]=K end if
-cc then return end end aI,aJ=if bV~=nil then bW else b5,if bV~=nil then bX==true
-else b6 ba()error(cd,0)end@native local function bT(bU,bV)local bW,bX,bY,bZ=bU[q
-],aJ,aI,bU[r]aJ=bV==true and(bX or(ar~=nil and(ar[p]==H or ar[r]~=false)))aI=if
-bV then bU else nil local b_=nil if bW==L and bU[u]then if bZ and not ai and ar
-==nil and az==nil then bU[q],b_=0,bR else if bZ and bU[p]>_ then bS(bR,bU,1,bY,
-bX)end if bU[q]==L then aI,aJ=bY,bX ba()error(bU.err,0)end end elseif(bW==0 and
-not bZ)or(bZ and bW==J)then b_=bN elseif bW==0 or(bZ and(bW>=K or bU[p]>_))or(
-not bZ and bU[u])then b_=bR elseif bZ then bU[q]=bU[p]+N end if b_ then bS(b_,bU
-,1,bY,bX)end aI,aJ=bY,bX ba()end local function bU(bV,bW)local bX=bV[D]if bX~=
-nil then local bY,bZ=(debug.info)(bX,'sl')j(`[Flux] an effect ({bY}:{bZ}) {bW} in one flush and was disposed: does it write what it reads?`
-)bB(bV)end end@native local function bV(bW,...)local bX=(ao[bW]or 1)+1 if bX>O
-then bU(bW,`ran {O} times`)else ao[bW],am=bX,true be(bW)aZ()end end@native local
-function bW(bX,bY,bZ,b_,b0,b1,b2,b3,b4,b5,b6)ar,as,at,au,az,aw,ay,ax=bX,bY,bZ,b_
-,b0,b1,b2,b3 aI,aJ,aU=b4,b5,b2 or b6~=nil end@native local function bX(bY,bZ)if
-not bZ then for b_=G,bY[E]-2,2 do local b0=bY[b_]if not b0 then break end local
-b1,b2=b0[p],b0[q]if b1 and b2>aa and b2~=Y and(b2~=L or b1>_)and(b0[r]or b0[u])
-then bR(b0)if not bY[D]then return true,nil end end end if bY[q]~=0 or not bY[D]
-then return true,nil end end local b_,b0,b1,b2,b3,b4=ar,as,at,au,az,aX local b5,
-b6,b7,b8,b9=aI,aJ,aw,ay,ax local ca,cb,cc=aA,aC,aG ay=false if bZ then aw=nil
-else aI,aJ=nil,false if bY[F]then bD(bY,F,nil,false)if not bY[D]then aI,aJ,ay,aU
-=b5,b6,b8,b8 or b4~=nil return true,nil end end end local cd=if not bZ and ca~=
-aB then bj(ca,b0,b1,b2,b3==nil or b3==ca,cc,false)else nil bY[q],az=H,bY if not
-bZ then a_(if aV then bY.ctx else nil)aG=if _==H and not aT then Y else-1 end aU
-,aA,aC,ar,as,at,au,ax=aX~=nil,if bZ then aB else bY,nil,bY,G,nil,-1,nil local ce
-,cf=pcall(bY[D])local cg,ch,ci=as,at,aC==bY a_(b4)aG,aA=cc,ca if cd~=nil and bk(
-ca,cd)then bV(ca)end if not ce then aC=cb if not bZ then aI,aJ=b5,b6 error(cf,0)
-end bW(b_,b0,b1,b2,b3,b7,b8,b9,b5,b6,b4)if ch then a8(ch,3,ch[2])bt=ch end bY[D]
-=nil if bY[F]then bD(bY,F,nil,true)end return false,cf end if ci or aC==nil or
-bZ then aC=cb end if bZ then bW(b_,b0,b1,b2,b3,b7,b8,b9,b5,b6,b4)if not bY[D]or(
-cg==G and ch==nil and bY[F]==false)then bY[D]=nil return true,nil elseif cg==G
-and ch==nil then return true,bY end elseif ci and bY[D]then bV(bY)end local cj=
-bY[E]if bY[D]and(bZ or cg~=cj)then if not bZ then as,at=cj,nil end by(bY,E,cj,if
-ch then ch[1]else cg,ch,true)end if bZ then if ci and bY[D]then be(bY)aZ()end
-else bW(b_,b0,b1,b2,b3,b7,b8,nil,b5,b6,b4)if not bY[D]then bF(bY)end end ba()
-return true,if bZ then bY else nil end@native local function bY(bZ)bX(bZ,false)
-end@native local function bZ(b_)local b0={b_,H,H,G,false,nil,nil}if aX~=nil then
-b0.ctx,aV=aX,true end return bX(b0,true)end local b_ do@native local function b0
-(b1,b2,b3,...)if b3 then bD(b1,x,b1[o],false)return b1[u]~=nil end local b4=not
-b2[p]for b5=C,if b4 then b2[1]else C do local b6=if b4 then b2[b5]else b2 local
-b7=b6[q]if(b7~=0 and b7~=J)or b6[p]==H then return true end end b1[q]=J return
-false end@native local function b1(b2,b3,b4)if b4 then return b0(b2,b3,b4)end
-local b5=b3[p]if b5 then local b6=b3[q]if(b6==0 or b6==J)and b5~=H then b2[q]=J
-return false end return true end return b0(b2,b3,nil)end@native local function
-b2(b3,b4,b5)local b6=at as,at=b5,nil if not aT and b3[u]then by(b3,v,b5,if b6
-then b6[1]else b4,b6,b3[r]~=false)if not b3[u]then ar=nil return false end
-elseif not bL(b3,b4,b5,b6)then ar=nil return false end if b3[q]~=0 then b3[q]=if
-b3[r]~=false then b3[p]+N else Y end return true end@native local function b3(b4
-)local b5,b6=ad,ae local b7,b8=ag,ab for b9=C,b4[1]do local ca=b4[b9]if ca[q]~=0
-then ca[q]=0 local cb=ca[p]if cb~=H then if not ca[w]then ca[w],b5[cb]=b5[cb]or
-true,ca if cb>b8 then b8=cb end end else b7+=1 b6[b7]=ca end end end ag,ab=b7,b8
-end@native function b_()local b4,b5,b6=ad,ae,aF>0 at,ax=nil,nil local b7=_ while
-b7<=ab do local b8=b4[b7]if not b8 then local b9=ab repeat b7+=1 until b7>b9 or
-b4[b7]_=b7 if b7>b9 then break end b8=b4[b7]end local b9=b7+N aa=b9 repeat local
-ca=b8[w]if ca==true then b4[b7],_=false,b7+1 else b4[b7]=ca end b8[w]=false if
-b8[q]==0 then if b8[p]~=b7 then bb(b8)else local cb=b8[r]if cb and b8[x]~=false
-and not b1(b8,cb,b8[x])then cb=nil end if cb then while true do b8[q]=b9 au=-1
-ar,as=b8,y local cc=b8[o]local cd=b8[u](cc)local ce,cf=as,b8[v]if ce~=cf and not
-b2(b8,ce,cf)then break end if cd~=cc and(type(cd)~='number'or cd==cd or type(cc)
-~='number'or cc==cc)then if aT then if cd==T then bM(b8,cd,cc,b8[r],false,false)
-break elseif Z>0 then bE(b8)end end b8[o]=cd b8[t]=Y if b6 and Y~=aH then bf(b8,
-nil,true)end local cg=b8[r]if cg then local ch=cg[p]if ch then if cg[q]~=0 then
-if ch==H then if b6 and aD[cg]~=nil then bf(b8,cg,true)else cg[q]=0 local ci=ag+
-1 ag,b5[ci]=ci,cg end elseif ch<=_ and cg[x]==false then b7=ch local ci=b4[ch]if
-ci then ca=ci else ca=true _=ch+1 end b9=ch+N aa=b9 b8=cg continue else cg[q]=0
-if not cg[w]then cg[w]=b4[ch]or true b4[ch]=cg if ch>ab then ab=ch end end end
-end elseif b6 then bG(cg,b8)else b3(cg)end end elseif aT then bM(b8,cd,cc,b8[r],
-false,false)end break end end end end local cb=_ if cb==b7 then b8=b4[b7]if b8~=
-ca then bd(b8)end else if cb<b7 and b4[cb]then bd(b4[cb])end b7=cb break end
-until false end ar,_,aa,ab=nil,H,M,0 end end local b0 do local function b1(b2,
-...)for b3=math.max(af,al+1),b2 do local b4=ae[b3]if b4[q]==0 and b4[D]then
-local b5=(ap[b4]or 0)+1 if b5>O then bU(b4,'kept re-running')else ap[b4]=b5 end
-end end al,am=b2,true end@native local function b2(b3,b4,b5)if b4==b5+2 and not
-aP and b3[D]then local b6=b3[b5]if not b6[p]then local b7=b6[r]if b7~=nil then
-local b8=b7+1 b6[r],b6[b8+A],b3[b5+1]=b8,b3,b8 else b3[b5+1]=0 end b3[E]=b4
-return elseif b6[r]==false then if bu(b6,b3)then b3[b5+1],b3[E]=C,b4 return end
-else local b7=bw(b6,b3)if b7>=0 then b3[b5+1],b3[E]=b7,b4 return end end ar,aA,
-az,as,at=nil,aB,b3,b5,nil by(b3,E,b5,b4,nil,true)return end local b6=at ar,aA,az
-,as,at=nil,aB,b3,b5,nil if b3[D]then by(b3,E,b5,if b6 then b6[1]else b4,b6,true)
-end az=nil if not b3[D]then bF(b3)end end@native local function b3()while true
-do if _~=H then b_()end local b4,b5=af,ag if b4>b5 then break end ak+=1 if ak>P
-then b1(b5)end at,ax,aG=nil,nil,if not aT then Y else-1 local b6=ae for b7=b4,b5
-do local b8=b6[b7]af=b7+1 if b8[q]~=0 or not b8[D]then continue end if b8[F]then
-aA=aB bD(b8,F,nil,false)if not b8[D]then if _~=H then break end continue end end
-local b9=b8[D]b8[q],au,aA,ar,as=H,-1,b8,b8,G if aV and b8.ctx~=aX then local ca=
-aX a_(b8.ctx)aU=b8.ctx~=nil b9()a_(ca)aU=ca~=nil else b9()end local ca,cb=as,b8[
-E]if aC==b8 then aC=nil if b8[D]then bV(b8)end end if ca~=cb then b2(b8,ca,cb)
-end if _~=H then break end end ar,aA=nil,aB if af>ag then if ag>16384 then ae,ah
-={},0 elseif af==2 and ag==1 then b6[1]=nil else ah=math.max(ah,ag)table.clear(
-b6)end af,ag,al=1,0,0 if _==H then break end end end end local b4=nil local
-function b5(b6)b4=b6 return i(b6)end local function b6(b7)repeat if bQ then bQ=
-false table.clear(bO)end local b8,b9,ca=ar or az,b4,as ar,az,b4,ax,aU,aA=nil,nil
-,nil,nil,false,aB a_(nil)if b8 then bK(b8,ca,at,b9)at=nil local cb=b8[p]if(cb==H
-and b8[D])or(cb and cb~=I and b8[u]and not b8[r])then j(`[Flux] suppressed effect error:\n{
-b7}`)end end local cb cb,b7=(xpcall)(b3,b5)until cb b4=nil end local function b7
-()table.clear(ao)table.clear(ap)am=false if an then table.clear(aq)an=false end
-end local function b8()local b9,ca,cb,cc,cd,ce=aX,ar,as,at,au,az local cf,cg,ch,
-ci,cj,ck=aI,aJ,aA,aC,aG,ay local cl=if ch~=aB then bj(ch,cb,cc,cd,ce==nil or ce
-==ch,cj,false)else nil ar,az,ay,ax,aI,aJ,aG,aA,aC,aU=nil,nil,false,nil,nil,false
-,-1,aB,nil,false if b9~=nil then a_(nil)end local cm,cn=(xpcall)(b3,b5)local co,
-cp=true,nil if not cm then co,cp=pcall(b6,cn)end if am then b7()end ak=0 local
-cq=if cl~=nil then bk(ch,cl)else false aG,ar,as,at,au,az,ax,aI,aJ=cj,ca,cb,cc,cd
-,ce,nil,cf,cg a_(b9)aA,aC,ay,aU=ch,if cq then ch else ci,ck,ck or b9~=nil ai=
-false if aK~=nil then ba()end if not co then error(cp,0)end end local function
-b9(ca,cb,cc,cd)local ce,cf=pcall(b6,ca)as,at,au,ak=cb,cc,cd,0 if am then b7()end
-ai=false if aK~=nil then ba()end if not ce then error(cf,0)end end@native
-function b0()if ai or(_==H and af>ag)then return end ai=true if ar==nil and az==
-nil and aA==nil and not aU and not aJ and aI==nil then local ca,cb,cc=as,at,au
-local cd,ce=(xpcall)(b3,b5)if not cd then b9(ce,ca,cb,cc)return end as,at,au,ak=
-ca,cb,cc,0 if am then b7()end ai=false if aK~=nil then ba()end return end b8()
-end end@native local function b1(b2)local b3=b2[p]local b4=if b3==nil then
-'owned'elseif b3==H then F else x local b5=b2[b4]or{1}b2[b4]=b5 return b5 end
-local b2 do@native local function b3(b4,...)local b5=if aU then a2()else(ar or
-aw)if b5 then local b6=b1(b5)local b7=b6[1]+1 b6[1],b6[b7]=b7,b4 if not aU and
-ar==nil and not ai and b5[p]==I then ax=b6 end end if aU and aX~=nil then local
-b6,b7=aX,b4[p]b4.ctx=b6 if b7==H then aV=true elseif b7 and b7~=I then local b8=
-b4[u]b4[u]=function(b9)local ca,cb=aX,aU a_(b6)aU=true local cc=b8(b9)a_(ca)aU=
-cb return cc end end end end@native function b2(b4)local b5=ax if b5 then local
-b6=b5[1]+1 b5[1],b5[b6]=b6,b4 elseif aU or ar or aw then b3(b4)end end end local
-b3 do local b4,b5=0,0@native local function b6(b7,b8,b9,ca,cb,...)if ca then if
-b4~=b9 then b4=b9 for cc=if b8[p]==H then G else y,ca[1]-2,2 do b8[cc][s]=b9 end
-for cc=3,ca[2]do ca[cc][s]=b9 end if b7[s]==b9 then return false end end b7[s]=
-b9 local cc=ca[2]+1 ca[2],ca[cc]=cc,b7 return true end local cc=b5 if b4~=b9
-then b4,cc=b9,if cb<y or b8[p]==H then G else y end if cc<cb then for cd=cc,cb-2
-,2 do b8[cd][s]=b9 end if b7[s]==b9 then b5=cb return false end end b7[s],b5,as=
-b9,cb,Q local cd=bt if cd then bt,cd[1],cd[2],cd[3],at=nil,cb,3,b7,cd else at={
-cb,3,b7}end return true end@native function b3(b7)local b8=ar if b7[r]==nil then
-return false elseif b7==b8 then if b7[r]or aJ then error(X,0)end return false
-end local b9=as if b9~=Q and b8[b9]==nil and(b9==G or b9==y)then b8[b9],b8[b9+1]
-,as=b7,0,b9+2 return true end local ca=au if ca<=0 then ca=av+1 av,au=ca,ca end
-local cb=at if not cb and b8[b9]==nil then local cc=b5 if b4~=ca then b4,cc=ca,
-if b9<y or b8[p]==H then G else y end if cc<b9 then for cd=cc,b9-2,2 do b8[cd][s
-]=ca end if b7[s]==ca then b5=b9 b8[b9]=false b8[b9]=nil return false end end b7
-[s],b8[b9],b8[b9+1],as,b5=ca,b7,0,b9+2,b9+2 return true end return b6(b7,b8,ca,
-cb,b9)end end@native local function b4(b5,b6,...)local b7=b6==1 if b6==2 then
-local b8,b9=ar,as if(b9==y or b9==G)and b5[r]~=nil and b5~=b8 and b8[b9]==nil
-then b8[b9],b8[b9+1],as,b7=b5,0,b9+2,true else b7=b3(b5)end end if b5[q]>aa and
-b5[q]~=Y then bT(b5,b7)end return b5[o]end@native local function b5(b6,b7)if b7
-==H then if b6[D]and(b6[q]==0 or _~=H)then bS(bY,b6)end return nil elseif b7~=I
-and b6[q]>aa and b6[q]~=Y then bT(b6)end return b6[o]end@native local function
-b6(b7)local b8=ar if b8 then local b9=as if b8[b9]==b7 then as=b9+2 return b7[o]
-elseif b7[s]~=au then b3(b7)end end return b7[o]end@native local function b7(b8)
-local b9=ar if b9 then local ca=as if b9[ca]==b8 then as=ca+2 local cb=b8[q]
-return if cb<=aa or cb==Y then b8[o]else(b4(b8,1))elseif b8[s]~=au then return(
-b4(b8,2))end end local ca=b8[q]return if ca<=aa or ca==Y then b8[o]else(b4(b8,0)
-)end@native local function b8(b9)if b9[q]>aa and b9[q]~=Y then bT(b9)end return
-b9[o]end@native local function b9(ca)local cb=ca[p]return if cb==nil then b6(ca)
-elseif cb~=H and cb~=I then b7(ca)else b5(ca,cb)end@native local function ca(cb)
-return if cb[p]then b5(cb,cb[p])else cb[o]end@native local function cb(cc,cd,ce)
-local cf=ar if cf==nil then return cc(cd,ce)end ar=nil local cg,ch=pcall(cc,cd,
-ce)ar=cf if not cg then error(ch,0)end return ch end@native local function cc(cd
-,ce,cf)if not cf then local cg=cd[o]if aS and cd.equals then if cb(cd.equals,cg,
-ce)then return ce end elseif cg==ce or(type(ce)=='number'and ce~=ce and type(cg)
-=='number'and cg~=cg)then return ce end end local cg=cd[r]if not cg then return
-ce end local ch=Y+1 cd[o],Y,cd[z]=ce,ch,ch if not ar and not aA then if cg>0
-then local ci,cj=ad,ae if cg==1 then local ck=cd[B]if ck[q]~=0 then local cl=ck[
-p]ck[q]=0 if cl==H then local cm=ag+1 ag,cj[cm]=cm,ck elseif not ck[w]then ck[w]
-,ci[cl]=ci[cl]or true,ck if cl<_ then _,aa=cl,cl+N end if cl>ab then ab=cl end
-end end else local ck,cl,cm=ag,_,ab for cn=B,cg+A do local co=cd[cn]if co[q]~=0
-then co[q]=0 local cp=co[p]if cp==H then ck+=1 cj[ck]=co elseif not co[w]then co
-[w],ci[cp]=ci[cp]or true,co if cp<cl then cl=cp end if cp>cm then cm=cp end end
-end end ag,ab=ck,cm if cl<_ then _,aa=cl,cl+N end end if aj~=nil and not ai then
-(aj)()end end return ce end if cg>0 then bh(cd,cg)if aj~=nil and not ai then(aj
-)()end end bi(cd)return ce end@native local function cd(ce,cf,cg)local ch=ce[p]
-if ch==nil then return cc(ce,cf,cg)elseif ch~=H and ch~=I then error(
-'cannot write to a read-only computed node',3)end return cf end@native local
-function ce(cf)local cg=cf[p]if cg==nil then cc(cf,cf[o],true)elseif cg~=H and
-cg~=I then error('cannot update a read-only computed node',3)end aZ()end local
-function cf(cg,ch)if a3(cg)then bA({ch},nil,true,'onDestroy')elseif cg.destroys
-then table.insert(cg.destroys,ch)else cg.destroys,aM,aQ={ch},aM+1,true end end
-local function cg(ch,ci,cj)if a3(ch)then return nil end local ck=ch.hooks or{[3]
-=a0(ch)}if ch.hooks==nil then ch.hooks,aL,aP=ck,aL+1,true end local cl=ck[ci]ck[
-ci]=if cl then function()cl()cj()end else cj return ck end local function ch(ci,
-cj)local ck=rawget(ci,1)if not ck or a3(ck)then return a9 end local cl=true
-local function cm()if cl then cj()end end local cn=cg(ck,2,cm)return function()
-if not cl then return end cl=false local co=ck.hooks if co==cn and not co[5]then
-if co[2]==cm then co[2]=nil end if co[1]==nil and co[2]==nil then ck.hooks=nil
-a6()end end end end local ci local cj,ck,cl=(function()local cj local function
-ck(cl,cm)local cn=getmetatable(cl)if cm and(cn==nil or type(cn)~='table'or cn.
-__type~=cj)then return cl end local co=if cn~=nil and cn~=cj then cn.__refresh
-else nil if co~=nil then co(cl)end return b9(rawget(cl,1))end@native local
-function cl(cm,cn)if cn~=nil then if type(cn)~='function'then error(`node:update expected a function or nil, got {
-h(cn)}`,2)end local co=cm:peek()cm:set(if ar~=nil then ci(cn,co)else cn(co))else
-ce(rawget(cm,1))end return cm end cj={__call=function(cm,cn,co)local cp=rawget(
-cm,1)return if cn==nil and not co then b9(cp)else cd(cp,cn,co)end,__tostring=
-function(cm)return tostring(ck(cm,false))end,__unm=function(cm)return-ck(cm,
-false)end,__lt=function(cm,cn)return ck(cm,false)<ck(cn,false)end,__le=function(
-cm,cn)return ck(cm,false)<=ck(cn,false)end,__concat=function(cm,cn)return ck(cm,
-true)..ck(cn,true)end,__add=function(cm,cn)return ck(cm,true)+ck(cn,true)end,
-__sub=function(cm,cn)return ck(cm,true)-ck(cn,true)end,__mul=function(cm,cn)
-return ck(cm,true)*ck(cn,true)end,__div=function(cm,cn)return ck(cm,true)/ck(cn,
-true)end,__idiv=function(cm,cn)return ck(cm,true)//ck(cn,true)end,__mod=function
-(cm,cn)return ck(cm,true)%ck(cn,true)end,__pow=function(cm,cn)return ck(cm,true)
-^ck(cn,true)end,peek=function(cm)return ca(rawget(cm,1))end,get=function(cm)
-return b9(rawget(cm,1))end,set=function(cm,cn,co)return cd(rawget(cm,1),cn,co)
-end,update=cl,Destroy=function(cm)bB(rawget(cm,1))end,onDestroy=function(cm,cn)
-cf(rawget(cm,1),cn)end,onObserved=function(cm,cn)cg(rawget(cm,1),1,cn)end,
-onUnobserved=function(cm,cn)cg(rawget(cm,1),2,cn)end}cj.__type,cj.__index=cj,cj
-local function cm(cn,co)local cp=table.clone(cj)if co then cp.set,cp.update=nil,
-nil end for cq,cr in cn do cp[cq]=cr end cp.__index=cp return table.freeze(cp)
-end@native local function cn(co,cp,cq)return cc(rawget(co,1),cp,cq)end@native
-local function co(cp)return rawget(cp,1)[o]end@native local function cp(cq)local
-cr=rawget(cq,1)local cs=ar if cs then local ct=as if cs[ct]==cr then as=ct+2
-return cr[o]elseif cr[s]~=au then b3(cr)end end return cr[o]end@native local
-function cq(cr,cs,ct)local cu=rawget(cr,1)if cs==nil and not ct then local cv=ar
-if cv then local cw=as if cv[cw]==cu then as=cw+2 return cu[o]elseif cu[s]~=au
-then b3(cu)end end return cu[o]end return cc(cu,cs,ct)end@native local function
-cr(cs)local ct=rawget(cs,1)if ct[q]>aa and ct[q]~=Y then bT(ct)end return ct[o]
-end@native local function cs(ct)local cu=rawget(ct,1)local cv=ar if cv then
-local cw=as if cv[cw]==cu then as=cw+2 local cx=cu[q]return if cx<=aa or cx==Y
-then cu[o]else(b4(cu,1))elseif cu[s]~=au then return(b4(cu,2))end end local cw=
-cu[q]return if cw<=aa or cw==Y then cu[o]else(b4(cu,0))end@native local function
-ct(cu,cv,cw)if cv~=nil or cw then error(
-'cannot write to a read-only computed node',2)end local cx=rawget(cu,1)local cy=
-ar if cy then local cz=as if cy[cz]==cx then as=cz+2 local cA=cx[q]return if cA
-<=aa or cA==Y then cx[o]else(b4(cx,1))elseif cx[s]~=au then return(b4(cx,2))end
-end local cz=cx[q]return if cz<=aa or cz==Y then cx[o]else(b4(cx,0))end local cu
-=cm({__call=cq,peek=co,get=cp,set=cn},false)local cv=cm({__call=ct,peek=cr,get=
-cs},true)l(cj,cj.Destroy)l(cu,cj.Destroy)l(cv,cj.Destroy)return cj,cu,cv end)()
-@native local function cm(cn)return cn~=nil and(cn==ck or cn==cl or cn==cj or(
-type(cn)=='table'and cn.__type==cj))end@native local function cn(co)return cm(
-getmetatable(co))end@native local function co(cp)return type(cp)=='function'or
-cn(cp)end@native local function cp()local cq,cr,cs,ct=ar,aw,ay,az ar,ax=nil,nil
-if cq then if ct==nil and cq~=aA then az=cq end if not cs then aw,ay,aU=cq,true,
-true end end return cq,cr,cs,ct end@native local function cq(cr,cs)local ct=
-type(cr)if ct=='table'then local cu=getmetatable(cr)if cu==ck then return if cs
-then b6(rawget(cr,1))else rawget(cr,1)[o]elseif cu==cl then return if cs then
-b7(rawget(cr,1))else b8(rawget(cr,1))elseif cm(cu)then local cv=(cu).__refresh
-if cv~=nil then cv(cr)end return if cs then b9(rawget(cr,1))else ca(rawget(cr,1)
-)end elseif ct=='function'then if cs or ar==nil then return(cr)()end local cu,cv
-,cw,cx=cp()local cy,cz=pcall(cr)ar,ax,aw,ay,az,aU=cu,nil,cv,cw,cx,cw or aX~=nil
-if not cy then error(cz,0)end return cz end return cr end@native local function
-cr(cs)local ct=a2()if not ct then error(
-'cannot cleanup outside a reactive owner',2)elseif type(cs)~='function'and not
-m(cs)then error(`cannot cleanup given object: {typeof(cs)}`,2)end aR=true local
-cu=b1(ct)if cu.fns then table.insert(cu.fns,cs)else cu.fns={cs}end end local cs=
-setmetatable({},{__mode='kv'})@native local function ct()local cu,cv=a2(),aX if
-cu~=nil and cu.ctx~=cv then local cw=if cv~=nil then(cv.tokens or setmetatable({
-},{__mode='kv'}))else cs if cv~=nil then cv.tokens=cw end local cx=cw[cu]or{[p]=
-S,owner=cu,ctx=cv}cw[cu]=cx return cx end return cu end g._internal.
-setOwnerHooks(ct,cr)@native local function cu()local cv,cw,cx,cy,cz=ar,aw,ay,az,
-ax if cv==nil and cw==nil and not cx and cy==nil and cz==nil then return false,
-nil,nil,false,nil,nil,nil end local cA=aX ar,aw,ay,aU,az,ax=nil,nil,false,cA~=
-nil,nil,nil return true,cv,cw,cx,cA,cy,cz end@native local function cv(cw,cx,cy,
-cz,cA,cB,cC)if cw then ar,aw,ay,az,ax=cx,cy,cz,cB,cC a_(cA)aU=cz or cA~=nil end
-end local function cw(cx,cy,cz,cA,cB,cC,cD,cE,cF,cG,...)cv(true,cx,cy,cz,cA,cB,
-cC)if cF then bB(cF)elseif cE and a3(cE)then bF(cE)end if not cG then local cH=
-...error(if cD and type(cH)=='string'then`error while running {cD}():\n{cH}`else
-cH,0)end return...end local function cx(cy,cz)local cA=if cy==nil then nil
-elseif cn(cy)then rawget(cy,1)else cy local cB=cA~=nil and cA[p]==S local cC=if
-cB then cA.owner else cA local cD,cE,cF,cG,cH=ar,aw,ay,aX,az local cI=nil if cC
-then a_(if cB then cA.ctx else cC.ctx)if a3(cC)then cI={nil,I,H,true,false,false
-,true,false,false,false}cC=cI end else a_(nil)end aw,ay,aU,ax=cC,true,true,nil
-return cw(cD,cE,cF,cG,cH,nil,'withOwner',cC,cI,xpcall(cz,i))end@native function
-ci(cy,...)if type(cy)~='function'then error('Flux.untrack expects a function',2)
-end local cz,cA,cB,cC=cp()return cw(cz,cA,cB,aX,cC,nil,'untrack',nil,nil,(xpcall
-)(cy,i,...))end local function cy(cz,...)local cA,cB,cC,cD,cE,cF,cG=cu()if not
-cA then return cz(...)end return cw(cB,cC,cD,cE,cF,cG,nil,nil,nil,(pcall)(cz,...
-))end local function cz(cA,cB,cC,...)aO,aT,cA.equals=aO+1,true,cC local cD=false
-cA[u]=function(cE)local cF=cB(cE)if cD then local cG,cH=ar,az ar,az=nil,cA local
-cI,cJ=pcall(cC,cE,cF)ar,az=cG,cH if not cI then error(cJ,0)elseif cJ then return
-if type(cE)=='number'and cE~=cE then T else cE end else cD=true end if a4(cF,cE)
-and cA[u]~=nil then aW=cA end return cF end end@native local function cA(cB)
-@native local function cC()local cD=ar if cD then local cE=as if cD[cE]==cB then
-as=cE+2 return cB[o]elseif cB[s]~=au then b3(cB)end end return cB[o]end return
-cC end@native local function cB(cC)@native local function cD()local cE=ar if cE
-then local cF=as if cE[cF]==cC then as=cF+2 local cG=cC[q]if cG<=aa or cG==Y
-then return cC[o]end return(b4(cC,1))elseif cC[s]~=au then return(b4(cC,2))end
-end local cF=cC[q]if cF<=aa or cF==Y then return cC[o]end return(b4(cC,0))end
-return cD end@native local function cC(cD,cE)if cE then return@native function(
-cF,cG)if not cD[r]then return cF end return if not cG and cb(cE,cD[o],cF)then cF
-else cc(cD,cF,true)end end return@native function(cF,cG)return cc(cD,cF,cG)end
-end@native local function cD(cE,cF)local cG={cE,nil,0,0,0}@native local function
-cH()local cI=ar if cI then local cJ=as if cI[cJ]==cG then as=cJ+2 return cG[o]
-elseif cG[s]~=au then b3(cG)end end return cG[o]end if cF then local cI=cF
-return cH,@native function(cJ,cK)return if not cK and cb(cI,cG[o],cJ)then cJ
-else cc(cG,cJ,true)end end return cH,@native function(cI,cJ)return cc(cG,cI,cJ)
-end end@native local function cE(cF,cG)local cH={nil,1,0,false,0,0,cF,y,false,
-false,nil,nil}if cG then cz(cH,cF,cG)end local cI=ax if cI then local cJ=cI[1]+1
-cI[1],cI[cJ]=cJ,cH elseif aU or ar or aw then b2(cH)end@native local function cJ
-()local cK=ar if cK then local cL=as if cK[cL]==cH then as=cL+2 local cM=cH[q]if
-cM<=aa or cM==Y then return cH[o]end return(b4(cH,1))elseif cH[s]~=au then
-return(b4(cH,2))end end local cL=cH[q]if cL<=aa or cL==Y then return cH[o]end
-return(b4(cH,0))end return cJ end@native local function cF(cG)local cH={cG,H,0,G
-,false,nil,nil}local cI=ax if cI then local cJ=cI[1]+1 cI[1],cI[cJ]=cJ,cH elseif
-aU or ar or aw then b2(cH)else j(
+local function aM(aN)if aN[3]~=0 then aN[3]=0 if aN[2]==o then E+=1 C[E]=aN else
+aJ(aN)end end end@native local function aN(aO,aP,aQ,...)if aP~=nil then local aR
+=aa[aP]if aR~=nil and(not aR[4]or aK(aP,aR[1],aR[2],aR[3],aO))then aR[5]=true
+end return false end for aR,aS in aa do if(not aQ or not aS[5])and aS[4]and aK(
+aR,aS[1],aS[2],aS[3],aO)then if not aQ then return true end aS[5]=true end end
+return false end@native local function aO(aP,aQ,aR)if aP==aR then if P~=nil or
+aK(aP,Q,R,S,aQ)then _=aP end elseif ac>0 and aa[aP]~=nil then aN(aQ,aP,true)else
+aM(aP)end end@native local function aP(aQ,aR)local aS,aT=P,Y for aU=6,aR+5 do
+local aV=aQ[aU]if aV~=aS then if aT==nil then aM(aV)else aO(aV,aQ,aT)end end end
+end@native local function aQ(aR)local aS=P if aS and aK(aS,Q,R,S,aR)then if aS[2
+]==o then _=aS else aM(aS)end elseif aS==nil and Y~=Z and _~=Y and(X==nil or X==
+Y)and aK(Y,Q,R,S,aR)then _=Y end if ac>0 and v~=ae then aN(aR,nil,true)end end
+local function aR(aS,aT,aU,aV,aW,aX,aY,...)if aY and ac>0 and aa[aS]~=nil then
+return nil end local aZ=if ac==0 then ab else{aT,aU,aV,aW,false,ae}if ac==0 then
+aZ[1],aZ[2],aZ[3],aZ[4],aZ[5],aZ[6],ae=aT,aU,aV,aW,false,ae,aX else ae=-1 end aa
+[aS],ac,Z=aZ,ac+1,r if aY then Y=r end return aZ end local function aS(aT,aU,...
+)local aV=aU[5]ae,aa[aT],ac=aU[6],nil,ac-1 if aU==ab then ab[2],ab[4],ab[5]=nil,
+true,false end if ac==0 then Z=nil end return aV end local function aT(aU,aV)aU[
+2]=aV if aU[3]<=(-4)then aU[3]=aV+(-1073741824)end end local function aU(aV,aW)
+local aX,aY=(xpcall)(aV,i)if not aX then j(`[Flux] {aW} error:\n{aY}`)end end
+local aV do local aW,aX={},{}local aY=false@native function aV(aZ,a_,a0)local a1
+=a0==nil if not a1 then if aZ==a0 then return false end aT(aZ,a_)local a2=aZ[4]
+if not a2 or(a2[2]and a2[2]>(a_))then return true end end local a2,a3,a4=if aY
+then{}else aW,if aY then{}else aX,aY local a5=if a1 then{}else nil aY,a2[1],a3[1
+]=true,aZ,a_ or aZ[2]local a6=1 while a6>0 do local a7,a8=a2[a6],a3[a6]a2[a6],a6
+=nil,a6-1 local a9=a7[4]if a1 then if a5[a7]or not a8 or a8==o or not a9 then
+continue end a5[a7]=true else if a7==a0 then aG(a2,1,a6)aY=a4 return false
+elseif a7~=aZ then if a7[2]>=a8 then continue end aT(a7,a8)end if not a9 then
+continue end end local ba=not a9[2]for bb=3,if ba then a9[1]else 3 do local bc=
+if ba then a9[bb]else a9 local bd=bc[2]if a1 then if bd~=o then if bd<=a8 then
+aT(bc,a8+1)a5[bc]=nil end a6+=1 a2[a6],a3[a6]=bc,bc[2]end elseif bd<=a8 then a6
++=1 a2[a6],a3[a6]=bc,a8+1 end end end aY=a4 return true end end local aW=0 local
+aX local aY local aZ do local a_={}local a0,a1=1,0 local function a2(a3,a4)local
+a5,a6,a7,a8,a9,ba,bb,bc=P,X,Y,U,W,au,ar,V P,X,Y,U,W,ar,V=nil,nil,Z,nil,false,
+false,nil ax(nil)if a3 then aU(a3,a4)else while a0<=a1 do local bd=a_[a0]a_[a0],
+a0=nil,a0+1 local be=bd.hooks if be then be[4]=false if be[5]then bd.hooks=nil
+end local bf=ay(bd)if bf~=be[3]then be[3]=bf local bg=be[if bf then 1 else 2]if
+bg then aU(bg,if bf then'onObserved'else'onUnobserved')end end end end a0,a1=1,0
+end ax(ba)P,X,Y,U,W,ar,V=a5,a6,a7,a8,a9,bb,bc end aX=a2 function aY(...)if aW==1
+and a1>=a0 then a2(nil,nil)end aW-=1 end function aZ(a3,...)local a4=a3.hooks if
+not a4 or(not a4[1]and not a4[2])then return elseif not a4[4]then a4[4],a1=true,
+a1+1 a_[a1]=a3 end if aW==0 then aW=1 aY()end end end@native local function a_(
+a0,a1,a2,a3)local a4=a0[2]==o for a5=if a4 then 6 else 11,a0[if a4 then 4 else 8
+]-2,2 do if a0[a5]==a1 and a0[a5+1]==a2 then a0[a5+1]=a3 return end end end
+local a0={}local a1 local a2@native local function a3(a4,a5)local a6=a4[2]if not
+a6 then local a7=a4[4]if a7==nil then return 0 end local a8=a7+1 a4[4],a4[a8+5]=
+a8,a5 if am and a8==1 then aZ(a4)end return a8 elseif a4==a5 then return-1 end
+local a7=a4[4]local a8 if a7==nil then return 0 elseif not a7 then a8=3 if not
+a1(a4,a5)then return-1 end a6=a4[2]elseif a7==s then return-1 elseif a7[2]then
+a4[4],a8={4,false,a7,a5,nil,nil,nil,nil},4 else a8=a7[1]+1 a7[1],a7[a8]=a8,a5
+end if a6>=a5[2]then local a9=a5[4]if a9 and a9~=s then if not aV(a5,a6+1,a4)
+then if not a7 then a4[4]=false a2(a4)elseif a7[2]then a4[4]=a7 else a7[a8],a7[1
+]=nil,a8-1 end if a5[4]then aV(a5)end return-1 end else a5[2]=a6+1 end end
+return a8 end@native local function a4(a5,a6,a7)if not a5[2]then local a8=a5[4]
+if a8==nil then return end local a9=a8+5 if a7~=a8 then local ba=a5[a9]a5[a7+5]=
+ba a_(ba,a5,a8,a7)end a5[a9],a5[4]=nil,a8-1 if am and a8==1 then aZ(a5)end
+return end local a8=a5[4]if a8==a6 then a5[4]=false a2(a5)return elseif not a8
+or a8[2]then return end local a9=a8[1]if a7~=a9 then local ba=a8[a9]a8[a7]=ba
+a_(ba,a5,a9,a7)end a8[a9]=nil if a9==3 then a5[4]=false a2(a5)else a8[1]=a9-1
+end end do local a5,a6,a7={},{},{}local a8=false local function a9()if am then
+aW+=1 return true end return false end@native local function ba(bb,bc,bd)local
+be=bb[3]if be==v then bb[3]=bb[2]+(-1073741824)elseif be~=(-2)and be~=(-3)then
+local bf=be==0 or be==(-1)if not bf then for bg=11,bc,2 do local bh=bb[bg]local
+bi=if bh[2]then bh[6]else bh[3]if bi==nil or bi>be then bf=true break end end
+end if bf then bb[3],v=0,v+1 aJ(bb)aw()end end if bd then aZ(bb)aY()end end
+local function bb(bc,bd,be,bf,bg,bh,bi,bj)be[bh]=bi for bk=bh,1,-1 do local bl=
+bd[bk]bd[bk]=nil for bm=be[bk]-2,11,-2 do a4(bl[bm],bl,bl[bm+1])bl[bm+1]=0 end
+bl[4]=false if bf[bk]then aY()end end a8=bg if bj and bc[2]~=o and bc[4]then aV(
+bc)end return false end local function bc(bd,be,bf,bg,bh)for bi=bf,11,-2 do a4(
+bd[bi],bd,bd[bi+1])bd[bi+1]=0 end bd[4]=false if bg then aY()end if bh and be[2]
+~=o and be[4]then aV(be)end return false end@native local function bd(be,bf)
+local bg,bh=a9(),a8 local bi,bj,bk=if bh then{}else a5,if bh then{}else a6,if bh
+then{}else a7 be[4],a8,bi[1],bj[1],bk[1]=if bg then bf else s,true,be,11,bg
+local bl=1 while bl>0 do local bm,bn,bo=bi[bl],bj[bl],false local bp=bm[8]-2
+while bn<=bp do local bq=bm[bn]if not bq[2]then local br=bq[4]if br then local
+bs=br+1 bq[4],bq[bs+5],bm[bn+1]=bs,bm,bs if bk[bl]and bs==1 then aZ(bq)end else
+bm[bn+1]=0 end bn+=2 elseif bq[4]==false then local br=a9()bq[4],bj[bl],bl=if br
+then bm else s,bn,bl+1 bi[bl],bj[bl],bk[bl],bo=bq,11,br,true break else local br
+=a3(bq,bm)if br<0 then return bb(bf,bi,bj,bk,bh,bl,bn,false)end bm[bn+1],bn=br,
+bn+2 end end if not bo then local bq=bk[bl]bm[4]=if bl>1 then bi[bl-1]else bf if
+not bq and bm[3]==v then bm[3]=bm[2]+(-1073741824)else ba(bm,bp,bq)end bi[bl],bl
+=nil,bl-1 if bl>0 then local br,bs,bt=bi[bl],bj[bl],bm[2]br[bs+1],bj[bl]=3,bs+2
+if bt>=br[2]then if br[4]==s then br[2]=bt+1 elseif not aV(br,bt+1,bm)then
+return bb(bf,bi,bj,bk,bh,bl,bs+2,true)end end end end end a8=bh return true end
+@native function a1(be,bf,bg)local bh=bg or 0 if bh>=64 then return bd(be,bf)end
+local bi=am if bi then aW+=1 end be[4]=if bi then bf else s local bj=be[8]-2 for
+bk=11,bj,2 do local bl=be[bk]if not bl[2]then local bm=bl[4]if bm then local bn=
+bm+1 bl[4],bl[bn+5],be[bk+1]=bn,be,bn if bi and bn==1 then aZ(bl)end else be[bk+
+1]=0 end elseif bl[4]==false then if not a1(bl,be,bh+1)then return bc(be,bf,bk-2
+,bi,false)end be[bk+1]=3 local bm=bl[2]if bm>=be[2]then if be[4]==s then be[2]=
+bm+1 elseif not aV(be,bm+1,bl)then return bc(be,bf,bk,bi,true)end end else local
+bm=a3(bl,be)if bm<0 then return bc(be,bf,bk-2,bi,false)end be[bk+1]=bm end end
+be[4]=bf if not bi and be[3]==v then be[3]=be[2]+(-1073741824)else ba(be,bj,bi)
+end return true end@native local function be(bf)local bg,bh=a9(),a8 local bi,bj,
+bk=if bh then{}else a5,if bh then{}else a6,if bh then{}else a7 a8,bi[1],bj[1],bk
+[1]=true,bf,bf[8]-2,bg local bl=1 while bl>0 do local bm,bn,bo,bp=bi[bl],bj[bl],
+bk[bl],false while bn>=11 do local bq,br=bm[bn],bm[bn+1]local bs=bq[4]if bs==br
+and not bo then bq[br+5],bq[4],bn=nil,br-1,bn-2 elseif bs==bm then local bt=a9()
+bq[4],bj[bl],bl=false,bn-2,bl+1 bi[bl],bj[bl],bk[bl],bp=bq,bq[8]-2,bt,true break
+else a4(bq,bm,br)bn-=2 end end if not bp then local bq=bm[3]if bq<=y or(bq>0 and
+x==o)then bm[3]=v elseif bq<=(-4)then v+=1 bm[3]=v-1 elseif bq==(-1)then bm[3]=0
+elseif bq==(-3)then bm[3]=(-2)end if bo then aZ(bm)aY()end bi[bl],bl=nil,bl-1
+end end a8=bh end@native function a2(bf,bg)local bh=bg or 0 if bh>=64 then be(bf
+)return end local bi=am if bi then aW+=1 end for bj=bf[8]-2,11,-2 do local bk,bl
+=bf[bj],bf[bj+1]local bm=bk[4]if bm==bl and not bi then bk[bl+5],bk[4]=nil,bl-1
+elseif bm==bf then bk[4]=false a2(bk,bh+1)else a4(bk,bf,bl)end end local bj=bf[3
+]if bj<=y or(bj>0 and x==o)then bf[3]=v elseif bj<=(-4)then v+=1 bf[3]=v-1
+elseif bj==(-1)then bf[3]=0 elseif bj==(-3)then bf[3]=(-2)end if bi then aZ(bf)
+aY()end end end local a5 do local a6={}local a7=false@native local function a8(
+a9,ba,bb)a4(a9,ba,bb)if a9[10]==false then a9[10]=nil end end@native function a5
+(a9,ba,bb,bc,bd,be)local bf=am and be if bf then aW+=1 end local bg=false if not
+bd then if bc>bb then if be then for bh=bb,bc-2,2 do local bi=a3(a9[bh],a9)if bi
+<0 then aG(a9,bh,bc-1)bc,Q,R,bg=bh,bh,nil,true break end a9[bh+1]=bi end end
+else for bh=bb-2,bc,-2 do if be then a8(a9[bh],a9,a9[bh+1])end a9[bh],a9[bh+1]=
+nil,nil end end a9[ba]=bc elseif not be then local bh=bc for bi=3,bd[2]do a9[bh]
+,a9[bh+1],bd[bi],bh=bd[bi],0,nil,bh+2 end a0,a9[ba]=bd,bh aG(a9,bh,bb-1)else
+local bh,bi=bd[2],bb-bc if bi==2 and bh==3 then local bj,bk,bl=a9[bc],a9[bc+1],
+bd[3]bd[3],a0=nil,bd local bm=a3(bl,a9)if bm<0 then Q,R,bg=bb,nil,true else a9[
+bc],a9[bc+1]=bl,bm a8(bj,a9,bk)end else local bj,bk=if a7 then{}else a6,a7 a7=
+true table.move(a9,bc,bb-1,1,bj)local bl,bm=bc,1 for bn=3,bh do local bo=bd[bn]
+bd[bn]=nil local bp,bq=0,bm+2 if bq<=bi and bj[bq]==bo then bp,bj[bq],bm=bj[bq+1
+],false,bq else for br=1,bi,2 do if bj[br]==bo then bp,bj[br],bm=bj[br+1],false,
+br break end end if bp==0 then local br=a3(bo,a9)if br<0 then aG(bd,bn+1,bh)Q,R,
+bg=bl,nil,true break end bp,bm=br,if bm==1 then-1 else bm end end a9[bl],a9[bl+1
+],bl=bo,bp,bl+2 end a0,a9[ba]=bd,bl aG(a9,bl,bb-1)for bn=bi-1,1,-2 do local bo=
+bj[bn]if bo then bj[bn]=false a8(bo,a9,bj[bn+1])end end a7=bk end end if bf then
+aY()end if bg then error(u,0)end end end@native local function a6(a7,a8)local a9
+=a7[2]==o for ba=if a9 then 6 else 11,a7[if a9 then 4 else 8]-2,2 do if a7[ba]==
+a8 then a7[ba]=t return end end end local a7 do local a8=0 local function a9(ba,
+bb,bc,bd)for be=bb,#ba do a8=be local bf=ba[be]if type(bf)=='function'then(bf)(
+bc,bd)else n(bf)end end end function a7(ba,bb,bc,bd)local be,bf,bg,bh=P,U,W,a8 P
+,V,U,W=nil,nil,nil,false local bi=1 while true do local bj,bk=(xpcall)(a9,i,ba,
+bi,bb,bc)if bj then break end j(`[Flux] {bd} error:\n{bk}`)bi=a8+1 end P,U,W,a8,
+V=be,bf,bg,bh,nil end end local a8 local a9 local ba local bb do@native local
+function bc(bd,be,bf)for bg=bf-2,be,-2 do a4(bd[bg],bd,bd[bg+1])bd[bg],bd[bg+1]=
+nil,nil end end@native function a9(bd,be,bf)V=nil if not am and not an and w==0
+then local bg=al>0 local bh=bd[1]while bh>=2 do local bi=bd[bh]if not bi[4]then
+if bi[7]then if not bi[10]then if bg and bi.equals then al-=1 aq=al>0 end for bj
+=11,bi[8]-1 do bi[bj]=nil end bi[7],bi[8],bi[3],bi[1],bi[4]=nil,1073741824,(-4),
+nil,nil else a8(bi)end end elseif bi[2]==o and bi[1]and not bi[5]then local bj=
+bi[4]bi[1],bi[3],bi[4]=nil,o,1073741824 if bj==6+2 then local bk,bl=bi[6],bi[6+1
+]local bm=bk[4]if bm==bi and bd[bh-1]==bk and not bk[10]and bk[7]then if bg and
+bk.equals then al-=1 aq=al>0 end local bn=bk[8]for bo=bn-2,11,-2 do local bp,bq=
+bk[bo],bk[bo+1]if bp[4]==bq then bp[bq+5],bp[4]=nil,bq-1 else a4(bp,bk,bq)end bk
+[bo],bk[bo+1]=nil,nil end bk[7],bk[8],bk[3],bk[1],bk[4],bh=nil,1073741824,(-4),
+nil,nil,bh-1 elseif bm==bl then bk[bl+5],bk[4]=nil,bl-1 else a4(bk,bi,bl)end bi[
+6],bi[6+1]=nil,nil elseif bj>6 then bc(bi,6,bj)end else a8(bi)end if am or an or
+w>0 then for bj=bh-1,2,-1 do a8(bd[bj])end break end bh-=1 end else for bg=bd[1]
+,2,-1 do a8(bd[bg])end end if ao and bd.fns then a7(bd.fns,be,bf,'cleanup')end
+end@native function ba(bd,be,bf,bg)local bh=bd[be]bd[be]=false a9(bh,bf,bg)end
+local function bd(be,bf)if be then aF()a7(be,bf,true,'onDestroy')end end local
+function be(bf)if am and bf.hooks then local bg=bf.hooks if bg[4]then bg[5]=true
+else bf.hooks=nil end aE()end end@native function a8(bf)local bg=bf[2]local bh,
+bi,bj=nil,nil,nil if bg==nil then local bk=bf[4]if bk==nil then return end local
+bl,bm=bf.hooks,bf.owned bi,bh=bf.destroys,bf[1]if bl then aE()if bl[3]then bj,bl
+[1],bl[2],bl[3]=bl[2],nil,nil,false end end if bf.equals then ak-=1 ap=ak>0 end
+for bn=6,bk+5 do a6(bf[bn],bf)end table.clear(bf)if bm then a9(bm,bh,true)end if
+bj then aX(bj,'onUnobserved')end bd(bi,bh)return elseif bg==(-1)then if bf[7]==
+false then return end bf[7]=false if bf[10]then ba(bf,10,nil,true)end if F>4096
+and D>E and U==nil and P==nil and not G then C,F={},0 end else local bk=bg==o
+local bl,bm,bn=if bk then 1 else 7,if bk then 5 else 10,if bk then 4 else 8 if
+bf[bl]==nil then return end local bo=am if bo then aW+=1 end if not bk then bh=
+bf[1]if al>0 and bf.equals then al-=1 aq=al>0 or w>0 end if w>0 then bb(bf)end
+end local bp,bq=if bk then true else bf[4],bf[bn]bf[bl],bf[3],bf[bn]=nil,if bk
+then o else(-4),1073741824 if bf[bm]then ba(bf,bm,bh,true)end if bk then bc(bf,6
+,bq)else if bp then local br=not bp[2]for bs=3,if br then bp[1]else 3 do a6(if
+br then bp[bs]else bp,bf)end bf[4]=false bc(bf,11,bq)if bo then aZ(bf)end else
+aG(bf,11,bq-1)end bf[1],bf[4]=nil,nil end if bo then aY()end end be(bf)if an and
+bf.destroys then bi,bf.destroys=bf.destroys,nil bd(bi,bh)end end end@native
+local function bc(bd,...)local be=bd[2]if be==nil then local bf=bd.owned if bf
+then bd.owned=nil a9(bf,nil,true)end return end local bf=if be==o then 5 else 10
+if bd[bf]then ba(bd,bf,nil,true)end end@native local function bd(be,bf)local bg,
+bh,bi,bj=P,X,Y,not be[2]for bk=3,if bj then be[1]else 3 do local bl=if bj then
+be[bk]else be if bl~=bg and bl~=bh then if bi==nil then aM(bl)else aO(bl,bf,bi)
+end end end end@native local function be(bf,bg,bh,bi)if bi then if ac>0 and v~=
+ae then aN(bf,nil,true)end elseif P or Y~=Z or(ac>0 and v~=ae)then aQ(bf)end if
+bg and not bh then bd(bg,bf)aw()end end@native local function bf(bg,bh)v+=1 bg[6
+]=v be(bg,bg[4],false,bh==true)end function bb(bg)local bh=A[bg]if bh==nil then
+return false end A[bg],w=nil,w-1 if w==0 then aq=al>0 end return bh==bg[6]end
+@native local function bg(bh,bi,bj,bk,bl)bh[1],bh[6]=bi,v if w>0 then bb(bh)end
+be(bh,bj,bk,bl)end local function bh(bi,bj,bk,bl,bm)local bn,bo=if bk then bk[1]
+else bj,bi[2]==o if not bi[if bo then 1 else 7]then bc(bi)return end local bp=if
+bo then 4 else 8 local bq=bi[bp]if bk or bn~=bq then local br,bs=Q,R local bt,bu
+=pcall(a5,bi,bp,bq,bn,bk,bo or bi[4]~=false)Q,R=br,bs if not bt then j(`[Flux] error reconciling failed node dependencies:\n{
+bu}`)end end if bo then return end bi.err,bi[3]=bl,if bi[4]then(-3)else(-2)if at
+==bi then at=nil end bf(bi,bm)if not A[bi]then w,aq=w+1,true end A[bi]=bi[6]end
+@native local function bi(bj,bk,bl,bm)local bn=aq and at==bj if bn then at=nil
+end if not bj[7]then bj[1]=nil bc(bj)return false end a5(bj,8,bl,if bm then bm[1
+]else bk,bm,bj[4]~=false)if not bj[7]then return false elseif bn then at=bj end
+return true end local function bj(bk,bl,bm,bn,bo,bp,...)local bq=at==bk if bq
+then at=nil end if(not aC(bl,bm)or bq)and(bm==bm or bl~=q)then bg(bk,bl,bn,bo,bp
+)elseif w>0 and bb(bk)then bf(bk,bp)bk[3]=v end end@native local function bk(bl)
+local bm=af local bn=bm==bl af=nil local bo,bp=bl[3]==(-1),0 if bo and bl[10]==
+nil then bl[10]=false end while true do bl[3]=v if bl[10]then ba(bl,10,bl[1],
+false)if not bl[7]then break end end local bq,br,bs,bt,bu=P,Q,R,S,X local bv,bw=
+ar,Y local bx,by,bz=nil,nil,false if bv then bx,by,bz=au,U,W W,ar=false,false if
+bx~=nil then ax(nil)end end local bA=if bw~=Z and _~=bw and(bu==nil or bu==bw)
+then aR(bw,br,bs,bt,true,ad,true)else nil X,S,P,Q,R,V=bl,-1,bl,11,nil,nil local
+bB=bl[7](bl[1])local bC,bD=Q,R P,Q,R,S,V,Y=bq,br,bs,bt,nil,bw if bv then if bx~=
+nil or au~=nil then ax(bx)end U,W,ar=by,bz,bz or bx~=nil elseif ar then ax(nil)W
+,ar=false,false end if bA~=nil and aS(bw,bA)then _=bw end local bE,bF=bl[4],bl[8
+]if bC~=bF then if not bE and bC>bF then bl[8]=bC else if not aq and bl[7]then
+a5(bl,8,bF,if bD then bD[1]else bC,bD,bE~=false)if not bl[7]then X=bu break end
+elseif not bi(bl,bC,bF,bD)then X=bu break end bE=bl[4]end end X=bu local bG,bH=
+bl[3]==0,bl[1]bl[3]=if bE and bl[2]<=x then bl[2]+(-1073741824)else v if aq then
+bj(bl,bB,bH,bE,bo,bn)elseif bB~=bH and(type(bB)~='number'or bB==bB or type(bH)~=
+'number'or bH==bH)then bl[1]=bB bl[6]=v if(bE and not bo)or P or Y~=Z or ac>0
+then be(bl,bE,bo,bn)end end if not bG then break end bo,bp=false,bp+1 if bp>100
+then P,Q,R,X=bl,bl[8],nil,bl error('Flux detected a cyclic or unstable computed'
+,0)end end af=bm end local bl,bm={},{}local bn=false local bo do@native local
+function bp(bq)local br,bs=bq[3],aD(bq)return if(bs and br==(-1))or(not bs and
+br<=0)then 0 else 11 end@native function bo(bq)local br,bs=P,bn local bt,bu=if
+bs then{}else bl,if bs then{}else bm P,bn,bt[1],bu[1]=nil,true,bq,bp(bq)local bv
+=1 while bv>0 do local bw=bt[bv]local bx,by,bz=bu[bv],false,false local bA=aD(bw
+)if bx<0 then bx=-bx local bB=bw[bx]if not bB then bt[bv],bv=nil,bv-1 continue
+end bx=if bB[6]==nil or bB[6]>bw[3]then 0 else bx+2 end if bw[7]and bx>0 then
+local bB,bC=bw[3],bw[8]-2 while bx<=bC do local bD=bw[bx]if not bD then break
+end local bE,bF=bD[3],bD[2]local bG=bF~=nil and bE>y and bE~=v if bA then bx+=2
+if bG and bF>=x and(bE~=(-3)or bF>x)then bu[bv],bv=bx,bv+1 bt[bv],bu[bv],bz=bD,
+if bE==(-1)then 0 else 11,true break end else if bE==(-2)or(bG and(bE~=(-3)or(bD
+[4]and bF>x)))then local bH=aD(bD)if(bH and(bE==(-1)or bE>=(-2)or bF>x))or(not
+bH and bD[7])then bu[bv],bv=if bE==(-2)then 0 else-bx,bv+1 bt[bv],bu[bv],bz=bD,
+bp(bD),true break elseif bH and bE~=(-3)then bD[3]=bF+(-1073741824)elseif bE==(-
+2)then by=true break end end local bH=if bF then bD[6]else bE if bH==nil or bH>
+bB then by=true break end bx+=2 end end end if not bz then bt[bv],bv=nil,bv-1 if
+bv==0 then P=br end if bw[7]then local bB=bw[3]if bx==0 or(bA and bB<=0 and bB>=
+(-2))or(not bA and by)then bk(bw)elseif bB~=(-3)then bw[3]=if bA and bw[2]<=x
+then bw[2]+(-1073741824)else v end end end end bn,P=bs,br end end@native local
+function bp(bq,br,bs,bt,bu)local bv,bw,bx,by,bz,bA,bB=P,Q,R,S,X,Y,ae local bC=bA
+~=Z and ac>0 and aa[bA]~=nil local bD,bE,bF,bG,bH,bI,bJ=af,ag,ar,au,U,W,bn local
+bK,bL=pcall(bq,br)if bK then return end if not bJ and bn then bn=false table.
+clear(bl)end local bM,bN,bO=X,Q,R P,Q,R,S,X,Y,V=bv,bw,bx,by,bz,bA,nil local bP=
+if not bC and bA~=nil and bA~=r then aa[bA]else nil if bP~=nil then local bQ=aS(
+bA,bP)ae=bB if bQ then _=bA end end ax(if bF then bG else nil)U,W,ar,af,ag=if bF
+then bH else U,if bF then bI else false,bF,nil,false if bM~=bz and bM then bh(bM
+,bN,bO,bL,bD==bM)end local bQ=bM and bM[3]if bs and bs<64 and bM~=br and(bQ==(-2
+)or bQ==(-3))and br[7]then local bR=bQ==(-2)if bR then bM[3]=(-3)end af,ag=bD,bE
+bK,bL=pcall(bp,bq,br,bs+1,bt,bu)if bR and bM[3]==(-3)then bM[3]=(-2)end if bK
+then return end end af,ag=if bs~=nil then bt else bD,if bs~=nil then bu==true
+else bE aI()error(bL,0)end@native local function bq(br,bs)local bt,bu,bv,bw=br[3
+],ag,af,br[4]ag=bs==true and(bu or(P~=nil and(P[2]==o or P[4]~=false)))af=if bs
+then br else nil local bx=nil if bt==(-3)and br[7]then if bw and not G and P==
+nil and X==nil then br[3],bx=0,bo else if bw and br[2]>x then bp(bo,br,1,bv,bu)
+end if br[3]==(-3)then af,ag=bv,bu aI()error(br.err,0)end end elseif(bt==0 and
+not bw)or(bw and bt==(-1))then bx=bk elseif bt==0 or(bw and(bt>=(-2)or br[2]>x))
+or(not bw and br[7])then bx=bo elseif bw then br[3]=br[2]+(-1073741824)end if bx
+then bp(bx,br,1,bv,bu)end af,ag=bv,bu aI()end local function br(bs,bt)local bu=
+bs[1]if bu~=nil then local bv,bw=(debug.info)(bu,'sl')j(`[Flux] an effect ({bv}:{
+bw}) {bt} in one flush and was disposed: does it write what it reads?`)a8(bs)end
+end@native local function bs(bt,...)local bu=(M[bt]or 1)+1 if bu>100 then br(bt,
+`ran {100} times`)else M[bt],K=bu,true aM(bt)aw()end end@native local function
+bt(bu,bv,bw,bx,by,bz,bA,bB,bC,bD,bE)P,Q,R,S,X,U,W,V=bu,bv,bw,bx,by,bz,bA,bB af,
+ag,ar=bC,bD,bA or bE~=nil end@native local function bu(bv,bw)if not bw then for
+bx=6,bv[4]-2,2 do local by=bv[bx]if not by then break end local bz,bA=by[2],by[3
+]if bz and bA>y and bA~=v and(bA~=(-3)or bz>x)and(by[4]or by[7])then bo(by)if
+not bv[1]then return true,nil end end end if bv[3]~=0 or not bv[1]then return
+true,nil end end local bx,by,bz,bA,bB,bC=P,Q,R,S,X,au local bD,bE,bF,bG,bH=af,ag
+,U,W,V local bI,bJ,bK=Y,_,ad W=false if bw then U=nil else af,ag=nil,false if bv
+[5]then ba(bv,5,nil,false)if not bv[1]then af,ag,W,ar=bD,bE,bG,bG or bC~=nil
+return true,nil end end end local bL=if not bw and bI~=Z then aR(bI,by,bz,bA,bB
+==nil or bB==bI,bK,false)else nil bv[3],X=o,bv if not bw then ax(if as then bv.
+ctx else nil)ad=if x==o and not aq then v else-1 end ar,Y,_,P,Q,R,S,V=au~=nil,if
+bw then Z else bv,nil,bv,6,nil,-1,nil local bM,bN=pcall(bv[1])local bO,bP,bQ=Q,R
+,_==bv ax(bC)ad,Y=bK,bI if bL~=nil and aS(bI,bL)then bs(bI)end if not bM then _=
+bJ if not bw then af,ag=bD,bE error(bN,0)end bt(bx,by,bz,bA,bB,bF,bG,bH,bD,bE,bC
+)if bP then aG(bP,3,bP[2])a0=bP end bv[1]=nil if bv[5]then ba(bv,5,nil,true)end
+return false,bN end if bQ or _==nil or bw then _=bJ end if bw then bt(bx,by,bz,
+bA,bB,bF,bG,bH,bD,bE,bC)if not bv[1]or(bO==6 and bP==nil and bv[5]==false)then
+bv[1]=nil return true,nil elseif bO==6 and bP==nil then return true,bv end
+elseif bQ and bv[1]then bs(bv)end local bR=bv[4]if bv[1]and(bw or bO~=bR)then if
+not bw then Q,R=bR,nil end a5(bv,4,bR,if bP then bP[1]else bO,bP,true)end if bw
+then if bQ and bv[1]then aM(bv)aw()end else bt(bx,by,bz,bA,bB,bF,bG,nil,bD,bE,bC
+)if not bv[1]then bc(bv)end end aI()return true,if bw then bv else nil end
+@native local function bv(bw)bu(bw,false)end@native local function bw(bx)local
+by={bx,o,o,6,false,nil,nil}if au~=nil then by.ctx,as=au,true end return bu(by,
+true)end local bx do@native local function by(bz,bA,bB,...)if bB then ba(bz,10,
+bz[1],false)return bz[7]~=nil end local bC=not bA[2]for bD=3,if bC then bA[1]
+else 3 do local bE=if bC then bA[bD]else bA local bF=bE[3]if(bF~=0 and bF~=(-1))
+or bE[2]==o then return true end end bz[3]=(-1)return false end@native local
+function bz(bA,bB,bC)if bC then return by(bA,bB,bC)end local bD=bB[2]if bD then
+local bE=bB[3]if(bE==0 or bE==(-1))and bD~=o then bA[3]=(-1)return false end
+return true end return by(bA,bB,nil)end@native local function bA(bB,bC,bD)local
+bE=R Q,R=bD,nil if not aq and bB[7]then a5(bB,8,bD,if bE then bE[1]else bC,bE,bB
+[4]~=false)if not bB[7]then P=nil return false end elseif not bi(bB,bC,bD,bE)
+then P=nil return false end if bB[3]~=0 then bB[3]=if bB[4]~=false then bB[2]+(-
+1073741824)else v end return true end@native local function bB(bC)local bD,bE=B,
+C local bF,bG=E,z for bH=3,bC[1]do local bI=bC[bH]if bI[3]~=0 then bI[3]=0 local
+bJ=bI[2]if bJ~=o then if not bI[9]then bI[9],bD[bJ]=bD[bJ]or true,bI if bJ>bG
+then bG=bJ end end else bF+=1 bE[bF]=bI end end end E,z=bF,bG end@native
+function bx()local bC,bD,bE=B,C,ac>0 R,V=nil,nil local bF=x while bF<=z do local
+bG=bC[bF]if not bG then local bH=z repeat bF+=1 until bF>bH or bC[bF]x=bF if bF>
+bH then break end bG=bC[bF]end local bH=bF+(-1073741824)y=bH repeat local bI=bG[
+9]if bI==true then bC[bF],x=false,bF+1 else bC[bF]=bI end bG[9]=false if bG[3]==
+0 then if bG[2]~=bF then aJ(bG)else local bJ=bG[4]if bJ and bG[10]~=false and
+not bz(bG,bJ,bG[10])then bJ=nil end if bJ then while true do bG[3]=bH S=-1 P,Q=
+bG,11 local bK=bG[1]local bL=bG[7](bK)local bM,bN=Q,bG[8]if bM~=bN and not bA(bG
+,bM,bN)then break end if bL~=bK and(type(bL)~='number'or bL==bL or type(bK)~=
+'number'or bK==bK)then if aq then if bL==q then bj(bG,bL,bK,bG[4],false,false)
+break elseif w>0 then bb(bG)end end bG[1]=bL bG[6]=v if bE and v~=ae then aN(bG,
+nil,true)end local bO=bG[4]if bO then local bP=bO[2]if bP then if bO[3]~=0 then
+if bP==o then if bE and aa[bO]~=nil then aN(bG,bO,true)else bO[3]=0 local bQ=E+1
+E,bD[bQ]=bQ,bO end elseif bP<=x and bO[10]==false then bF=bP local bQ=bC[bP]if
+bQ then bI=bQ else bI=true x=bP+1 end bH=bP+(-1073741824)y=bH bG=bO continue
+else bO[3]=0 if not bO[9]then bO[9]=bC[bP]or true bC[bP]=bO if bP>z then z=bP
+end end end end elseif bE then bd(bO,bG)else bB(bO)end end elseif aq then bj(bG,
+bL,bK,bG[4],false,false)end break end end end end local bJ=x if bJ==bF then bG=
+bC[bF]if bG~=bI then aL(bG)end else if bJ<bF and bC[bJ]then aL(bC[bJ])end bF=bJ
+break end until false end P,x,y,z=nil,o,(-4),0 end end local by do local
+function bz(bA,...)for bB=math.max(D,J+1),bA do local bC=C[bB]if bC[3]==0 and bC
+[1]then local bD=(N[bC]or 0)+1 if bD>100 then br(bC,'kept re-running')else N[bC]
+=bD end end end J,K=bA,true end@native local function bA(bB,bC,bD)if bC==bD+2
+and not am and bB[1]then local bE=bB[bD]if not bE[2]then local bF=bE[4]if bF~=
+nil then local bG=bF+1 bE[4],bE[bG+5],bB[bD+1]=bG,bB,bG else bB[bD+1]=0 end bB[4
+]=bC return elseif bE[4]==false then if a1(bE,bB)then bB[bD+1],bB[4]=3,bC return
+end else local bF=a3(bE,bB)if bF>=0 then bB[bD+1],bB[4]=bF,bC return end end P,Y
+,X,Q,R=nil,Z,bB,bD,nil a5(bB,4,bD,bC,nil,true)return end local bE=R P,Y,X,Q,R=
+nil,Z,bB,bD,nil if bB[1]then a5(bB,4,bD,if bE then bE[1]else bC,bE,true)end X=
+nil if not bB[1]then bc(bB)end end@native local function bB()while true do if x
+~=o then bx()end local bC,bD=D,E if bC>bD then break end I+=1 if I>32 then bz(bD
+)end R,V,ad=nil,nil,if not aq then v else-1 local bE=C for bF=bC,bD do local bG=
+bE[bF]D=bF+1 if bG[3]~=0 or not bG[1]then continue end if bG[5]then Y=Z ba(bG,5,
+nil,false)if not bG[1]then if x~=o then break end continue end end local bH=bG[1
+]bG[3],S,Y,P,Q=o,-1,bG,bG,6 if as and bG.ctx~=au then local bI=au ax(bG.ctx)ar=
+bG.ctx~=nil bH()ax(bI)ar=bI~=nil else bH()end local bI,bJ=Q,bG[4]if _==bG then _
+=nil if bG[1]then bs(bG)end end if bI~=bJ then bA(bG,bI,bJ)end if x~=o then
+break end end P,Y=nil,Z if D>E then if E>16384 then C,F={},0 elseif D==2 and E==
+1 then bE[1]=nil else F=math.max(F,E)table.clear(bE)end D,E,J=1,0,0 if x==o then
+break end end end end local bC=nil local function bD(bE)bC=bE return i(bE)end
+local function bE(bF)repeat if bn then bn=false table.clear(bl)end local bG,bH,
+bI=P or X,bC,Q P,X,bC,V,ar,Y=nil,nil,nil,nil,false,Z ax(nil)if bG then bh(bG,bI,
+R,bH)R=nil local bJ=bG[2]if(bJ==o and bG[1])or(bJ and bJ~=(-1)and bG[7]and not
+bG[4])then j(`[Flux] suppressed effect error:\n{bF}`)end end local bJ bJ,bF=(
+xpcall)(bB,bD)until bJ bC=nil end local function bF()table.clear(M)table.clear(N
+)K=false if L then table.clear(O)L=false end end local function bG()local bH,bI,
+bJ,bK,bL,bM=au,P,Q,R,S,X local bN,bO,bP,bQ,bR,bS=af,ag,Y,_,ad,W local bT=if bP~=
+Z then aR(bP,bJ,bK,bL,bM==nil or bM==bP,bR,false)else nil P,X,W,V,af,ag,ad,Y,_,
+ar=nil,nil,false,nil,nil,false,-1,Z,nil,false if bH~=nil then ax(nil)end local
+bU,bV=(xpcall)(bB,bD)local bW,bX=true,nil if not bU then bW,bX=pcall(bE,bV)end
+if K then bF()end I=0 local bY=if bT~=nil then aS(bP,bT)else false ad,P,Q,R,S,X,
+V,af,ag=bR,bI,bJ,bK,bL,bM,nil,bN,bO ax(bH)Y,_,W,ar=bP,if bY then bP else bQ,bS,
+bS or bH~=nil G=false if ah~=nil then aI()end if not bW then error(bX,0)end end
+local function bH(bI,bJ,bK,bL)local bM,bN=pcall(bE,bI)Q,R,S,I=bJ,bK,bL,0 if K
+then bF()end G=false if ah~=nil then aI()end if not bM then error(bN,0)end end
+@native function by()if G or(x==o and D>E)then return end G=true if P==nil and X
+==nil and Y==nil and not ar and not ag and af==nil then local bI,bJ,bK=Q,R,S
+local bL,bM=(xpcall)(bB,bD)if not bL then bH(bM,bI,bJ,bK)return end Q,R,S,I=bI,
+bJ,bK,0 if K then bF()end G=false if ah~=nil then aI()end return end bG()end end
+@native local function bz(bA)local bB=bA[2]local bC=if bB==nil then'owned'elseif
+bB==o then 5 else 10 local bD=bA[bC]or{1}bA[bC]=bD return bD end local bA do
+@native local function bB(bC,...)local bD=if ar then aA()else(P or U)if bD then
+local bE=bz(bD)local bF=bE[1]+1 bE[1],bE[bF]=bF,bC if not ar and P==nil and not
+G and bD[2]==(-1)then V=bE end end if ar and au~=nil then local bE,bF=au,bC[2]bC
+.ctx=bE if bF==o then as=true elseif bF and bF~=(-1)then local bG=bC[7]bC[7]=
+function(bH)local bI,bJ=au,ar ax(bE)ar=true local bK=bG(bH)ax(bI)ar=bJ return bK
+end end end end@native function bA(bC)local bD=V if bD then local bE=bD[1]+1 bD[
+1],bD[bE]=bE,bC elseif ar or P or U then bB(bC)end end end local bB do local bC,
+bD=0,0@native local function bE(bF,bG,bH,bI,bJ,...)if bI then if bC~=bH then bC=
+bH for bK=if bG[2]==o then 6 else 11,bI[1]-2,2 do bG[bK][5]=bH end for bK=3,bI[2
+]do bI[bK][5]=bH end if bF[5]==bH then return false end end bF[5]=bH local bK=bI
+[2]+1 bI[2],bI[bK]=bK,bF return true end local bK=bD if bC~=bH then bC,bK=bH,if
+bJ<11 or bG[2]==o then 6 else 11 end if bK<bJ then for bL=bK,bJ-2,2 do bG[bL][5]
+=bH end if bF[5]==bH then bD=bJ return false end end bF[5],bD,Q=bH,bJ,2 local bL
+=a0 if bL then a0,bL[1],bL[2],bL[3],R=nil,bJ,3,bF,bL else R={bJ,3,bF}end return
+true end@native function bB(bF)local bG=P if bF[4]==nil then return false elseif
+bF==bG then if bF[4]or ag then error(u,0)end return false end local bH=Q if bH~=
+2 and bG[bH]==nil and(bH==6 or bH==11)then bG[bH],bG[bH+1],Q=bF,0,bH+2 return
+true end local bI=S if bI<=0 then bI=T+1 T,S=bI,bI end local bJ=R if not bJ and
+bG[bH]==nil then local bK=bD if bC~=bI then bC,bK=bI,if bH<11 or bG[2]==o then 6
+else 11 end if bK<bH then for bL=bK,bH-2,2 do bG[bL][5]=bI end if bF[5]==bI then
+bD=bH bG[bH]=false bG[bH]=nil return false end end bF[5],bG[bH],bG[bH+1],Q,bD=bI
+,bF,0,bH+2,bH+2 return true end return bE(bF,bG,bI,bJ,bH)end end@native local
+function bC(bD,bE,...)local bF=bE==1 if bE==2 then local bG,bH=P,Q if(bH==11 or
+bH==6)and bD[4]~=nil and bD~=bG and bG[bH]==nil then bG[bH],bG[bH+1],Q,bF=bD,0,
+bH+2,true else bF=bB(bD)end end if bD[3]>y and bD[3]~=v then bq(bD,bF)end return
+bD[1]end@native local function bD(bE,bF)if bF==o then if bE[1]and(bE[3]==0 or x
+~=o)then bp(bv,bE)end return nil elseif bF~=(-1)and bE[3]>y and bE[3]~=v then
+bq(bE)end return bE[1]end@native local function bE(bF)local bG=P if bG then
+local bH=Q if bG[bH]==bF then Q=bH+2 return bF[1]elseif bF[5]~=S then bB(bF)end
+end return bF[1]end@native local function bF(bG)local bH=P if bH then local bI=Q
+if bH[bI]==bG then Q=bI+2 local bJ=bG[3]return if bJ<=y or bJ==v then bG[1]else(
+bC(bG,1))elseif bG[5]~=S then return(bC(bG,2))end end local bI=bG[3]return if bI
+<=y or bI==v then bG[1]else(bC(bG,0))end@native local function bG(bH)if bH[3]>y
+and bH[3]~=v then bq(bH)end return bH[1]end@native local function bH(bI)local bJ
+=bI[2]return if bJ==nil then bE(bI)elseif bJ~=o and bJ~=(-1)then bF(bI)else bD(
+bI,bJ)end@native local function bI(bJ)return if bJ[2]then bD(bJ,bJ[2])else bJ[1]
+end@native local function bJ(bK,bL,bM)local bN=P if bN==nil then return bK(bL,bM
+)end P=nil local bO,bP=pcall(bK,bL,bM)P=bN if not bO then error(bP,0)end return
+bP end@native local function bK(bL,bM,bN)if not bN then local bO=bL[1]if ap and
+bL.equals then if bJ(bL.equals,bO,bM)then return bM end elseif bO==bM or(type(bM
+)=='number'and bM~=bM and type(bO)=='number'and bO~=bO)then return bM end end
+local bO=bL[4]if not bO then return bM end local bP=v+1 bL[1],v,bL[3]=bM,bP,bP
+if not P and not Y then if bO>0 then local bQ,bR=B,C if bO==1 then local bS=bL[6
+]if bS[3]~=0 then local bT=bS[2]bS[3]=0 if bT==o then local bU=E+1 E,bR[bU]=bU,
+bS elseif not bS[9]then bS[9],bQ[bT]=bQ[bT]or true,bS if bT<x then x,y=bT,bT+(-
+1073741824)end if bT>z then z=bT end end end else local bS,bT,bU=E,x,z for bV=6,
+bO+5 do local bW=bL[bV]if bW[3]~=0 then bW[3]=0 local bX=bW[2]if bX==o then bS+=
+1 bR[bS]=bW elseif not bW[9]then bW[9],bQ[bX]=bQ[bX]or true,bW if bX<bT then bT=
+bX end if bX>bU then bU=bX end end end end E,z=bS,bU if bT<x then x,y=bT,bT+(-
+1073741824)end end if H~=nil and not G then(H)()end end return bM end if bO>0
+then aP(bL,bO)if H~=nil and not G then(H)()end end aQ(bL)return bM end@native
+local function bL(bM,bN,bO)local bP=bM[2]if bP==nil then return bK(bM,bN,bO)
+elseif bP~=o and bP~=(-1)then error('cannot write to a read-only computed node',
+3)end return bN end@native local function bM(bN)local bO=bN[2]if bO==nil then
+bK(bN,bN[1],true)elseif bO~=o and bO~=(-1)then error(
+'cannot update a read-only computed node',3)end aw()end local function bN(bO,bP)
+if aB(bO)then a7({bP},nil,true,'onDestroy')elseif bO.destroys then table.insert(
+bO.destroys,bP)else bO.destroys,aj,an={bP},aj+1,true end end local function bO(
+bP,bQ,bR)if aB(bP)then return nil end local bS=bP.hooks or{[3]=ay(bP)}if bP.
+hooks==nil then bP.hooks,ai,am=bS,ai+1,true end local bT=bS[bQ]bS[bQ]=if bT then
+function()bT()bR()end else bR return bS end local function bP(bQ,bR)local bS=
+rawget(bQ,1)if not bS or aB(bS)then return aH end local bT=true local function
+bU()if bT then bR()end end local bV=bO(bS,2,bU)return function()if not bT then
+return end bT=false local bW=bS.hooks if bW==bV and not bW[5]then if bW[2]==bU
+then bW[2]=nil end if bW[1]==nil and bW[2]==nil then bS.hooks=nil aE()end end
+end end local bQ local bR,bS,bT=(function()local bR local function bS(bT,bU)
+local bV=getmetatable(bT)if bU and(bV==nil or type(bV)~='table'or bV.__type~=bR)
+then return bT end local bW=if bV~=nil and bV~=bR then bV.__refresh else nil if
+bW~=nil then bW(bT)end return bH(rawget(bT,1))end@native local function bT(bU,bV
+)if bV~=nil then if type(bV)~='function'then error(`node:update expected a function or nil, got {
+h(bV)}`,2)end local bW=bU:peek()bU:set(if P~=nil then bQ(bV,bW)else bV(bW))else
+bM(rawget(bU,1))end return bU end bR={__call=function(bU,bV,bW)local bX=rawget(
+bU,1)return if bV==nil and not bW then bH(bX)else bL(bX,bV,bW)end,__tostring=
+function(bU)return tostring(bS(bU,false))end,__unm=function(bU)return-bS(bU,
+false)end,__lt=function(bU,bV)return bS(bU,false)<bS(bV,false)end,__le=function(
+bU,bV)return bS(bU,false)<=bS(bV,false)end,__concat=function(bU,bV)return bS(bU,
+true)..bS(bV,true)end,__add=function(bU,bV)return bS(bU,true)+bS(bV,true)end,
+__sub=function(bU,bV)return bS(bU,true)-bS(bV,true)end,__mul=function(bU,bV)
+return bS(bU,true)*bS(bV,true)end,__div=function(bU,bV)return bS(bU,true)/bS(bV,
+true)end,__idiv=function(bU,bV)return bS(bU,true)//bS(bV,true)end,__mod=function
+(bU,bV)return bS(bU,true)%bS(bV,true)end,__pow=function(bU,bV)return bS(bU,true)
+^bS(bV,true)end,peek=function(bU)return bI(rawget(bU,1))end,get=function(bU)
+return bH(rawget(bU,1))end,set=function(bU,bV,bW)return bL(rawget(bU,1),bV,bW)
+end,update=bT,Destroy=function(bU)a8(rawget(bU,1))end,onDestroy=function(bU,bV)
+bN(rawget(bU,1),bV)end,onObserved=function(bU,bV)bO(rawget(bU,1),1,bV)end,
+onUnobserved=function(bU,bV)bO(rawget(bU,1),2,bV)end}bR.__type,bR.__index=bR,bR
+local function bU(bV,bW)local bX=table.clone(bR)if bW then bX.set,bX.update=nil,
+nil end for bY,bZ in bV do bX[bY]=bZ end bX.__index=bX return table.freeze(bX)
+end@native local function bV(bW,bX,bY)return bK(rawget(bW,1),bX,bY)end@native
+local function bW(bX)return rawget(bX,1)[1]end@native local function bX(bY)local
+bZ=rawget(bY,1)local b_=P if b_ then local b0=Q if b_[b0]==bZ then Q=b0+2 return
+bZ[1]elseif bZ[5]~=S then bB(bZ)end end return bZ[1]end@native local function bY
+(bZ,b_,b0)local b1=rawget(bZ,1)if b_==nil and not b0 then local b2=P if b2 then
+local b3=Q if b2[b3]==b1 then Q=b3+2 return b1[1]elseif b1[5]~=S then bB(b1)end
+end return b1[1]end return bK(b1,b_,b0)end@native local function bZ(b_)local b0=
+rawget(b_,1)if b0[3]>y and b0[3]~=v then bq(b0)end return b0[1]end@native local
+function b_(b0)local b1=rawget(b0,1)local b2=P if b2 then local b3=Q if b2[b3]==
+b1 then Q=b3+2 local b4=b1[3]return if b4<=y or b4==v then b1[1]else(bC(b1,1))
+elseif b1[5]~=S then return(bC(b1,2))end end local b3=b1[3]return if b3<=y or b3
+==v then b1[1]else(bC(b1,0))end@native local function b0(b1,b2,b3)if b2~=nil or
+b3 then error('cannot write to a read-only computed node',2)end local b4=rawget(
+b1,1)local b5=P if b5 then local b6=Q if b5[b6]==b4 then Q=b6+2 local b7=b4[3]
+return if b7<=y or b7==v then b4[1]else(bC(b4,1))elseif b4[5]~=S then return(bC(
+b4,2))end end local b6=b4[3]return if b6<=y or b6==v then b4[1]else(bC(b4,0))end
+local b1=bU({__call=bY,peek=bW,get=bX,set=bV},false)local b2=bU({__call=b0,peek=
+bZ,get=b_},true)l(bR,bR.Destroy)l(b1,bR.Destroy)l(b2,bR.Destroy)return bR,b1,b2
+end)()@native local function bU(bV)return bV~=nil and(bV==bS or bV==bT or bV==bR
+or(type(bV)=='table'and bV.__type==bR))end@native local function bV(bW)return
+bU(getmetatable(bW))end@native local function bW(bX)return type(bX)=='function'
+or bV(bX)end@native local function bX()local bY,bZ,b_,b0=P,U,W,X P,V=nil,nil if
+bY then if b0==nil and bY~=Y then X=bY end if not b_ then U,W,ar=bY,true,true
+end end return bY,bZ,b_,b0 end@native local function bY(bZ,b_)local b0=type(bZ)
+if b0=='table'then local b1=getmetatable(bZ)if b1==bS then return if b_ then bE(
+rawget(bZ,1))else rawget(bZ,1)[1]elseif b1==bT then return if b_ then bF(rawget(
+bZ,1))else bG(rawget(bZ,1))elseif bU(b1)then local b2=(b1).__refresh if b2~=nil
+then b2(bZ)end return if b_ then bH(rawget(bZ,1))else bI(rawget(bZ,1))end elseif
+b0=='function'then if b_ or P==nil then return(bZ)()end local b1,b2,b3,b4=bX()
+local b5,b6=pcall(bZ)P,V,U,W,X,ar=b1,nil,b2,b3,b4,b3 or au~=nil if not b5 then
+error(b6,0)end return b6 end return bZ end@native local function bZ(b_)local b0=
+aA()if not b0 then error('cannot cleanup outside a reactive owner',2)elseif
+type(b_)~='function'and not m(b_)then error(`cannot cleanup given object: {
+typeof(b_)}`,2)end ao=true local b1=bz(b0)if b1.fns then table.insert(b1.fns,b_)
+else b1.fns={b_}end end local b_=setmetatable({},{__mode='kv'})@native local
+function b0()local b1,b2=aA(),au if b1~=nil and b1.ctx~=b2 then local b3=if b2~=
+nil then(b2.tokens or setmetatable({},{__mode='kv'}))else b_ if b2~=nil then b2.
+tokens=b3 end local b4=b3[b1]or{[2]=p,owner=b1,ctx=b2}b3[b1]=b4 return b4 end
+return b1 end g._internal.setOwnerHooks(b0,bZ)@native local function b1()local
+b2,b3,b4,b5,b6=P,U,W,X,V if b2==nil and b3==nil and not b4 and b5==nil and b6==
+nil then return false,nil,nil,false,nil,nil,nil end local b7=au P,U,W,ar,X,V=nil
+,nil,false,b7~=nil,nil,nil return true,b2,b3,b4,b7,b5,b6 end@native local
+function b2(b3,b4,b5,b6,b7,b8,b9)if b3 then P,U,W,X,V=b4,b5,b6,b8,b9 ax(b7)ar=b6
+or b7~=nil end end local function b3(b4,b5,b6,b7,b8,b9,ca,cb,cc,cd,...)b2(true,
+b4,b5,b6,b7,b8,b9)if cc then a8(cc)elseif cb and aB(cb)then bc(cb)end if not cd
+then local ce=...error(if ca and type(ce)=='string'then`error while running {ca}():\n{
+ce}`else ce,0)end return...end local function b4(b5,b6)local b7=if b5==nil then
+nil elseif bV(b5)then rawget(b5,1)else b5 local b8=b7~=nil and b7[2]==p local b9
+=if b8 then b7.owner else b7 local ca,cb,cc,cd,ce=P,U,W,au,X local cf=nil if b9
+then ax(if b8 then b7.ctx else b9.ctx)if aB(b9)then cf={nil,(-1),o,true,false,
+false,true,false,false,false}b9=cf end else ax(nil)end U,W,ar,V=b9,true,true,nil
+return b3(ca,cb,cc,cd,ce,nil,'withOwner',b9,cf,xpcall(b6,i))end@native function
+bQ(b5,...)if type(b5)~='function'then error('Flux.untrack expects a function',2)
+end local b6,b7,b8,b9=bX()return b3(b6,b7,b8,au,b9,nil,'untrack',nil,nil,(xpcall
+)(b5,i,...))end local function b5(b6,...)local b7,b8,b9,ca,cb,cc,cd=b1()if not
+b7 then return b6(...)end return b3(b8,b9,ca,cb,cc,cd,nil,nil,nil,(pcall)(b6,...
+))end local function b6(b7,b8,b9,...)al,aq,b7.equals=al+1,true,b9 local ca=false
+b7[7]=function(cb)local cc=b8(cb)if ca then local cd,ce=P,X P,X=nil,b7 local cf,
+cg=pcall(b9,cb,cc)P,X=cd,ce if not cf then error(cg,0)elseif cg then return if
+type(cb)=='number'and cb~=cb then q else cb end else ca=true end if aC(cc,cb)and
+b7[7]~=nil then at=b7 end return cc end end@native local function b7(b8)@native
+local function b9()local ca=P if ca then local cb=Q if ca[cb]==b8 then Q=cb+2
+return b8[1]elseif b8[5]~=S then bB(b8)end end return b8[1]end return b9 end
+@native local function b8(b9)@native local function ca()local cb=P if cb then
+local cc=Q if cb[cc]==b9 then Q=cc+2 local cd=b9[3]if cd<=y or cd==v then return
+b9[1]end return(bC(b9,1))elseif b9[5]~=S then return(bC(b9,2))end end local cc=
+b9[3]if cc<=y or cc==v then return b9[1]end return(bC(b9,0))end return ca end
+@native local function b9(ca,cb)if cb then return@native function(cc,cd)if not
+ca[4]then return cc end return if not cd and bJ(cb,ca[1],cc)then cc else bK(ca,
+cc,true)end end return@native function(cc,cd)return bK(ca,cc,cd)end end@native
+local function ca(cb,cc)local cd={cb,nil,0,0,0}@native local function ce()local
+cf=P if cf then local cg=Q if cf[cg]==cd then Q=cg+2 return cd[1]elseif cd[5]~=S
+then bB(cd)end end return cd[1]end if cc then local cf=cc return ce,@native
+function(cg,ch)return if not ch and bJ(cf,cd[1],cg)then cg else bK(cd,cg,true)
+end end return ce,@native function(cf,cg)return bK(cd,cf,cg)end end@native local
+function cb(cc,cd)local ce={nil,1,0,false,0,0,cc,11,false,false,nil,nil}if cd
+then b6(ce,cc,cd)end local cf=V if cf then local cg=cf[1]+1 cf[1],cf[cg]=cg,ce
+elseif ar or P or U then bA(ce)end@native local function cg()local ch=P if ch
+then local ci=Q if ch[ci]==ce then Q=ci+2 local cj=ce[3]if cj<=y or cj==v then
+return ce[1]end return(bC(ce,1))elseif ce[5]~=S then return(bC(ce,2))end end
+local ci=ce[3]if ci<=y or ci==v then return ce[1]end return(bC(ce,0))end return
+cg end@native local function cc(cd)local ce={cd,o,0,6,false,nil,nil}local cf=V
+if cf then local cg=cf[1]+1 cf[1],cf[cg]=cg,ce elseif ar or P or U then bA(ce)
+else j(
 [[[Flux] Flux.createEffect called outside an owning scope; it will run forever and cannot be disposed]]
-)end local cJ=ag+1 ag,ae[cJ]=cJ,cH if aj~=nil and not ai and _==H and cJ==af
-then(aj)()end end@native local function cG(cH)local cI={nil,I,H,true,false,false
-,true,false,false,false}b2(cI)local cJ=setmetatable({cI},cj)local cK,cL,cM,cN,cO
-,cP=ar,aw,ay,as,at,az if cP==nil and cK~=nil and cK~=aA then az=cK end ar,aw,ay,
-ax=nil,cI,false,nil local cQ,cR=xpcall(cH,i,cJ)ar,aw,ay,as,at,az,ax,aU=cK,cL,cM,
-cN,cO,cP,nil,cM or aX~=nil if cI[u]==false then bF(cI)end if not cQ then bB(cI)
-error(if type(cR)=='string'then`error while running scope():\n{cR}`else cR,0)end
-return cJ,cR end@native local function cH(cI,cJ)local cK={nil,1,0,false,0,0,cI,y
-,false,false,nil,nil}if cJ then cz(cK,cI,cJ)end b2(cK)return cK end@native local
-function cI(cJ)local cK={cJ,H,0,G,false,nil,nil}b2(cK)local cL=ag+1 ag,ae[cL]=cL
-,cK if aj~=nil and not ai and _==H and cL==af then(aj)()end return cK end@native
-local function cJ(cK,cL)local cM={cK,nil,0,0,0}if cL then cM.equals,aN,aS=cL,aN+
-1,true end return setmetatable({cM},ck)end@native local function cK(cL,cM)return
-setmetatable({cH(cL,cM)},cl)end@native local function cL(cM)return setmetatable(
-{cI(cM)},cj)end@native local function cM(cN)local cO=getmetatable(cN)if cO==ck
-then return cA(rawget(cN,1))elseif cO==cl then return cB(rawget(cN,1))elseif cm(
-cO)then local cP,cQ=rawget(cN,1),if cO~=cj then(cO).__refresh else nil return
-function()if cQ~=nil then cQ(cN)end return b9(cP)end end error(`Flux.getter expects a node, got {
-h(cN)}`,2)end@native local function cN(cO)local cP=getmetatable(cO)if cP==ck
-then local cQ=rawget(cO,1)return cC(cQ,cQ.equals)elseif cP==cl then error(
-'Flux.setter expects a writable signal, got computed',2)elseif cm(cP)then local
-cQ=if cP~=cj and type((cP).set)=='function'then(cP).set else nil local cR=
-rawget(cO,1)if cQ==nil and cR[p]~=nil then error(
-'Flux.setter expects a writable signal',2)end return function(cS,cT)return if cQ
-~=nil then cQ(cO,cS,cT)else cd(cR,cS,cT)end end error(`Flux.setter expects a node, got {
-h(cO)}`,2)end@native local function cO(cP,cQ)local cR,cS=ar,az if cS==nil and cR
-~=nil and cR~=aA then az=cR end ar,ax=nil,nil local cT=if not cQ and type(cP)==
-'table'then getmetatable(cP)else nil if cQ then bB(cP)elseif cT==cj or cT==ck or
-cT==cl then bB(rawget(cP,1))else n(cP)end ar,az,ax=cR,cS,nil end local cP=f.
-create({computed=cK,signal=cJ,onDestroy=cf,warn=j,runProtected=function(cP)local
-cQ,cR,cS,cT,cU=ar,aw,ay,aX,az local cV,cW=pcall(cP)if cV then return true,cW,cQ
-end cv(true,cQ,cR,cS,cT,cU,nil)if cQ and cQ[x]then bD(cQ,x,cQ[o],false)end
-return false,cW,if cQ and cQ[u]~=nil then cQ else nil end,recover=function(cP,cQ
-,cR,cS)local cT,cU,cV=ar,aw,ay ar,ax,aw,ay,aU=nil,nil,cP,true,true local cW,cX=
-pcall(cQ,cR,cS)ar,ax,aw,ay,aU=cT,nil,cU,cV,cV or aX~=nil if not cW then error(cX
-,0)end return cX end})local function cQ(cR,cS,cT)return cP(cR,cS,cT)end local cR
-={signal=cJ,computed=cK,effect=cL,getter=cM,setter=cN,createSignal=cD,createMemo
-=cE,createEffect=cF,flush=b0,scope=cG,here=function()if a2()==nil then error(
-[[Flux.here() must be called inside a reactive scope or effect]],2)end local cR=
-cG(a9)local cS=rawget(cR,1)return function(cT)return if cS[u]~=false then cx(cR,
-cT)else nil end end,cleanup=cr,dispose=function(cR)cO(cR,false)end,getOwner=ct,
-withOwner=cx,untrack=ci,raw=(function(cR)return cq(cR,false)end),read=(function(
-cR)return cq(cR,true)end),safe=cQ,context=e.context,bindContext=e.bindContext,
-isNode=cn,isReactive=co,isTracking=function()return ar~=nil end,_internal=table.
-freeze({new=function(cR,cS,cT)return if cn(cR)then cR elseif type(cR)==
-'function'then(if cS then cL(cR)else cK(cR,cT))else cJ(cR,cT)end,isDynamic=co,
-isRawStale=function(cR)return cR[q]==0 end,isSignal=function(cR)return type(cR)
-=='table'and getmetatable(cR)==ck end,isComputed=function(cR)return type(cR)==
-'table'and getmetatable(cR)==cl end,signalGet=ck.get,signalSet=ck.set,
-computedGet=cl.get,syncEffect=bZ,disposeRaw=function(cR)if cR~=nil and cR[D]~=
-nil then cO(cR,true)end end,version=function(cR)local cS=rawget(cR,1)local cT=cS
-[p]return if cT==nil then cS[z]elseif cT==H or cT==I then 0 else cS[t]end,
-isObserved=a1,isLiveTracking=function()return ar~=nil and(aJ or ar[p]==H or ar[r
-]~=false)end,liveHooks=function()return aL end,isCleanable=m,register=l,
-watchUnobserved=ch,getCtx=function()return aX end,isolate=cy,suspend=cu,restore=
-cv,hasPending=aY,snapshot=function()return ar,aw,ay,aX,az,ax end,setWake=
-function(cR)local cS=aj aj=cR return cS end,kindOf=k,SignalMT=ck,Node=table.
-freeze(cj),isStale=function(cR)local cS=rawget(cR,1)if cS[q]==0 or _==H then
-return cS[q]==0 end local cT=cS[p]==H for cU=if cT then G else y,cS[if cT then E
-else v]-2,2 do local cV=cS[cU]if cV[p]~=nil and cV[q]>aa and cV[q]~=Y then
-return true end end return false end,isObservedOrTracking=function(cR)local cS=
-rawget(cR,1)return a1(cR)or(cS~=nil and((ar~=nil and(aJ or ar[p]==H or ar[r]~=
-false)and bc(ar,as,at,au,cS))or(aF>0 and bf(cS,nil,false))))end,offDestroy=
-function(cR,cS)local cT=rawget(cR,1)local cU=cT and cT.destroys local cV=if cU
-then table.find(cU,cS)else nil if cV then local cW=#cU if cW==1 then cT.destroys
-=nil a7()else cU[cV],cU[cW]=cU[cW],nil end end end,pruneWhenUnobserved=function(
-cR,cS)local cT=rawget(cR,1)if not cT or a3(cT)then return a9 elseif a1(cR)then
-return ch(cR,cS)end local cU,cV=true,nil aK=aK or{}table.insert(aK,function()if
-cU and a1(cR)then cV=ch(cR,function()if cU then cS()end end)elseif cU then cU=
-false cS()end end)return function()if cU then cU=false if cV~=nil then cV()cV=
-nil end end end end})}return table.freeze(cR)end function a.f()local aa=a.cache.
-f if not aa then aa={c=b()}a.cache.f=aa end return aa.c end end do local
-function aa()local ab,ac,ad=a.c(),a.b(),a.f()local ae,af,ag,ah,ai=ac.task,ac.
-isRoblox,ac.typeof,ac.warn,ad._internal local aj,ak,al,am,an,ao,ap,aq,ar,as=ad.
-bindContext,ad.cleanup,ab._internal.clean,ad.effect,ad.getOwner,ad.signal,ad.raw
-,ad.read,ad.untrack,ad.isNode local at,au,av,aw,ax,ay,az=ai.Node.get,ai.Node.
-peek,ai.isolate,ai.suspend,ai.restore,ai.kindOf,ai.new local aA,aB,aC,aD,aE,aF,
-aG,aH,aI=ai.isSignal,ai.isComputed,ai.isStale,ai.signalGet,ai.computedGet,ai.
-syncEffect,ai.disposeRaw,ai.offDestroy,ai.version local aJ,aK,aL,aM,aN=table.
-freeze({type='Model'}),table.freeze({type='Portal'}),table.freeze({}),nil,
-function()end local aO=(table.freeze({}))local aP,aQ=table.freeze({__mode='v'}),
-table.freeze({})local function aR(aS)return setmetatable({},{__mode=aS or'k'})
-end local aS,aT=aR(),aR()local aU,aV,aW,aX=aR(),aR(),aR(),aR()local aY,aZ,a_=aR(
-),aR('kv'),aR()local a0,a1=0,0 local a2 local function a3(a4)if type(a4)==
-'table'and not table.isfrozen(a4)then return rawget(a4,aQ)end return aS[a4]end
-local function a4(a5,a6)if type(a5)=='table'and not table.isfrozen(a5)then
-rawset(a5,aQ,a6)else aS[a5]=a6 end end local function a5(a6)local a7=a6.
-parentRef return if a7~=nil then a7[1]else nil end local function a6(a7)if a7~=
-nil then a7:Disconnect()end return nil end local function a7(a8)if a8~=nil then
-a8:Destroy()end return nil end local function a8(a9)if an()~=nil then ak(a9)end
-end local function a9(b,ba)local bb=table.find(b,ba)if bb~=nil then table.
-remove(b,bb)end end local function b(ba)return ay(ba)=='Instance'end local
-function ba(bb)return type(bb)=='table'and rawget(bb,1)==aK end local function
-bb(bc,bd,be)bc:SetAttribute(bd,be)end local function bc(bd,be,bf)(bd)[be]=bf end
-local function bd(be,bf)return be[bf]end local function be(bf,bg,bh,bi)ah(`[Flux] failed to set {
-if bf then'attribute'else'property'} "{bg}" of {bh:GetFullName()}: {bi}`)end
-local function bf(bg,bh)return if bh then'$'..bg else bg end local function bg(
-bh,bi,bj,bk)local bl=aT[bh]local bm=bl and bl[bi]if bl~=nil and(bm==bj or(bk and
-type(bm)=='table'and(bm)[1]==bj))then bl[bi]=nil aT[bh]=if next(bl)==nil then
-nil else bl end end local function bh(bi,bj)if not af then bi.Parent=bj return
-true end local bk,bl=pcall(bc,bi,'Parent',bj)if not bk and not(type(bl)==
-'string'and string.find(bl,'is locked',1,true)~=nil)then error(bl,0)end return
-bk end local function bi(bj,bk,...)local bl=if bj~=nil then bj[bk]else nil if
-type(bl)=='function'then return av(pcall,bl,bj,...)end return false,nil end
-local function bj(bk,bl)local bm,bn=bi(bk,'IsDescendantOf',bl)return bm and bn==
-true end local function bk(bl,...)return bl(...)end local function bl(bm,bn,bo)
-local bp,bq=bm.fn,bm.skipVer bm.skipVer=nil if bp~=nil and(bq==nil or bo~=bq)
-then ae.spawn(bp,bn)end end local function bm(bn,bo,bp,bq,br)local bs,bt,bu,bv,
-bw,bx,by=aw()local bz,bA=(pcall)(if bp then bb else bc,bn,bo,bq)ax(bs,bt,bu,bv,
-bw,bx,by)if not bz and br then be(bp,bo,bn,bA)elseif not bz then error(bA,0)end
-end local function bn(bo,bp,bq,br)bo[bq]=br return function()bg(bp,bq,br,true)
-br()end end local function bo(bp,bq,br)local bs,bt=aT[bp],bf(bq,br)local bu=bs
-and bs[bt]if bs==nil or bu==nil then return end bs[bt]=nil aT[bp]=if next(bs)==
-nil then nil else bs if type(bu)=='function'then bu()elseif type(bu)=='table'
-then for bv,bw in bu do if type(bw)=='function'then(bw)()else al(bw)end end end
-end local function bp(bq)local br=if a_[bq]==nil then(bq).Destroying else nil if
-br~=nil then a_[bq]=true br:Once(function()a_[bq],aX[bq],aU[bq],aV[bq],aW[bq]=
-nil,nil,nil,nil,nil local bs=aY[bq]if bs~=nil then bs.remConn,aY[bq]=a6(bs.
-remConn),nil end end)end end local function bq(br)bp(br)local bs=aY[br]if bs~=
-nil then return bs end local bt=(br).ChildRemoved local bu={slots={},tail=(aX[br
-]or 0)+1,dirty=bt==nil,remConn=nil}bu.remConn=if bt~=nil then bt:Connect(
-function()bu.dirty=true end)else nil aY[br]=bu return bu end@native local
-function br(bs,bt)local bu=aV[bs]if aU[bs]or(bu==nil and not bs:IsA('GuiObject')
-)then return bt end local bv=bs local bw=bv.LayoutOrder if bw~=0 and bw~=bu then
-return bt elseif bw~=bt then bv.LayoutOrder=bt end aV[bs]=bt return bt+1 end
-local function bs(bt,bu,bv)local bw=if bv~=nil and bu<bv and not aU[bt]then(bt).
-LayoutOrder else-1 local bx=if bw==0 or aV[bt]==bw then bv else bu return bx,br(
-bt,bx)end local function bt(bu,bv,bw,bx,by,bz)local bA=bv.slots local bB,bC=bw,
-bx for bD=bw,#bA do local bE=bA[bD]local bF,bG=bE.child,bE.bind if bF~=nil and
-bF~=by and bF.Parent==bu then local bH,bI=bs(bF,bC,bE.offset)bA[bB],bB,bC=bE,bB+
-1,bI elseif bG~=nil and bG~=bz and a5(bG)==bu then local bH=if bE.offset~=nil
-and bC<bE.offset then bE.offset else bC bG.order=bH for bI,bJ in bG.list do bH=
-if bJ.Parent==bu then br(bJ,bH)else bH end bG.lastEndOrder,bA[bB],bB,bC=bH,bE,bB
-+1,bH end end for bD=bB,#bA do bA[bD]=nil end bv.tail,bv.dirty=bC,if bw==1 and
-bv.remConn~=nil then false else bv.dirty return bC end local function bu(bv)
-local bw=aY[bv]if bw~=nil then bt(bv,bw,1,(aX[bv]or 0)+1,nil,nil)if#bw.slots==0
-then bw.remConn,aY[bv]=a6(bw.remConn),nil end end end local function bv(bw,bx,by
-,bz,bA)return if not bx.dirty and by then bx.tail else bt(bw,bx,1,(aX[bw]or 0)+1
-,bz,bA)end local function bw(bx,by,bz)local bA=bq(bx)local bB=bv(bx,bA,a5(by)~=
-bx,nil,by)local bC=if bz~=nil and bB<bz then bz else bB bA.tail,bA.slots[#bA.
-slots+1]=bC,{bind=by,offset=bz}return bC end local function bx(by,bz)if aV[bz]==
-nil and not bz:IsA('GuiObject')then return end bp(by)local bA,bB=aW[bz],aY[by]if
-bB==nil then local bC,bD=bs(bz,(aX[by]or 0)+1,bA)aX[by]=if bD>bC then bC else aX
-[by]return end local bC,bD=bs(bz,bv(by,bB,aZ[bz]~=by,bz,nil),bA)bB.tail,aZ[bz],
-bB.slots[#bB.slots+1]=bD,by,{child=bz,offset=bA}end local function by(bz,bA,bB)
-local bC=if bz~=nil then aY[bz]else nil if bC==nil then return elseif bB~=nil
-and bC.dirty then bu(bz)return end local bD,bE=bC.slots,#bC.slots if bB~=nil and
-bE>0 and bD[bE].bind==bA then bC.tail=bB return end for bF=1,bE do if bD[bF].
-bind==bA then if bB==nil then table.remove(bD,bF)bu(bz)elseif bD[bF+1]~=nil then
-bt(bz,bC,bF+1,bB,nil,nil)else bC.tail=bB end return end end end@native local
-function bz(bA,bB,bC,bD)if b(bA)then bB[#bB+1]=bA elseif as(bA)then bz(at(bA),bB
-,bC,bD)elseif ba(bA)then bC[#bC+1]=bA elseif type(bA)=='table'and not(bD~=nil
-and bD[bA])then local bE,bF=bD,#bB for bG,bH in bA do if b(bH)then bF+=1 bB[bF]=
-bH else bE=bE or{}(bE)[bA]=true bz(bH,bB,bC,bE)bF=#bB end end end return bB end
-local function bA(bB,bC,bD)local bE=bB.portals if bD==0 then for bF=1,if bE~=nil
-then#bE else 0 do bE[bF].stop()end if bE~=nil then table.clear(bE)end return end
-local bF,bG=bB.nextPortals or{},if bE~=nil then#bE else 0 bB.nextPortals=nil
-table.clear(bF)for bH=1,bD do local bI=nil for bJ=1,bG do if bE[bJ]and bE[bJ].
-spec==bC[bH]then bI,bE[bJ]=bE[bJ],false break end end bF[bH]=bI or{spec=bC[bH],
-stop=aN}end for bH=1,bG do if bE[bH]then bE[bH].stop()end end if bE~=nil then
-table.clear(bE)end bB.portals,bB.nextPortals=bF,bE for bH=1,bD do bF[bH].stop=if
-bF[bH].stop==aN then av(a2,bF[bH].spec)else bF[bH].stop end end@native local
-function bB(bC,bD,bE,bF,bG)local bH,bI,bJ=bD.list,#bD.list,#bF local bK,bL=bD.
-order or 1,0 if bI>0 then local bM=if bI<bJ then bI else bJ while bL<bM and bH[
-bL+1]==bF[bL+1]do bL+=1 end local bN=0 local bO=bM-bL while bN<bO and bH[bI-bN]
-==bF[bJ-bN]do bN+=1 end local bP,bQ=bI-bN,bJ-bN if bL<bP then local bR=bC.
-scratchIncoming or{}bC.scratchIncoming=nil for bS=bL+1,bQ do bR[bF[bS] ]=true
-end for bS=bL+1,bP do if bH[bS].Parent==bE and bR[bH[bS] ]==nil then bh(bH[bS],
-nil)end end table.clear(bR)bC.scratchIncoming=bR end for bR=bJ+1,bI do bH[bR]=
-nil end end for bM=1,bJ do local bN=bF[bM]bK=br(bN,bK)if bM>bL then bH[bM]=bN
-end if bN.Parent~=bE then bh(bN,bE)end end bA(bD,bG,#bG)table.clear(bF)table.
-clear(bG)bC.scratchChildren,bC.scratchPortals,bD.lastEndOrder=bF,bG,bK by(bE,bD,
-bK)end local function bC(bD,bE)local bF=bD.children local bG=if bF~=nil then a5(
-bF)else nil if bF==nil or bG==nil then return end while as(bE)do bE=at(bE)end
-local bH,bI=bD.scratchChildren or{},bD.scratchPortals or{}bD.scratchChildren,bD.
-scratchPortals=nil,nil if ba(bE)then bI[1]=bE elseif b(bE)then bH[1]=bE elseif
-type(bE)=='table'then bz(bE,bH,bI,nil)end av(bB,bD,bF,bG,bH,bI)end local
-function bD(bE,bF)if bF~=nil then return bE,bF,false end local bG=string.byte(bE
-)local bH,bI=bG==95 and string.sub(bE,1,6)=='_attr_',bG==95 and string.sub(bE,1,
-5)=='_tag_'local bJ=if bG==36 or bG==35 then 1 elseif bH then 6 elseif bI then 5
-else 0 if bJ==0 then return bE,false,false end local bK,bL=string.sub(bE,bJ+1),
-bG==36 or bH if bK==''then local bM=if bG==36 then'attribute name after "$"'
-elseif bG==35 then'tag name after "#"'elseif bH then
+)end local cg=E+1 E,C[cg]=cg,ce if H~=nil and not G and x==o and cg==D then(H)()
+end end@native local function cd(ce)local cf={nil,(-1),o,true,false,false,true,
+false,false,false}bA(cf)local cg=setmetatable({cf},bR)local ch,ci,cj,ck,cl,cm=P,
+U,W,Q,R,X if cm==nil and ch~=nil and ch~=Y then X=ch end P,U,W,V=nil,cf,false,
+nil local cn,co=xpcall(ce,i,cg)P,U,W,Q,R,X,V,ar=ch,ci,cj,ck,cl,cm,nil,cj or au~=
+nil if cf[7]==false then bc(cf)end if not cn then a8(cf)error(if type(co)==
+'string'then`error while running scope():\n{co}`else co,0)end return cg,co end
+@native local function ce(cf,cg)local ch={nil,1,0,false,0,0,cf,11,false,false,
+nil,nil}if cg then b6(ch,cf,cg)end bA(ch)return ch end@native local function cf(
+cg)local ch={cg,o,0,6,false,nil,nil}bA(ch)local ci=E+1 E,C[ci]=ci,ch if H~=nil
+and not G and x==o and ci==D then(H)()end return ch end@native local function cg
+(ch,ci)local cj={ch,nil,0,0,0}if ci then cj.equals,ak,ap=ci,ak+1,true end return
+setmetatable({cj},bS)end@native local function ch(ci,cj)return setmetatable({ce(
+ci,cj)},bT)end@native local function ci(cj)return setmetatable({cf(cj)},bR)end
+@native local function cj(ck)local cl=getmetatable(ck)if cl==bS then return b7(
+rawget(ck,1))elseif cl==bT then return b8(rawget(ck,1))elseif bU(cl)then local
+cm,cn=rawget(ck,1),if cl~=bR then(cl).__refresh else nil return function()if cn
+~=nil then cn(ck)end return bH(cm)end end error(`Flux.getter expects a node, got {
+h(ck)}`,2)end@native local function ck(cl)local cm=getmetatable(cl)if cm==bS
+then local cn=rawget(cl,1)return b9(cn,cn.equals)elseif cm==bT then error(
+'Flux.setter expects a writable signal, got computed',2)elseif bU(cm)then local
+cn=if cm~=bR and type((cm).set)=='function'then(cm).set else nil local co=
+rawget(cl,1)if cn==nil and co[2]~=nil then error(
+'Flux.setter expects a writable signal',2)end return function(cp,cq)return if cn
+~=nil then cn(cl,cp,cq)else bL(co,cp,cq)end end error(`Flux.setter expects a node, got {
+h(cl)}`,2)end@native local function cl(cm,cn)local co,cp=P,X if cp==nil and co~=
+nil and co~=Y then X=co end P,V=nil,nil local cq=if not cn and type(cm)=='table'
+then getmetatable(cm)else nil if cn then a8(cm)elseif cq==bR or cq==bS or cq==bT
+then a8(rawget(cm,1))else n(cm)end P,X,V=co,cp,nil end local cm=f.create({
+computed=ch,signal=cg,onDestroy=bN,warn=j,runProtected=function(cm)local cn,co,
+cp,cq,cr=P,U,W,au,X local cs,ct=pcall(cm)if cs then return true,ct,cn end b2(
+true,cn,co,cp,cq,cr,nil)if cn and cn[10]then ba(cn,10,cn[1],false)end return
+false,ct,if cn and cn[7]~=nil then cn else nil end,recover=function(cm,cn,co,cp)
+local cq,cr,cs=P,U,W P,V,U,W,ar=nil,nil,cm,true,true local ct,cu=pcall(cn,co,cp)
+P,V,U,W,ar=cq,nil,cr,cs,cs or au~=nil if not ct then error(cu,0)end return cu
+end})local function cn(co,cp,cq)return cm(co,cp,cq)end local co={signal=cg,
+computed=ch,effect=ci,getter=cj,setter=ck,createSignal=ca,createMemo=cb,
+createEffect=cc,flush=by,scope=cd,here=function()if aA()==nil then error(
+[[Flux.here() must be called inside a reactive scope or effect]],2)end local co=
+cd(aH)local cp=rawget(co,1)return function(cq)return if cp[7]~=false then b4(co,
+cq)else nil end end,cleanup=bZ,dispose=function(co)cl(co,false)end,getOwner=b0,
+withOwner=b4,untrack=bQ,raw=(function(co)return bY(co,false)end),read=(function(
+co)return bY(co,true)end),safe=cn,context=e.context,bindContext=e.bindContext,
+isNode=bV,isReactive=bW,isTracking=function()return P~=nil end,_internal=table.
+freeze({new=function(co,cp,cq)return if bV(co)then co elseif type(co)==
+'function'then(if cp then ci(co)else ch(co,cq))else cg(co,cq)end,isDynamic=bW,
+isRawStale=function(co)return co[3]==0 end,isSignal=function(co)return type(co)
+=='table'and getmetatable(co)==bS end,isComputed=function(co)return type(co)==
+'table'and getmetatable(co)==bT end,signalGet=bS.get,signalSet=bS.set,
+computedGet=bT.get,syncEffect=bw,disposeRaw=function(co)if co~=nil and co[1]~=
+nil then cl(co,true)end end,version=function(co)local cp=rawget(co,1)local cq=cp
+[2]return if cq==nil then cp[3]elseif cq==o or cq==(-1)then 0 else cp[6]end,
+isObserved=az,isLiveTracking=function()return P~=nil and(ag or P[2]==o or P[4]~=
+false)end,liveHooks=function()return ai end,isCleanable=m,register=l,
+watchUnobserved=bP,getCtx=function()return au end,isolate=b5,suspend=b1,restore=
+b2,hasPending=av,snapshot=function()return P,U,W,au,X,V end,setWake=function(co)
+local cp=H H=co return cp end,kindOf=k,SignalMT=bS,Node=table.freeze(bR),isStale
+=function(co)local cp=rawget(co,1)if cp[3]==0 or x==o then return cp[3]==0 end
+local cq=cp[2]==o for cr=if cq then 6 else 11,cp[if cq then 4 else 8]-2,2 do
+local cs=cp[cr]if cs[2]~=nil and cs[3]>y and cs[3]~=v then return true end end
+return false end,isObservedOrTracking=function(co)local cp=rawget(co,1)return
+az(co)or(cp~=nil and((P~=nil and(ag or P[2]==o or P[4]~=false)and aK(P,Q,R,S,cp)
+)or(ac>0 and aN(cp,nil,false))))end,offDestroy=function(co,cp)local cq=rawget(co
+,1)local cr=cq and cq.destroys local cs=if cr then table.find(cr,cp)else nil if
+cs then local ct=#cr if ct==1 then cq.destroys=nil aF()else cr[cs],cr[ct]=cr[ct]
+,nil end end end,pruneWhenUnobserved=function(co,cp)local cq=rawget(co,1)if not
+cq or aB(cq)then return aH elseif az(co)then return bP(co,cp)end local cr,cs=
+true,nil ah=ah or{}table.insert(ah,function()if cr and az(co)then cs=bP(co,
+function()if cr then cp()end end)elseif cr then cr=false cp()end end)return
+function()if cr then cr=false if cs~=nil then cs()cs=nil end end end end})}
+return table.freeze(co)end function a.f()local aa=a.cache.f if not aa then aa={c
+=b()}a.cache.f=aa end return aa.c end end do local function aa()local ab,ac,ad=a
+.c(),a.b(),a.f()local ae,af,ag,ah,ai=ac.task,ac.isRoblox,ac.typeof,ac.warn,ad.
+_internal local aj,ak,al,am,an,ao,ap,aq,ar,as=ad.bindContext,ad.cleanup,ab.
+_internal.clean,ad.effect,ad.getOwner,ad.signal,ad.raw,ad.read,ad.untrack,ad.
+isNode local at,au,av,aw,ax,ay,az=ai.Node.get,ai.Node.peek,ai.isolate,ai.suspend
+,ai.restore,ai.kindOf,ai.new local aA,aB,aC,aD,aE,aF,aG,aH,aI=ai.isSignal,ai.
+isComputed,ai.isStale,ai.signalGet,ai.computedGet,ai.syncEffect,ai.disposeRaw,ai
+.offDestroy,ai.version local aJ,aK,aL,aM,aN=table.freeze({type='Model'}),table.
+freeze({type='Portal'}),table.freeze({}),nil,function()end local aO=(table.
+freeze({}))local aP,aQ=table.freeze({__mode='v'}),table.freeze({})local function
+aR(aS)return setmetatable({},{__mode=aS or'k'})end local aS,aT=aR(),aR()local aU
+,aV,aW,aX=aR(),aR(),aR(),aR()local aY,aZ,a_=aR(),aR('kv'),aR()local a0,a1=0,0
+local a2 local function a3(a4)if type(a4)=='table'and not table.isfrozen(a4)then
+return rawget(a4,aQ)end return aS[a4]end local function a4(a5,a6)if type(a5)==
+'table'and not table.isfrozen(a5)then rawset(a5,aQ,a6)else aS[a5]=a6 end end
+local function a5(a6)local a7=a6.parentRef return if a7~=nil then a7[1]else nil
+end local function a6(a7)if a7~=nil then a7:Disconnect()end return nil end local
+function a7(a8)if a8~=nil then a8:Destroy()end return nil end local function a8(
+a9)if an()~=nil then ak(a9)end end local function a9(b,ba)local bb=table.find(b,
+ba)if bb~=nil then table.remove(b,bb)end end local function b(ba)return ay(ba)==
+'Instance'end local function ba(bb)return type(bb)=='table'and rawget(bb,1)==aK
+end local function bb(bc,bd,be)bc:SetAttribute(bd,be)end local function bc(bd,be
+,bf)(bd)[be]=bf end local function bd(be,bf)return be[bf]end local function be(
+bf,bg,bh,bi)ah(`[Flux] failed to set {if bf then'attribute'else'property'} "{bg}" of {
+bh:GetFullName()}: {bi}`)end local function bf(bg,bh)return if bh then'$'..bg
+else bg end local function bg(bh,bi,bj,bk)local bl=aT[bh]local bm=bl and bl[bi]
+if bl~=nil and(bm==bj or(bk and type(bm)=='table'and(bm)[1]==bj))then bl[bi]=nil
+aT[bh]=if next(bl)==nil then nil else bl end end local function bh(bi,bj)if not
+af then bi.Parent=bj return true end local bk,bl=pcall(bc,bi,'Parent',bj)if not
+bk and not(type(bl)=='string'and string.find(bl,'is locked',1,true)~=nil)then
+error(bl,0)end return bk end local function bi(bj,bk,...)local bl=if bj~=nil
+then bj[bk]else nil if type(bl)=='function'then return av(pcall,bl,bj,...)end
+return false,nil end local function bj(bk,bl)local bm,bn=bi(bk,'IsDescendantOf',
+bl)return bm and bn==true end local function bk(bl,...)return bl(...)end local
+function bl(bm,bn,bo)local bp,bq=bm.fn,bm.skipVer bm.skipVer=nil if bp~=nil and(
+bq==nil or bo~=bq)then ae.spawn(bp,bn)end end local function bm(bn,bo,bp,bq,br)
+local bs,bt,bu,bv,bw,bx,by=aw()local bz,bA=(pcall)(if bp then bb else bc,bn,bo,
+bq)ax(bs,bt,bu,bv,bw,bx,by)if not bz and br then be(bp,bo,bn,bA)elseif not bz
+then error(bA,0)end end local function bn(bo,bp,bq,br)bo[bq]=br return function(
+)bg(bp,bq,br,true)br()end end local function bo(bp,bq,br)local bs,bt=aT[bp],bf(
+bq,br)local bu=bs and bs[bt]if bs==nil or bu==nil then return end bs[bt]=nil aT[
+bp]=if next(bs)==nil then nil else bs if type(bu)=='function'then bu()elseif
+type(bu)=='table'then for bv,bw in bu do if type(bw)=='function'then(bw)()else
+al(bw)end end end end local function bp(bq)local br=if a_[bq]==nil then(bq).
+Destroying else nil if br~=nil then a_[bq]=true br:Once(function()a_[bq],aX[bq],
+aU[bq],aV[bq],aW[bq]=nil,nil,nil,nil,nil local bs=aY[bq]if bs~=nil then bs.
+remConn,aY[bq]=a6(bs.remConn),nil end end)end end local function bq(br)bp(br)
+local bs=aY[br]if bs~=nil then return bs end local bt=(br).ChildRemoved local bu
+={slots={},tail=(aX[br]or 0)+1,dirty=bt==nil,remConn=nil}bu.remConn=if bt~=nil
+then bt:Connect(function()bu.dirty=true end)else nil aY[br]=bu return bu end
+@native local function br(bs,bt)local bu=aV[bs]if aU[bs]or(bu==nil and not bs:
+IsA('GuiObject'))then return bt end local bv=bs local bw=bv.LayoutOrder if bw~=0
+and bw~=bu then return bt elseif bw~=bt then bv.LayoutOrder=bt end aV[bs]=bt
+return bt+1 end local function bs(bt,bu,bv)local bw=if bv~=nil and bu<bv and not
+aU[bt]then(bt).LayoutOrder else-1 local bx=if bw==0 or aV[bt]==bw then bv else
+bu return bx,br(bt,bx)end local function bt(bu,bv,bw,bx,by,bz)local bA=bv.slots
+local bB,bC=bw,bx for bD=bw,#bA do local bE=bA[bD]local bF,bG=bE.child,bE.bind
+if bF~=nil and bF~=by and bF.Parent==bu then local bH,bI=bs(bF,bC,bE.offset)bA[
+bB],bB,bC=bE,bB+1,bI elseif bG~=nil and bG~=bz and a5(bG)==bu then local bH=if
+bE.offset~=nil and bC<bE.offset then bE.offset else bC bG.order=bH for bI,bJ in
+bG.list do bH=if bJ.Parent==bu then br(bJ,bH)else bH end bG.lastEndOrder,bA[bB],
+bB,bC=bH,bE,bB+1,bH end end for bD=bB,#bA do bA[bD]=nil end bv.tail,bv.dirty=bC,
+if bw==1 and bv.remConn~=nil then false else bv.dirty return bC end local
+function bu(bv)local bw=aY[bv]if bw~=nil then bt(bv,bw,1,(aX[bv]or 0)+1,nil,nil)
+if#bw.slots==0 then bw.remConn,aY[bv]=a6(bw.remConn),nil end end end local
+function bv(bw,bx,by,bz,bA)return if not bx.dirty and by then bx.tail else bt(bw
+,bx,1,(aX[bw]or 0)+1,bz,bA)end local function bw(bx,by,bz)local bA=bq(bx)local
+bB=bv(bx,bA,a5(by)~=bx,nil,by)local bC=if bz~=nil and bB<bz then bz else bB bA.
+tail,bA.slots[#bA.slots+1]=bC,{bind=by,offset=bz}return bC end local function bx
+(by,bz)if aV[bz]==nil and not bz:IsA('GuiObject')then return end bp(by)local bA,
+bB=aW[bz],aY[by]if bB==nil then local bC,bD=bs(bz,(aX[by]or 0)+1,bA)aX[by]=if bD
+>bC then bC else aX[by]return end local bC,bD=bs(bz,bv(by,bB,aZ[bz]~=by,bz,nil),
+bA)bB.tail,aZ[bz],bB.slots[#bB.slots+1]=bD,by,{child=bz,offset=bA}end local
+function by(bz,bA,bB)local bC=if bz~=nil then aY[bz]else nil if bC==nil then
+return elseif bB~=nil and bC.dirty then bu(bz)return end local bD,bE=bC.slots,#
+bC.slots if bB~=nil and bE>0 and bD[bE].bind==bA then bC.tail=bB return end for
+bF=1,bE do if bD[bF].bind==bA then if bB==nil then table.remove(bD,bF)bu(bz)
+elseif bD[bF+1]~=nil then bt(bz,bC,bF+1,bB,nil,nil)else bC.tail=bB end return
+end end end@native local function bz(bA,bB,bC,bD)if b(bA)then bB[#bB+1]=bA
+elseif as(bA)then bz(at(bA),bB,bC,bD)elseif ba(bA)then bC[#bC+1]=bA elseif type(
+bA)=='table'and not(bD~=nil and bD[bA])then local bE,bF=bD,#bB for bG,bH in bA
+do if b(bH)then bF+=1 bB[bF]=bH else bE=bE or{}(bE)[bA]=true bz(bH,bB,bC,bE)bF=#
+bB end end end return bB end local function bA(bB,bC,bD)local bE=bB.portals if
+bD==0 then for bF=1,if bE~=nil then#bE else 0 do bE[bF].stop()end if bE~=nil
+then table.clear(bE)end return end local bF,bG=bB.nextPortals or{},if bE~=nil
+then#bE else 0 bB.nextPortals=nil table.clear(bF)for bH=1,bD do local bI=nil for
+bJ=1,bG do if bE[bJ]and bE[bJ].spec==bC[bH]then bI,bE[bJ]=bE[bJ],false break end
+end bF[bH]=bI or{spec=bC[bH],stop=aN}end for bH=1,bG do if bE[bH]then bE[bH].
+stop()end end if bE~=nil then table.clear(bE)end bB.portals,bB.nextPortals=bF,bE
+for bH=1,bD do bF[bH].stop=if bF[bH].stop==aN then av(a2,bF[bH].spec)else bF[bH]
+.stop end end@native local function bB(bC,bD,bE,bF,bG)local bH,bI,bJ=bD.list,#bD
+.list,#bF local bK,bL=bD.order or 1,0 if bI>0 then local bM=if bI<bJ then bI
+else bJ while bL<bM and bH[bL+1]==bF[bL+1]do bL+=1 end local bN=0 local bO=bM-bL
+while bN<bO and bH[bI-bN]==bF[bJ-bN]do bN+=1 end local bP,bQ=bI-bN,bJ-bN if bL<
+bP then local bR=bC.scratchIncoming or{}bC.scratchIncoming=nil for bS=bL+1,bQ do
+bR[bF[bS] ]=true end for bS=bL+1,bP do if bH[bS].Parent==bE and bR[bH[bS] ]==nil
+then bh(bH[bS],nil)end end table.clear(bR)bC.scratchIncoming=bR end for bR=bJ+1,
+bI do bH[bR]=nil end end for bM=1,bJ do local bN=bF[bM]bK=br(bN,bK)if bM>bL then
+bH[bM]=bN end if bN.Parent~=bE then bh(bN,bE)end end bA(bD,bG,#bG)table.clear(bF
+)table.clear(bG)bC.scratchChildren,bC.scratchPortals,bD.lastEndOrder=bF,bG,bK
+by(bE,bD,bK)end local function bC(bD,bE)local bF=bD.children local bG=if bF~=nil
+then a5(bF)else nil if bF==nil or bG==nil then return end while as(bE)do bE=at(
+bE)end local bH,bI=bD.scratchChildren or{},bD.scratchPortals or{}bD.
+scratchChildren,bD.scratchPortals=nil,nil if ba(bE)then bI[1]=bE elseif b(bE)
+then bH[1]=bE elseif type(bE)=='table'then bz(bE,bH,bI,nil)end av(bB,bD,bF,bG,bH
+,bI)end local function bD(bE,bF)if bF~=nil then return bE,bF,false end local bG=
+string.byte(bE)local bH,bI=bG==95 and string.sub(bE,1,6)=='_attr_',bG==95 and
+string.sub(bE,1,5)=='_tag_'local bJ=if bG==36 or bG==35 then 1 elseif bH then 6
+elseif bI then 5 else 0 if bJ==0 then return bE,false,false end local bK,bL=
+string.sub(bE,bJ+1),bG==36 or bH if bK==''then local bM=if bG==36 then
+'attribute name after "$"'elseif bG==35 then'tag name after "#"'elseif bH then
 'attribute name after "_attr_"'else'tag name after "_tag_"'error(`{bM} cannot be empty`
 ,4)end return bK,bL,not bL end local function bE(bF,bG,bH)local bI=ac.
 getService('CollectionService')if bI==nil then return aN end local bJ=bF:HasTag(
