@@ -7,7 +7,6 @@ type RuntimeApi = {
 	scope: <T>((Scope) -> T) -> (Scope, T),
 	createEffect: (() -> ()) -> (),
 	flush: () -> (),
-	new: (string) -> ({ [string]: any }) -> any,
 }
 local Runtime: RuntimeApi = require(script.Parent.FluxRuntime) :: any
 local Maid = require(script.Parent.Maid)

@@ -12,7 +12,14 @@ import zipfile
 URL = "https://github.com/kohltastrophe/flux/releases/download/v0.6.0/Flux-0.6.0-package.zip"
 SHA256 = "e94707876dd004ed91397ba749b9012650b440bd25f781979e3d7a5a7ebdffe5"
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ("Graph", "Compat", "Clock", "Clean", "Safe", "Context", "Flags", "Bind", "Edit")
+MODULES = ("Graph", "Compat", "Clock", "Clean", "Safe", "Context")
+# The functions src/Core/Flux.luau calls, and the local each one has in Graph.
+EXPORTS = {
+    "scope": "scopeImpl",
+    "createSignal": "createSignal",
+    "createEffect": "createEffect",
+    "flush": "flush",
+}
 
 # Graph's numeric constants. The names are declared nowhere else in the module.
 NUMBER = r"(?:-?\d+(?: \^ \d+)?|math\.huge)"
@@ -46,6 +53,15 @@ def inline_constants(source):
     return re.sub(rf"\b(?:{'|'.join(values)})\b", lambda match: values[match[0]], source)
 
 
+def trim_exports(source):
+    """Return only EXPORTS from Graph, so Darklua can drop the code nothing else uses."""
+    head, found, _ = source.partition("\nconst Graph = {\n")
+    if not found:
+        raise ValueError("Graph's export table was not found")
+    fields = ", ".join(f"{name} = {local}" for name, local in EXPORTS.items())
+    return f"{head}\nreturn {{ {fields} }}\n"
+
+
 def main():
     if len(sys.argv) > 1:
         data = Path(sys.argv[1]).read_bytes()
@@ -62,17 +78,17 @@ def main():
             # Type-only dependency. Darklua 0.19 parses local declarations.
             source = source.replace('const Type = require("./Type")', "")
             if name == "Graph":
-                source = inline_constants(source)
+                source = trim_exports(inline_constants(source))
             source = re.sub(r"\bconst\b", "local", source)
             (stage / f"{name}.luau").write_bytes(source.encode())
         (stage / "main.luau").write_text(
-            'local Graph=require("./Graph") local Edit=require("./Edit") '
-            'return {scope=Graph.scope,createSignal=Graph.createSignal,'
-            'createEffect=Graph.createEffect,flush=Graph.flush,new=Edit.new,edit=Edit.edit}'
+            'local Graph=require("./Graph") return {'
+            + ",".join(f"{name}=Graph.{name}" for name in EXPORTS)
+            + "}"
         )
         (stage / "config.json").write_text(
             '{"bundle":{"require_mode":"path"},"generator":"dense","rules":'
-            '["remove_types","remove_comments",{"rule":"rename_variables","include_functions":true}]}'
+            '["remove_types","remove_comments","remove_unused_variable",{"rule":"rename_variables","include_functions":true}]}'
         )
         output = stage / "Flux.luau"
         subprocess.run(
