@@ -2375,6 +2375,24 @@ local binding = section:AddKeybind({
 		held = on
 	end,
 })
+-- Clicking away gives up on recording. It must not make that click the hotkey.
+for _, away in { kinds.MouseButton1, kinds.MouseButton2 } do
+	objects.Bind.Activated.fire()
+	assert(objects.Bind.Text == "Press a key...")
+	local click = pointer(away, 900, 600)
+	input.InputBegan.fire(click, false)
+	input.InputEnded.fire(click)
+	assert(binding:GetValue() == nil and objects.Bind.Text == "Click to bind")
+	input.InputBegan.fire(click, false)
+	assert(not held, "A click outside the window must not press the hotkey")
+	input.InputEnded.fire(click)
+end
+objects.Bind.MouseEnter.fire()
+objects.Bind.Activated.fire()
+input.InputBegan.fire({ UserInputType = kinds.Keyboard, KeyCode = rb.Enum.KeyCode.None }, false)
+assert(binding:GetValue() == nil and objects.Bind.Text == "Press a key...", "A key Roblox does not know is not recorded")
+input.InputBegan.fire(pointer(kinds.MouseButton1, 20, 20), true)
+assert(binding:GetValue() == nil, "A double click on the button must not record left click")
 objects.Bind.Activated.fire()
 local mouse = pointer(kinds.MouseButton2, 20, 20)
 input.InputBegan.fire(mouse, false)

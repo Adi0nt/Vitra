@@ -6933,7 +6933,7 @@ Zero='0',One='1',Two='2',Three='3',Four='4',Five='5',Six='6',Seven='7',Eight='8'
 ,Nine='9'}local function describe(key:Key__DARKLUA_TYPE_bk):string local name=
 key.Name return keyNames[name]or(name:gsub('(%l)(%u)','%1 %2'))end local
 function identify(i:InputObject):Key__DARKLUA_TYPE_bk?local kind=i.UserInputType
-if kind==Enum.UserInputType.Keyboard and i.KeyCode.Name~='Unknown'then return i.
+if kind==Enum.UserInputType.Keyboard and i.KeyCode.Value~=0 then return i.
 KeyCode end if kind==Enum.UserInputType.MouseButton1 or kind==Enum.UserInputType
 .MouseButton2 or kind==Enum.UserInputType.MouseButton3 then return kind end
 return nil end local function new(parent:Scope__DARKLUA_TYPE_y,o:
@@ -6941,56 +6941,57 @@ Options__DARKLUA_TYPE_bl)local s=UI.row(parent,o.Title,60,o.Icon,o.Description)
 local keySig,setKey=Flux.signal(o.Default::Key__DARKLUA_TYPE_bk?)local
 capturingSig,setCapturing=Flux.signal(false)local b=UI.button(s,s.host,'Bind',
 false,nil,nil,function(p)return if capturingSig()then p.AccentFillDefault else
-nil end)local active,down=false,false local function widthFor(maxW:number):
-number local label=if capturingSig()then'Press a key...'else(if keySig()then
-describe(keySig()::Key__DARKLUA_TYPE_bk)else'Click to bind')local size=
-textService:GetTextSize(label,b.TextSize,b.Font,Vector2.new(1000,34))return math
-.min(math.max(math.ceil(size.X)+24,64),maxW)end local refresh=UI.trailing(s,b,
-widthFor)Flux.effect(s.owner,function()local listening=capturingSig()local
-current=keySig()b.Text=if listening then'Press a key...'else(if current then
-describe(current)else'Click to bind')refresh()end)local function change(value:
-boolean)if active==value then return end active=value if o.Callback then o.
-Callback(value)end end local function release()down=false if o.Mode=='Hold'then
-change(false)end end local function cancel()s.ctx.capture=nil setCapturing(false
-)end local function set(v:Key__DARKLUA_TYPE_bk?)down=false setKey(v)if s.ctx.
-capture==cancel then cancel()end change(false)end s.owner:Give(b.Activated:
-Connect(function()UI.dismiss(s.ctx)release()s.ctx.capture=cancel setCapturing(
-true)end))s.owner:Give(input.InputBegan:Connect(function(i,processed)local k=
-identify(i)if s.ctx.capture then if s.ctx.capture==cancel and k then s.ctx.
-capturedInput=i if k==Enum.KeyCode.Escape then cancel()elseif k==Enum.KeyCode.
-Backspace then set(nil)else set(k)end end return end if i==s.ctx.capturedInput
-or processed or s.ctx.popup or not UI.isEnabled(s)or down or not k or k~=keySig(
-)or input:GetFocusedTextBox()then return end down=true change(if o.Mode=='Hold'
-then true else not active)end))s.owner:Give(input.InputEnded:Connect(function(i)
-if down and identify(i)==keySig()then release()end end))s.owner:Give(input.
-WindowFocusReleased:Connect(function()if s.ctx.capture==cancel then cancel()end
-release()end))s.owner:Give(function()if s.ctx.capture==cancel then s.ctx.capture
-=nil end release()end)UI.onDisabled(s,function()if s.ctx.capture==cancel then
-cancel()end release()end)return{SetValue=function(_,v:Key__DARKLUA_TYPE_bk?)set(
-v)end,GetValue=function(_self:unknown)return keySig()end,Destroy=function(_self:
-unknown)s.owner:Destroy()end}end return table.freeze({new=new})end function
-__DARKLUA_BUNDLE_MODULES.W():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
-.cache.W if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.W=v end
-return v.c end end do local function __modImpl()local input=game:GetService(
-'UserInputService')local Flux=__DARKLUA_BUNDLE_MODULES.g()local Theme=
-__DARKLUA_BUNDLE_MODULES.a()local UI=__DARKLUA_BUNDLE_MODULES.h()local Slider=
-__DARKLUA_BUNDLE_MODULES.S()local function checkerboard(s:Scope__DARKLUA_TYPE_y,
-parent:GuiObject,cols:number,rows:number)local grid=UI.frame(s,parent,'Checker',
-UDim2.fromScale(1,1))grid.ClipsDescendants=true UI.round(s,grid,Theme.Radius.
-Control)local cells:{{frame:Frame,alt:boolean}}={}for r=0,rows-1 do for c=0,cols
--1 do local tile=UI.frame(s,grid,'Tile',UDim2.fromScale(1/cols,1/rows))tile.
-Position=UDim2.fromScale(c/cols,r/rows)tile.BackgroundTransparency=0 table.
-insert(cells,{frame=tile,alt=(r+c)%2==1})end end UI.paint(s,function(p)local
-isDark=p.IsDark local a=if isDark then Color3.fromRGB(70,70,70)else Color3.
-fromRGB(224,224,224)local b=if isDark then Color3.fromRGB(48,48,48)else Color3.
-fromRGB(255,255,255)for _,cell in cells do cell.frame.BackgroundColor3=if cell.
-alt then b else a end end)return grid end local function hueSequence():
-ColorSequence return ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.
-fromHSV(0,1,1)),ColorSequenceKeypoint.new(1/6,Color3.fromHSV(1/6,1,1)),
-ColorSequenceKeypoint.new(2/6,Color3.fromHSV(2/6,1,1)),ColorSequenceKeypoint.
-new(3/6,Color3.fromHSV(3/6,1,1)),ColorSequenceKeypoint.new(4/6,Color3.fromHSV(4/
-6,1,1)),ColorSequenceKeypoint.new(5/6,Color3.fromHSV(5/6,1,1)),
-ColorSequenceKeypoint.new(1,Color3.fromHSV(1,1,1))})end local function
+nil end)local over=UI.pointer(s,b)local active,down=false,false local function
+widthFor(maxW:number):number local label=if capturingSig()then'Press a key...'
+else(if keySig()then describe(keySig()::Key__DARKLUA_TYPE_bk)else'Click to bind'
+)local size=textService:GetTextSize(label,b.TextSize,b.Font,Vector2.new(1000,34)
+)return math.min(math.max(math.ceil(size.X)+24,64),maxW)end local refresh=UI.
+trailing(s,b,widthFor)Flux.effect(s.owner,function()local listening=
+capturingSig()local current=keySig()b.Text=if listening then'Press a key...'else
+(if current then describe(current)else'Click to bind')refresh()end)local
+function change(value:boolean)if active==value then return end active=value if o
+.Callback then o.Callback(value)end end local function release()down=false if o.
+Mode=='Hold'then change(false)end end local function cancel()s.ctx.capture=nil
+setCapturing(false)end local function set(v:Key__DARKLUA_TYPE_bk?)down=false
+setKey(v)if s.ctx.capture==cancel then cancel()end change(false)end s.owner:
+Give(b.Activated:Connect(function()UI.dismiss(s.ctx)release()s.ctx.capture=
+cancel setCapturing(true)end))s.owner:Give(input.InputBegan:Connect(function(i,
+processed)local k=identify(i)if s.ctx.capture then if s.ctx.capture==cancel and
+k then s.ctx.capturedInput=i local clicked=k.EnumType==Enum.UserInputType if k==
+Enum.KeyCode.Escape or k==Enum.UserInputType.MouseButton1 or(clicked and not
+over())then cancel()elseif k==Enum.KeyCode.Backspace then set(nil)else set(k)end
+end return end if i==s.ctx.capturedInput or processed or s.ctx.popup or not UI.
+isEnabled(s)or down or not k or k~=keySig()or input:GetFocusedTextBox()then
+return end down=true change(if o.Mode=='Hold'then true else not active)end))s.
+owner:Give(input.InputEnded:Connect(function(i)if down and identify(i)==keySig()
+then release()end end))s.owner:Give(input.WindowFocusReleased:Connect(function()
+if s.ctx.capture==cancel then cancel()end release()end))s.owner:Give(function()
+if s.ctx.capture==cancel then s.ctx.capture=nil end release()end)UI.onDisabled(s
+,function()if s.ctx.capture==cancel then cancel()end release()end)return{
+SetValue=function(_,v:Key__DARKLUA_TYPE_bk?)set(v)end,GetValue=function(_self:
+unknown)return keySig()end,Destroy=function(_self:unknown)s.owner:Destroy()end}
+end return table.freeze({new=new})end function __DARKLUA_BUNDLE_MODULES.W():
+typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.W if not v then v={c=
+__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.W=v end return v.c end end do local
+function __modImpl()local input=game:GetService('UserInputService')local Flux=
+__DARKLUA_BUNDLE_MODULES.g()local Theme=__DARKLUA_BUNDLE_MODULES.a()local UI=
+__DARKLUA_BUNDLE_MODULES.h()local Slider=__DARKLUA_BUNDLE_MODULES.S()local
+function checkerboard(s:Scope__DARKLUA_TYPE_y,parent:GuiObject,cols:number,rows:
+number)local grid=UI.frame(s,parent,'Checker',UDim2.fromScale(1,1))grid.
+ClipsDescendants=true UI.round(s,grid,Theme.Radius.Control)local cells:{{frame:
+Frame,alt:boolean}}={}for r=0,rows-1 do for c=0,cols-1 do local tile=UI.frame(s,
+grid,'Tile',UDim2.fromScale(1/cols,1/rows))tile.Position=UDim2.fromScale(c/cols,
+r/rows)tile.BackgroundTransparency=0 table.insert(cells,{frame=tile,alt=(r+c)%2
+==1})end end UI.paint(s,function(p)local isDark=p.IsDark local a=if isDark then
+Color3.fromRGB(70,70,70)else Color3.fromRGB(224,224,224)local b=if isDark then
+Color3.fromRGB(48,48,48)else Color3.fromRGB(255,255,255)for _,cell in cells do
+cell.frame.BackgroundColor3=if cell.alt then b else a end end)return grid end
+local function hueSequence():ColorSequence return ColorSequence.new({
+ColorSequenceKeypoint.new(0,Color3.fromHSV(0,1,1)),ColorSequenceKeypoint.new(1/6
+,Color3.fromHSV(1/6,1,1)),ColorSequenceKeypoint.new(2/6,Color3.fromHSV(2/6,1,1))
+,ColorSequenceKeypoint.new(3/6,Color3.fromHSV(3/6,1,1)),ColorSequenceKeypoint.
+new(4/6,Color3.fromHSV(4/6,1,1)),ColorSequenceKeypoint.new(5/6,Color3.fromHSV(5/
+6,1,1)),ColorSequenceKeypoint.new(1,Color3.fromHSV(1,1,1))})end local function
 colorState(initial:Color3,initialAlpha:number,allowAlpha:boolean,callback:((
 Color3,number)->())?)local initH,initS,initV=initial:ToHSV()local colorSig,
 setColor=Flux.signal(initial)local alphaSig,setAlpha=Flux.signal(initialAlpha)

@@ -365,7 +365,7 @@ Collapsing an expander preserves child values; destroying it disposes its childr
 - **Dialogs** size to their text between `320` and `548 px` wide. Buttons share the footer equally, and a single button sits on the right.
 - **PasswordBox:** Visual bullet masking with a reveal toggle for UI convenience (not cryptographic secret storage).
 - **Inputs & Dropdowns:** Text fields and dropdown search include a clear button that returns focus. Set `Finished = true` to commit on focus loss. Numeric fields allow signed decimals and empty text. Single-select dropdowns use an accent indicator; multi-select dropdowns use checkboxes and stay open while toggling items. Use the exported `Vitra.MultiDropdownOptions` type to preserve literal `true` when type checking.
-- **Keybind:** Click to record a keyboard key or mouse button (`MouseButton1–3`). Escape cancels and Backspace clears. Hold bindings end on release or focus loss.
+- **Keybind:** Click to record a keyboard key, or the right or middle mouse button while over the button. Escape or clicking away cancels, and Backspace clears. Left click is never recorded, but `Default` and `SetValue` accept it. Hold bindings end on release or focus loss.
 - **Slider & RangeSlider:** Show the current value while dragging, and allow clicking/focusing the readout numbers to type exact values with the same clamping, rounding, and Escape-to-cancel behavior.
 
 ## Overlays

@@ -40,7 +40,8 @@ local function describe(key: Key): string
 end
 local function identify(i: InputObject): Key?
 	local kind = i.UserInputType
-	if kind == Enum.UserInputType.Keyboard and i.KeyCode.Name ~= "Unknown" then
+	-- Key code 0 is a key Roblox does not know. Its name has changed, so compare the value.
+	if kind == Enum.UserInputType.Keyboard and i.KeyCode.Value ~= 0 then
 		return i.KeyCode
 	end
 	if
@@ -59,6 +60,7 @@ local function new(parent: UI.Scope, o: Options)
 	local b = UI.button(s, s.host, "Bind", false, nil, nil, function(p)
 		return if capturingSig() then p.AccentFillDefault else nil
 	end)
+	local over = UI.pointer(s, b)
 	local active, down = false, false
 	local function widthFor(maxW: number): number
 		local label = if capturingSig()
@@ -112,7 +114,9 @@ local function new(parent: UI.Scope, o: Options)
 		if s.ctx.capture then
 			if s.ctx.capture == cancel and k then
 				s.ctx.capturedInput = i
-				if k == Enum.KeyCode.Escape then
+				local clicked = k.EnumType == Enum.UserInputType
+				-- Clicking away gives up. Left click works the window itself, so it is never recorded.
+				if k == Enum.KeyCode.Escape or k == Enum.UserInputType.MouseButton1 or (clicked and not over()) then
 					cancel()
 				elseif k == Enum.KeyCode.Backspace then
 					set(nil)
