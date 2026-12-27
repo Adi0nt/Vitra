@@ -2709,7 +2709,7 @@ self::any)::DragRecognizer__DARKLUA_TYPE_Z<T>end return(Premere::any)::
 Premere__DARKLUA_TYPE__ end function __DARKLUA_BUNDLE_MODULES.i():typeof(
 __modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.i if not v then v={c=
 __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.i=v end return v.c end end do local
-function __modImpl()local Movere={}Movere.VERSION='0.1.0'local TWO_PI=2*math.pi
+function __modImpl()local Movere={}Movere.VERSION='0.1.1'local TWO_PI=2*math.pi
 local BEZIER_SAMPLES=11 local BEZIER_STEP=1/(BEZIER_SAMPLES-1)local BEZIER_EPS=
 1e-7 local NEWTON_MIN_SLOPE=1e-6 local NEWTON_MAX_ITERS=8 local BISECT_MAX_ITERS
 =24 local DEFAULT_SPRING_FREQUENCY=4 local DEFAULT_SPRING_DAMPING=1 local
@@ -2822,59 +2822,64 @@ local stepBuf:{any}={}local stepDepth=0 local stepId=0 local runConnection:any=
 nil local cachedStepSignal:any=nil local stepTrack:(track:any,dt:number)->()
 local function disconnectRunService()local conn=runConnection if conn~=nil then
 runConnection=nil pcall(function()conn:Disconnect()end)end end local function
-onFrame(dt:number)Movere.step(dt)end local function connectRunService()if
-runConnection~=nil then return end if cachedStepSignal==false then return end if
-cachedStepSignal==nil then if game==nil then cachedStepSignal=false return end
-local okRs,rs=pcall(function()return(game::any):GetService('RunService')end)if
-not okRs or rs==nil then cachedStepSignal=false return end local isClient=true
-if type(rs.IsClient)=='function'then local okClient,res=pcall(rs.IsClient,rs)if
-okClient then isClient=res==true end end if isClient and rs.PreRender~=nil then
-local okPre,conn=pcall(function()return rs.PreRender:Connect(onFrame)end)if
-okPre and conn~=nil then cachedStepSignal=rs.PreRender runConnection=conn return
-end end if rs.Heartbeat~=nil then local okHb,conn=pcall(function()return rs.
-Heartbeat:Connect(onFrame)end)if okHb and conn~=nil then cachedStepSignal=rs.
-Heartbeat runConnection=conn return end end cachedStepSignal=false return end
-local ok,conn=pcall(function()return cachedStepSignal:Connect(onFrame)end)if ok
-and conn~=nil then runConnection=conn else cachedStepSignal=false end end local
-function schedAdd(track:any)track._bornStep=stepId if track._schedIdx~=0 then
-return end if track._group~=false and not track._group._autoStep then return end
-activeCount+=1 activeTracks[activeCount]=track track._schedIdx=activeCount if
-activeCount==1 then connectRunService()end end local function schedRemove(track:
-any)local idx=track._schedIdx if idx==0 then return end local last=activeTracks[
-activeCount]activeTracks[idx]=last activeTracks[activeCount]=nil if last~=track
-then last._schedIdx=idx end activeCount-=1 track._schedIdx=0 if activeCount==0
-then disconnectRunService()end end local function groupAddTrack(group:any,track:
-any)track._bornStep=stepId if track._groupIdx~=0 then return end local n=group.
-_count+1 group._count=n group._tracks[n]=track track._groupIdx=n end local
-function groupRemoveTrack(group:any,track:any)local idx=track._groupIdx if idx==
-0 then return end local tracks=group._tracks local n=group._count local last=
-tracks[n]tracks[idx]=last tracks[n]=nil if last~=track then last._groupIdx=idx
-end group._count=n-1 track._groupIdx=0 end local function resolvePolicyAndScale(
-track:any):(string,number)local group=track._group local policy=track._policy if
-policy==false then if group~=false and group._policy~=false then policy=group.
-_policy else policy=globalPolicy end end local scale=if group~=false and group.
-_reducedScale~=false then group._reducedScale else globalReducedScale return
-policy,scale end local function configureSpringCoeffs(track:any,policy:string,
-reducedScale:number)local omega=track._baseOmega local zeta=track._baseZeta if
-policy=='Reduced'and reducedScale>0 then omega=omega/reducedScale if zeta<1 then
-zeta=1 end end track._omega=omega track._zeta=zeta track._omegaSq=omega*omega
-track._velEps=track._precision*omega if math.abs(zeta-1)<CRITICAL_EPS then track
-._sMode=SPRING_CRITICAL track._sA=0 track._sB=0 track._sC=0 track._sD=0 elseif
-zeta<1 then track._sMode=SPRING_UNDER local zetaOmega=zeta*omega local wd=omega*
-math.sqrt(1-zeta*zeta)track._sA=zetaOmega track._sB=wd track._sC=zetaOmega/wd
-track._sD=1/wd else track._sMode=SPRING_OVER local gamma=omega*math.sqrt(zeta*
-zeta-1)local r1=-zeta*omega+gamma local r2=-zeta*omega-gamma track._sA=r1 track.
-_sB=r2 track._sC=1/(2*gamma)track._sD=(omega*omega)/(2*gamma)end end local
-function springTransition(track:any,dt:number):(boolean,number,number,number,
-number)local mode=track._sMode local omega=track._omega local zeta=track._zeta
-if mode==SPRING_CRITICAL then local wt=omega*dt if wt>DECAY_SNAP_EXP or dt==math
-.huge then return true,0,0,0,0 end local e=math.exp(-wt)return false,e*(1+wt),e*
-dt,-e*track._omegaSq*dt,e*(1-wt)elseif mode==SPRING_UNDER then local zetaOmega=
-track._sA if zeta>0 then local dampExp=zetaOmega*dt if dampExp>DECAY_SNAP_EXP or
-dt==math.huge then return true,0,0,0,0 end local e=math.exp(-dampExp)local angle
-=track._sB*dt local c=math.cos(angle)local s=math.sin(angle)local alpha=track.
-_sC local invWd=track._sD return false,e*(c+alpha*s),e*(s*invWd),-e*(track.
-_omegaSq*invWd)*s,e*(c-alpha*s)else local clampedDt=if dt>MAX_UNDAMPED_DT then
+onFrame(dt:number)(Movere::any).step(dt)end local function connectRunService()if
+runConnection~=nil and runConnection.Connected~=false then return end
+runConnection=nil if cachedStepSignal==false then return end if cachedStepSignal
+==nil then if game==nil then cachedStepSignal=false return end local okRs,rs=
+pcall(function()return(game::any):GetService('RunService')end)if not okRs or rs
+==nil then cachedStepSignal=false return end local isClient=true if type(rs.
+IsClient)=='function'then local okClient,res=pcall(rs.IsClient,rs)if okClient
+then isClient=res==true end end if isClient and rs.PreRender~=nil then local
+okPre,conn=pcall(function()return rs.PreRender:Connect(onFrame)end)if okPre and
+conn~=nil then cachedStepSignal=rs.PreRender runConnection=conn return end end
+if rs.Heartbeat~=nil then local okHb,conn=pcall(function()return rs.Heartbeat:
+Connect(onFrame)end)if okHb and conn~=nil then cachedStepSignal=rs.Heartbeat
+runConnection=conn return end end cachedStepSignal=false return end local ok,
+conn=pcall(function()return cachedStepSignal:Connect(onFrame)end)if ok and conn
+~=nil then runConnection=conn else cachedStepSignal=false end end local
+connector=coroutine.create(function()while true do connectRunService()coroutine.
+yield()end end)local function ensureConnected()if not coroutine.resume(connector
+)then connectRunService()end end local function schedAdd(track:any)track.
+_bornStep=stepId if track._schedIdx~=0 then return end if track._group~=false
+and not track._group._autoStep then return end activeCount+=1 activeTracks[
+activeCount]=track track._schedIdx=activeCount if activeCount==1 or(
+runConnection~=nil and runConnection.Connected==false)then ensureConnected()end
+end local function schedRemove(track:any)local idx=track._schedIdx if idx==0
+then return end local last=activeTracks[activeCount]activeTracks[idx]=last
+activeTracks[activeCount]=nil if last~=track then last._schedIdx=idx end
+activeCount-=1 track._schedIdx=0 if activeCount==0 then disconnectRunService()
+end end local function groupAddTrack(group:any,track:any)track._bornStep=stepId
+if track._groupIdx~=0 then return end local n=group._count+1 group._count=n
+group._tracks[n]=track track._groupIdx=n end local function groupRemoveTrack(
+group:any,track:any)local idx=track._groupIdx if idx==0 then return end local
+tracks=group._tracks local n=group._count local last=tracks[n]tracks[idx]=last
+tracks[n]=nil if last~=track then last._groupIdx=idx end group._count=n-1 track.
+_groupIdx=0 end local function resolvePolicyAndScale(track:any):(string,number)
+local group=track._group local policy=track._policy if policy==false then if
+group~=false and group._policy~=false then policy=group._policy else policy=
+globalPolicy end end local scale=if group~=false and group._reducedScale~=false
+then group._reducedScale else globalReducedScale return policy,scale end local
+function configureSpringCoeffs(track:any,policy:string,reducedScale:number)local
+omega=track._baseOmega local zeta=track._baseZeta if policy=='Reduced'and
+reducedScale>0 then omega=omega/reducedScale if zeta<1 then zeta=1 end end track
+._omega=omega track._zeta=zeta track._omegaSq=omega*omega track._velEps=track.
+_precision*omega if math.abs(zeta-1)<CRITICAL_EPS then track._sMode=
+SPRING_CRITICAL track._sA=0 track._sB=0 track._sC=0 track._sD=0 elseif zeta<1
+then track._sMode=SPRING_UNDER local zetaOmega=zeta*omega local wd=omega*math.
+sqrt(1-zeta*zeta)track._sA=zetaOmega track._sB=wd track._sC=zetaOmega/wd track.
+_sD=1/wd else track._sMode=SPRING_OVER local gamma=omega*math.sqrt(zeta*zeta-1)
+local r1=-zeta*omega+gamma local r2=-zeta*omega-gamma track._sA=r1 track._sB=r2
+track._sC=1/(2*gamma)track._sD=(omega*omega)/(2*gamma)end end local function
+springTransition(track:any,dt:number):(boolean,number,number,number,number)local
+mode=track._sMode local omega=track._omega local zeta=track._zeta if mode==
+SPRING_CRITICAL then local wt=omega*dt if wt>DECAY_SNAP_EXP or dt==math.huge
+then return true,0,0,0,0 end local e=math.exp(-wt)return false,e*(1+wt),e*dt,-e*
+track._omegaSq*dt,e*(1-wt)elseif mode==SPRING_UNDER then local zetaOmega=track.
+_sA if zeta>0 then local dampExp=zetaOmega*dt if dampExp>DECAY_SNAP_EXP or dt==
+math.huge then return true,0,0,0,0 end local e=math.exp(-dampExp)local angle=
+track._sB*dt local c=math.cos(angle)local s=math.sin(angle)local alpha=track._sC
+local invWd=track._sD return false,e*(c+alpha*s),e*(s*invWd),-e*(track._omegaSq*
+invWd)*s,e*(c-alpha*s)else local clampedDt=if dt>MAX_UNDAMPED_DT then
 MAX_UNDAMPED_DT else dt local angle=omega*clampedDt local c=math.cos(angle)local
 s=math.sin(angle)return false,c,s/omega,-omega*s,c end else local r1=track._sA
 local r2=track._sB if-r1*dt>DECAY_SNAP_EXP or dt==math.huge then return true,0,0

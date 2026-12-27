@@ -19,7 +19,7 @@
 --     references after :Destroy().
 
 local Movere = {}
-Movere.VERSION = "0.1.0"
+Movere.VERSION = "0.1.1"
 
 local TWO_PI = 2 * math.pi
 local BEZIER_SAMPLES = 11
@@ -491,13 +491,14 @@ local function disconnectRunService()
 end
 
 local function onFrame(dt: number)
-	Movere.step(dt)
+	(Movere :: any).step(dt)
 end
 
 local function connectRunService()
-	if runConnection ~= nil then
+	if runConnection ~= nil and runConnection.Connected ~= false then
 		return
 	end
+	runConnection = nil
 	if cachedStepSignal == false then
 		return
 	end
@@ -554,6 +555,22 @@ local function connectRunService()
 	end
 end
 
+-- Roblox drops the connections a script made when that script is destroyed. The
+-- frame connection serves every script, so it is made on this thread, which
+-- belongs to the module and not to whichever script starts the first track.
+local connector = coroutine.create(function()
+	while true do
+		connectRunService()
+		coroutine.yield()
+	end
+end)
+
+local function ensureConnected()
+	if not coroutine.resume(connector) then
+		connectRunService()
+	end
+end
+
 local function schedAdd(track: any)
 	track._bornStep = stepId
 	if track._schedIdx ~= 0 then
@@ -565,8 +582,8 @@ local function schedAdd(track: any)
 	activeCount += 1
 	activeTracks[activeCount] = track
 	track._schedIdx = activeCount
-	if activeCount == 1 then
-		connectRunService()
+	if activeCount == 1 or (runConnection ~= nil and runConnection.Connected == false) then
+		ensureConnected()
 	end
 end
 

@@ -810,7 +810,7 @@ Vitra/
 ## Third-Party Notices
 
 - **[Microsoft Fluent System Icons](https://github.com/microsoft/fluentui-system-icons)** — MIT License ([`tools/FluentIcons.LICENSE`](tools/FluentIcons.LICENSE)).
-- **[Struere](https://github.com/struere)** — Purgare 0.1.0, Nuntiare 0.3.0, Fluere 0.1.0, Movere 0.1.0, Premere 0.1.0, Volvere 0.1.0 and Tingere 0.1.0, all MIT License.
+- **[Struere](https://github.com/struere)** — Purgare 0.1.0, Nuntiare 0.3.0, Fluere 0.1.0, Movere 0.1.1, Premere 0.1.0, Volvere 0.1.0 and Tingere 0.1.0, all MIT License.
 - **[Selawik 1.01](https://github.com/microsoft/Selawik)** — SIL Open Font License 1.1 ([`assets/fonts/LICENSE.txt`](assets/fonts/LICENSE.txt)). It is not part of the library file.
 - The editor themes use the published colors of [Dracula](https://draculatheme.com), [Nord](https://www.nordtheme.com), [Gruvbox](https://github.com/morhetz/gruvbox), [Catppuccin](https://github.com/catppuccin/palette), [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme), [One Dark](https://github.com/atom/one-dark-syntax), [Monokai](https://github.com/textmate/monokai.tmbundle), [GitHub](https://github.com/primer/github-vscode-theme), [Rosé Pine](https://rosepinetheme.com) and [Solarized](https://ethanschoonover.com/solarized/). Windows XP and Windows Vista are approximations and contain no Microsoft assets. None of these projects or companies made or endorsed Vitra.
 - Window reference scaling is inspired by [Fluent Renewed](https://github.com/ActualMasterOogway/Fluent-Renewed/blob/main/src/init.luau).

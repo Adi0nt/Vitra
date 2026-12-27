@@ -13,7 +13,7 @@ local PINS = {
 	{ name = "Purgare", ref = "d4c9142", sha256 = "738c6677d210f6d82ae5b9999a7e480822ae84422083f1d495d461ea7587f492" },
 	{ name = "Nuntiare", ref = "v0.3.0", sha256 = "6df7f14a283b29b7da3e2ec5da9d80df8085a3b3d894787376a085cda9cbbc78" },
 	{ name = "Fluere", ref = "v0.1.0", sha256 = "38c44f1097080d5f43ed99a46c6d67cf85aeaa2623bc873f9c42b87f46bc7f35" },
-	{ name = "Movere", ref = "v0.1.0", sha256 = "af2ab182d87e46480ea763f2602edc5c79755b7f7649702ad0319ad96be7637c" },
+	{ name = "Movere", ref = "v0.1.1", sha256 = "f6162a728a6989efd4f1fbd3f2119f7a50cd8cb743f0572178722e27c2355c6e" },
 	{ name = "Premere", ref = "v0.1.0", sha256 = "ccbebca20e065249ead70c5d4a40485c28ac207b3978252900bbf965eb3aa81e" },
 	{ name = "Volvere", ref = "v0.1.0", sha256 = "1b01d9e054470d2e7a4ffb146ab1b823be2877bbb8e18ef9f85820cfbbc3631c" },
 	{ name = "Tingere", ref = "v0.1.0", sha256 = "3c189e44d0e04a9a74f06da08072355f26f53dc4e3d33905f766c432000e2df3" },
