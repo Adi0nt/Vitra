@@ -1,7 +1,6 @@
 --!strict
 -- Every animation in a window runs on one Movere scheduler, which is idle while nothing moves.
 local Movere = require(script.Parent.Movere)
-local Nuntiare = require(script.Parent.Nuntiare)
 
 export type Stop = () -> ()
 
@@ -10,10 +9,8 @@ local EASE_OUT = Movere.bezier(1 / 3, 1, 2 / 3, 1)
 -- Long enough that a loop never ends on its own: twelve days at one cycle a second.
 local CYCLES = 2 ^ 20
 
--- Windows share Movere's frame connection. Starting it on a module-owned thread keeps it alive when
--- the script that opened one of them is destroyed.
 local function start(options: Movere.TweenOptions<number>): Stop
-	local track = Nuntiare.runOwned(Movere.tween, options)
+	local track = Movere.tween(options)
 	return function()
 		track:Destroy()
 	end

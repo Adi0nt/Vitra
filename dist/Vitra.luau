@@ -3238,86 +3238,85 @@ end return(Movere::any)::Movere__DARKLUA_TYPE_ae end function
 __DARKLUA_BUNDLE_MODULES.j():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 .cache.j if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.j=v end
 return v.c end end do local function __modImpl()local Movere=
-__DARKLUA_BUNDLE_MODULES.j()local Nuntiare=__DARKLUA_BUNDLE_MODULES.f()local
-EASE_OUT=Movere.bezier(1/3,1,2/3,1)local CYCLES=2^20 local function start(
-options:TweenOptions__DARKLUA_TYPE_3<number>):Stop__DARKLUA_TYPE_af local track=
-Nuntiare.runOwned(Movere.tween,options)return function()track:Destroy()end end
-local function run(seconds:number,update:(number)->(),curve:((number)->number)?)
-:Stop__DARKLUA_TYPE_af return start({from=0,to=1,duration=seconds,curve=curve,
-onUpdate=update})end local function loop(seconds:number,update:(number)->()):
-Stop__DARKLUA_TYPE_af return start({from=0,to=CYCLES,duration=seconds*CYCLES,
-onUpdate=function(cycle)update(cycle%1)end})end local function to(target:
-Instance,goals:{[string]:any},seconds:number):Stop__DARKLUA_TYPE_af local object
-:any=target local from:{[string]:any}={}for key in goals do from[key]=object[key
-]end return run(seconds,function(t)for key,goal in goals do local first=from[key
-]object[key]=if t>=1 then goal elseif type(goal)=='number'then first+(goal-first
-)*t else first:Lerp(goal,t)end end,EASE_OUT)end return table.freeze({run=run,
-loop=loop,to=to})end function __DARKLUA_BUNDLE_MODULES.k():typeof(__modImpl())
-local v=__DARKLUA_BUNDLE_MODULES.cache.k if not v then v={c=__modImpl()}
-__DARKLUA_BUNDLE_MODULES.cache.k=v end return v.c end end do local function
-__modImpl()local Fluere={}Fluere.VERSION='0.1.0'local hasDebugTraceback=type(
-debug)=='table'and type(debug.traceback)=='function'local warnFn:(...any)->()=if
-type(warn)=='function'then warn else print local function errorHandler(err:any):
-string if hasDebugTraceback then return debug.traceback(tostring(err),2)end
-return tostring(err)end local KIND_SOURCE=1 local KIND_COMPUTED=2 local
-KIND_EFFECT=3 local KIND_SCOPE=4 local FLAG_CLEAN=0 local FLAG_CHECK=1 local
-FLAG_DIRTY=2 local FLAG_EVALUATING=4 local FLAG_DESTROYED=8 local FLAG_QUEUED=16
-local FLAG_ERROR=32 local STATE_MASK=3 local SUB_INDEX_THRESHOLD=16 local
-SCOPE_COMPACT_MIN_DEAD=16 local MAX_FLUSH_PASSES=100 local MAX_NESTING=150 local
-activeSub:any=nil local activeTrackIndex=0 local activeSeen:{[any]:number}?=nil
-local activeOwner:any=nil local batchDepth=0 local nesting=0 local flushing=
-false local queueA:{any}=table.create(16)local queueB:{any}=table.create(16)
-local pendingQueue:{any}=queueA local pendingLen=0 local propStack:{any}=table.
-create(64)local checkStack:{any}=table.create(64)local checkCursor:{number}=
-table.create(64)local checkTop=0 local flush:()->()local detachFromScope:(scope:
-any,child:any)->()local function addSub(producer:any,sub:any)local subs=producer
-._subs if not subs then subs=table.create(4)producer._subs=subs end local len=
-producer._subsLen+1 subs[len]=sub producer._subsLen=len local index=producer.
-_subIndex if index then index[sub]=len elseif len>=SUB_INDEX_THRESHOLD then
-local map:{[any]:number}=table.create(len)::any for i=1,len do map[subs[i] ]=i
-end producer._subIndex=map end end local function removeSub(producer:any,sub:any
-)local subs=producer._subs if not subs then return end local len=producer.
-_subsLen if len==0 then return end local index=producer._subIndex local slot:
-number?=nil if index then slot=index[sub]if slot==nil then return end index[sub]
-=nil else for i=1,len do if subs[i]==sub then slot=i break end end if slot==nil
-then return end end if slot<len then local last=subs[len]subs[slot]=last if
-index then index[last]=slot end end subs[len]=nil producer._subsLen=len-1 end
-local function removeDep(sub:any,producer:any)local deps=sub._deps if not deps
-then return end local len=sub._depsLen if len==0 then return end local depVers=
-sub._depVers local evaluating=bit32.band(sub._flags,FLAG_EVALUATING)~=0 for i=1,
-len do if deps[i]==producer then if evaluating then deps[i]=false depVers[i]=0
-sub._hasDeadDep=true else if i<len then deps[i]=deps[len]depVers[i]=depVers[len]
-end deps[len]=nil depVers[len]=nil sub._depsLen=len-1 end return end end end
-local function unlinkAllDeps(sub:any)local deps=sub._deps if not deps then
-return end local len=sub._depsLen local depVers=sub._depVers for i=1,len do
-local dep=deps[i]deps[i]=nil depVers[i]=nil if dep then removeSub(dep,sub)end
-end sub._deps=false sub._depVers=false sub._depsLen=0 sub._hasDeadDep=false end
-local function unlinkAllSubs(producer:any)local subs=producer._subs if not subs
-then return end local len=producer._subsLen producer._subs=false producer.
-_subsLen=0 producer._subIndex=false for i=1,len do local sub=subs[i]subs[i]=nil
-if sub then removeDep(sub,producer)end end end local function trackDep(producer:
-any):number local sub=activeSub if bit32.band(sub._flags,FLAG_DESTROYED)~=0 then
-return 0 end local deps=sub._deps local depVers=sub._depVers if not deps then
-deps=table.create(4)depVers=table.create(4)sub._deps=deps sub._depVers=depVers
-end local idx=activeTrackIndex+1 local depsLen=sub._depsLen if idx<=depsLen and
-deps[idx]==producer then depVers[idx]=producer._version activeTrackIndex=idx if
-activeSeen~=nil then activeSeen[producer]=idx end return idx end if
-activeTrackIndex>0 then if activeSeen~=nil then local existing=activeSeen[
-producer]if existing~=nil then return existing end elseif activeTrackIndex<=16
-then for i=1,activeTrackIndex do if deps[i]==producer then return i end end else
-local seen:{[any]:number}=table.create(activeTrackIndex)::any for i=1,
-activeTrackIndex do local d=deps[i]if d then seen[d]=i end end activeSeen=seen
-local existing=seen[producer]if existing~=nil then return existing end end end
-for j=idx+1,depsLen do if deps[j]==producer then deps[j]=deps[idx]depVers[j]=
-depVers[idx]deps[idx]=producer depVers[idx]=producer._version activeTrackIndex=
-idx if activeSeen~=nil then activeSeen[producer]=idx end return idx end end if
-idx<=depsLen then local tail=depsLen+1 deps[tail]=deps[idx]depVers[tail]=depVers
-[idx]sub._depsLen=tail else sub._depsLen=idx end deps[idx]=producer depVers[idx]
-=producer._version activeTrackIndex=idx if activeSeen~=nil then activeSeen[
-producer]=idx end addSub(producer,sub)return idx end local function endTrack(sub
-:any,prevSub:any,prevIdx:number,prevSeen:{[any]:number}?)if bit32.band(sub.
-_flags,FLAG_DESTROYED)~=0 then unlinkAllDeps(sub)activeSub=prevSub
-activeTrackIndex=prevIdx activeSeen=prevSeen return end local kept=
+__DARKLUA_BUNDLE_MODULES.j()local EASE_OUT=Movere.bezier(1/3,1,2/3,1)local
+CYCLES=2^20 local function start(options:TweenOptions__DARKLUA_TYPE_3<number>):
+Stop__DARKLUA_TYPE_af local track=Movere.tween(options)return function()track:
+Destroy()end end local function run(seconds:number,update:(number)->(),curve:((
+number)->number)?):Stop__DARKLUA_TYPE_af return start({from=0,to=1,duration=
+seconds,curve=curve,onUpdate=update})end local function loop(seconds:number,
+update:(number)->()):Stop__DARKLUA_TYPE_af return start({from=0,to=CYCLES,
+duration=seconds*CYCLES,onUpdate=function(cycle)update(cycle%1)end})end local
+function to(target:Instance,goals:{[string]:any},seconds:number):
+Stop__DARKLUA_TYPE_af local object:any=target local from:{[string]:any}={}for
+key in goals do from[key]=object[key]end return run(seconds,function(t)for key,
+goal in goals do local first=from[key]object[key]=if t>=1 then goal elseif type(
+goal)=='number'then first+(goal-first)*t else first:Lerp(goal,t)end end,EASE_OUT
+)end return table.freeze({run=run,loop=loop,to=to})end function
+__DARKLUA_BUNDLE_MODULES.k():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
+.cache.k if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.k=v end
+return v.c end end do local function __modImpl()local Fluere={}Fluere.VERSION=
+'0.1.0'local hasDebugTraceback=type(debug)=='table'and type(debug.traceback)==
+'function'local warnFn:(...any)->()=if type(warn)=='function'then warn else
+print local function errorHandler(err:any):string if hasDebugTraceback then
+return debug.traceback(tostring(err),2)end return tostring(err)end local
+KIND_SOURCE=1 local KIND_COMPUTED=2 local KIND_EFFECT=3 local KIND_SCOPE=4 local
+FLAG_CLEAN=0 local FLAG_CHECK=1 local FLAG_DIRTY=2 local FLAG_EVALUATING=4 local
+FLAG_DESTROYED=8 local FLAG_QUEUED=16 local FLAG_ERROR=32 local STATE_MASK=3
+local SUB_INDEX_THRESHOLD=16 local SCOPE_COMPACT_MIN_DEAD=16 local
+MAX_FLUSH_PASSES=100 local MAX_NESTING=150 local activeSub:any=nil local
+activeTrackIndex=0 local activeSeen:{[any]:number}?=nil local activeOwner:any=
+nil local batchDepth=0 local nesting=0 local flushing=false local queueA:{any}=
+table.create(16)local queueB:{any}=table.create(16)local pendingQueue:{any}=
+queueA local pendingLen=0 local propStack:{any}=table.create(64)local checkStack
+:{any}=table.create(64)local checkCursor:{number}=table.create(64)local checkTop
+=0 local flush:()->()local detachFromScope:(scope:any,child:any)->()local
+function addSub(producer:any,sub:any)local subs=producer._subs if not subs then
+subs=table.create(4)producer._subs=subs end local len=producer._subsLen+1 subs[
+len]=sub producer._subsLen=len local index=producer._subIndex if index then
+index[sub]=len elseif len>=SUB_INDEX_THRESHOLD then local map:{[any]:number}=
+table.create(len)::any for i=1,len do map[subs[i] ]=i end producer._subIndex=map
+end end local function removeSub(producer:any,sub:any)local subs=producer._subs
+if not subs then return end local len=producer._subsLen if len==0 then return
+end local index=producer._subIndex local slot:number?=nil if index then slot=
+index[sub]if slot==nil then return end index[sub]=nil else for i=1,len do if
+subs[i]==sub then slot=i break end end if slot==nil then return end end if slot<
+len then local last=subs[len]subs[slot]=last if index then index[last]=slot end
+end subs[len]=nil producer._subsLen=len-1 end local function removeDep(sub:any,
+producer:any)local deps=sub._deps if not deps then return end local len=sub.
+_depsLen if len==0 then return end local depVers=sub._depVers local evaluating=
+bit32.band(sub._flags,FLAG_EVALUATING)~=0 for i=1,len do if deps[i]==producer
+then if evaluating then deps[i]=false depVers[i]=0 sub._hasDeadDep=true else if
+i<len then deps[i]=deps[len]depVers[i]=depVers[len]end deps[len]=nil depVers[len
+]=nil sub._depsLen=len-1 end return end end end local function unlinkAllDeps(sub
+:any)local deps=sub._deps if not deps then return end local len=sub._depsLen
+local depVers=sub._depVers for i=1,len do local dep=deps[i]deps[i]=nil depVers[i
+]=nil if dep then removeSub(dep,sub)end end sub._deps=false sub._depVers=false
+sub._depsLen=0 sub._hasDeadDep=false end local function unlinkAllSubs(producer:
+any)local subs=producer._subs if not subs then return end local len=producer.
+_subsLen producer._subs=false producer._subsLen=0 producer._subIndex=false for i
+=1,len do local sub=subs[i]subs[i]=nil if sub then removeDep(sub,producer)end
+end end local function trackDep(producer:any):number local sub=activeSub if
+bit32.band(sub._flags,FLAG_DESTROYED)~=0 then return 0 end local deps=sub._deps
+local depVers=sub._depVers if not deps then deps=table.create(4)depVers=table.
+create(4)sub._deps=deps sub._depVers=depVers end local idx=activeTrackIndex+1
+local depsLen=sub._depsLen if idx<=depsLen and deps[idx]==producer then depVers[
+idx]=producer._version activeTrackIndex=idx if activeSeen~=nil then activeSeen[
+producer]=idx end return idx end if activeTrackIndex>0 then if activeSeen~=nil
+then local existing=activeSeen[producer]if existing~=nil then return existing
+end elseif activeTrackIndex<=16 then for i=1,activeTrackIndex do if deps[i]==
+producer then return i end end else local seen:{[any]:number}=table.create(
+activeTrackIndex)::any for i=1,activeTrackIndex do local d=deps[i]if d then seen
+[d]=i end end activeSeen=seen local existing=seen[producer]if existing~=nil then
+return existing end end end for j=idx+1,depsLen do if deps[j]==producer then
+deps[j]=deps[idx]depVers[j]=depVers[idx]deps[idx]=producer depVers[idx]=producer
+._version activeTrackIndex=idx if activeSeen~=nil then activeSeen[producer]=idx
+end return idx end end if idx<=depsLen then local tail=depsLen+1 deps[tail]=deps
+[idx]depVers[tail]=depVers[idx]sub._depsLen=tail else sub._depsLen=idx end deps[
+idx]=producer depVers[idx]=producer._version activeTrackIndex=idx if activeSeen
+~=nil then activeSeen[producer]=idx end addSub(producer,sub)return idx end local
+function endTrack(sub:any,prevSub:any,prevIdx:number,prevSeen:{[any]:number}?)if
+bit32.band(sub._flags,FLAG_DESTROYED)~=0 then unlinkAllDeps(sub)activeSub=
+prevSub activeTrackIndex=prevIdx activeSeen=prevSeen return end local kept=
 activeTrackIndex local depsLen=sub._depsLen local deps=sub._deps local depVers=
 sub._depVers if deps then if kept<depsLen then for i=kept+1,depsLen do local
 oldDep=deps[i]deps[i]=nil depVers[i]=nil if oldDep then removeSub(oldDep,sub)end

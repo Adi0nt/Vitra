@@ -426,7 +426,6 @@ do
 	environment.script = {
 		Parent = {
 			Movere = loadSource("src/Core/Movere.luau", environment)(),
-			Nuntiare = loadSource("src/Core/Nuntiare.luau", {})(),
 		},
 	}
 	environment.require = function(module)
