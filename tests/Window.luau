@@ -261,6 +261,7 @@ end
 env.Instance = { new = instance }
 local components = env.script.Parent
 env.script = { Parent = core }
+(core :: any).Maid = loadModule("src/Core/Maid.luau", env)
 local runtimeEnv = table.clone(env)
 runtimeEnv.typeof = mockTypeof
 core.Theme = loadModule("src/Core/Theme.luau", env)
@@ -2679,6 +2680,9 @@ topWindow:Destroy()
 print("Window interaction simulation passed")
 -- Run the shipped example through its real entry point using the same engine doubles.
 components.Window = Window
+env.script = { Parent = core }
+core.Fonts = loadModule("src/Core/Fonts.luau", env)
+core.Creator = loadModule("src/Core/Creator.luau", env)
 env.script = { Core = core, Components = components }
 local library = loadModule("src/init.luau", env)
 if fs.isFile("dist/Vitra.luau") then
@@ -5069,5 +5073,120 @@ do
 		assert(liveConnections == beforeLinks, `signal window leaked connections: {liveConnections} vs {beforeLinks}`)
 	end
 	print("Settings cards, disabled controls, combo box and JSON colors passed")
+end
+-- Scripts written before Purgare, and builders that fail.
+do
+	local before, links = liveObjects, liveConnections
+	local win = library:CreateWindow({ Parent = {}, Title = "Earlier", Scale = 1 })
+	local section = win:AddTab({ Title = "Loot" }):AddSection()
+	local cleaned: { string } = {}
+	local function trailing(name: string)
+		return function(frame: any, owner: any, paint: any)
+			local box = instance("Frame")
+			box.Parent = frame
+			owner:Give(box)
+			owner:Give(box.MouseEnter:Connect(function() end))
+			local child = owner:Fork()
+			child:Give(function()
+				table.insert(cleaned, name)
+			end)
+			paint(function(p)
+				box.BackgroundColor3 = p.ControlFillDefault
+			end)
+		end
+	end
+	local options = { Title = "Item aura", Description = "Near you.", Trailing = trailing("card") }
+	local card = section:AddSettingsCard(options)
+	for _, add in { "AddExpander", "AddSettingsExpander" } do
+		local handle = (section :: any)[add](section, { Title = add, Description = "Near you.", Trailing = trailing(add) })
+		assert(objects[add].Size.Y.Offset >= 48, `{add} has no height`)
+		handle:Destroy()
+	end
+	section:AddItemsRepeater({
+		Items = { "a" },
+		ItemBuilder = function(scope: any)
+			local box = instance("TextLabel")
+			scope.owner:Give(box)
+			return box
+		end,
+	})
+	card:Destroy()
+	assert(table.concat(cleaned, ",") == "AddExpander,AddSettingsExpander,card", table.concat(cleaned, ","))
+	local maid = library.Maid.new()
+	local ran = false
+	maid:Give(function()
+		ran = true
+	end)
+	maid:Destroy()
+	assert(ran and maid:IsDestroyed())
+
+	-- A failed builder reports its error and leaves nothing behind.
+	for _, add in { "AddSettingsCard", "AddExpander", "AddSettingsExpander" } do
+		local objectsBefore, linksBefore = liveObjects, liveConnections
+		local ok, problem = pcall((section :: any)[add], section, {
+			Title = "Broken",
+			Trailing = function(_, owner)
+				owner:NoSuchMethod()
+			end,
+		})
+		assert(not ok and tostring(problem):find("NoSuchMethod"), tostring(problem))
+		assert(objects.Broken.disposed, `{add} left a broken row`)
+		assert(liveObjects == objectsBefore and liveConnections == linksBefore, `{add} leaked`)
+	end
+	section:AddToggle({ Title = "Still works" })
+	win:Destroy()
+	assert(liveObjects == before and liveConnections == links)
+	print("Earlier names and failed builders passed")
+end
+-- Every public name in tests/PublicApi.txt has to stay. Scripts in the wild call them.
+do
+	local win = library:CreateWindow({ Parent = {}, Title = "Api", Scale = 1 })
+	local tab = win:AddTab({ Title = "T" })
+	local section = tab:AddSection({ Title = "S" })
+	local owner: any, scope: any
+	section:AddSettingsCard({
+		Title = "C",
+		Trailing = function(_, given)
+			owner = given
+		end,
+	})
+	section:AddItemsRepeater({
+		Items = { 1 },
+		ItemBuilder = function(given)
+			scope = given
+			return nil
+		end,
+	})
+	local roots: { [string]: any } = {
+		Vitra = library,
+		Theme = library.Theme,
+		Creator = library.Creator,
+		Config = library.Config.new(),
+		Window = win,
+		Tab = tab,
+		Group = win:AddGroup({ Title = "G" }),
+		Section = section,
+		Toggle = section:AddToggle({ Title = "Toggle" }),
+		Slider = section:AddSlider({ Title = "Slider", Min = 0, Max = 10, Default = 1 }),
+		Dropdown = section:AddDropdown({ Title = "Dropdown", Values = { "a" }, Default = "a" }),
+		Expander = section:AddExpander({ Title = "Expander" }),
+		Owner = owner,
+		Scope = scope,
+	}
+	local missing = {}
+	local checked = 0
+	for name in fs.readFile("tests/PublicApi.txt"):gmatch("[^\r\n]+") do
+		local root, key = name:match("^(%w+)%.(%w+)$")
+		local ok, value = pcall(function()
+			return roots[root][key]
+		end)
+		checked += 1
+		if not ok or value == nil then
+			table.insert(missing, name)
+		end
+	end
+	assert(checked > 150 and #missing == 0, "No longer public: " .. table.concat(missing, ", "))
+	win:Destroy()
+	print("Public names passed")
 end
 assert(#problems == 0, table.concat(problems, "\n"))

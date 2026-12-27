@@ -2,7 +2,7 @@
 
 A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark, Light, four contrast themes and 15 color themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 72 components.
 
-**Version:** [`0.2.0`](https://github.com/Adi0nt/Vitra/releases/tag/v0.2.0) · **License:** [MIT](LICENSE) · **[Documentation](https://adi0nt.github.io/Vitra/)**
+**Version:** [`0.2.1`](https://github.com/Adi0nt/Vitra/releases/tag/v0.2.1) · **License:** [MIT](LICENSE) · **[Documentation](https://adi0nt.github.io/Vitra/)**
 
 ---
 
@@ -684,7 +684,7 @@ end)
 owner:Destroy()
 ```
 
-Read the frozen palette with `window:GetPalette()`. `owner:Extend(key?)` creates an independently disposable (or keyed) child cleaner, and `owner:Clean()` resets a cleaner for reuse without reallocating it. `Destroy` runs tasks in reverse order with error isolation and immediately cleans tasks added after destruction. Cleanup callbacks should be synchronous, and `Creator` factories must return a fresh unparented instance.
+Read the frozen palette with `window:GetPalette()`. `owner:Extend(key?)` creates an independently disposable (or keyed) child cleaner, and `owner:Clean()` resets a cleaner for reuse without reallocating it. The names from before 0.2, `Vitra.Maid`, `owner:Give` and `owner:Fork`, still work. `Destroy` runs tasks in reverse order with error isolation and immediately cleans tasks added after destruction. Cleanup callbacks should be synchronous, and `Creator` factories must return a fresh unparented instance.
 
 ## Development, Building & Testing
 
@@ -776,6 +776,7 @@ Vitra/
       Fluere.luau               Struere: reactive state (MIT)
       IconMasks.luau            Generated Fluent icon masks (MIT)
       JsonText.luau
+      Maid.luau                 Earlier names for Purgare
       Motion.luau               Animations on Movere
       Movere.luau               Struere: tweens and springs (MIT)
       Nuntiare.luau             Struere: signals (MIT)

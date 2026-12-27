@@ -152,11 +152,13 @@ return table.freeze({
 		Theme.setTypeface(if font then font.Family else nil, if font then font.Scale else nil)
 		return true, nil
 	end,
-	Version = "0.2.0",
+	Version = "0.2.1",
 	Theme = Theme,
 	Config = Config,
 	Fonts = Fonts,
 	Purgare = Purgare,
+	-- The earlier name, for scripts that still use it.
+	Maid = require(script.Core.Maid),
 	Nuntiare = Nuntiare,
 	Creator = require(script.Core.Creator),
 })

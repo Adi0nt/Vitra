@@ -8951,12 +8951,13 @@ setVisible(visible)end end if h.IsVisible==nil then h.IsVisible=function(_:
 unknown):boolean return row.isVisible()end end if h.SetEnabled==nil then h.
 SetEnabled=function(_:unknown,value:boolean)row.setEnabled(value)end h.IsEnabled
 =function(_:unknown):boolean return row.isEnabled()end end end return handle end
-local function trailing(s:Scope__DARKLUA_TYPE_ax,build:
-TrailingBuilder__DARKLUA_TYPE_cJ?,action:string?,inset:number?):Frame local
-mount=UI.frame(s,s.host,'SettingsControl',UDim2.new())UI.trailing(s,mount,
+local function trailing(s:Scope__DARKLUA_TYPE_ax,control:Scope__DARKLUA_TYPE_ax,
+build:TrailingBuilder__DARKLUA_TYPE_cJ?,action:string?,inset:number?):Frame
+local mount=UI.frame(s,s.host,'SettingsControl',UDim2.new())UI.trailing(s,mount,
 function(maxW:number)return if action then math.max(64,UI.textWidth(action)+24)
-else maxW-(inset or 16)+16 end,inset)if build then build(mount,s.owner,function(
-paint)UI.paint(s,paint)end)end return mount end local function settingsCard(
+else maxW-(inset or 16)+16 end,inset)if build then local ok,problem=pcall(build,
+mount,s.owner,function(paint)UI.paint(s,paint)end)if not ok then control.owner:
+Destroy()error(problem,0)end end return mount end local function settingsCard(
 parent:Scope__DARKLUA_TYPE_ax,o:SettingsCardOptions__DARKLUA_TYPE_cK):
 SettingsCardHandle__DARKLUA_TYPE_cL assert(not(o.Action and o.Trailing),
 'Choose either Action or Trailing')local clickable=o.Clickable==true assert(not(
@@ -8971,8 +8972,8 @@ ActionIcon or'chevronRight',0,0,nil,12)if chevron then chevron.Name='ActionIcon'
 chevron.AnchorPoint=Vector2.new(1,0.5)chevron.Position=UDim2.new(1,-18,0.5,0)end
 row.owner:Connect(surface.Activated,function()if o.Callback then o.Callback()end
 end)end local mount=if plain then UI.frame(row,row.host,'SettingsControl',UDim2.
-new())else trailing(row,o.Trailing,o.Action,if clickable then 42 else nil)if o.
-Action then local button=UI.button(row,mount,o.Action,false)button.Size=UDim2.
+new())else trailing(row,row,o.Trailing,o.Action,if clickable then 42 else nil)if
+o.Action then local button=UI.button(row,mount,o.Action,false)button.Size=UDim2.
 fromScale(1,1)row.owner:Connect(button.Activated,function()if o.Callback then o.
 Callback()end end)end return{Content=mount,Destroy=function()row.owner:Destroy()
 end}end local function controls(s:Scope__DARKLUA_TYPE_ax)local result={
@@ -9107,10 +9108,10 @@ down=UI.pointer(s,header)local measured:GuiObject?=nil if(settings or o.Trailing
 )and not o.HeaderBuilder then local host=UI.frame(s,s.host,'SettingsHeader',
 UDim2.new(1,-CHEVRON_WIDTH,0,0))local row=UI.row(UI.child(s,host),o.Title,60,o.
 Icon,o.Description,not o.Trailing,16,nil,nil,parent.cards==true)measured=row.
-host if o.Trailing then trailing(row,o.Trailing)end elseif o.HeaderBuilder then
-local content=UI.frame(s,header,'CustomHeader',UDim2.new(1,-54,1,0))content.
-Position=UDim2.fromOffset(12,0)o.HeaderBuilder(content)else local icon=UI.icon(s
-,header,o.Icon,14,14,nil,20)local inset=if icon then 54 else 12 local title=UI.
+host if o.Trailing then trailing(row,s,o.Trailing)end elseif o.HeaderBuilder
+then local content=UI.frame(s,header,'CustomHeader',UDim2.new(1,-54,1,0))content
+.Position=UDim2.fromOffset(12,0)o.HeaderBuilder(content)else local icon=UI.icon(
+s,header,o.Icon,14,14,nil,20)local inset=if icon then 54 else 12 local title=UI.
 label(s,header,o.Title,false)title.Position=UDim2.fromOffset(inset,0)title.Size=
 UDim2.new(1,-inset-42,1,0)title.TextWrapped=true if o.Description then title.
 Position=UDim2.fromOffset(inset,4)title.Size=UDim2.new(1,-inset-42,0,20)local
@@ -9329,52 +9330,54 @@ position:Position__DARKLUA_TYPE_cd)->(),GetPlacement:(self:
 Window__DARKLUA_TYPE_dy)->Placement__DARKLUA_TYPE_dv,SetPlacement:(self:
 Window__DARKLUA_TYPE_dy,placement:Placement__DARKLUA_TYPE_dv)->(),Destroy:(self:
 Window__DARKLUA_TYPE_dy)->()}type FocusEntry__DARKLUA_TYPE_dz={setActive:(
-boolean)->(),gui:ScreenGui,base:number}do do local function __modImpl()local
-Actions=__DARKLUA_BUNDLE_MODULES.p()local Identity=__DARKLUA_BUNDLE_MODULES.q()
-local Section=__DARKLUA_BUNDLE_MODULES.ag()local UI=__DARKLUA_BUNDLE_MODULES.n()
-local _Purgare=__DARKLUA_BUNDLE_MODULES.e()local Reactive=
-__DARKLUA_BUNDLE_MODULES.m()local Theme=__DARKLUA_BUNDLE_MODULES.b()local Layout
-=__DARKLUA_BUNDLE_MODULES.h()local create=Reactive.create local motion=Theme.
-Motion local ITEM_HEIGHT=36 local ITEM_GAP=4 local ITEM_STRIDE=ITEM_HEIGHT+
-ITEM_GAP local HEADER_HEIGHT=40 local SEPARATOR_HEIGHT=8 local INDENT=28 local
-OPEN_WIDTH=140 local function depthOf(group:GroupEntry__DARKLUA_TYPE_c8?):number
-local depth=0 while group do depth+=1 group=group.parent end return depth end
-local function indentFor(group:GroupEntry__DARKLUA_TYPE_c8?,icon:string?):number
-return(depthOf(group)-(if icon and icon~=''then 0 else 1))*INDENT end local
-function list(owner:Purgare__DARKLUA_TYPE_F,parent:Frame,name:string,inset:
-number,gap:number):ScrollingFrame local scroll=create(owner,'ScrollingFrame',
-parent,function(s:ScrollingFrame)s.Name=name s.BackgroundTransparency=1 s.
-BorderSizePixel=0 s.Position=UDim2.fromOffset(inset,inset)s.Size=UDim2.new(1,-2*
-inset,1,-2*inset)s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=
-UDim2.fromOffset(0,0)s.AutomaticCanvasSize=Enum.AutomaticSize.Y s.Visible=false
-end)create(owner,'UIListLayout',scroll,function(layout:UIListLayout)layout.
-SortOrder=Enum.SortOrder.LayoutOrder layout.Padding=UDim.new(0,gap)end)return
-scroll end local function attach(parent:Purgare__DARKLUA_TYPE_F,navigation:Frame
-,content:Frame,ctx:Context__DARKLUA_TYPE_as,profile:boolean,onInvoke:()->(),
-horizontal:boolean?,onSelect:((Tab__DARKLUA_TYPE_c0?)->())?)local rail=list(
-parent,navigation,'TabList',4,ITEM_GAP)local footer=list(parent,navigation,
-'FooterItems',4,ITEM_GAP)rail.Selectable=false footer.Selectable=false local
-railPad=create(parent,'UIPadding',rail,function()end)local footCount=0 if
-horizontal then for _,bar in{rail,footer}do bar.ScrollingDirection=Enum.
-ScrollingDirection.X bar.AutomaticCanvasSize=Enum.AutomaticSize.X local layout=
-bar:FindFirstChildOfClass('UIListLayout')if layout then layout.FillDirection=
-Enum.FillDirection.Horizontal end end end local navScope:Scope__DARKLUA_TYPE_ax=
-{owner=parent,ctx=ctx,host=navigation}local lane=UI.frame(navScope,navigation,
-'IndicatorLane',rail.Size)lane.ClipsDescendants=true lane.ZIndex=3 local pill=UI
-.frame(navScope,lane,'Indicator',UDim2.fromOffset(3,16))pill.AnchorPoint=Vector2
-.new(0,0.5)pill.BackgroundTransparency=0 pill.Visible=false UI.round(navScope,
-pill,'Pill')local tooltip=create(parent,'TextLabel',ctx.view,function(l:
-TextLabel)l.Name='NavTooltip'l.Visible=false l.Active=false l.ZIndex=90 l.
-BackgroundTransparency=0 l.BorderSizePixel=0 l.Font=Theme.Typography.Body l.
-FontFace=Theme.Typography.BodyFace l.TextSize=Theme.Typography.CaptionSize l.
-TextXAlignment=Enum.TextXAlignment.Center l.Size=UDim2.fromOffset(64,28)end)UI.
-corner(parent,tooltip,Theme.Radius.Control)UI.tooltipShadow({owner=parent,ctx=
-ctx,host=navigation},tooltip)local tooltipStroke=UI.hairline(parent,tooltip,ctx.
-scale)local tooltipOwner:Entry__DARKLUA_TYPE_c9?=nil local function hideTooltip(
-ownerEntry:Entry__DARKLUA_TYPE_c9?)if ownerEntry==nil or tooltipOwner==
-ownerEntry then tooltipOwner=nil tooltip.Visible=false end end local function
-showTooltip(ownerEntry:Entry__DARKLUA_TYPE_c9,button:TextButton,labelText:string
-)local factor=ctx.scale()if navigation.AbsoluteSize.X/factor>=OPEN_WIDTH then
+boolean)->(),gui:ScreenGui,base:number}type Maid__DARKLUA_TYPE_dB=
+Purgare__DARKLUA_TYPE_F&{Give:(self:any,item:any)->(),Fork:(self:any)->
+Maid__DARKLUA_TYPE_dB}do do local function __modImpl()local Actions=
+__DARKLUA_BUNDLE_MODULES.p()local Identity=__DARKLUA_BUNDLE_MODULES.q()local
+Section=__DARKLUA_BUNDLE_MODULES.ag()local UI=__DARKLUA_BUNDLE_MODULES.n()local
+_Purgare=__DARKLUA_BUNDLE_MODULES.e()local Reactive=__DARKLUA_BUNDLE_MODULES.m()
+local Theme=__DARKLUA_BUNDLE_MODULES.b()local Layout=__DARKLUA_BUNDLE_MODULES.h(
+)local create=Reactive.create local motion=Theme.Motion local ITEM_HEIGHT=36
+local ITEM_GAP=4 local ITEM_STRIDE=ITEM_HEIGHT+ITEM_GAP local HEADER_HEIGHT=40
+local SEPARATOR_HEIGHT=8 local INDENT=28 local OPEN_WIDTH=140 local function
+depthOf(group:GroupEntry__DARKLUA_TYPE_c8?):number local depth=0 while group do
+depth+=1 group=group.parent end return depth end local function indentFor(group:
+GroupEntry__DARKLUA_TYPE_c8?,icon:string?):number return(depthOf(group)-(if icon
+and icon~=''then 0 else 1))*INDENT end local function list(owner:
+Purgare__DARKLUA_TYPE_F,parent:Frame,name:string,inset:number,gap:number):
+ScrollingFrame local scroll=create(owner,'ScrollingFrame',parent,function(s:
+ScrollingFrame)s.Name=name s.BackgroundTransparency=1 s.BorderSizePixel=0 s.
+Position=UDim2.fromOffset(inset,inset)s.Size=UDim2.new(1,-2*inset,1,-2*inset)s.
+ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,0)s
+.AutomaticCanvasSize=Enum.AutomaticSize.Y s.Visible=false end)create(owner,
+'UIListLayout',scroll,function(layout:UIListLayout)layout.SortOrder=Enum.
+SortOrder.LayoutOrder layout.Padding=UDim.new(0,gap)end)return scroll end local
+function attach(parent:Purgare__DARKLUA_TYPE_F,navigation:Frame,content:Frame,
+ctx:Context__DARKLUA_TYPE_as,profile:boolean,onInvoke:()->(),horizontal:boolean?
+,onSelect:((Tab__DARKLUA_TYPE_c0?)->())?)local rail=list(parent,navigation,
+'TabList',4,ITEM_GAP)local footer=list(parent,navigation,'FooterItems',4,
+ITEM_GAP)rail.Selectable=false footer.Selectable=false local railPad=create(
+parent,'UIPadding',rail,function()end)local footCount=0 if horizontal then for _
+,bar in{rail,footer}do bar.ScrollingDirection=Enum.ScrollingDirection.X bar.
+AutomaticCanvasSize=Enum.AutomaticSize.X local layout=bar:FindFirstChildOfClass(
+'UIListLayout')if layout then layout.FillDirection=Enum.FillDirection.Horizontal
+end end end local navScope:Scope__DARKLUA_TYPE_ax={owner=parent,ctx=ctx,host=
+navigation}local lane=UI.frame(navScope,navigation,'IndicatorLane',rail.Size)
+lane.ClipsDescendants=true lane.ZIndex=3 local pill=UI.frame(navScope,lane,
+'Indicator',UDim2.fromOffset(3,16))pill.AnchorPoint=Vector2.new(0,0.5)pill.
+BackgroundTransparency=0 pill.Visible=false UI.round(navScope,pill,'Pill')local
+tooltip=create(parent,'TextLabel',ctx.view,function(l:TextLabel)l.Name=
+'NavTooltip'l.Visible=false l.Active=false l.ZIndex=90 l.BackgroundTransparency=
+0 l.BorderSizePixel=0 l.Font=Theme.Typography.Body l.FontFace=Theme.Typography.
+BodyFace l.TextSize=Theme.Typography.CaptionSize l.TextXAlignment=Enum.
+TextXAlignment.Center l.Size=UDim2.fromOffset(64,28)end)UI.corner(parent,tooltip
+,Theme.Radius.Control)UI.tooltipShadow({owner=parent,ctx=ctx,host=navigation},
+tooltip)local tooltipStroke=UI.hairline(parent,tooltip,ctx.scale)local
+tooltipOwner:Entry__DARKLUA_TYPE_c9?=nil local function hideTooltip(ownerEntry:
+Entry__DARKLUA_TYPE_c9?)if ownerEntry==nil or tooltipOwner==ownerEntry then
+tooltipOwner=nil tooltip.Visible=false end end local function showTooltip(
+ownerEntry:Entry__DARKLUA_TYPE_c9,button:TextButton,labelText:string)local
+factor=ctx.scale()if navigation.AbsoluteSize.X/factor>=OPEN_WIDTH then
 hideTooltip(ownerEntry)return end tooltipOwner=ownerEntry tooltip.Text=labelText
 local bounds=UI.measure(labelText,tooltip.TextSize,tooltip.FontFace,Vector2.new(
 320,28))local w=math.max(40,math.ceil(bounds.X)+18)local viewSize=ctx.view.
@@ -10703,18 +10706,25 @@ new=new,count=function():number return windows end})end function
 __DARKLUA_BUNDLE_MODULES.ao():typeof(__modImpl())local v=
 __DARKLUA_BUNDLE_MODULES.cache.ao if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.ao=v end return v.c end end do local function
-__modImpl()local _Purgare=__DARKLUA_BUNDLE_MODULES.e()local function create<T>(
-owner:Purgare__DARKLUA_TYPE_F,factory:()->T,parent:Instance?,configure:(T)->()):
-T assert(not owner:IsDestroyed(),'Cannot build on a destroyed Purgare')local
-object=factory()assert(typeof(object)=='Instance',
+__modImpl()local Purgare=__DARKLUA_BUNDLE_MODULES.e()local methods:any=Purgare
+function methods.Give(self:any,item:any)self:Add(item)end function methods.Fork(
+self:any):any return self:Extend()end return table.freeze({new=(Purgare.new::any
+)::()->Maid__DARKLUA_TYPE_dB})end function __DARKLUA_BUNDLE_MODULES.ap():typeof(
+__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.ap if not v then v={c=
+__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.ap=v end return v.c end end do local
+function __modImpl()local _Purgare=__DARKLUA_BUNDLE_MODULES.e()local function
+create<T>(owner:Purgare__DARKLUA_TYPE_F,factory:()->T,parent:Instance?,configure
+:(T)->()):T assert(not owner:IsDestroyed(),'Cannot build on a destroyed Purgare'
+)local object=factory()assert(typeof(object)=='Instance',
 'Factory must return a new instance')local instance=object::Instance local ok,
 err=pcall(function()configure(object)assert(not owner:IsDestroyed(),
 'Owner destroyed during configuration')instance.Parent=parent end)if not ok then
-instance:Destroy()error(err,2)end owner:Add(instance)assert(not owner:
-IsDestroyed(),'Owner destroyed during parenting')return object end return table.
-freeze({new=create})end function __DARKLUA_BUNDLE_MODULES.ap():typeof(__modImpl(
-))local v=__DARKLUA_BUNDLE_MODULES.cache.ap if not v then v={c=__modImpl()}
-__DARKLUA_BUNDLE_MODULES.cache.ap=v end return v.c end end end local Theme=
+instance:Destroy()error(err,2)end local own:any=owner if own.Add then own:Add(
+instance)else own:Give(instance)end assert(not owner:IsDestroyed(),
+'Owner destroyed during parenting')return object end return table.freeze({new=
+create})end function __DARKLUA_BUNDLE_MODULES.aq():typeof(__modImpl())local v=
+__DARKLUA_BUNDLE_MODULES.cache.aq if not v then v={c=__modImpl()}
+__DARKLUA_BUNDLE_MODULES.cache.aq=v end return v.c end end end local Theme=
 __DARKLUA_BUNDLE_MODULES.b()local Config=__DARKLUA_BUNDLE_MODULES.c()local Fonts
 =__DARKLUA_BUNDLE_MODULES.d()local Purgare=__DARKLUA_BUNDLE_MODULES.e()local
 Nuntiare=__DARKLUA_BUNDLE_MODULES.f()export type Purgare=Purgare__DARKLUA_TYPE_F
@@ -10823,6 +10833,6 @@ new(options)end,SetFont=function(_self:unknown,font:Typeface__DARKLUA_TYPE_u?):(
 boolean,string?)assert(Window.count()==0,'Set the font before creating a window'
 )if font then local ok,problem=Fonts.preload(font)if not ok then return false,
 problem end end Theme.setTypeface(if font then font.Family else nil,if font then
-font.Scale else nil)return true,nil end,Version='0.2.0',Theme=Theme,Config=
-Config,Fonts=Fonts,Purgare=Purgare,Nuntiare=Nuntiare,Creator=
-__DARKLUA_BUNDLE_MODULES.ap()})
+font.Scale else nil)return true,nil end,Version='0.2.1',Theme=Theme,Config=
+Config,Fonts=Fonts,Purgare=Purgare,Maid=__DARKLUA_BUNDLE_MODULES.ap(),Nuntiare=
+Nuntiare,Creator=__DARKLUA_BUNDLE_MODULES.aq()})

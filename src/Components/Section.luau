@@ -137,15 +137,27 @@ local function withState<T>(s: UI.Scope, handle: T, o: any): T
 	end
 	return handle
 end
-local function trailing(s: UI.Scope, build: TrailingBuilder?, action: string?, inset: number?): Frame
+-- `control` is what the row belongs to. If the caller's builder fails, all of it goes, because a
+-- control that stops halfway has no height and lies over the next one.
+local function trailing(
+	s: UI.Scope,
+	control: UI.Scope,
+	build: TrailingBuilder?,
+	action: string?,
+	inset: number?
+): Frame
 	local mount = UI.frame(s, s.host, "SettingsControl", UDim2.new())
 	UI.trailing(s, mount, function(maxW: number)
 		return if action then math.max(64, UI.textWidth(action) + 24) else maxW - (inset or 16) + 16
 	end, inset)
 	if build then
-		build(mount, s.owner, function(paint)
+		local ok, problem = pcall(build, mount, s.owner, function(paint)
 			UI.paint(s, paint)
 		end)
+		if not ok then
+			control.owner:Destroy()
+			error(problem, 0)
+		end
 	end
 	return mount
 end
@@ -181,7 +193,7 @@ local function settingsCard(parent: UI.Scope, o: SettingsCardOptions): SettingsC
 	end
 	local mount = if plain
 		then UI.frame(row, row.host, "SettingsControl", UDim2.new())
-		else trailing(row, o.Trailing, o.Action, if clickable then 42 else nil)
+		else trailing(row, row, o.Trailing, o.Action, if clickable then 42 else nil)
 	if o.Action then
 		local button = UI.button(row, mount, o.Action, false)
 		button.Size = UDim2.fromScale(1, 1)
@@ -450,7 +462,7 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 		)
 		measured = row.host
 		if o.Trailing then
-			trailing(row, o.Trailing)
+			trailing(row, s, o.Trailing)
 		end
 	elseif o.HeaderBuilder then
 		local content = UI.frame(s, header, "CustomHeader", UDim2.new(1, -54, 1, 0))

@@ -16,7 +16,13 @@ local function create<T>(owner: Purgare.Purgare, factory: () -> T, parent: Insta
 		instance:Destroy()
 		error(err, 2)
 	end
-	owner:Add(instance)
+	-- An owner of the caller's own may only have the earlier name.
+	local own: any = owner
+	if own.Add then
+		own:Add(instance)
+	else
+		own:Give(instance)
+	end
 	assert(not owner:IsDestroyed(), "Owner destroyed during parenting")
 	return object
 end
