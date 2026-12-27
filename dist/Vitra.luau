@@ -10823,6 +10823,6 @@ new(options)end,SetFont=function(_self:unknown,font:Typeface__DARKLUA_TYPE_u?):(
 boolean,string?)assert(Window.count()==0,'Set the font before creating a window'
 )if font then local ok,problem=Fonts.preload(font)if not ok then return false,
 problem end end Theme.setTypeface(if font then font.Family else nil,if font then
-font.Scale else nil)return true,nil end,Version='0.1.0',Theme=Theme,Config=
+font.Scale else nil)return true,nil end,Version='0.2.0',Theme=Theme,Config=
 Config,Fonts=Fonts,Purgare=Purgare,Nuntiare=Nuntiare,Creator=
 __DARKLUA_BUNDLE_MODULES.ap()})

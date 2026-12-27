@@ -152,7 +152,7 @@ return table.freeze({
 		Theme.setTypeface(if font then font.Family else nil, if font then font.Scale else nil)
 		return true, nil
 	end,
-	Version = "0.1.0",
+	Version = "0.2.0",
 	Theme = Theme,
 	Config = Config,
 	Fonts = Fonts,

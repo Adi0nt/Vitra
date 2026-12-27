@@ -2,7 +2,7 @@
 
 A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark, Light, four contrast themes and 15 color themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 72 components.
 
-**Version:** `0.1.0` · **License:** [MIT](LICENSE) · **[Documentation](https://adi0nt.github.io/Vitra/)**
+**Version:** [`0.2.0`](https://github.com/Adi0nt/Vitra/releases/tag/v0.2.0) · **License:** [MIT](LICENSE) · **[Documentation](https://adi0nt.github.io/Vitra/)**
 
 ---
 
@@ -52,7 +52,7 @@ More captures (Shortcuts, Practice, Schedule, Explore, combo box, CommandBarFlyo
 
 ## Installation & Quick Start
 
-Pick **one** standalone artifact and place it in `ReplicatedStorage` as a single `ModuleScript` named `Vitra`:
+Download **one** standalone file from the [latest release](https://github.com/Adi0nt/Vitra/releases/latest), or take it from `dist/`, and place it in `ReplicatedStorage` as a single `ModuleScript` named `Vitra`:
 
 - **`dist/Vitra.rbxm`** — Insert directly into `ReplicatedStorage`.
 - **`dist/Vitra.luau`** — Paste into a single `ModuleScript` named `Vitra` in `ReplicatedStorage`.
