@@ -7,7 +7,7 @@ local PropertyGrid = require(script.Parent.PropertyGrid)
 local Gestures = require(script.Parent.Gestures)
 local ScrollViewer = require(script.Parent.ScrollViewer)
 local Identity = require(script.Parent.Identity)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Gallery = require(script.Parent.Gallery)
@@ -40,8 +40,8 @@ local JsonEditor = require(script.Parent.JsonEditor)
 local Keybind = require(script.Parent.Keybind)
 local ColorPicker = require(script.Parent.ColorPicker)
 local ThemePicker = require(script.Parent.ThemePicker)
-local Maid = require(script.Parent.Parent.Core.Maid)
-type TrailingBuilder = (Frame, Maid.Maid, ((typeof(Theme.Dark)) -> ()) -> ()) -> ()
+local Purgare = require(script.Parent.Parent.Core.Purgare)
+type TrailingBuilder = (Frame, Purgare.Purgare, ((typeof(Theme.Dark)) -> ()) -> ()) -> ()
 export type SettingsCardOptions = {
 	Title: string,
 	Icon: string?,
@@ -85,11 +85,11 @@ local function decorate(s: UI.Scope, o: HintOptions?)
 	end
 	local items = o.ContextFlyout
 	if items then
-		target.owner:Give(target.host.InputBegan:Connect(function(e)
+		target.owner:Connect(target.host.InputBegan, function(e)
 			if e.UserInputType == Enum.UserInputType.MouseButton2 then
 				Actions.menuFlyout(target, { Items = items, Position = Vector2.new(e.Position.X, e.Position.Y) })
 			end
-		end))
+		end)
 	end
 end
 export type VisibleHandle = {
@@ -161,7 +161,7 @@ local function settingsCard(parent: UI.Scope, o: SettingsCardOptions): SettingsC
 		surface.ZIndex = 0
 		local bleed = row.bleed
 		if bleed then
-			Flux.effect(row.owner, function()
+			Reactive.effect(row.owner, function()
 				local left, right = bleed()
 				surface.Position = UDim2.fromOffset(-left, 0)
 				surface.Size = UDim2.new(1, left + right, 1, 0)
@@ -173,11 +173,11 @@ local function settingsCard(parent: UI.Scope, o: SettingsCardOptions): SettingsC
 			chevron.AnchorPoint = Vector2.new(1, 0.5)
 			chevron.Position = UDim2.new(1, -18, 0.5, 0)
 		end
-		row.owner:Give(surface.Activated:Connect(function()
+		row.owner:Connect(surface.Activated, function()
 			if o.Callback then
 				o.Callback()
 			end
-		end))
+		end)
 	end
 	local mount = if plain
 		then UI.frame(row, row.host, "SettingsControl", UDim2.new())
@@ -185,11 +185,11 @@ local function settingsCard(parent: UI.Scope, o: SettingsCardOptions): SettingsC
 	if o.Action then
 		local button = UI.button(row, mount, o.Action, false)
 		button.Size = UDim2.fromScale(1, 1)
-		row.owner:Give(button.Activated:Connect(function()
+		row.owner:Connect(button.Activated, function()
 			if o.Callback then
 				o.Callback()
 			end
-		end))
+		end)
 	end
 	return {
 		Content = mount,
@@ -502,8 +502,8 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 	local body = UI.frame(s, clip, "ExpandedContent", UDim2.new(1, 0, 0, 0))
 	local bleed: (() -> (number, number))? = nil
 	if settings then
-		local leftInset, setLeft = Flux.signal(0)
-		local rightInset, setRight = Flux.signal(0)
+		local leftInset, setLeft = Reactive.signal(0)
+		local rightInset, setRight = Reactive.signal(0)
 		local function place()
 			local width = s.host.AbsoluteSize.X / s.ctx.scale()
 			-- A narrow card gives the space back to the controls, first on the right. The left edge
@@ -515,8 +515,8 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 			body.Position = UDim2.fromOffset(left, 0)
 			body.Size = UDim2.new(1, -left - right, 0, 0)
 		end
-		Flux.effect(s.owner, place)
-		s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+		Reactive.effect(s.owner, place)
+		s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), place)
 		bleed = function()
 			return leftInset(), rightInset()
 		end
@@ -540,10 +540,10 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 		arrow.Rotation = 180 * amount
 	end
 	if measured then
-		s.owner:Give(measured:GetPropertyChangedSignal("Size"):Connect(layout))
+		s.owner:Connect(measured:GetPropertyChangedSignal("Size"), layout)
 	end
-	s.owner:Give(list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(layout))
-	Flux.effect(s.owner, layout)
+	s.owner:Connect(list:GetPropertyChangedSignal("AbsoluteContentSize"), layout)
+	Reactive.effect(s.owner, layout)
 	local move = UI.transition(s.owner, amount, function(t)
 		amount = t
 		layout()
@@ -562,9 +562,9 @@ local function expander(parent: UI.Scope, o: ExpanderOptions, settings: boolean?
 			o.Callback(v)
 		end
 	end
-	s.owner:Give(header.Activated:Connect(function()
+	s.owner:Connect(header.Activated, function()
 		set(not opened)
-	end))
+	end)
 	return {
 		Content = withSplitters(child),
 		GetValue = function(_: unknown)
@@ -583,13 +583,13 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 	s.ctx.sequence += 1
 	local group = UI.frame(s, parent.host, "Section", UDim2.new(1, 0, 0, 0))
 	if column then
-		Flux.effect(s.owner, function()
+		Reactive.effect(s.owner, function()
 			group.Parent = column()
 		end)
 	end
 	group.AutomaticSize = Enum.AutomaticSize.Y
 	group.LayoutOrder = s.ctx.sequence
-	Flux.create(s.owner, "UISizeConstraint", group, function(c: UISizeConstraint)
+	Reactive.create(s.owner, "UISizeConstraint", group, function(c: UISizeConstraint)
 		c.MaxSize = Vector2.new(if s.page and s.page.wide then 100000 else 1000, 100000)
 	end)
 	UI.list(s, group, 8)
@@ -600,7 +600,7 @@ local function new(parent: UI.Scope, o: Options?, column: (() -> GuiObject)?)
 		head.AutomaticSize = Enum.AutomaticSize.Y
 		head.LayoutOrder = 0
 		UI.list(s, head, 2)
-		Flux.create(s.owner, "UIPadding", head, function(p: UIPadding)
+		Reactive.create(s.owner, "UIPadding", head, function(p: UIPadding)
 			p.PaddingBottom = UDim.new(0, 2)
 		end)
 		if title and title ~= "" then

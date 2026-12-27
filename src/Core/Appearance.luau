@@ -1,6 +1,6 @@
 --!strict
 local Theme = require(script.Parent.Theme)
-local Maid = require(script.Parent.Maid)
+local Purgare = require(script.Parent.Purgare)
 local GuiService = game:GetService("GuiService")
 
 export type Backdrop = "Solid" | "Mica" | "Acrylic"
@@ -86,7 +86,7 @@ local function validate(s: Settings): (Theme.FrozenAccent?, { string })
 end
 
 -- Some clients lack one or more preferences. Probe each independently.
-local function observe(owner: Maid.Maid, key: string, update: (any) -> ())
+local function observe(owner: Purgare.Purgare, key: string, update: (any) -> ())
 	local function refresh()
 		local ok, value = pcall(function()
 			return (GuiService :: any)[key]
@@ -99,9 +99,9 @@ local function observe(owner: Maid.Maid, key: string, update: (any) -> ())
 	end
 	if refresh() then
 		pcall(function()
-			owner:Give(GuiService:GetPropertyChangedSignal(key):Connect(function()
+			owner:Connect(GuiService:GetPropertyChangedSignal(key), function()
 				refresh()
-			end))
+			end)
 		end)
 	end
 end

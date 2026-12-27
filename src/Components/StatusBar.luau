@@ -1,6 +1,6 @@
 --!strict
-local TweenService = game:GetService("TweenService")
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
+local Motion = require(script.Parent.Parent.Core.Motion)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 export type Kind = "Info" | "Success" | "Warning" | "Error"
@@ -66,29 +66,25 @@ local function build(parent: UI.Scope, host: Frame, key: string, v: Segment): Ce
 		fill = bar
 		if v.Busy then
 			bar.Size = UDim2.new(0.35, 0, 0, 2)
-			local slide: Tween? = nil
+			local slide: Motion.Stop? = nil
 			local function stop()
 				if slide then
-					slide:Cancel()
-					slide:Destroy()
+					slide()
 					slide = nil
 				end
 			end
-			s.owner:Give(stop)
-			Flux.effect(s.owner, function()
+			s.owner:Add(stop)
+			Reactive.effect(s.owner, function()
 				stop()
 				if s.ctx.continuousMotion and not s.ctx.continuousMotion() then
 					bar.Position = UDim2.new(0.325, 0, 1, -2)
 					return
 				end
-				bar.Position = UDim2.new(-0.35, 0, 1, -2)
-				local tween = TweenService:Create(
-					bar,
-					TweenInfo.new(1.1, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut, -1),
-					{ Position = UDim2.new(1, 0, 1, -2) }
-				)
-				slide = tween
-				tween:Play()
+				slide = Motion.loop(1.1, function(x)
+					-- Cubic ease in and out.
+					local t = if x < 0.5 then 4 * x ^ 3 else 1 - 4 * (1 - x) ^ 3
+					bar.Position = UDim2.new(-0.35 + 1.35 * t, 0, 1, -2)
+				end)
 			end)
 		end
 	end
@@ -112,7 +108,7 @@ end
 local HEIGHT = 32
 local function new(parent: UI.Scope, o: Options, closed: () -> ()): Handle
 	local s = UI.child(parent)
-	s.owner:Give(closed)
+	s.owner:Add(closed)
 	local host = UI.frame(s, parent.host, "StatusBar", UDim2.new(1, 0, 0, HEIGHT))
 	host.Position = UDim2.new(0, 0, 1, -HEIGHT)
 	host.ClipsDescendants = true

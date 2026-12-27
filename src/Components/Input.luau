@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 export type Options = {
@@ -50,7 +50,7 @@ local function new(parent: UI.Scope, o: Options)
 			o.Callback(text)
 		end
 	end
-	s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(function()
+	s.owner:Connect(box:GetPropertyChangedSignal("Text"), function()
 		local text = box.Text
 		if o.Numeric and not string.match(text, "^%-?%d*%.?%d*$") then
 			box.Text = draft
@@ -60,15 +60,15 @@ local function new(parent: UI.Scope, o: Options)
 		if not o.Finished and valid(text) then
 			commit(text)
 		end
-	end))
-	s.owner:Give(box.FocusLost:Connect(function()
+	end)
+	s.owner:Connect(box.FocusLost, function()
 		if valid(box.Text) then
 			commit(box.Text)
 		else
 			draft = value
 			box.Text = value
 		end
-	end))
+	end)
 	return {
 		SetValue = function(_, text: string)
 			if valid(text) then
@@ -112,14 +112,14 @@ local function password(parent: UI.Scope, o: PasswordOptions)
 		return p.TextSecondary
 	end, 16)
 	local value = o.Default or ""
-	local revealed, setRevealed = Flux.signal(false)
+	local revealed, setRevealed = Reactive.signal(false)
 	UI.tooltip(s, revealBtn, function()
 		return if revealed() then "Hide password" else "Show password"
 	end)
-	local textSig, setTextSig = Flux.signal(value)
+	local textSig, setTextSig = Reactive.signal(value)
 	box.Text = value
 	local bullet = utf8.char(0x2022)
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		local show = revealed()
 		local current = textSig()
 		local count = utf8.len(current) or #current
@@ -138,18 +138,18 @@ local function password(parent: UI.Scope, o: PasswordOptions)
 			o.Callback(text)
 		end
 	end
-	s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(function()
+	s.owner:Connect(box:GetPropertyChangedSignal("Text"), function()
 		setTextSig(box.Text)
 		if not o.Finished then
 			commit(box.Text)
 		end
-	end))
-	s.owner:Give(box.FocusLost:Connect(function()
+	end)
+	s.owner:Connect(box.FocusLost, function()
 		commit(box.Text)
-	end))
-	s.owner:Give(revealBtn.Activated:Connect(function()
+	end)
+	s.owner:Connect(revealBtn.Activated, function()
 		setRevealed(not revealed())
-	end))
+	end)
 	return {
 		SetValue = function(_, text: string)
 			box.Text = text
@@ -178,7 +178,7 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 	local body = UI.frame(s, s.host, "TextArea", UDim2.new(1, 0, 0, 0))
 	body.AutomaticSize = Enum.AutomaticSize.Y
 	UI.list(s, body, 6)
-	Flux.create(s.owner, "UIPadding", body, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", body, function(p: UIPadding)
 		p.PaddingLeft = UDim.new(0, 16)
 		p.PaddingRight = UDim.new(0, 16)
 		p.PaddingTop = UDim.new(0, 12)
@@ -216,7 +216,7 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 			end
 		end
 		layoutHeader()
-		s.owner:Give(header:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHeader))
+		s.owner:Connect(header:GetPropertyChangedSignal("AbsoluteSize"), layoutHeader)
 	end
 	if o.Description and o.Description ~= "" then
 		local desc = UI.label(s, body, o.Description, true)
@@ -227,7 +227,7 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 	local shell = UI.frame(s, body, "TextAreaShell", UDim2.new(1, 0, 0, h))
 	shell.LayoutOrder = 2
 	UI.surface(s, shell, Theme.Radius.Control)
-	local box = Flux.create(s.owner, "TextBox", shell, function(b: TextBox)
+	local box = Reactive.create(s.owner, "TextBox", shell, function(b: TextBox)
 		b.Name = "Input"
 		b.BackgroundTransparency = 1
 		b.Text = ""
@@ -244,7 +244,7 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 		b.BorderSizePixel = 0
 		b.ClipsDescendants = true
 	end)
-	Flux.create(s.owner, "UIPadding", box, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", box, function(p: UIPadding)
 		p.PaddingLeft = UDim.new(0, 11)
 		p.PaddingRight = UDim.new(0, 10)
 		p.PaddingTop = UDim.new(0, 8)
@@ -296,19 +296,19 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 			o.Callback(text)
 		end
 	end
-	s.owner:Give(shell.MouseEnter:Connect(function()
+	s.owner:Connect(shell.MouseEnter, function()
 		hover = true
 		paintFocus(UI.palette(s))
-	end))
-	s.owner:Give(shell.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(shell.MouseLeave, function()
 		hover = false
 		paintFocus(UI.palette(s))
-	end))
-	s.owner:Give(box.Focused:Connect(function()
+	end)
+	s.owner:Connect(box.Focused, function()
 		focused = true
 		paintFocus(UI.palette(s))
-	end))
-	s.owner:Give(box.FocusLost:Connect(function()
+	end)
+	s.owner:Connect(box.FocusLost, function()
 		focused = false
 		paintFocus(UI.palette(s))
 		local nextText = clampLen(box.Text)
@@ -317,8 +317,8 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 		end
 		updateCounter(nextText)
 		commit(nextText)
-	end))
-	s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(function()
+	end)
+	s.owner:Connect(box:GetPropertyChangedSignal("Text"), function()
 		local nextText = clampLen(box.Text)
 		if nextText ~= box.Text then
 			box.Text = nextText
@@ -328,7 +328,7 @@ local function textArea(parent: UI.Scope, o: TextAreaOptions)
 		if not o.Finished then
 			commit(nextText)
 		end
-	end))
+	end)
 	UI.paint(s, function(p)
 		box.TextColor3 = p.TextPrimary
 		box.PlaceholderColor3 = p.TextSecondary

@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 
@@ -23,7 +23,7 @@ local function new(parent: UI.Scope, o: Options)
 	local body = UI.frame(s, s.host, "TagBox", UDim2.new(1, 0, 0, 0))
 	body.AutomaticSize = Enum.AutomaticSize.Y
 	UI.list(s, body, 8)
-	Flux.create(s.owner, "UIPadding", body, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", body, function(p: UIPadding)
 		p.PaddingLeft = UDim.new(0, 16)
 		p.PaddingRight = UDim.new(0, 16)
 		p.PaddingTop = UDim.new(0, 12)
@@ -40,7 +40,7 @@ local function new(parent: UI.Scope, o: Options)
 	local chipHost = UI.frame(s, body, "Tags", UDim2.new(1, 0, 0, 0))
 	chipHost.AutomaticSize = Enum.AutomaticSize.Y
 	chipHost.LayoutOrder = 2
-	Flux.create(s.owner, "UIListLayout", chipHost, function(l: UIListLayout)
+	Reactive.create(s.owner, "UIListLayout", chipHost, function(l: UIListLayout)
 		l.FillDirection = Enum.FillDirection.Horizontal
 		l.SortOrder = Enum.SortOrder.LayoutOrder
 		l.Wraps = true
@@ -55,7 +55,7 @@ local function new(parent: UI.Scope, o: Options)
 	addBtn.Position = UDim2.new(1, -68, 0, 0)
 
 	local tags: { string } = {}
-	local chipOwner = s.owner:Fork()
+	local chipOwner = s.owner:Extend()
 	local rebuild: () -> ()
 	local function emit()
 		if o.Callback then
@@ -90,8 +90,7 @@ local function new(parent: UI.Scope, o: Options)
 		emit()
 	end
 	rebuild = function()
-		chipOwner:Destroy()
-		chipOwner = s.owner:Fork()
+		chipOwner:Clean()
 		chipHost.Visible = #tags > 0
 		local sub: UI.Scope = { owner = chipOwner, ctx = s.ctx, host = chipHost }
 		for i, tag in tags do
@@ -120,9 +119,9 @@ local function new(parent: UI.Scope, o: Options)
 				chip.BackgroundColor3 = p.ControlFillDefault
 				stroke.Color = p.StrokeDefault
 			end)
-			chipOwner:Give(removeBtn.Activated:Connect(function()
+			chipOwner:Connect(removeBtn.Activated, function()
 				removeTag(tag)
-			end))
+			end)
 		end
 	end
 	if o.Default then
@@ -143,12 +142,12 @@ local function new(parent: UI.Scope, o: Options)
 			box.Text = ""
 		end
 	end
-	s.owner:Give(addBtn.Activated:Connect(submit))
-	s.owner:Give(box.FocusLost:Connect(function(enterPressed: boolean)
+	s.owner:Connect(addBtn.Activated, submit)
+	s.owner:Connect(box.FocusLost, function(enterPressed: boolean)
 		if enterPressed then
 			submit()
 		end
-	end))
+	end)
 	return {
 		GetValue = function(_: unknown): { string }
 			return table.clone(tags)

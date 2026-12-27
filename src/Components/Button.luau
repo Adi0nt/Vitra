@@ -21,11 +21,11 @@ local function new(parent: UI.Scope, o: Options)
 			return math.max(64, UI.textWidth(o.Title) + 24)
 		end)
 	end
-	s.owner:Give(b.Activated:Connect(function()
+	s.owner:Connect(b.Activated, function()
 		if o.Callback then
 			o.Callback(b)
 		end
-	end))
+	end)
 	return {
 		Destroy = function(_self: unknown)
 			s.owner:Destroy()

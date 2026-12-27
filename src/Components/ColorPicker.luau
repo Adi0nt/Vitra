@@ -1,6 +1,6 @@
 --!strict
 local input = game:GetService("UserInputService")
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Slider = require(script.Parent.Slider)
@@ -56,9 +56,9 @@ local function colorState(
 	callback: ((Color3, number) -> ())?
 )
 	local initH, initS, initV = initial:ToHSV()
-	local colorSig, setColor = Flux.signal(initial)
-	local alphaSig, setAlpha = Flux.signal(initialAlpha)
-	local hsvSig, setHSV = Flux.signal({ h = initH, s = initS, v = initV })
+	local colorSig, setColor = Reactive.signal(initial)
+	local alphaSig, setAlpha = Reactive.signal(initialAlpha)
+	local hsvSig, setHSV = Reactive.signal({ h = initH, s = initS, v = initV })
 	local function update(c: Color3, a: number?, fromHSV: boolean?, silent: boolean?)
 		local prevC, prevA = colorSig(), alphaSig()
 		local t = if allowAlpha then math.clamp(a or prevA, 0, 1) else 0
@@ -100,14 +100,14 @@ local function new(parent: UI.Scope, o: Options): Handle
 		o.Transparency ~= nil,
 		o.Callback
 	)
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		local c = value.color()
 		local t = value.alpha()
 		swatch.BackgroundColor3 = c
 		swatch.BackgroundTransparency = t
 		b.Text = o.ButtonText or ("#" .. string.upper(c:ToHex()))
 	end)
-	s.owner:Give(b.Activated:Connect(function()
+	s.owner:Connect(b.Activated, function()
 		local height = (if o.Transparency ~= nil then 482 else 424) + (if o.Confirm then 40 else 0)
 		local pop = UI.popup(s, b, 312, height, { pad = 10 })
 		if pop.owner:IsDestroyed() then
@@ -120,17 +120,17 @@ local function new(parent: UI.Scope, o: Options): Handle
 		if o.Confirm then
 			local done = UI.button(pop, scroll, "Done", true)
 			done.LayoutOrder = 12
-			pop.owner:Give(done.Activated:Connect(function()
+			pop.owner:Connect(done.Activated, function()
 				local chosen, t = colorSig(), alphaSig()
 				pop.owner:Destroy()
 				value.update(chosen, t)
-			end))
+			end)
 		end
 		local listLayout = scroll:FindFirstChildOfClass("UIListLayout")
 		if listLayout then
 			listLayout.Padding = UDim.new(0, 6)
 		end
-		Flux.create(pop.owner, "UIPadding", scroll, function(p: UIPadding)
+		Reactive.create(pop.owner, "UIPadding", scroll, function(p: UIPadding)
 			p.PaddingLeft = UDim.new(0, 6)
 			p.PaddingRight = UDim.new(0, 6)
 			p.PaddingTop = UDim.new(0, 6)
@@ -146,14 +146,14 @@ local function new(parent: UI.Scope, o: Options): Handle
 		satLayer.BackgroundColor3 = Color3.new(1, 1, 1)
 		satLayer.BackgroundTransparency = 0
 		UI.round(pop, satLayer, Theme.Radius.Control)
-		Flux.create(pop.owner, "UIGradient", satLayer, function(g: UIGradient)
+		Reactive.create(pop.owner, "UIGradient", satLayer, function(g: UIGradient)
 			g.Transparency = NumberSequence.new(0, 1)
 		end)
 		local valLayer = UI.frame(pop, spectrum, "Value", UDim2.fromScale(1, 1))
 		valLayer.BackgroundColor3 = Color3.new(0, 0, 0)
 		valLayer.BackgroundTransparency = 0
 		UI.round(pop, valLayer, Theme.Radius.Control)
-		Flux.create(pop.owner, "UIGradient", valLayer, function(g: UIGradient)
+		Reactive.create(pop.owner, "UIGradient", valLayer, function(g: UIGradient)
 			g.Rotation = 90
 			g.Transparency = NumberSequence.new(1, 0)
 		end)
@@ -179,10 +179,10 @@ local function new(parent: UI.Scope, o: Options): Handle
 		hexShell.Position = UDim2.new(1, -100, 0, 0)
 		hexBox.TextSize = Theme.Typography.BodySize
 		local hexFocused = false
-		pop.owner:Give(hexBox.Focused:Connect(function()
+		pop.owner:Connect(hexBox.Focused, function()
 			hexFocused = true
-		end))
-		pop.owner:Give(hexBox.FocusLost:Connect(function()
+		end)
+		pop.owner:Connect(hexBox.FocusLost, function()
 			hexFocused = false
 			local cleaned = string.gsub(string.gsub(hexBox.Text, "^%s+", ""), "%s+$", "")
 			cleaned = string.gsub(cleaned, "^#", "")
@@ -194,11 +194,11 @@ local function new(parent: UI.Scope, o: Options): Handle
 				end
 			end
 			hexBox.Text = "#" .. string.upper(colorSig():ToHex())
-		end))
+		end)
 		-- Segmented HSV / RGB mode buttons with full hover/press feedback.
 		local modeRow = UI.frame(pop, scroll, "ModeRow", UDim2.new(1, 0, 0, 32))
 		modeRow.LayoutOrder = 2
-		local rgbSig, setRGB = Flux.signal(false)
+		local rgbSig, setRGB = Reactive.signal(false)
 		local function isHSV(): boolean
 			return not rgbSig()
 		end
@@ -208,12 +208,12 @@ local function new(parent: UI.Scope, o: Options): Handle
 		local rgbBtn = UI.button(pop, modeRow, "RGB", false, 0, 0, nil, rgbSig)
 		rgbBtn.Size = UDim2.new(0.5, -3, 1, 0)
 		rgbBtn.Position = UDim2.new(0.5, 3, 0, 0)
-		pop.owner:Give(hsvBtn.Activated:Connect(function()
+		pop.owner:Connect(hsvBtn.Activated, function()
 			setRGB(false)
-		end))
-		pop.owner:Give(rgbBtn.Activated:Connect(function()
+		end)
+		pop.owner:Connect(rgbBtn.Activated, function()
 			setRGB(true)
-		end))
+		end)
 		local groups: { Frame } = {}
 		local sliders: { [number]: typeof(Slider.track(pop, topBar, { Title = "", Min = 0, Max = 1 })) } = {}
 		local function channel(index: number, title: string, max: number, callback: (number) -> (), hasGrad: boolean)
@@ -243,7 +243,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 			local val = math.clamp(1 - (key.Position.Y - spectrum.AbsolutePosition.Y) / sz.Y, 0, 1)
 			commitHSV(hsvSig().h, sat, val)
 		end
-		pop.owner:Give(spectrum.InputBegan:Connect(function(key)
+		pop.owner:Connect(spectrum.InputBegan, function(key: InputObject)
 			if
 				not spectrumDrag
 				and (
@@ -254,8 +254,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 				spectrumDrag = key
 				moveSpectrum(key)
 			end
-		end))
-		pop.owner:Give(input.InputChanged:Connect(function(key)
+		end)
+		pop.owner:Connect(input.InputChanged, function(key: InputObject)
 			local d = spectrumDrag
 			if
 				d
@@ -269,8 +269,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 			then
 				moveSpectrum(key)
 			end
-		end))
-		pop.owner:Give(input.InputEnded:Connect(function(key)
+		end)
+		pop.owner:Connect(input.InputEnded, function(key: InputObject)
 			local d = spectrumDrag
 			if
 				d
@@ -284,10 +284,10 @@ local function new(parent: UI.Scope, o: Options): Handle
 			then
 				spectrumDrag = nil
 			end
-		end))
-		pop.owner:Give(input.WindowFocusReleased:Connect(function()
+		end)
+		pop.owner:Connect(input.WindowFocusReleased, function()
 			spectrumDrag = nil
-		end))
+		end)
 		channel(1, "Hue", 360, function(n)
 			local cur = hsvSig()
 			commitHSV(n / 360, cur.s, cur.v)
@@ -330,8 +330,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 			sliders[7]:SetTrackTransparency(NumberSequence.new(0, 1))
 		end
 		sliders[1]:SetGradient(hueSequence())
-		-- Reactive Flux effect replaces imperative sync callback and cleans up automatically on close.
-		Flux.effect(pop.owner, function()
+		-- An effect keeps the fields in step with the color and cleans up automatically on close.
+		Reactive.effect(pop.owner, function()
 			local c = colorSig()
 			local a = alphaSig()
 			local hsv = hsvSig()
@@ -371,7 +371,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 				sliders[7]:SetDotColor(c)
 			end
 		end)
-	end))
+	end)
 	return {
 		SetValue = function(_, c: Color3, t: number?, silent: boolean?)
 			value.update(c, t, false, silent)
@@ -423,7 +423,7 @@ local function palette(parent: UI.Scope, o: PaletteOptions): PaletteHandle
 		UI.tooltip(s, sp, "Accent used by this theme")
 		sample, hex = sp, hx
 	end
-	local read, write = Flux.signal(o.Default)
+	local read, write = Reactive.signal(o.Default)
 	local tiles: { TextButton } = {}
 	local function set(color: Color3?, silent: boolean?)
 		if s.owner:IsDestroyed() or read() == color then
@@ -434,14 +434,14 @@ local function palette(parent: UI.Scope, o: PaletteOptions): PaletteHandle
 			o.Callback(color)
 		end
 	end
-	local recents, setRecents = Flux.signal({} :: { Color3 })
+	local recents, setRecents = Reactive.signal({} :: { Color3 })
 	local recentTiles: { TextButton } = {}
 	local recentLabel = if o.ShowRecent then UI.label(s, s.host, "Recent colors", false, "RecentLabel") else nil
 	local function swatch(name: string, initial: Color3, index: number?): TextButton
 		local function current(): Color3
 			return if index then recents()[index] or initial else initial
 		end
-		local tile = Flux.create(s.owner, "TextButton", s.host, function(b: TextButton)
+		local tile = Reactive.create(s.owner, "TextButton", s.host, function(b: TextButton)
 			b.Name = name
 			b.AutoButtonColor = false
 			b.BackgroundColor3 = initial
@@ -476,27 +476,27 @@ local function palette(parent: UI.Scope, o: PaletteOptions): PaletteHandle
 			border.Transparency = if hover then 0.2 else 0.84
 			animate({ BackgroundColor3 = color:Lerp(ink, if down then 0.16 elseif hover then 0.08 else 0) })
 		end
-		Flux.effect(s.owner, paint)
-		s.owner:Give(tile.MouseEnter:Connect(function()
+		Reactive.effect(s.owner, paint)
+		s.owner:Connect(tile.MouseEnter, function()
 			hover = true
 			paint()
-		end))
-		s.owner:Give(tile.MouseLeave:Connect(function()
+		end)
+		s.owner:Connect(tile.MouseLeave, function()
 			hover = false
 			down = false
 			paint()
-		end))
-		s.owner:Give(tile.MouseButton1Down:Connect(function()
+		end)
+		s.owner:Connect(tile.MouseButton1Down, function()
 			down = true
 			paint()
-		end))
-		s.owner:Give(tile.MouseButton1Up:Connect(function()
+		end)
+		s.owner:Connect(tile.MouseButton1Up, function()
 			down = false
 			paint()
-		end))
-		s.owner:Give(tile.Activated:Connect(function()
+		end)
+		s.owner:Connect(tile.Activated, function()
 			set(current())
-		end))
+		end)
 		return tile
 	end
 	for i, entry in o.Colors do
@@ -550,8 +550,8 @@ local function palette(parent: UI.Scope, o: PaletteOptions): PaletteHandle
 		end
 		s.host.Size = UDim2.new(1, 0, 0, bottom + 8)
 	end
-	Flux.effect(s.owner, layout)
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	Reactive.effect(s.owner, layout)
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), layout)
 	return {
 		SetRecentColors = function(_, colors: { Color3 })
 			local values: { Color3 } = {}

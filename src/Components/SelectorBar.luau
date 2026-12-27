@@ -1,6 +1,6 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 export type Options = { Title: string, Values: { string }, Default: string?, Callback: ((string) -> ())? }
 
@@ -19,7 +19,7 @@ local function new(parent: UI.Scope, o: Options)
 	title.FontFace = Theme.Typography.SemiBoldFace
 	title.Position = UDim2.fromOffset(16, 10)
 	title.Size = UDim2.new(1, -32, 0, 20)
-	local rail = Flux.create(s.owner, "ScrollingFrame", s.host, function(f: ScrollingFrame)
+	local rail = Reactive.create(s.owner, "ScrollingFrame", s.host, function(f: ScrollingFrame)
 		f.Name = "SelectorBar"
 		f.BackgroundTransparency = 1
 		f.BorderSizePixel = 0
@@ -37,7 +37,7 @@ local function new(parent: UI.Scope, o: Options)
 		line.BackgroundColor3 = p.AccentFillDefault
 		rail.ScrollBarImageColor3 = p.StrokeStrong
 	end)
-	local read, write = Flux.signal(initial)
+	local read, write = Reactive.signal(initial)
 	local grow, cancel = UI.tween(s, line)
 	local offsets: { number } = {}
 	local function reveal(snap: boolean)
@@ -77,27 +77,27 @@ local function new(parent: UI.Scope, o: Options)
 		b.TextSize = Theme.Typography.BodySize
 		b.FontFace = Theme.Typography.BodyFace
 		-- Leave room for the pill under the text.
-		Flux.create(s.owner, "UIPadding", b, function(p: UIPadding)
+		Reactive.create(s.owner, "UIPadding", b, function(p: UIPadding)
 			p.PaddingBottom = UDim.new(0, 3)
 		end)
 		local hover, down = UI.pointer(s, b)
 		UI.paint(s, function(p)
 			b.TextColor3 = if down() then p.TextTertiary elseif hover() then p.TextSecondary else p.TextPrimary
 		end)
-		s.owner:Give(b.Activated:Connect(function()
+		s.owner:Connect(b.Activated, function()
 			set(text)
-		end))
+		end)
 		x += width
 	end
 	offsets[#items + 1] = x
 	rail.CanvasSize = UDim2.fromOffset(x, 0)
 	reveal(true)
-	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	s.owner:Connect(rail:GetPropertyChangedSignal("AbsoluteSize"), function()
 		reveal(true)
-	end))
-	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
+	end)
+	s.owner:Connect(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"), function()
 		reveal(true)
-	end))
+	end)
 	return {
 		GetValue = function(_: unknown)
 			return read()

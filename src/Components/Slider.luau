@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Toggle = require(script.Parent.Toggle)
@@ -43,7 +43,7 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		local rounded = math.clamp(math.round(n * scale) / scale, min, max)
 		return if rounded == 0 then 0 else rounded
 	end
-	read, write = Flux.signal(normalize(o.Default or min))
+	read, write = Reactive.signal(normalize(o.Default or min))
 	if not inline then
 		local label = UI.label(s, host, o.Title, false)
 		label.Size = UDim2.new(1, -64, 0, 20)
@@ -102,7 +102,7 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 	local barStroke: UIStroke? = nil
 	local dotStroke: UIStroke? = nil
 	if extra and extra.gradient then
-		local grad = Flux.create(s.owner, "UIGradient", bar, function(g: UIGradient)
+		local grad = Reactive.create(s.owner, "UIGradient", bar, function(g: UIGradient)
 			g.Name = "TrackGradient"
 		end)
 		barGradient = grad
@@ -179,15 +179,15 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		local target = if drag then 8 elseif hover then 14 else 10
 		zoom({ Size = UDim2.fromOffset(target, target) }, if drag then Theme.Motion.Press else Theme.Motion.Control)
 	end
-	s.owner:Give(hit.MouseEnter:Connect(function()
+	s.owner:Connect(hit.MouseEnter, function()
 		hover = true
 		updateDot()
-	end))
-	s.owner:Give(hit.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(hit.MouseLeave, function()
 		hover = false
 		updateDot()
-	end))
-	Flux.effect(s.owner, function()
+	end)
+	Reactive.effect(s.owner, function()
 		local value = read()
 		local span = max - min
 		local ratio = if span > 0 then (value - min) / span else 0
@@ -208,7 +208,7 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 			set(min + (max - min) * (key.Position.X - bar.AbsolutePosition.X - inset) / travel)
 		end
 	end
-	s.owner:Give(hit.InputBegan:Connect(function(key)
+	s.owner:Connect(hit.InputBegan, function(key: InputObject)
 		if
 			not drag
 			and (key.UserInputType == Enum.UserInputType.Touch or key.UserInputType == Enum.UserInputType.MouseButton1)
@@ -217,8 +217,8 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 			updateDot()
 			move(key)
 		end
-	end))
-	s.owner:Give(input.InputChanged:Connect(function(key)
+	end)
+	s.owner:Connect(input.InputChanged, function(key: InputObject)
 		local d = drag
 		if
 			d
@@ -232,8 +232,8 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 		then
 			move(key)
 		end
-	end))
-	s.owner:Give(input.InputEnded:Connect(function(key)
+	end)
+	s.owner:Connect(input.InputEnded, function(key: InputObject)
 		local d = drag
 		if not d then
 			return
@@ -248,11 +248,11 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 			drag = nil
 			updateDot()
 		end
-	end))
-	s.owner:Give(input.WindowFocusReleased:Connect(function()
+	end)
+	s.owner:Connect(input.WindowFocusReleased, function()
 		drag = nil
 		updateDot()
-	end))
+	end)
 	UI.onDisabled(s, function()
 		drag, hover = nil, false
 		updateDot()

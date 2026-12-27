@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Gestures = require(script.Parent.Gestures)
@@ -24,7 +24,7 @@ export type Handle = {
 local function new(parent: UI.Scope, o: Options): Handle
 	local s = UI.row(parent, "ScrollViewer", 0)
 	s.host.Size = UDim2.new(1, 0, 0, o.Height or 240)
-	local view = Flux.create(s.owner, "ScrollingFrame", s.host, function(v: ScrollingFrame)
+	local view = Reactive.create(s.owner, "ScrollingFrame", s.host, function(v: ScrollingFrame)
 		v.Name = "ScrollViewport"
 		v.BackgroundTransparency = 1
 		v.BorderSizePixel = 0
@@ -61,9 +61,9 @@ local function new(parent: UI.Scope, o: Options): Handle
 			text.TextXAlignment = Enum.TextXAlignment.Center
 			text.Size = UDim2.fromScale(1, 1)
 			UI.tooltip(marks, b, v.Label, "Left")
-			marks.owner:Give(b.Activated:Connect(function()
+			marks.owner:Connect(b.Activated, function()
 				view.CanvasPosition = Vector2.new(view.CanvasPosition.X, v.Offset * s.ctx.scale())
-			end))
+			end)
 		end
 		local function layout()
 			local scale = s.ctx.scale()
@@ -79,9 +79,9 @@ local function new(parent: UI.Scope, o: Options): Handle
 				end
 			end
 		end
-		marks.owner:Give(view:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(layout))
-		marks.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
-		Flux.effect(marks.owner, layout)
+		marks.owner:Connect(view:GetPropertyChangedSignal("AbsoluteCanvasSize"), layout)
+		marks.owner:Connect(rail:GetPropertyChangedSignal("AbsoluteSize"), layout)
+		Reactive.effect(marks.owner, layout)
 	end
 	annotate(nil, o.Annotations or {})
 	local busy = false

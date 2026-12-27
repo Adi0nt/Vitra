@@ -1,7 +1,7 @@
 --!strict
 local input = game:GetService("UserInputService")
 local guiService = game:GetService("GuiService")
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 
@@ -39,7 +39,7 @@ local function new(parent: UI.Scope, o: Options)
 	local root = UI.frame(s, s.host, "TabView", UDim2.new(1, 0, 0, 0))
 	root.AutomaticSize = Enum.AutomaticSize.Y
 	UI.list(s, root, 0)
-	Flux.create(s.owner, "UIPadding", root, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", root, function(p: UIPadding)
 		p.PaddingLeft = UDim.new(0, 16)
 		p.PaddingRight = UDim.new(0, 16)
 		p.PaddingTop = UDim.new(0, if hasTitle then 10 else 12)
@@ -49,7 +49,7 @@ local function new(parent: UI.Scope, o: Options)
 		local heading = UI.label(s, root, o.Title :: string, false)
 		heading.FontFace = Theme.Typography.SemiBoldFace
 		heading.LayoutOrder = 0
-		Flux.create(s.owner, "UIPadding", heading, function(p: UIPadding)
+		Reactive.create(s.owner, "UIPadding", heading, function(p: UIPadding)
 			p.PaddingBottom = UDim.new(0, 8)
 		end)
 	end
@@ -63,7 +63,7 @@ local function new(parent: UI.Scope, o: Options)
 	stripCorner.BottomLeftRadius = UDim.new(0, 0)
 	stripCorner.BottomRightRadius = UDim.new(0, 0)
 	local addSpace = if o.OnAdd then 40 else 0
-	local rail = Flux.create(s.owner, "ScrollingFrame", header, function(f: ScrollingFrame)
+	local rail = Reactive.create(s.owner, "ScrollingFrame", header, function(f: ScrollingFrame)
 		f.Name = "TabButtons"
 		f.BackgroundTransparency = 1
 		f.BorderSizePixel = 0
@@ -75,10 +75,10 @@ local function new(parent: UI.Scope, o: Options)
 		f.ScrollBarImageTransparency = 1
 		f.Size = UDim2.new(1, -addSpace, 1, 0)
 	end)
-	Flux.create(s.owner, "UIPadding", rail, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", rail, function(p: UIPadding)
 		p.PaddingTop = UDim.new(0, STRIP_PADDING)
 	end)
-	Flux.create(s.owner, "UIListLayout", rail, function(l: UIListLayout)
+	Reactive.create(s.owner, "UIListLayout", rail, function(l: UIListLayout)
 		l.FillDirection = Enum.FillDirection.Horizontal
 		l.SortOrder = Enum.SortOrder.LayoutOrder
 		l.Padding = UDim.new(0, 0)
@@ -135,7 +135,7 @@ local function new(parent: UI.Scope, o: Options)
 		hover: () -> boolean,
 	}
 	local entries: { Entry } = {}
-	local selectedSig, setSelected = Flux.signal(nil :: Entry?)
+	local selectedSig, setSelected = Reactive.signal(nil :: Entry?)
 	local serial = 0
 	local function placeBridge()
 		local item = selectedSig()
@@ -148,8 +148,8 @@ local function new(parent: UI.Scope, o: Options)
 			bridge.Size = UDim2.fromOffset(math.max(0, math.round(w) - 2), 7)
 		end
 	end
-	Flux.effect(s.owner, placeBridge)
-	s.owner:Give(rail:GetPropertyChangedSignal("CanvasPosition"):Connect(placeBridge))
+	Reactive.effect(s.owner, placeBridge)
+	s.owner:Connect(rail:GetPropertyChangedSignal("CanvasPosition"), placeBridge)
 	local function revealSelected()
 		local entry = selectedSig()
 		if not entry then
@@ -180,13 +180,13 @@ local function new(parent: UI.Scope, o: Options)
 			return p.TextSecondary
 		end, 12)
 		UI.tooltip(s, b, if forward then "Scroll tabs right" else "Scroll tabs left")
-		s.owner:Give(b.Activated:Connect(function()
+		s.owner:Connect(b.Activated, function()
 			local overlap = 24 * s.ctx.scale()
 			local step = math.max(overlap, rail.AbsoluteSize.X - overlap)
 			local limit = math.max(0, rail.AbsoluteCanvasSize.X - rail.AbsoluteSize.X)
 			local x = rail.CanvasPosition.X + (if forward then step else -step)
 			rail.CanvasPosition = Vector2.new(math.clamp(x, 0, limit), 0)
-		end))
+		end)
 		return b
 	end
 	local leftButton, rightButton = scrollButton(false), scrollButton(true)
@@ -215,9 +215,9 @@ local function new(parent: UI.Scope, o: Options)
 		revealSelected()
 		placeBridge()
 	end
-	Flux.effect(s.owner, fitStrip)
-	s.owner:Give(header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStrip))
-	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(fitStrip))
+	Reactive.effect(s.owner, fitStrip)
+	s.owner:Connect(header:GetPropertyChangedSignal("AbsoluteSize"), fitStrip)
+	s.owner:Connect(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"), fitStrip)
 	local function selectEntry(entry: Entry?)
 		if s.owner:IsDestroyed() or (entry and entry.owner:IsDestroyed()) or selectedSig() == entry then
 			return
@@ -228,7 +228,7 @@ local function new(parent: UI.Scope, o: Options)
 			o.Callback(entry.id)
 		end
 	end
-	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(revealSelected))
+	s.owner:Connect(rail:GetPropertyChangedSignal("AbsoluteSize"), revealSelected)
 
 	-- Dividers sit between resting tabs only. The selected and hovered tabs draw their own edges.
 	local function paintSeparators()
@@ -242,14 +242,14 @@ local function new(parent: UI.Scope, o: Options)
 	end
 	local function addTab(cfg: TabItemOptions): TabItemHandle
 		serial += 1
-		local tabOwner = s.owner:Fork()
+		local tabOwner = s.owner:Extend()
 		local sub: UI.Scope = { owner = tabOwner, ctx = s.ctx, host = rail }
 		local id = cfg.Id or cfg.Title
 		local hasIcon = cfg.Icon ~= nil and cfg.Icon ~= ""
 		local closable = cfg.Closable == true
 		local width = 8 + (if hasIcon then 26 else 0) + UI.textWidth(cfg.Title, Theme.Typography.CaptionSize) + 2
 		width = math.clamp(width + (if closable then 40 else 8), 100, 240)
-		local btn = Flux.create(tabOwner, "TextButton", rail, function(b: TextButton)
+		local btn = Reactive.create(tabOwner, "TextButton", rail, function(b: TextButton)
 			b.Name = "Tab_" .. id
 			b.AutoButtonColor = false
 			b.Text = ""
@@ -269,8 +269,8 @@ local function new(parent: UI.Scope, o: Options)
 				placeBridge()
 			end
 		end
-		tabOwner:Give(btn:GetPropertyChangedSignal("AbsolutePosition"):Connect(syncBridge))
-		tabOwner:Give(btn:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncBridge))
+		tabOwner:Connect(btn:GetPropertyChangedSignal("AbsolutePosition"), syncBridge)
+		tabOwner:Connect(btn:GetPropertyChangedSignal("AbsoluteSize"), syncBridge)
 		local hover, down = UI.pointer(sub, btn)
 		local x = 8
 		if hasIcon then
@@ -285,7 +285,7 @@ local function new(parent: UI.Scope, o: Options)
 		label.Size = UDim2.new(1, -x - (if closable then 38 else 8), 1, 0)
 		local bodyFrame =
 			UI.frame({ owner = tabOwner, ctx = s.ctx, host = pane }, pane, "Page_" .. id, UDim2.fromScale(1, 1))
-		Flux.create(tabOwner, "UIPadding", bodyFrame, function(p: UIPadding)
+		Reactive.create(tabOwner, "UIPadding", bodyFrame, function(p: UIPadding)
 			p.PaddingLeft = UDim.new(0, 12)
 			p.PaddingRight = UDim.new(0, 12)
 			p.PaddingTop = UDim.new(0, 10)
@@ -369,17 +369,17 @@ local function new(parent: UI.Scope, o: Options)
 				return p.TextSecondary
 			end, 12)
 			UI.tooltip(sub, closeBtn, "Close tab")
-			tabOwner:Give(closeBtn.Activated:Connect(function()
+			tabOwner:Connect(closeBtn.Activated, function()
 				handle:Destroy()
-			end))
+			end)
 		end
-		tabOwner:Give(btn.Activated:Connect(function()
+		tabOwner:Connect(btn.Activated, function()
 			selectEntry(entry)
-		end))
+		end)
 		table.insert(entries, entry)
-		Flux.effect(tabOwner, paint)
+		Reactive.effect(tabOwner, paint)
 		-- Reads the hover signals and the selection of every tab present at the time.
-		Flux.effect(tabOwner, paintSeparators)
+		Reactive.effect(tabOwner, paintSeparators)
 		if not selectedSig() then
 			selectEntry(entry)
 		end
@@ -395,9 +395,9 @@ local function new(parent: UI.Scope, o: Options)
 			return p.TextSecondary
 		end, 12)
 		UI.tooltip(s, addBtn, "Add tab")
-		s.owner:Give(addBtn.Activated:Connect(function()
+		s.owner:Connect(addBtn.Activated, function()
 			onAdd(selfHandle)
-		end))
+		end)
 	end
 	for _, cfg in o.Tabs do
 		addTab(cfg)
@@ -441,14 +441,14 @@ local function new(parent: UI.Scope, o: Options)
 			table.remove(views, index)
 		end
 	end
-	s.owner:Give(unregister)
-	s.owner:Give(root.InputBegan:Connect(function(event)
+	s.owner:Add(unregister)
+	s.owner:Connect(root.InputBegan, function(event)
 		if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
 			unregister()
 			table.insert(views, 1, root)
 		end
-	end))
-	s.owner:Give(input.InputBegan:Connect(function(event, processed)
+	end)
+	s.owner:Connect(input.InputBegan, function(event: InputObject, processed: boolean)
 		local key = event.KeyCode
 		if event.UserInputType ~= Enum.UserInputType.Keyboard
 			or (key ~= Enum.KeyCode.Tab and key ~= Enum.KeyCode.W and key ~= Enum.KeyCode.F4 and key ~= Enum.KeyCode.T)
@@ -499,7 +499,7 @@ local function new(parent: UI.Scope, o: Options)
 		if focused and selected and not s.owner:IsDestroyed() and not s.ctx.popup then
 			guiService.SelectedObject = selected.button
 		end
-	end))
+	end)
 	return selfHandle
 end
 

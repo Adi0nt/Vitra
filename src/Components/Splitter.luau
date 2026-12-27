@@ -1,7 +1,7 @@
 --!strict
 local PropertyGrid = require(script.Parent.PropertyGrid)
 local DataGrid = require(script.Parent.DataGrid)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Config = require(script.Parent.Parent.Core.Config)
@@ -93,15 +93,15 @@ local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (
 		active = nil
 		paint()
 	end
-	s.owner:Give(hit.MouseEnter:Connect(function()
+	s.owner:Connect(hit.MouseEnter, function()
 		hover = true
 		paint()
-	end))
-	s.owner:Give(hit.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(hit.MouseLeave, function()
 		hover = false
 		paint()
-	end))
-	s.owner:Give(hit.InputBegan:Connect(function(e)
+	end)
+	s.owner:Connect(hit.InputBegan, function(e: InputObject)
 		if e.UserInputType ~= Enum.UserInputType.MouseButton1 and e.UserInputType ~= Enum.UserInputType.Touch then
 			return
 		end
@@ -116,8 +116,8 @@ local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (
 		start = axis(e)
 		base = size
 		paint()
-	end))
-	s.owner:Give(input.InputChanged:Connect(function(e)
+	end)
+	s.owner:Connect(input.InputChanged, function(e: InputObject)
 		if
 			active
 			and (
@@ -130,14 +130,14 @@ local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (
 		then
 			set(base + direction * (axis(e) - start) / s.ctx.scale())
 		end
-	end))
-	s.owner:Give(input.InputEnded:Connect(function(e)
+	end)
+	s.owner:Connect(input.InputEnded, function(e: InputObject)
 		if active and (e == active or e.UserInputType == Enum.UserInputType.MouseButton1) then
 			finish()
 		end
-	end))
-	s.owner:Give(input.WindowFocusReleased:Connect(finish))
-	s.owner:Give(input.InputBegan:Connect(function(e)
+	end)
+	s.owner:Connect(input.WindowFocusReleased, finish)
+	s.owner:Connect(input.InputBegan, function(e: InputObject)
 		if gui.SelectedObject ~= hit or s.ctx.popup or not s.ctx.canUseShortcuts() or input:GetFocusedTextBox() then
 			return
 		end
@@ -150,9 +150,9 @@ local function attach(s: UI.Scope, host: Frame, o: Options, apply: (number) -> (
 		then
 			set(size + 8 * direction)
 		end
-	end))
-	s.owner:Give(host:GetPropertyChangedSignal("AbsoluteSize"):Connect(update))
-	Flux.effect(s.owner, paint)
+	end)
+	s.owner:Connect(host:GetPropertyChangedSignal("AbsoluteSize"), update)
+	Reactive.effect(s.owner, paint)
 	update()
 	return set, function(): number
 		return size
@@ -208,7 +208,7 @@ local function new(parent: UI.Scope, o: Options): (Handle, (Frame) -> UI.Scope)
 				end
 			end,
 		})
-		s.owner:Give(function()
+		s.owner:Add(function()
 			config:Unregister(id)
 		end)
 	end

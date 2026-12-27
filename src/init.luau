@@ -2,6 +2,12 @@
 local Theme = require(script.Core.Theme)
 local Config = require(script.Core.Config)
 local Fonts = require(script.Core.Fonts)
+local Purgare = require(script.Core.Purgare)
+local Nuntiare = require(script.Core.Nuntiare)
+export type Purgare = Purgare.Purgare
+export type Signal<T...> = Nuntiare.Signal<T...>
+export type Connection = Nuntiare.Connection
+export type DispatchMode = Nuntiare.DispatchMode
 export type Palette = Theme.Palette
 export type AccentRamp = Theme.AccentRamp
 export type ConfigHandle = Config.Config
@@ -150,6 +156,7 @@ return table.freeze({
 	Theme = Theme,
 	Config = Config,
 	Fonts = Fonts,
-	Maid = require(script.Core.Maid),
+	Purgare = Purgare,
+	Nuntiare = Nuntiare,
 	Creator = require(script.Core.Creator),
 })

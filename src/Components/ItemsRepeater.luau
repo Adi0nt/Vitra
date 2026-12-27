@@ -1,6 +1,6 @@
 --!strict
 local Virtual = require(script.Parent.Parent.Core.VirtualWindow)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 
@@ -25,7 +25,7 @@ local function new<T>(parent: UI.Scope, o: Options<T>)
 	local wrap = UI.frame(s, s.host, "ItemsRepeater", UDim2.new(1, 0, 0, 0))
 	wrap.AutomaticSize = Enum.AutomaticSize.Y
 	UI.list(s, wrap, 8)
-	Flux.create(s.owner, "UIPadding", wrap, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", wrap, function(p: UIPadding)
 		p.PaddingLeft = UDim.new(0, 16)
 		p.PaddingRight = UDim.new(0, 16)
 		p.PaddingTop = UDim.new(0, 12)
@@ -47,8 +47,7 @@ local function new<T>(parent: UI.Scope, o: Options<T>)
 		local window = Virtual.new(s, wrap, height, pitch, function(sub, frame)
 			local batch = UI.child(sub, frame)
 			return function(row: number)
-				batch.owner:Destroy()
-				batch = UI.child(sub, frame)
+				batch.owner:Clean()
 				for col = 1, columns do
 					local index = (row - 1) * columns + col
 					if index > #items then
@@ -82,7 +81,7 @@ local function new<T>(parent: UI.Scope, o: Options<T>)
 				return
 			end
 			local width = math.max(1, window.view.AbsoluteSize.X / s.ctx.scale() / columns - gap)
-			local offsets: { number } = { [0] = 0 }
+			local heights: { number } = {}
 			table.clear(measured)
 			for row = 1, rows do
 				local maxHeight = 1
@@ -91,11 +90,11 @@ local function new<T>(parent: UI.Scope, o: Options<T>)
 					measured[i] = h
 					maxHeight = math.max(maxHeight, h)
 				end
-				offsets[row] = offsets[row - 1] + maxHeight + gap
+				heights[row] = maxHeight + gap
 			end
-			window.refresh(rows, nil, false, false, offsets)
+			window.refresh(rows, nil, false, false, heights)
 		end
-		s.owner:Give(window.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+		s.owner:Connect(window.view:GetPropertyChangedSignal("AbsoluteSize"), layout)
 		layout()
 		return function()
 			layout()
@@ -106,7 +105,7 @@ local function new<T>(parent: UI.Scope, o: Options<T>)
 	container.LayoutOrder = 1
 	local gap = o.Gap or 6
 	local isWrap = o.Layout == "Wrap"
-	Flux.create(s.owner, "UIListLayout", container, function(l: UIListLayout)
+	Reactive.create(s.owner, "UIListLayout", container, function(l: UIListLayout)
 		l.FillDirection = if isWrap then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
 		l.SortOrder = Enum.SortOrder.LayoutOrder
 		l.Wraps = isWrap
@@ -114,7 +113,7 @@ local function new<T>(parent: UI.Scope, o: Options<T>)
 	end)
 
 	local refresh: (() -> ())? = nil
-	local itemOwner = s.owner:Fork()
+	local itemOwner = s.owner:Extend()
 	local function rebuild()
 		if refresh then
 			refresh()
@@ -126,8 +125,7 @@ local function new<T>(parent: UI.Scope, o: Options<T>)
 			refresh = mount()
 			return
 		end
-		itemOwner:Destroy()
-		itemOwner = s.owner:Fork()
+		itemOwner:Clean()
 		if #items == 0 then
 			local sub: UI.Scope = { owner = itemOwner, ctx = s.ctx, host = container }
 			local empty = UI.label(sub, container, o.EmptyText or "No items", true)
@@ -136,7 +134,7 @@ local function new<T>(parent: UI.Scope, o: Options<T>)
 			return
 		end
 		for i, item in items do
-			local entryOwner = itemOwner:Fork()
+			local entryOwner = itemOwner:Extend()
 			local sub: UI.Scope = { owner = entryOwner, ctx = s.ctx, host = container }
 			local built = o.ItemBuilder(sub, item, i)
 			if built then

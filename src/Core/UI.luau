@@ -1,23 +1,20 @@
 --!strict
 local masks = require(script.Parent.IconMasks)
 local Layout = require(script.Parent.WindowLayout)
-local Maid = require(script.Parent.Maid)
+local Purgare = require(script.Parent.Purgare)
+local Premere = require(script.Parent.Premere)
+local Motion = require(script.Parent.Motion)
 local Theme = require(script.Parent.Theme)
-local Flux = require(script.Parent.Flux)
-local create = Flux.create
+local Reactive = require(script.Parent.Reactive)
+local create = Reactive.create
 local textService = game:GetService("TextService")
 local input = game:GetService("UserInputService")
 local guiService = game:GetService("GuiService")
-local tweens = game:GetService("TweenService")
 type Palette = typeof(Theme.Dark)
 type Painter = (Palette) -> ()
 export type MotionMode = "Full" | "Reduced" | "Off"
-export type Accelerators = {
-	entries: { { chord: string, run: () -> (), enabled: (() -> boolean)? } },
-	listener: Maid.Maid,
-}
 export type Context = {
-	owner: Maid.Maid?,
+	owner: Purgare.Purgare?,
 	preview: ((Theme.Name) -> (Palette, boolean, number))?,
 	acrylic: (boolean | (() -> number))?,
 	textRevision: (() -> number)?,
@@ -29,13 +26,13 @@ export type Context = {
 	scale: () -> number,
 	canUseShortcuts: () -> boolean,
 	tabViews: { Frame },
-	popup: Maid.Maid?,
+	popup: Purgare.Purgare?,
 	popupAnchor: GuiObject?,
 	-- A list that was clicked, not navigated to. It keeps arrow keys without showing focus.
 	pointerFocus: GuiObject?,
 	capturedInput: InputObject?,
 	-- Chords that work anywhere in the window, and the last key an open menu consumed.
-	accelerators: Accelerators?,
+	shortcuts: Premere.Router?,
 	handledKey: InputObject?,
 	capture: (() -> ())?,
 	stack: { frame: Frame, place: (any) -> (), from: UDim2, order: number },
@@ -52,7 +49,7 @@ export type RowState = {
 	isEnabled: () -> boolean,
 }
 export type Scope = {
-	owner: Maid.Maid,
+	owner: Purgare.Purgare,
 	ctx: Context,
 	host: GuiObject,
 	page: Page?,
@@ -108,10 +105,10 @@ end
 -- The Studio beta can expose the class even when the renderer skips blur.
 -- Only enable this experimental treatment when explicitly requested in Studio.
 local nativeBlur: boolean? = nil
-function UI.acrylic(owner: Maid.Maid, panel: GuiObject, amount: (boolean | (() -> number))?)
+function UI.acrylic(owner: Purgare.Purgare, panel: GuiObject, amount: (boolean | (() -> number))?)
 	if not amount then return end
 	local blur: any = nil
-	Flux.effect(owner, function()
+	Reactive.effect(owner, function()
 		local alpha = if type(amount) == "function" then amount() else 0.065
 		if alpha > 0 and nativeBlur == nil then
 			nativeBlur = supports("UIBlur", blurProperties) and game:GetService("RunService"):IsStudio()
@@ -135,21 +132,19 @@ function UI.controlHeight(): number
 	return Theme.ControlHeight + (if UI.isTouchOnly() then 8 else 0)
 end
 -- Shared unparented WinUI 3 keyboard/gamepad focus visuals per window context and radius.
-type FocusCache = { owner: Maid.Maid, rings: { [number | "Pill"]: Frame } }
+type FocusCache = { owner: Purgare.Purgare, rings: { [number | "Pill"]: Frame } }
 local sharedFocusRings: { [Context]: FocusCache } = setmetatable({}, { __mode = "k" }) :: any
 local function focusVisual(ctx: Context, radius: number | "Pill"): Frame
 	local cache = sharedFocusRings[ctx]
 	if not cache then
-		local ringOwner = if ctx.owner then ctx.owner:Fork() else Maid.new()
+		local ringOwner = if ctx.owner then ctx.owner:Extend() else Purgare.new()
 		cache = { owner = ringOwner, rings = {} }
-		ringOwner:Give(function()
+		ringOwner:Add(function()
 			if sharedFocusRings[ctx] == cache then
 				sharedFocusRings[ctx] = nil
 			end
 		end)
-		ringOwner:Give(ctx.view.Destroying:Connect(function()
-			ringOwner:Destroy()
-		end))
+		ringOwner:AttachToInstance(ctx.view)
 		sharedFocusRings[ctx] = cache
 	end
 	local existing = cache.rings[radius]
@@ -178,7 +173,7 @@ local function focusVisual(ctx: Context, radius: number | "Pill"): Frame
 	end)
 	UI.corner(cache.owner, inner, if radius == "Pill" then "Pill" else radius + 1)
 	local innerStroke = UI.hairline(cache.owner, inner, ctx.scale)
-	Flux.effect(cache.owner, function()
+	Reactive.effect(cache.owner, function()
 		local p = ctx.palette()
 		stroke.Color = p.FocusStroke
 		stroke.Thickness = math.max(2, math.round(2 * ctx.scale())) / ctx.scale()
@@ -215,7 +210,7 @@ end
 -- SelectionGroup only constrains navigation once selection is inside the group.
 -- Move an existing keyboard/gamepad selection in, without showing rings for mouse users.
 function UI.trapFocus(
-	owner: Maid.Maid,
+	owner: Purgare.Purgare,
 	ctx: Context,
 	group: Frame,
 	target: () -> GuiObject?,
@@ -240,7 +235,7 @@ function UI.trapFocus(
 			guiService.SelectedObject = target()
 		end
 	end
-	owner:Give(function()
+	owner:Add(function()
 		group.SelectionGroup = false
 		local selected = guiService.SelectedObject
 		if selected and selected:IsDescendantOf(group) then
@@ -249,12 +244,12 @@ function UI.trapFocus(
 			guiService.SelectedObject = if restore then previous else fallback
 		end
 	end)
-	owner:Give(guiService:GetPropertyChangedSignal("SelectedObject"):Connect(redirect))
+	owner:Connect(guiService:GetPropertyChangedSignal("SelectedObject"), redirect)
 	redirect()
 end
 function UI.child(s: Scope, host: GuiObject?): Scope
 	return {
-		owner = s.owner:Fork(),
+		owner = s.owner:Extend(),
 		ctx = s.ctx,
 		host = host or s.host,
 		surface = s.surface,
@@ -274,7 +269,7 @@ end
 function UI.onDisabled(s: Scope, reset: () -> ())
 	local enabled = s.enabled
 	if enabled then
-		Flux.effect(s.owner, function()
+		Reactive.effect(s.owner, function()
 			if not enabled() then
 				reset()
 			end
@@ -363,26 +358,25 @@ function UI.fillHeight(s: Scope, requested: number?, apply: (number) -> ())
 			update()
 		end)
 	end
-	Flux.effect(s.owner, update)
-	s.owner:Give(view:GetPropertyChangedSignal("AbsoluteSize"):Connect(queue))
-	s.owner:Give(view:GetPropertyChangedSignal("Visible"):Connect(queue))
-	s.owner:Give(content:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(queue))
+	Reactive.effect(s.owner, update)
+	s.owner:Connect(view:GetPropertyChangedSignal("AbsoluteSize"), queue)
+	s.owner:Connect(view:GetPropertyChangedSignal("Visible"), queue)
+	s.owner:Connect(content:GetPropertyChangedSignal("AbsoluteContentSize"), queue)
 end
 function UI.paint(s: Scope, fn: Painter)
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		fn(UI.palette(s))
 	end)
 end
 function UI.tween(s: Scope, target: Instance)
-	local current: Tween? = nil
+	local current: Motion.Stop? = nil
 	local function cancel()
 		if current then
-			current:Cancel()
-			current:Destroy()
+			current()
 			current = nil
 		end
 	end
-	s.owner:Give(cancel)
+	s.owner:Add(cancel)
 	return function(props: { [string]: any }, duration: number?)
 		if s.owner:IsDestroyed() then
 			return
@@ -395,52 +389,37 @@ function UI.tween(s: Scope, target: Instance)
 			end
 			return
 		end
-		local t = tweens:Create(
-			target,
-			TweenInfo.new(duration or Theme.Motion.Hover, Theme.Motion.Style, Theme.Motion.Direction),
-			props
-		)
-		current = t
-		t:Play()
+		current = Motion.to(target, props, duration or Theme.Motion.Hover)
 	end,
 		cancel
 end
 -- A linear clock lets geometry and opacity share the same interruptible transition.
-function UI.transition(owner: Maid.Maid, initial: number, apply: (number) -> (), symmetric: boolean?, motion: (() -> MotionMode)?)
-	local clock = create(owner, "NumberValue", nil, function(v: NumberValue)
-		v.Value = 1
-	end)
-	local current: Tween? = nil
+function UI.transition(owner: Purgare.Purgare, initial: number, apply: (number) -> (), symmetric: boolean?, motion: (() -> MotionMode)?)
+	local current: Motion.Stop? = nil
 	local value, start, goal = initial, initial, initial
 	local function cancel()
 		if current then
-			current:Cancel()
-			current:Destroy()
+			current()
 			current = nil
 		end
 	end
-	owner:Give(cancel)
-	owner:Give(clock.Changed:Connect(function()
-		local x = clock.Value
-		local t = if not symmetric and goal < start then 1 - Theme.Motion.Enter(1 - x) else Theme.Motion.Enter(x)
-		value = start + (goal - start) * t
-		apply(value)
-	end))
+	owner:Add(cancel)
 	return function(target: number, duration: number, from: number?)
 		cancel()
 		start, goal = from or value, target
-		if duration <= 0 or start == goal or (motion and motion() ~= "Full") then
+		if duration <= 0 or start == goal or owner:IsDestroyed() or (motion and motion() ~= "Full") then
 			start = goal
 			value = goal
 			apply(value)
 			return
 		end
 		value = start
-		clock.Value = 0
 		apply(start)
-		local tween = tweens:Create(clock, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Value = 1 })
-		current = tween
-		tween:Play()
+		current = Motion.run(duration, function(x)
+			local t = if not symmetric and goal < start then 1 - Theme.Motion.Enter(1 - x) else Theme.Motion.Enter(x)
+			value = start + (goal - start) * t
+			apply(value)
+		end)
 	end
 end
 
@@ -454,7 +433,7 @@ function UI.frame(s: Scope, parent: Instance, name: string, size: UDim2): Frame
 end
 -- Offsets inherit the canvas UIScale once. Pills follow the smaller axis,
 -- including during hover tweens and when a slider fill is shorter than its height.
-function UI.corner(owner: Maid.Maid, f: GuiObject, radius: number | "Pill"): UICorner
+function UI.corner(owner: Purgare.Purgare, f: GuiObject, radius: number | "Pill"): UICorner
 	return create(owner, "UICorner", f, function(c: UICorner)
 		c.CornerRadius = if radius == "Pill" then UDim.new(0.5, 0) else UDim.new(0, radius)
 	end)
@@ -462,14 +441,14 @@ end
 function UI.round(s: Scope, f: GuiObject, radius: number | "Pill")
 	UI.corner(s.owner, f, radius)
 end
-function UI.hairline(owner: Maid.Maid, f: GuiObject, scale: () -> number): UIStroke
+function UI.hairline(owner: Purgare.Purgare, f: GuiObject, scale: () -> number): UIStroke
 	local line = create(owner, "UIStroke", f, function(l: UIStroke)
 		l.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		if innerStrokeOk then
 			(l :: any).BorderStrokePosition = (Enum :: any).BorderStrokePosition.Inner
 		end
 	end)
-	Flux.effect(owner, function()
+	Reactive.effect(owner, function()
 		line.Thickness = Theme.StrokeWidth / scale()
 	end)
 	return line
@@ -482,7 +461,7 @@ function UI.surface(s: Scope, f: GuiObject, radius: number | "Pill"): UIStroke
 			(l :: any).BorderStrokePosition = (Enum :: any).BorderStrokePosition.Inner
 		end
 	end)
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		line.Thickness = Theme.StrokeWidth / s.ctx.scale()
 		line.Color = UI.palette(s).StrokeDefault
 	end)
@@ -546,8 +525,8 @@ function UI.shadow(
 		inner.Size = UDim2.new(sz.X.Scale, sz.X.Offset + 6, sz.Y.Scale, sz.Y.Offset + 6)
 	end
 	sync()
-	s.owner:Give(panel:GetPropertyChangedSignal("Position"):Connect(sync))
-	s.owner:Give(panel:GetPropertyChangedSignal("Size"):Connect(sync))
+	s.owner:Connect(panel:GetPropertyChangedSignal("Position"), sync)
+	s.owner:Connect(panel:GetPropertyChangedSignal("Size"), sync)
 	UI.paint(s, function(p)
 		outer.BackgroundColor3 = p.Shadow
 		local opacity = if strength then strength() else 1
@@ -599,7 +578,7 @@ function UI.thumbShadow(s: Scope, thumb: Frame)
 			shade.Position = (thumb.Position or UDim2.new()) + UDim2.fromOffset(0, 1)
 		end
 		follow()
-		s.owner:Give(thumb:GetPropertyChangedSignal("Position"):Connect(follow))
+		s.owner:Connect(thumb:GetPropertyChangedSignal("Position"), follow)
 	end
 end
 
@@ -613,7 +592,7 @@ function UI.windowShadow(s: Scope, shell: Frame, strength: () -> number)
 		UI.shadow(s, s.ctx.view, shell, Theme.Radius.Surface, nil, nil, nil, nil, nil, strength)
 		return
 	end
-	s.owner:Give(function()
+	s.owner:Add(function()
 		image:Destroy()
 	end)
 	local shadow = create(s.owner, "ImageLabel", s.ctx.view, function(v: ImageLabel)
@@ -629,8 +608,8 @@ function UI.windowShadow(s: Scope, shell: Frame, strength: () -> number)
 		shadow.Size = shell.Size + UDim2.fromOffset(36, 36)
 	end
 	sync()
-	s.owner:Give(shell:GetPropertyChangedSignal("Position"):Connect(sync))
-	s.owner:Give(shell:GetPropertyChangedSignal("Size"):Connect(sync))
+	s.owner:Connect(shell:GetPropertyChangedSignal("Position"), sync)
+	s.owner:Connect(shell:GetPropertyChangedSignal("Size"), sync)
 	UI.paint(s, function(p)
 		shadow.ImageTransparency = 1 - (1 - p.ShadowTransparency) * strength()
 	end)
@@ -794,32 +773,32 @@ function UI.button(
 		lastPalette = p
 		update(p, snap or (not hover and not down))
 	end)
-	s.owner:Give(b:GetPropertyChangedSignal("Interactable"):Connect(function()
+	s.owner:Connect(b:GetPropertyChangedSignal("Interactable"), function()
 		if b.Interactable == false then
 			hover, down = false, false
 		end
 		update(UI.palette(s), true)
-	end))
-	s.owner:Give(b.MouseEnter:Connect(function()
+	end)
+	s.owner:Connect(b.MouseEnter, function()
 		if b.Interactable == false then return end
 		hover = true
 		update(UI.palette(s))
-	end))
-	s.owner:Give(b.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(b.MouseLeave, function()
 		if b.Interactable == false then return end
 		hover, down = false, false
 		update(UI.palette(s))
-	end))
-	s.owner:Give(b.MouseButton1Down:Connect(function()
+	end)
+	s.owner:Connect(b.MouseButton1Down, function()
 		if b.Interactable == false then return end
 		down = true
 		update(UI.palette(s))
-	end))
-	s.owner:Give(b.MouseButton1Up:Connect(function()
+	end)
+	s.owner:Connect(b.MouseButton1Up, function()
 		if b.Interactable == false then return end
 		down = false
 		update(UI.palette(s))
-	end))
+	end)
 	return b
 end
 -- Subtle ghost icon button (no border box), used for toast close & compact actions.
@@ -872,22 +851,22 @@ function UI.ghostButton(
 	UI.paint(s, function(p)
 		update(p, true)
 	end)
-	s.owner:Give(b.MouseEnter:Connect(function()
+	s.owner:Connect(b.MouseEnter, function()
 		hover = true
 		update(UI.palette(s))
-	end))
-	s.owner:Give(b.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(b.MouseLeave, function()
 		hover, down = false, false
 		update(UI.palette(s))
-	end))
-	s.owner:Give(b.MouseButton1Down:Connect(function()
+	end)
+	s.owner:Connect(b.MouseButton1Down, function()
 		down = true
 		update(UI.palette(s))
-	end))
-	s.owner:Give(b.MouseButton1Up:Connect(function()
+	end)
+	s.owner:Connect(b.MouseButton1Up, function()
 		down = false
 		update(UI.palette(s))
-	end))
+	end)
 	return b, function(active: boolean, snap: boolean?)
 		if selected ~= active then
 			selected = active
@@ -897,21 +876,21 @@ function UI.ghostButton(
 end
 -- Hover and press as signals, for content that changes color with its button.
 function UI.pointer(s: Scope, b: GuiButton): (() -> boolean, () -> boolean)
-	local hover, setHover = Flux.signal(false)
-	local down, setDown = Flux.signal(false)
-	s.owner:Give(b.MouseEnter:Connect(function()
+	local hover, setHover = Reactive.signal(false)
+	local down, setDown = Reactive.signal(false)
+	s.owner:Connect(b.MouseEnter, function()
 		setHover(true)
-	end))
-	s.owner:Give(b.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(b.MouseLeave, function()
 		setHover(false)
 		setDown(false)
-	end))
-	s.owner:Give(b.MouseButton1Down:Connect(function()
+	end)
+	s.owner:Connect(b.MouseButton1Down, function()
 		setDown(true)
-	end))
-	s.owner:Give(b.MouseButton1Up:Connect(function()
+	end)
+	s.owner:Connect(b.MouseButton1Up, function()
 		setDown(false)
-	end))
+	end)
 	UI.onDisabled(s, function()
 		setHover(false)
 		setDown(false)
@@ -970,15 +949,15 @@ function UI.pressChevron(s: Scope, button: GuiButton, chevron: GuiObject)
 	local function to(offset: number)
 		move({ Position = rest + UDim2.fromOffset(0, offset) }, Theme.Motion.Control)
 	end
-	s.owner:Give(button.MouseButton1Down:Connect(function()
+	s.owner:Connect(button.MouseButton1Down, function()
 		to(2)
-	end))
-	s.owner:Give(button.MouseButton1Up:Connect(function()
+	end)
+	s.owner:Connect(button.MouseButton1Up, function()
 		to(0)
-	end))
-	s.owner:Give(button.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(button.MouseLeave, function()
 		to(0)
-	end))
+	end)
 end
 export type CommandButton = {
 	button: TextButton,
@@ -1002,8 +981,8 @@ function UI.commandButton(
 	local compact = hasIcon and iconOnly == true
 	local textSize = Theme.Typography.CaptionSize
 	local width = if compact then 36 else (if hasIcon then 30 else 10) + UI.textWidth(title, textSize) + 12
-	local enabled, writeEnabled = Flux.signal(initial.Disabled ~= true)
-	local checked, writeChecked = Flux.signal(initial.Checked == true)
+	local enabled, writeEnabled = Reactive.signal(initial.Disabled ~= true)
+	local checked, writeChecked = Reactive.signal(initial.Checked == true)
 	local button = UI.ghostButton(s, parent, name, UDim2.fromOffset(width, 36))
 	local hover, down = UI.pointer(s, button)
 	-- The accent plate covers the subtle fill, so it carries its own hover and press colors.
@@ -1079,10 +1058,10 @@ function UI.underline(s: Scope, shell: Frame): (Palette, boolean, boolean, boole
 		local pixels = if thick then math.max(2, math.round(2 * scale)) else Theme.StrokeWidth
 		return UDim2.fromScale(1, pixels / height)
 	end
-	s.owner:Give(shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	s.owner:Connect(shell:GetPropertyChangedSignal("AbsoluteSize"), function()
 		stopGrow()
 		strip.Size = thickness()
-	end))
+	end)
 	return function(p: Palette, focused: boolean, visible: boolean, snap: boolean?)
 		strip.Visible = visible
 		thick = focused
@@ -1166,11 +1145,11 @@ function UI.field(
 		end, 12)
 		UI.tooltip(s, button, "Clear")
 		clear = button
-		s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(showClear))
-		s.owner:Give(button.Activated:Connect(function()
+		s.owner:Connect(box:GetPropertyChangedSignal("Text"), showClear)
+		s.owner:Connect(button.Activated, function()
 			box.Text = ""
 			box:CaptureFocus()
-		end))
+		end)
 	end
 	local function paintFocus(p: Palette, snap: boolean?)
 		showClear()
@@ -1200,25 +1179,25 @@ function UI.field(
 		end
 		underline(p, focused, visible and not disabled, snap)
 	end
-	s.owner:Give(shell.MouseEnter:Connect(function()
+	s.owner:Connect(shell.MouseEnter, function()
 		hover = true
 		paintFocus(UI.palette(s))
-	end))
-	s.owner:Give(shell.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(shell.MouseLeave, function()
 		hover = false
 		paintFocus(UI.palette(s))
-	end))
-	s.owner:Give(box.Focused:Connect(function()
+	end)
+	s.owner:Connect(box.Focused, function()
 		focused = true
 		paintFocus(UI.palette(s))
-	end))
-	s.owner:Give(box.FocusLost:Connect(function()
+	end)
+	s.owner:Connect(box.FocusLost, function()
 		focused = false
 		paintFocus(UI.palette(s))
-	end))
-	s.owner:Give(box:GetPropertyChangedSignal("Interactable"):Connect(function()
+	end)
+	s.owner:Connect(box:GetPropertyChangedSignal("Interactable"), function()
 		paintFocus(UI.palette(s), true)
-	end))
+	end)
 	UI.paint(s, function(p)
 		paintFocus(p, true)
 	end)
@@ -1242,8 +1221,8 @@ function UI.sliderNumber(
 	local function refresh()
 		box.Text = string.format(fmt, read())
 	end
-	Flux.effect(s.owner, refresh)
-	s.owner:Give(box.Focused:Connect(function()
+	Reactive.effect(s.owner, refresh)
+	s.owner:Connect(box.Focused, function()
 		box.CursorPosition = #box.Text + 1
 		box.SelectionStart = 1
 		-- On mouse click, Roblox resets SelectionStart after Focused fires.
@@ -1253,15 +1232,15 @@ function UI.sliderNumber(
 				box.SelectionStart = 1
 			end
 		end)
-	end))
-	s.owner:Give(box.FocusLost:Connect(function(_, key)
+	end)
+	s.owner:Connect(box.FocusLost, function(_, key)
 		if s.owner:IsDestroyed() then return end
 		local n = tonumber(box.Text)
 		if n and math.abs(n) < math.huge and not (key and key.KeyCode == Enum.KeyCode.Escape) then
 			commit(n)
 		end
 		if not s.owner:IsDestroyed() then refresh() end
-	end))
+	end)
 	return shell
 end
 
@@ -1399,7 +1378,7 @@ local function fluent(s: Scope, root: Frame, name: string, color: ((Palette) -> 
 		images[name] = entry
 	end
 	entry.count += 1
-	s.owner:Give(function()
+	s.owner:Add(function()
 		entry.count -= 1
 		if entry.count == 0 then
 			images[name] = nil
@@ -1419,7 +1398,7 @@ local function fluent(s: Scope, root: Frame, name: string, color: ((Palette) -> 
 	return true
 end
 
--- Monochrome Fluent-style vector glyphs on a 20px grid. A single Flux effect
+-- Monochrome Fluent-style vector glyphs on a 20px grid. A single effect
 -- repaints every stroke/fill inside each glyph to avoid per-segment scopes.
 -- Horizontal/vertical segments avoid half-pixel centering so lines never drop
 -- out on fractional scaling or mobile viewports.
@@ -1767,9 +1746,9 @@ function UI.rowSelection(s: Scope, row: TextButton, select: (boolean, boolean?) 
 			stretch({ Size = UDim2.fromOffset(3, if down then 10 else 16) }, Theme.Motion.Press)
 		end
 	end
-	s.owner:Give(row.MouseButton1Down:Connect(function() press(true) end))
-	s.owner:Give(row.MouseButton1Up:Connect(function() press(false) end))
-	s.owner:Give(row.MouseLeave:Connect(function() press(false) end))
+	s.owner:Connect(row.MouseButton1Down, function() press(true) end)
+	s.owner:Connect(row.MouseButton1Up, function() press(false) end)
+	s.owner:Connect(row.MouseLeave, function() press(false) end)
 	return function(active: boolean, alternating: boolean, snap: boolean)
 		local p = UI.palette(s)
 		plate.BackgroundColor3 = p.SubtleFillPressed
@@ -1808,8 +1787,8 @@ function UI.cardDivider(s: Scope, row: Frame, name: string, bleed: (() -> (numbe
 			line.Size = UDim2.new(1, left + right, Theme.StrokeWidth / h, 0)
 		end
 	end
-	Flux.effect(s.owner, thickness)
-	s.owner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(thickness))
+	Reactive.effect(s.owner, thickness)
+	s.owner:Connect(row:GetPropertyChangedSignal("AbsoluteSize"), thickness)
 	return line
 end
 
@@ -1851,7 +1830,7 @@ function UI.row(
 ): Scope
 	local s = UI.child(parent)
 	local around = parent.enabled
-	local ownEnabled, setOwnEnabled = Flux.signal(true)
+	local ownEnabled, setOwnEnabled = Reactive.signal(true)
 	local function enabled(): boolean
 		return ownEnabled() and (around == nil or around())
 	end
@@ -1896,7 +1875,7 @@ function UI.row(
 		divider.Visible = hasPrior
 		local entry: DividerEntry = { row = row, line = divider }
 		table.insert(dividers, entry)
-		s.owner:Give(function()
+		s.owner:Add(function()
 			if parent.owner:IsDestroyed() then
 				return
 			end
@@ -2050,8 +2029,8 @@ function UI.row(
 			detail.TextWrapped = true
 			detail.TextTruncate = Enum.TextTruncate.None
 		end
-		Flux.effect(s.owner, layout)
-		s.owner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+		Reactive.effect(s.owner, layout)
+		s.owner:Connect(row:GetPropertyChangedSignal("AbsoluteSize"), layout)
 	end
 	return s
 end
@@ -2082,9 +2061,9 @@ function UI.trailing(
 		v.Position =
 			UDim2.new(1, -width - (inset or 16) - (if beside and not narrow then beside(w) else 0), 0, if narrow then math.max(10, rowH - (controlH + 10)) else math.round((rowH - controlH) / 2))
 	end
-	Flux.effect(s.owner, layout)
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
-	s.owner:Give(s.host:GetPropertyChangedSignal("Size"):Connect(layout))
+	Reactive.effect(s.owner, layout)
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), layout)
+	s.owner:Connect(s.host:GetPropertyChangedSignal("Size"), layout)
 	return layout
 end
 -- WinUI hides the indicator until the pointer enters the view or the view scrolls. Reserve the same
@@ -2092,13 +2071,7 @@ end
 function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number, both: boolean?)
 	local fade = UI.tween(s, scroll)
 	local hot, over = false, false
-	local timer: thread? = nil
-	local function cancel()
-		if timer then
-			task.cancel(timer)
-		end
-		timer = nil
-	end
+	local fadeKey = {}
 	local function paint(scrolling: boolean)
 		fade(
 			{
@@ -2116,13 +2089,12 @@ function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number, both:
 	UI.paint(s, function(p)
 		scroll.ScrollBarImageColor3 = p.StrokeStrong
 	end)
-	s.owner:Give(cancel)
-	s.owner:Give(scroll.MouseEnter:Connect(function()
+	s.owner:Connect(scroll.MouseEnter, function()
 		over = true
-		cancel()
+		s.owner:RemoveKey(fadeKey)
 		paint(false)
-	end))
-	s.owner:Give(scroll.MouseMoved:Connect(function(x, y)
+	end)
+	s.owner:Connect(scroll.MouseMoved, function(x: number, y: number)
 		local distance = scroll.AbsolutePosition.X + scroll.AbsoluteSize.X - x
 		local bottom = scroll.AbsolutePosition.Y + scroll.AbsoluteSize.Y - (y or 0)
 		local near = (both and bottom >= 0 and bottom <= 10 * s.ctx.scale())
@@ -2133,13 +2105,13 @@ function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number, both:
 		hot = near
 		scroll.ScrollBarThickness = if hot then 7 else thin
 		paint(false)
-	end))
-	s.owner:Give(scroll.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(scroll.MouseLeave, function()
 		over, hot = false, false
 		scroll.ScrollBarThickness = thin
 		paint(false)
-	end))
-	s.owner:Give(scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	end)
+	s.owner:Connect(scroll:GetPropertyChangedSignal("CanvasPosition"), function()
 		if
 			over
 			or (
@@ -2149,15 +2121,17 @@ function UI.adaptiveScroll(s: Scope, scroll: ScrollingFrame, thin: number, both:
 		then
 			return
 		end
-		if not timer then
+		if not s.owner:Get(fadeKey) then
 			paint(true)
 		end
-		cancel()
-		timer = task.delay(0.75, function()
-			timer = nil
-			paint(false)
-		end)
-	end))
+		s.owner:Set(
+			fadeKey,
+			task.delay(0.75, function()
+				s.owner:DetachKey(fadeKey)
+				paint(false)
+			end)
+		)
+	end)
 end
 
 function UI.scroll(s: Scope, parent: GuiObject): ScrollingFrame
@@ -2199,7 +2173,7 @@ function UI.popup(
 	ctx.popup = s.owner
 	ctx.popupAnchor = anchor
 
-	s.owner:Give(function()
+	s.owner:Add(function()
 		if ctx.popup == s.owner then
 			ctx.popup = nil
 			ctx.popupAnchor = nil
@@ -2235,9 +2209,9 @@ function UI.popup(
 		dim({ BackgroundTransparency = ctx.palette().ScrimTransparency }, Theme.Motion.Control)
 	end
 	if lightDismiss then
-		s.owner:Give(blocker.Activated:Connect(function()
+		s.owner:Connect(blocker.Activated, function()
 			s.owner:Destroy()
-		end))
+		end)
 	end
 	-- Use a silent TextButton (not Frame) because Frame.Active does not stop
 	-- Roblox from firing Activated on the Backdrop TextButton behind the panel.
@@ -2362,26 +2336,26 @@ function UI.popup(
 			panel.Position = goal
 		end
 	end
-	Flux.effect(s.owner, place)
+	Reactive.effect(s.owner, place)
 	s.resizePopup = function(nextWidth: number, nextHeight: number)
 		if width ~= nextWidth or height ~= nextHeight then
 			width, height = nextWidth, nextHeight
 			place()
 		end
 	end
-	s.owner:Give(modalHost:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+	s.owner:Connect(modalHost:GetPropertyChangedSignal("AbsoluteSize"), place)
 	if anchor then
-		s.owner:Give(anchor:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
-		s.owner:Give(anchor:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+		s.owner:Connect(anchor:GetPropertyChangedSignal("AbsolutePosition"), place)
+		s.owner:Connect(anchor:GetPropertyChangedSignal("AbsoluteSize"), place)
 	end
-	s.owner:Give(input.InputBegan:Connect(function(key)
+	s.owner:Connect(input.InputBegan, function(key)
 		if key.KeyCode == Enum.KeyCode.Escape then
 			s.owner:Destroy()
 			if options and options.escaped then
 				options.escaped()
 			end
 		end
-	end))
+	end)
 	s.host = inner
 	if lightDismiss and guiService.SelectedObject and guiService.SelectedObject ~= ctx.pointerFocus then
 		-- Callers populate the flyout after popup returns. Prefer its current
@@ -2409,14 +2383,14 @@ end
 
 -- Single shared hover tooltip per window context mounted on ctx.view so it never
 -- clips inside cards/title bars and avoids allocating dozens of hidden labels.
-type SharedTip = { label: TextLabel, stroke: UIStroke, timer: thread?, owner: any }
+type SharedTip = { label: TextLabel, stroke: UIStroke, cleaner: Purgare.Purgare, owner: any }
 local sharedTips: { [Context]: SharedTip } = setmetatable({}, { __mode = "k" }) :: any
 local function ensureTooltip(s: Scope): SharedTip
 	local existing = sharedTips[s.ctx]
 	if existing then
 		return existing
 	end
-	local tipOwner = if s.ctx.owner then s.ctx.owner:Fork() else Maid.new()
+	local tipOwner = if s.ctx.owner then s.ctx.owner:Extend() else Purgare.new()
 	local tip = create(tipOwner, "TextLabel", s.ctx.view, function(l: TextLabel)
 		l.Name = "HoverTooltip"
 		l.Visible = false
@@ -2441,48 +2415,53 @@ local function ensureTooltip(s: Scope): SharedTip
 		UI.paintFlyout(p, tip, stroke)
 		tip.TextColor3 = p.TextPrimary
 	end)
-	local state: SharedTip = { label = tip, stroke = stroke, timer = nil, owner = nil }
-	tipOwner:Give(function()
-		if state.timer then
-			task.cancel(state.timer)
-			state.timer = nil
-		end
+	local state: SharedTip = { label = tip, stroke = stroke, cleaner = tipOwner, owner = nil }
+	tipOwner:Add(function()
 		if sharedTips[s.ctx] == state then
 			sharedTips[s.ctx] = nil
 		end
 	end)
-	tipOwner:Give(s.ctx.view.Destroying:Connect(function()
-		tipOwner:Destroy()
-	end))
+	tipOwner:AttachToInstance(s.ctx.view)
 	sharedTips[s.ctx] = state
 	return state
 end
 -- Keep cursor feedback inside the control so a host game's MouseIcon stays intact.
 function UI.resizeHint(s: Scope, grip: GuiObject, horizontal: boolean)
+	local hintKey = {}
 	local hint: Scope? = nil
 	local function hide()
 		if hint then
-			hint.owner:Destroy()
+			s.owner:RemoveKey(hintKey)
 			hint = nil
 		end
 	end
-	s.owner:Give(grip.MouseLeave:Connect(hide))
-	s.owner:Give(input.WindowFocusReleased:Connect(hide))
-	s.owner:Give(grip.MouseMoved:Connect(function(x, y)
-		local sub = hint or UI.child(s)
-		if not hint then
-			local arrow = UI.frame(sub, grip, "ResizeHint", UDim2.fromOffset(28, 14))
-			sub.host = arrow
+	s.owner:Connect(grip.MouseLeave, hide)
+	s.owner:Connect(input.WindowFocusReleased, hide)
+	s.owner:Connect(grip.MouseMoved, function(x: number, y: number)
+		local sub = hint
+		if not sub then
+			local created: Scope = {
+				owner = s.owner:Extend(hintKey),
+				ctx = s.ctx,
+				host = s.host,
+				surface = s.surface,
+				page = s.page,
+				enabled = s.enabled,
+			}
+			local arrow = UI.frame(created, grip, "ResizeHint", UDim2.fromOffset(28, 14))
+			created.host = arrow
 			arrow.AnchorPoint = Vector2.new(0.5, 0.5)
 			arrow.Rotation = if horizontal then 90 else 0
 			arrow.ZIndex = 8
-			UI.glyph(sub, arrow, "chevronRight", 0, 0, nil, 14).Rotation = 180
-			UI.glyph(sub, arrow, "chevronRight", 14, 0, nil, 14)
-			hint = sub
+			UI.glyph(created, arrow, "chevronRight", 0, 0, nil, 14).Rotation = 180
+			UI.glyph(created, arrow, "chevronRight", 14, 0, nil, 14)
+			hint = created
+			sub = created
 		end
+		local active = sub :: Scope
 		local pos = (Vector2.new(x, y) - grip.AbsolutePosition) / s.ctx.scale()
-		sub.host.Position = if horizontal then UDim2.new(0, pos.X, 0.5, 0) else UDim2.new(0.5, 0, 0, pos.Y)
-	end))
+		active.host.Position = if horizontal then UDim2.new(0, pos.X, 0.5, 0) else UDim2.new(0.5, 0, 0, pos.Y)
+	end)
 end
 
 function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string, placement: string?)
@@ -2495,73 +2474,69 @@ function UI.tooltip(s: Scope, target: GuiObject, textOrFn: string | () -> string
 		if state.owner ~= token then
 			return
 		end
-		if state.timer then
-			task.cancel(state.timer)
-			state.timer = nil
-		end
+		state.cleaner:RemoveKey("timer")
 		state.owner = nil
 		state.label.Visible = false
 	end
-	s.owner:Give(cancel)
-	s.owner:Give(target.MouseEnter:Connect(function()
+	s.owner:Add(cancel)
+	s.owner:Connect(target.MouseEnter, function()
 		if UI.isTouchOnly() then
 			return
 		end
-		if state.timer then
-			task.cancel(state.timer)
-			state.timer = nil
-		end
 		state.owner = token
 		state.label.Visible = false
-		state.timer = task.delay(0.4, function()
-			state.timer = nil
-			if state.owner ~= token or s.owner:IsDestroyed() or target.Visible == false then
-				return
-			end
-			local labelText = if type(textOrFn) == "function" then textOrFn() else textOrFn
-			if labelText == "" then
-				return
-			end
-			local tip = state.label
-			tip.Text = labelText
-			local f = s.ctx.scale()
-			-- Long values wrap at the WinUI 320px limit instead of losing their tail.
-			local viewSize = s.ctx.view.AbsoluteSize / f
-			local wrapWidth = math.max(1, math.min(320, viewSize.X - 24))
-			local bounds = UI.measure(labelText, tip.TextSize, tip.FontFace, Vector2.new(wrapWidth, 10000))
-			local w = math.max(40, math.ceil(bounds.X) + 18)
-			local h = math.clamp(math.ceil(bounds.Y) + 14, 28, 220)
-			local pos = (target.AbsolutePosition - s.ctx.view.AbsolutePosition) / f
-			local tw, th = target.AbsoluteSize.X / f, target.AbsoluteSize.Y / f
-			w = math.min(w, math.max(1, viewSize.X - 8), 338)
-			local x = pos.X + (tw - w) * 0.5
-			-- WinUI places a tooltip above its target unless there is no room.
-			local y = pos.Y + th + 6
-			if placement == "Right" or placement == "Left" then
-				y = pos.Y + (th - h) / 2
-				local left = pos.X - w - 6
-				local right = pos.X + tw + 6
-				x = if (placement == "Left" and left >= 4) or right + w > viewSize.X - 4 then left else right
-			elseif (placement ~= "Bottom" or y + h > viewSize.Y - 4) and pos.Y - h - 6 >= 4 then
-				y = pos.Y - h - 6
-			end
-			tip.Size = UDim2.fromOffset(w, h)
-			tip.Position = Layout.pixels(
-				Vector2.new(
-					math.clamp(x, 4, math.max(4, viewSize.X - w - 4)),
-					math.clamp(y, 4, math.max(4, viewSize.Y - h - 4))
-				),
-				s.ctx.view.AbsoluteSize,
-				f
-			)
-			tip.Visible = true
-		end)
-	end))
-	s.owner:Give(target.MouseLeave:Connect(cancel))
-	s.owner:Give(target.InputBegan:Connect(function(inp)
+		state.cleaner:Set(
+			"timer",
+			task.delay(0.4, function()
+				state.cleaner:DetachKey("timer")
+				if state.owner ~= token or s.owner:IsDestroyed() or target.Visible == false then
+					return
+				end
+				local labelText = if type(textOrFn) == "function" then textOrFn() else textOrFn
+				if labelText == "" then
+					return
+				end
+				local tip = state.label
+				tip.Text = labelText
+				local f = s.ctx.scale()
+				-- Long values wrap at the WinUI 320px limit instead of losing their tail.
+				local viewSize = s.ctx.view.AbsoluteSize / f
+				local wrapWidth = math.max(1, math.min(320, viewSize.X - 24))
+				local bounds = UI.measure(labelText, tip.TextSize, tip.FontFace, Vector2.new(wrapWidth, 10000))
+				local w = math.max(40, math.ceil(bounds.X) + 18)
+				local h = math.clamp(math.ceil(bounds.Y) + 14, 28, 220)
+				local pos = (target.AbsolutePosition - s.ctx.view.AbsolutePosition) / f
+				local tw, th = target.AbsoluteSize.X / f, target.AbsoluteSize.Y / f
+				w = math.min(w, math.max(1, viewSize.X - 8), 338)
+				local x = pos.X + (tw - w) * 0.5
+				-- WinUI places a tooltip above its target unless there is no room.
+				local y = pos.Y + th + 6
+				if placement == "Right" or placement == "Left" then
+					y = pos.Y + (th - h) / 2
+					local left = pos.X - w - 6
+					local right = pos.X + tw + 6
+					x = if (placement == "Left" and left >= 4) or right + w > viewSize.X - 4 then left else right
+				elseif (placement ~= "Bottom" or y + h > viewSize.Y - 4) and pos.Y - h - 6 >= 4 then
+					y = pos.Y - h - 6
+				end
+				tip.Size = UDim2.fromOffset(w, h)
+				tip.Position = Layout.pixels(
+					Vector2.new(
+						math.clamp(x, 4, math.max(4, viewSize.X - w - 4)),
+						math.clamp(y, 4, math.max(4, viewSize.Y - h - 4))
+					),
+					s.ctx.view.AbsoluteSize,
+					f
+				)
+				tip.Visible = true
+			end)
+		)
+	end)
+	s.owner:Connect(target.MouseLeave, cancel)
+	s.owner:Connect(target.InputBegan, function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			cancel()
 		end
-	end))
+	end)
 end
 return table.freeze(UI)

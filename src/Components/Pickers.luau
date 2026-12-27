@@ -1,7 +1,7 @@
 --!strict
 local input = game:GetService("UserInputService")
 local UI = require(script.Parent.Parent.Core.UI)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 export type Options = {
 	Title: string,
@@ -96,7 +96,7 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 		l.Size = UDim2.new(1 / 7, 0, 0, 26)
 	end
 	-- Keep six distinct hit rows even when a landscape flyout is height-limited.
-	local viewport = Flux.create(pop.owner, "ScrollingFrame", pop.host, function(f: ScrollingFrame)
+	local viewport = Reactive.create(pop.owner, "ScrollingFrame", pop.host, function(f: ScrollingFrame)
 		f.Name = "CalendarViewport"
 		f.BackgroundTransparency = 1
 		f.BorderSizePixel = 0
@@ -195,7 +195,7 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 	end
 	for index = 1, 42 do
 		local slot = index - 1
-		local b = Flux.create(pop.owner, "TextButton", grid, function(v: TextButton)
+		local b = Reactive.create(pop.owner, "TextButton", grid, function(v: TextButton)
 			v.Name = "Cell" .. index
 			v.AnchorPoint = Vector2.new(0.5, 0.5)
 			v.Position = UDim2.fromScale((slot % 7 + 0.5) / 7, (math.floor(slot / 7) + 0.5) / 6)
@@ -212,21 +212,21 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 		stroke.Transparency = 1
 		local cell: Cell = { button = b, stroke = stroke, iso = "", inMonth = true }
 		cells[index] = cell
-		pop.owner:Give(b.MouseEnter:Connect(function()
+		pop.owner:Connect(b.MouseEnter, function()
 			hovered = index
 			paintCell(index)
-		end))
-		pop.owner:Give(b.MouseLeave:Connect(function()
+		end)
+		pop.owner:Connect(b.MouseLeave, function()
 			if hovered == index then
 				hovered = nil
 			end
 			paintCell(index)
-		end))
-		pop.owner:Give(b.Activated:Connect(function()
+		end)
+		pop.owner:Connect(b.Activated, function()
 			if b.Visible and cell.iso ~= "" then
 				commit(cell.iso)
 			end
-		end))
+		end)
 	end
 	local slide = UI.tween(pop, grid)
 	local function change(delta: number)
@@ -238,13 +238,13 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 		grid.Position = UDim2.fromOffset(0, delta * 7)
 		slide({ Position = UDim2.new() }, Theme.Motion.Slide)
 	end
-	pop.owner:Give(prev.Activated:Connect(function()
+	pop.owner:Connect(prev.Activated, function()
 		change(-1)
-	end))
-	pop.owner:Give(nextMonth.Activated:Connect(function()
+	end)
+	pop.owner:Connect(nextMonth.Activated, function()
 		change(1)
-	end))
-	Flux.effect(pop.owner, render)
+	end)
+	Reactive.effect(pop.owner, render)
 	local function resize()
 		local available = viewport.AbsoluteSize / pop.ctx.scale()
 		local rawW = available.X
@@ -263,7 +263,7 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 			heading.Text = monthTitle()
 		end
 	end
-	pop.owner:Give(viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+	pop.owner:Connect(viewport:GetPropertyChangedSignal("AbsoluteSize"), resize)
 	resize()
 	return function(value: string)
 		current = value
@@ -308,8 +308,8 @@ local function inline(parent: UI.Scope, o: Options)
 		end
 	end
 	layoutHeader()
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHeader))
-	Flux.create(s.owner, "UISizeConstraint", body, function(c: UISizeConstraint)
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), layoutHeader)
+	Reactive.create(s.owner, "UISizeConstraint", body, function(c: UISizeConstraint)
 		c.MaxSize = Vector2.new(336, 328)
 	end)
 	local show: (string) -> ()
@@ -325,9 +325,9 @@ local function inline(parent: UI.Scope, o: Options)
 		end
 	end
 	show = calendar(UI.child(s, body), current, set)
-	s.owner:Give(today.Activated:Connect(function()
+	s.owner:Connect(today.Activated, function()
 		set(os.date("%Y-%m-%d") :: string)
-	end))
+	end)
 	return {
 		GetValue = function(_: unknown)
 			return current
@@ -351,9 +351,9 @@ local function pickerFooter(pop: UI.Scope, accept: () -> ())
 		local glyph = UI.glyph(pop, b, icon, 0, 0, nil, 16)
 		glyph.AnchorPoint = Vector2.new(0.5, 0.5)
 		glyph.Position = UDim2.fromScale(0.5, 0.5)
-		pop.owner:Give(b.Activated:Connect(function()
+		pop.owner:Connect(b.Activated, function()
 			run()
-		end))
+		end)
 		return b
 	end
 	local confirm = part("Accept", "check", false, accept)
@@ -408,13 +408,13 @@ local function wheels(pop: UI.Scope, columns: { Column }, accept: () -> ())
 				b.Position = UDim2.new(column.x, 1, 0, selectedTop + offset * rowHeight)
 				b.Text = value or ""
 			end)
-			pop.owner:Give(b.Activated:Connect(function()
+			pop.owner:Connect(b.Activated, function()
 				if b.Visible and offset ~= 0 and not dragged then
 					column.move(offset)
 					refresh()
 				end
-			end))
-			pop.owner:Give(b.InputBegan:Connect(function(event)
+			end)
+			pop.owner:Connect(b.InputBegan, function(event)
 				dragged = false
 				if
 					event.UserInputType == Enum.UserInputType.Touch
@@ -422,16 +422,16 @@ local function wheels(pop: UI.Scope, columns: { Column }, accept: () -> ())
 				then
 					dragging = { event = event, y = event.Position.Y, column = column }
 				end
-			end))
-			pop.owner:Give(b.InputChanged:Connect(function(event)
+			end)
+			pop.owner:Connect(b.InputChanged, function(event)
 				if event.UserInputType == Enum.UserInputType.MouseWheel then
 					column.move(if event.Position.Z > 0 then -1 else 1)
 					refresh()
 				end
-			end))
+			end)
 		end
 	end
-	pop.owner:Give(input.InputChanged:Connect(function(event)
+	pop.owner:Connect(input.InputChanged, function(event: InputObject)
 		local d = dragging
 		if
 			d
@@ -452,13 +452,13 @@ local function wheels(pop: UI.Scope, columns: { Column }, accept: () -> ())
 				refresh()
 			end
 		end
-	end))
-	pop.owner:Give(input.InputEnded:Connect(function(event)
+	end)
+	pop.owner:Connect(input.InputEnded, function(event: InputObject)
 		local d = dragging
 		if d and (event == d.event or event.UserInputType == d.event.UserInputType) then
 			dragging = nil
 		end
-	end))
+	end)
 	-- Reserve the footer first, then show a centered odd number of complete rows.
 	local function layoutRows()
 		local available = math.max(0, math.floor(pop.host.AbsoluteSize.Y / pop.ctx.scale()) - FOOTER)
@@ -469,7 +469,7 @@ local function wheels(pop: UI.Scope, columns: { Column }, accept: () -> ())
 		band.Position = UDim2.fromOffset(0, selectedTop)
 		refresh()
 	end
-	pop.owner:Give(pop.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutRows))
+	pop.owner:Connect(pop.host:GetPropertyChangedSignal("AbsoluteSize"), layoutRows)
 	layoutRows()
 	pickerFooter(pop, accept)
 end
@@ -588,9 +588,9 @@ local function new(parent: UI.Scope, o: Options, isDate: boolean, fields: boolea
 			labels[2].Text = tostring(tonumber(v:sub(9, 10)))
 			labels[3].Text = v:sub(1, 4)
 		end
-		s.owner:Give(button:GetPropertyChangedSignal("Size"):Connect(function()
+		s.owner:Connect(button:GetPropertyChangedSignal("Size"), function()
 			display(current)
-		end))
+		end)
 	else
 		button.TextXAlignment = Enum.TextXAlignment.Left
 		local icon = UI.glyph(s, button, "calendar", 0, 0, function(p)
@@ -619,7 +619,7 @@ local function new(parent: UI.Scope, o: Options, isDate: boolean, fields: boolea
 			o.Callback(v)
 		end
 	end
-	s.owner:Give(button.Activated:Connect(function()
+	s.owner:Connect(button.Activated, function()
 		local pop = UI.popup(
 			s,
 			button,
@@ -638,7 +638,7 @@ local function new(parent: UI.Scope, o: Options, isDate: boolean, fields: boolea
 		else
 			time(pop, current, set)
 		end
-	end))
+	end)
 	return {
 		GetValue = function(_: unknown)
 			return current

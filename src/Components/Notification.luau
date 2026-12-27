@@ -1,9 +1,9 @@
 --!strict
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
-local Maid = require(script.Parent.Parent.Core.Maid)
-local Flux = require(script.Parent.Parent.Core.Flux)
-local create = Flux.create
+local Purgare = require(script.Parent.Parent.Core.Purgare)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
+local create = Reactive.create
 export type Options = {
 	Title: string,
 	Content: string,
@@ -28,7 +28,7 @@ local corners: { [string]: Vector2 } = {
 	Bottom = Vector2.new(0.5, 1),
 	BottomRight = Vector2.new(1, 1),
 }
-local function stack(owner: Maid.Maid, view: Frame, position: Position?): Stack
+local function stack(owner: Purgare.Purgare, view: Frame, position: Position?): Stack
 	local holder = create(owner, "Frame", view, function(f: Frame)
 		f.Name = "Notifications"
 		f.BackgroundTransparency = 1
@@ -139,8 +139,8 @@ local function new(parent: UI.Scope, o: Options)
 			)
 		end
 		syncShadow()
-		s.owner:Give(card:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncShadow))
-		s.owner:Give(card:GetPropertyChangedSignal("Position"):Connect(syncShadow))
+		s.owner:Connect(card:GetPropertyChangedSignal("AbsoluteSize"), syncShadow)
+		s.owner:Connect(card:GetPropertyChangedSignal("Position"), syncShadow)
 		UI.paint(s, function(p)
 			shadow.BackgroundColor3 = p.Shadow
 			shadow.BackgroundTransparency = p.ShadowTransparency
@@ -181,20 +181,13 @@ local function new(parent: UI.Scope, o: Options)
 	local enter = UI.tween(s, card)
 	card.Position = s.ctx.stack.from
 	enter({ Position = UDim2.fromOffset(0, 0) }, Theme.Motion.Slide)
-	s.owner:Give(close.Activated:Connect(function()
+	s.owner:Connect(close.Activated, function()
 		s.owner:Destroy()
-	end))
+	end)
 	local duration = o.Duration or 4
 	if duration > 0 then
-		local pending = true
-		local timer = task.delay(duration, function()
-			pending = false
+		s.owner:Delay(duration, function()
 			s.owner:Destroy()
-		end)
-		s.owner:Give(function()
-			if pending then
-				task.cancel(timer)
-			end
 		end)
 	end
 	return {

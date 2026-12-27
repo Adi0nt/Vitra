@@ -95,7 +95,7 @@ local function new(parent: UI.Scope, o: Options)
 		sizeDivider()
 		footer.BackgroundColor3 = p.LayerFillAlt
 	end)
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeDivider))
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), sizeDivider)
 	local function run(config: Action)
 		if s.owner:IsDestroyed() then
 			return
@@ -116,20 +116,20 @@ local function new(parent: UI.Scope, o: Options)
 		local column = if count == 1 then 1 else i - 1
 		b.Size = UDim2.new(1 / slots, -math.round(trim), 0, UI.controlHeight())
 		b.Position = UDim2.new(column / slots, math.round(24 - column * (trim - 8)), 0.5, 0)
-		s.owner:Give(b.Activated:Connect(function()
+		s.owner:Connect(b.Activated, function()
 			run(entry.config)
-		end))
+		end)
 		if isDefault or not preferred then
 			preferred, preferredAction = b, entry.config
 		end
 	end
 	if o.Default then
 		-- A selected button already handles Enter itself.
-		s.owner:Give(input.InputBegan:Connect(function(key, processed)
+		s.owner:Connect(input.InputBegan, function(key, processed)
 			if not processed and key.KeyCode == Enum.KeyCode.Return and not guiService.SelectedObject then
 				run(preferredAction)
 			end
-		end))
+		end)
 	end
 	UI.trapFocus(s.owner, s.ctx, s.overlay :: Frame, function()
 		return preferred

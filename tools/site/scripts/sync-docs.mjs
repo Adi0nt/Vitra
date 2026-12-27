@@ -611,7 +611,7 @@ function main() {
 	const themingSec = section(readme, 2, 'Theming & Accent Colors');
 	const configSec = section(readme, 2, (t) => t.startsWith('Settings Persistence'), 'Settings Persistence');
 	const iconsSec = section(readme, 2, 'Icons, Motion & Engine Features');
-	const fluxSec = section(readme, 2, 'Flux, Sizing & Core Conventions');
+	const stateSec = section(readme, 2, 'State, Sizing & Core Conventions');
 	const devSec = section(readme, 2, 'Development, Building & Testing');
 	const demoSec = section(readme, 2, 'Demo Place');
 	const layoutSec = section(readme, 2, 'Project Layout');
@@ -789,13 +789,13 @@ function main() {
 			rootAnchors: [configSec.slug],
 		},
 		{
-			slug: 'flux-and-sizing',
-			title: 'Flux and sizing',
-			description: 'Embedded Flux reactivity, Maid lifecycle management, logical scaling and strict Luau conventions.',
+			slug: 'state-and-sizing',
+			title: 'State and sizing',
+			description: 'The Struere libraries inside Vitra, logical scaling and strict Luau conventions.',
 			srcFile: 'README.md',
 			shift: -1,
-			rawBody: fluxSec.body,
-			rootAnchors: [fluxSec.slug],
+			rawBody: stateSec.body,
+			rootAnchors: [stateSec.slug],
 		},
 		{
 			slug: 'winui-parity',

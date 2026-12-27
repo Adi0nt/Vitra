@@ -1,8 +1,8 @@
 --!strict
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
-local Flux = require(script.Parent.Parent.Core.Flux)
-local create = Flux.create
+local Reactive = require(script.Parent.Parent.Core.Reactive)
+local create = Reactive.create
 export type Options = {
 	Title: string,
 	Icon: string?,
@@ -29,7 +29,7 @@ local function switch(s: UI.Scope, name: string, o: SwitchOptions, inset: number
 	thumb.BackgroundTransparency = 0
 	thumb.AnchorPoint = Vector2.new(0.5, 0.5)
 	UI.round(s, thumb, "Pill")
-	local read, setValue = Flux.signal(o.Default == true)
+	local read, setValue = Reactive.signal(o.Default == true)
 	local move, cancelMove = UI.tween(s, thumb)
 	local travel = UI.transition(s.owner, if read() then 1 else 0, function(t)
 		thumb.Position = UDim2.new(0, 10 + math.round(20 * t), 0.5, 0)
@@ -98,25 +98,25 @@ local function switch(s: UI.Scope, name: string, o: SwitchOptions, inset: number
 			o.Callback(nextValue)
 		end
 	end
-	s.owner:Give(b.Activated:Connect(function()
+	s.owner:Connect(b.Activated, function()
 		set(not read())
-	end))
-	s.owner:Give(b.MouseEnter:Connect(function()
+	end)
+	s.owner:Connect(b.MouseEnter, function()
 		hover = true
 		paint()
-	end))
-	s.owner:Give(b.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(b.MouseLeave, function()
 		hover, down = false, false
 		paint()
-	end))
-	s.owner:Give(b.MouseButton1Down:Connect(function()
+	end)
+	s.owner:Connect(b.MouseButton1Down, function()
 		down = true
 		paint()
-	end))
-	s.owner:Give(b.MouseButton1Up:Connect(function()
+	end)
+	s.owner:Connect(b.MouseButton1Up, function()
 		down = false
 		paint()
-	end))
+	end)
 	return { button = b, state = state, align = align, read = read, set = set }
 end
 local function new(parent: UI.Scope, o: Options)
@@ -132,7 +132,7 @@ local function new(parent: UI.Scope, o: Options)
 		end
 	end
 	alignInline()
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(alignInline))
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), alignInline)
 	return {
 		SetValue = function(_, v: boolean)
 			control.set(v)
@@ -166,8 +166,8 @@ local function beside(s: UI.Scope, o: SwitchOptions)
 		button.AnchorPoint = Vector2.new(1, 0.5)
 		button.Position = UDim2.new(1, PAD - 16, if w < 350 then 0 else 0.5, if w < 350 then 20 else 0)
 	end
-	Flux.effect(s.owner, place)
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+	Reactive.effect(s.owner, place)
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), place)
 	return control
 end
 -- Adds the switch to the other control's handle. A row without one is always on.

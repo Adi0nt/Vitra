@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Virtual = require(script.Parent.Parent.Core.VirtualWindow)
@@ -47,32 +47,32 @@ local function new(
 			local active = selected(id)
 			selection(active, false, snap)
 		end
-		Flux.effect(sub.owner, function()
+		Reactive.effect(sub.owner, function()
 			paint(false)
 		end)
-		sub.owner:Give(row.Activated:Connect(function(event)
+		sub.owner:Connect(row.Activated, function(event)
 			if hooks and hooks.suppressed(event) then
 				return
 			end
 			activate(index)
-		end))
+		end)
 		local drag = hooks
 		if drag then
-			sub.owner:Give(row.InputBegan:Connect(function(event)
+			sub.owner:Connect(row.InputBegan, function(event)
 				drag.press(event, row, id)
-			end))
-			sub.owner:Give(function()
+			end)
+			sub.owner:Add(function()
 				drag.bound(row, nil)
 			end)
 		end
-		sub.owner:Give(toggle.Activated:Connect(function()
+		sub.owner:Connect(toggle.Activated, function()
 			if expand then
 				expand(index, nil)
 			end
-		end))
+		end)
 		local change = expand
 		if change then
-			sub.owner:Give(input.InputBegan:Connect(function(e)
+			sub.owner:Connect(input.InputBegan, function(e)
 				if
 					(gui.SelectedObject ~= row and gui.SelectedObject ~= toggle)
 					or s.ctx.popup
@@ -87,7 +87,7 @@ local function new(
 				elseif key == Enum.KeyCode.Left or key == Enum.KeyCode.DPadLeft then
 					change(index, false)
 				end
-			end))
+			end)
 		end
 		return function(i: number)
 			local item, depth, branch, open = entry(i)

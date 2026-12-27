@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Collection = require(script.Parent.Collection)
@@ -35,7 +35,7 @@ local function new(parent: UI.Scope, o: Options)
 	local known: { [string]: Node } = {}
 	local flat: { Node } = {}
 	local levels: { number } = {}
-	local selected, set = Flux.signal(if o.Default then { o.Default } else {} :: { string })
+	local selected, set = Reactive.signal(if o.Default then { o.Default } else {} :: { string })
 	local function key(n: Node): string
 		return n.Id or n.Title
 	end

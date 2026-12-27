@@ -1,6 +1,6 @@
 --!strict
 local input = game:GetService("UserInputService")
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 
@@ -36,8 +36,8 @@ local function new(parent: UI.Scope, o: Options)
 	end
 	local initLow = normalize(o.DefaultLow or min)
 	local initHigh = math.max(initLow, normalize(o.DefaultHigh or max))
-	local lowSig, setLow = Flux.signal(initLow)
-	local highSig, setHigh = Flux.signal(initHigh)
+	local lowSig, setLow = Reactive.signal(initLow)
+	local highSig, setHigh = Reactive.signal(initHigh)
 
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
 	local host = UI.frame(s, s.host, "RangeSlider", UDim2.new())
@@ -106,7 +106,7 @@ local function new(parent: UI.Scope, o: Options)
 		end
 	end
 	layoutRange()
-	s.owner:Give(host:GetPropertyChangedSignal("Size"):Connect(layoutRange))
+	s.owner:Connect(host:GetPropertyChangedSignal("Size"), layoutRange)
 	hit.Active = true
 	local bar = UI.frame(s, hit, "RangeTrack", UDim2.new(1, -4, 0, 4))
 	bar.AnchorPoint = Vector2.new(0, 0.5)
@@ -203,7 +203,7 @@ local function new(parent: UI.Scope, o: Options)
 		highThumb.ZIndex = if activeThumb == "high" then 3 else 2
 		updateTip()
 	end
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		local lo, hi = lowSig(), highSig()
 		local span = max - min
 		local r1 = if span > 0 then (lo - min) / span else 0
@@ -231,19 +231,19 @@ local function new(parent: UI.Scope, o: Options)
 			set(lowSig(), math.max(value, lowSig()))
 		end
 	end
-	s.owner:Give(lowThumb.MouseEnter:Connect(function()
+	s.owner:Connect(lowThumb.MouseEnter, function()
 		hoverThumb = "low"
 		updateDots()
-	end))
-	s.owner:Give(highThumb.MouseEnter:Connect(function()
+	end)
+	s.owner:Connect(highThumb.MouseEnter, function()
 		hoverThumb = "high"
 		updateDots()
-	end))
-	s.owner:Give(hit.MouseLeave:Connect(function()
+	end)
+	s.owner:Connect(hit.MouseLeave, function()
 		hoverThumb = nil
 		updateDots()
-	end))
-	s.owner:Give(hit.InputBegan:Connect(function(key)
+	end)
+	s.owner:Connect(hit.InputBegan, function(key: InputObject)
 		if
 			not dragInput
 			and (key.UserInputType == Enum.UserInputType.Touch or key.UserInputType == Enum.UserInputType.MouseButton1)
@@ -260,8 +260,8 @@ local function new(parent: UI.Scope, o: Options)
 			move(key)
 			updateDots()
 		end
-	end))
-	s.owner:Give(input.InputChanged:Connect(function(key)
+	end)
+	s.owner:Connect(input.InputChanged, function(key: InputObject)
 		local d = dragInput
 		if
 			d
@@ -275,8 +275,8 @@ local function new(parent: UI.Scope, o: Options)
 		then
 			move(key)
 		end
-	end))
-	s.owner:Give(input.InputEnded:Connect(function(key)
+	end)
+	s.owner:Connect(input.InputEnded, function(key: InputObject)
 		local d = dragInput
 		if
 			d
@@ -292,12 +292,12 @@ local function new(parent: UI.Scope, o: Options)
 			activeThumb = nil
 			updateDots()
 		end
-	end))
-	s.owner:Give(input.WindowFocusReleased:Connect(function()
+	end)
+	s.owner:Connect(input.WindowFocusReleased, function()
 		dragInput = nil
 		activeThumb = nil
 		updateDots()
-	end))
+	end)
 	UI.onDisabled(s, function()
 		dragInput, activeThumb, hoverThumb = nil, nil, nil
 		updateDots()

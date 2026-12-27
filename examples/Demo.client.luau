@@ -981,7 +981,7 @@ layoutSec:AddItemsRepeater({
 			stroke.Color = p.StrokeDefault
 		end
 		table.insert(demoPaint, paintChip)
-		scope.owner:Give(function()
+		scope.owner:Add(function()
 			local idx = table.find(demoPaint, paintChip)
 			if idx then
 				table.remove(demoPaint, idx)

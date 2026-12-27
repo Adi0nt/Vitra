@@ -1,5 +1,6 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
+local Motion = require(script.Parent.Parent.Core.Motion)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Virtual = require(script.Parent.Parent.Core.VirtualWindow)
@@ -151,7 +152,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		text.TextTruncate = Enum.TextTruncate.None
 		text.AutomaticSize = Enum.AutomaticSize.Y
 		text.Size = UDim2.new(1, -24, 0, 18)
-		Flux.create(s.owner, "UISizeConstraint", text, function(c: UISizeConstraint)
+		Reactive.create(s.owner, "UISizeConstraint", text, function(c: UISizeConstraint)
 			c.MaxSize = Vector2.new(360, 10000)
 		end)
 		setEmpty = function(heading: string?, message: string?)
@@ -180,16 +181,15 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		-- One screen pixel as a share of the header. An offset of 1 can round to two.
 		rule.Size = UDim2.fromScale(1, Theme.StrokeWidth / s.ctx.scale() / 32)
 	end)
-	local loading, setLoading = Flux.signal(o.Loading == true)
-	local anim: Tween? = nil
+	local loading, setLoading = Reactive.signal(o.Loading == true)
+	local anim: Motion.Stop? = nil
 	local function stop()
 		if anim then
-			anim:Cancel()
-			anim:Destroy()
+			anim()
 			anim = nil
 		end
 	end
-	s.owner:Give(stop)
+	s.owner:Add(stop)
 	local items: { Row } = o.Items or {}
 	local source = o.DataSource
 	local count = 0
@@ -213,7 +213,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			and (not o.Disabled or not o.Disabled(i, get(i)))
 	end
 	local widths: { [string]: number } = {}
-	local endColumn, setEndColumn = Flux.signal("")
+	local endColumn, setEndColumn = Reactive.signal("")
 	local manual: { [string]: number } = {}
 	local headers: { TextButton } = {}
 	local headings: { TextLabel } = {}
@@ -225,7 +225,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		hidden[c.Id] = c.Hidden == true or nil
 		sequence[j] = j
 	end
-	local selected, set = Flux.signal({} :: { [number]: boolean })
+	local selected, set = Reactive.signal({} :: { [number]: boolean })
 	local anchor, cursor = 1, 1
 	local extended = o.SelectionMode == "Extended"
 	-- Row identity lets a selection follow its rows through sorting and new results.
@@ -334,7 +334,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		clip.ClipsDescendants = true
 		local moving = UI.frame(sub, clip, "Moving", UDim2.fromScale(1, 1))
 		layers[fixed] = moving
-		sub.owner:Give(function()
+		sub.owner:Add(function()
 			layers[fixed] = nil
 		end)
 		return fixed, moving
@@ -441,19 +441,19 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end
 		local index = 0
 		local disabled = false
-		sub.owner:Give(function()
+		sub.owner:Add(function()
 			if mounted[index] == cells then
 				mounted[index] = nil
 			end
 		end)
 		if extended and o.DragSelect ~= false then
-			sub.owner:Give(row.MouseButton1Down:Connect(function()
+			sub.owner:Connect(row.MouseButton1Down, function()
 				dragged = false
 				if enabled(index) and not control() and not shift() then
 					selecting = index
 				end
-			end))
-			sub.owner:Give(row.MouseEnter:Connect(function()
+			end)
+			sub.owner:Connect(row.MouseEnter, function()
 				local start = selecting
 				if start and enabled(index) and (index ~= start or dragged) then
 					anchor = start
@@ -461,7 +461,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 					focusPointer()
 					selectRow(index, false, true)
 				end
-			end))
+			end)
 		end
 		local function paint(snap: boolean)
 			local p = UI.palette(s)
@@ -470,10 +470,10 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				cell.TextColor3 = if disabled then p.TextDisabled else UI.toneColor(p, tones[j])
 			end
 		end
-		Flux.effect(sub.owner, function()
+		Reactive.effect(sub.owner, function()
 			paint(false)
 		end)
-		sub.owner:Give(row.Activated:Connect(function(event)
+		sub.owner:Connect(row.Activated, function(event: InputObject)
 			if dragged and event and event.UserInputType == Enum.UserInputType.MouseButton1 then
 				dragged = false
 				return
@@ -521,8 +521,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 				last = index
 				time = now
 			end
-		end))
-		sub.owner:Give(row.InputBegan:Connect(function(event)
+		end)
+		sub.owner:Connect(row.InputBegan, function(event)
 			if groups[index] or disabled or event.UserInputType ~= Enum.UserInputType.MouseButton2 then
 				return
 			end
@@ -533,7 +533,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			if o.RowMenu then
 				Actions.menuFlyout(sub, { Position = pos, Items = o.RowMenu(index, get(index)) })
 			end
-		end))
+		end)
 		return function(i: number)
 			if editor and table.find(cells, editor.host :: TextLabel) then
 				cancelEdit()
@@ -641,12 +641,12 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			shell.Position = UDim2.fromOffset(-10, 1)
 			shell.Size = UDim2.new(1, 20, 1, -2)
 			box.Text = if data[id] == nil then "" else tostring(data[id])
-			sub.owner:Give(input.InputBegan:Connect(function(e)
+			sub.owner:Connect(input.InputBegan, function(e)
 				if e.KeyCode == Enum.KeyCode.Escape then
 					cancelEdit()
 				end
-			end))
-			sub.owner:Give(box.FocusLost:Connect(function(enter)
+			end)
+			sub.owner:Connect(box.FocusLost, function(enter)
 				if sub.owner:IsDestroyed() then
 					return
 				end
@@ -656,7 +656,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 					save(data, value, i)
 					refresh(true)
 				end
-			end))
+			end)
 			box:CaptureFocus()
 			return true
 		end
@@ -678,19 +678,19 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end)
 		rowFocus = ring
 	end
-	s.owner:Give(gui:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+	s.owner:Connect(gui:GetPropertyChangedSignal("SelectedObject"), function()
 		placeFocus()
 		if gui.SelectedObject == viewport then
 			task.defer(holdSelection)
 		end
-	end))
+	end)
 	local function pin()
 		offset = viewport.CanvasPosition.X / s.ctx.scale()
 		strip.Position = UDim2.fromOffset(-offset, 0)
 		alignLayers()
 		placeFocus()
 	end
-	s.owner:Give(viewport:GetPropertyChangedSignal("CanvasPosition"):Connect(pin))
+	s.owner:Connect(viewport:GetPropertyChangedSignal("CanvasPosition"), pin)
 	local budget = false
 	local extentOnly = false
 	local function layout()
@@ -1201,20 +1201,20 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		end, 12)
 		arrow.Position = UDim2.new(1, -24, 0, 10)
 		arrows[j] = arrow
-		s.owner:Give(button.Activated:Connect(function(event)
+		s.owner:Connect(button.Activated, function(event)
 			if not reorder.suppressed(event) then
 				sort(nil, c.Id)
 			end
-		end))
+		end)
 		if o.HeaderMenu ~= false then
-			s.owner:Give(button.InputBegan:Connect(function(e)
+			s.owner:Connect(button.InputBegan, function(e)
 				if e.UserInputType == Enum.UserInputType.MouseButton2 then
 					headerMenu(j, Vector2.new(e.Position.X, e.Position.Y))
 				end
-			end))
+			end)
 		end
 		if movable(j) then
-			s.owner:Give(button.InputBegan:Connect(function(e)
+			s.owner:Connect(button.InputBegan, function(e)
 				-- The resize grip owns the last few pixels.
 				local edge = button.AbsolutePosition.X + button.AbsoluteSize.X - 9 * s.ctx.scale()
 				if c.Resizable == false or e.Position.X < edge then
@@ -1222,7 +1222,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 						return dragColumn(j, start)
 					end)
 				end
-			end))
+			end)
 		end
 		if c.Resizable ~= false then
 			local grip = UI.ghostButton(s, button, "Resize_" .. c.Id, UDim2.new(0, 9, 1, 0))
@@ -1246,16 +1246,16 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			end
 			line.AnchorPoint = Vector2.new(0, 0.5)
 			line.Position = UDim2.new(0, 4, 0.5, 0)
-			Flux.effect(s.owner, paintEdge)
-			s.owner:Give(grip.MouseEnter:Connect(function()
+			Reactive.effect(s.owner, paintEdge)
+			s.owner:Connect(grip.MouseEnter, function()
 				over = true
 				paintEdge()
-			end))
-			s.owner:Give(grip.MouseLeave:Connect(function()
+			end)
+			s.owner:Connect(grip.MouseLeave, function()
 				over = false
 				paintEdge()
-			end))
-			s.owner:Give(grip.InputBegan:Connect(function(e)
+			end)
+			s.owner:Connect(grip.InputBegan, function(e)
 				if
 					e.UserInputType == Enum.UserInputType.MouseButton1
 					or e.UserInputType == Enum.UserInputType.Touch
@@ -1270,15 +1270,15 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 					gripId, gripTime = c.Id, now
 					drag = { id = c.Id, x = e.Position.X, width = widths[c.Id], event = e }
 				end
-			end))
+			end)
 		end
 	end
-	s.owner:Give(input.WindowFocusReleased:Connect(function()
+	s.owner:Connect(input.WindowFocusReleased, function()
 		drag = nil
 		selecting = nil
 		dragged = false
-	end))
-	s.owner:Give(input.InputChanged:Connect(function(e)
+	end)
+	s.owner:Connect(input.InputChanged, function(e: InputObject)
 		local d = drag
 		if
 			d
@@ -1292,23 +1292,23 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 		then
 			resize(nil, d.id, d.width + (e.Position.X - d.x) / s.ctx.scale())
 		end
-	end))
-	s.owner:Give(input.InputEnded:Connect(function(e)
+	end)
+	s.owner:Connect(input.InputEnded, function(e: InputObject)
 		if e.UserInputType == Enum.UserInputType.MouseButton1 then
 			selecting = nil
 		end
 		if drag and (e == drag.event or e.UserInputType == Enum.UserInputType.MouseButton1) then
 			drag = nil
 		end
-	end))
+	end)
 	-- Header ink follows the theme and the sorted column.
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		local p = UI.palette(s)
 		for j, heading in headings do
 			heading.TextColor3 = if arrows[j].Visible then p.TextPrimary else p.TextSecondary
 		end
 	end)
-	s.owner:Give(input.InputBegan:Connect(function(e)
+	s.owner:Connect(input.InputBegan, function(e)
 		if e.UserInputType == Enum.UserInputType.MouseButton1 or e.UserInputType == Enum.UserInputType.Touch then
 			keyboard = false
 			placeFocus()
@@ -1412,8 +1412,8 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			placeFocus()
 			task.defer(holdSelection)
 		end
-	end))
-	s.owner:Give(function()
+	end)
+	s.owner:Add(function()
 		if s.ctx.pointerFocus == viewport then
 			s.ctx.pointerFocus = nil
 		end
@@ -1421,21 +1421,16 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			gui.SelectedObject = nil
 		end
 	end)
-	s.owner:Give(header:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
-	Flux.effect(s.owner, function()
+	s.owner:Connect(header:GetPropertyChangedSignal("AbsoluteSize"), layout)
+	Reactive.effect(s.owner, function()
 		stop()
 		bar.Visible = loading()
 		empty.Visible = count == 0 and not bar.Visible
 		fill.Position = UDim2.fromScale(0.325, 0)
 		if loading() and (not s.ctx.continuousMotion or s.ctx.continuousMotion()) then
-			fill.Position = UDim2.fromScale(-0.35, 0)
-			local t = game:GetService("TweenService"):Create(
-				fill,
-				TweenInfo.new(1.4, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
-				{ Position = UDim2.fromScale(1, 0) }
-			)
-			anim = t
-			t:Play()
+			anim = Motion.loop(1.4, function(x)
+				fill.Position = UDim2.fromScale(-0.35 + 1.35 * x, 0)
+			end)
 		end
 	end)
 	refresh()
@@ -1472,7 +1467,7 @@ local function new(parent: UI.Scope, o: Options, decorate: Decorator?): Handle
 			end,
 			SetValue = assign,
 		})
-		s.owner:Give(function()
+		s.owner:Add(function()
 			config:Unregister(id)
 		end)
 	end

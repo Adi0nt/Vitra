@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local UI = require(script.Parent.Parent.Core.UI)
 local AutoSuggest = require(script.Parent.AutoSuggest)
 local Toggle = require(script.Parent.Toggle)
@@ -80,7 +80,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 	UI.pressChevron(s, b, arrow)
 	local items = table.clone(o.Values)
 	local suggestions: any = nil
-	local read, write = Flux.signal({} :: { string })
+	local read, write = Reactive.signal({} :: { string })
 	local function updateButtonText()
 		local selected = read()
 		if editable then
@@ -104,9 +104,9 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		end
 		b.Text = joined
 	end
-	Flux.effect(s.owner, updateButtonText)
+	Reactive.effect(s.owner, updateButtonText)
 	if o.Multi then
-		s.owner:Give(b:GetPropertyChangedSignal("Size"):Connect(updateButtonText))
+		s.owner:Connect(b:GetPropertyChangedSignal("Size"), updateButtonText)
 	end
 	local function apply(v: string | { string }, silent: boolean?)
 		local nextValues: { string } = {}
@@ -147,14 +147,10 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 	apply(o.Default or {}, true)
 	if box then
 		local field = box
-		local pending: thread? = nil
+		local blurKey = {}
 		local function cancel()
-			if pending then
-				task.cancel(pending)
-				pending = nil
-			end
+			s.owner:RemoveKey(blurKey)
 		end
-		s.owner:Give(cancel)
 		local function submit(text: string)
 			cancel()
 			local typed = string.match(text, "^%s*(.-)%s*$") or ""
@@ -178,22 +174,24 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 			OpenOnType = true,
 			QuerySubmitted = submit,
 		})
-		s.owner:Give(field.Focused:Connect(cancel))
-		s.owner:Give(field.FocusLost:Connect(function(enter)
+		s.owner:Connect(field.Focused, cancel)
+		s.owner:Connect(field.FocusLost, function(enter)
 			if enter then
 				return
 			end
-			cancel()
 			-- A click on a suggestion takes focus first, so give it a moment to land.
-			pending = task.delay(0.15, function()
-				pending = nil
-				if not s.owner:IsDestroyed() and not field:IsFocused() then
-					submit(field.Text)
-				end
-			end)
-		end))
+			s.owner:Set(
+				blurKey,
+				task.delay(0.15, function()
+					s.owner:DetachKey(blurKey)
+					if not s.owner:IsDestroyed() and not field:IsFocused() then
+						submit(field.Text)
+					end
+				end)
+			)
+		end)
 	end
-	s.owner:Give(b.Activated:Connect(function()
+	s.owner:Connect(b.Activated, function()
 		local offset = if o.Search then 40 else 0
 		local popWidth = math.max(180, math.round(anchor.AbsoluteSize.X / s.ctx.scale()))
 		-- Rows are 32px with a 4px gap, up to WinUI's 504px list.
@@ -215,7 +213,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		scroll.Position = UDim2.fromOffset(0, offset)
 		scroll.Size = UDim2.new(1, 0, 1, -offset)
 		local rows: { TextButton } = {}
-		local filter, setFilter = Flux.signal("")
+		local filter, setFilter = Reactive.signal("")
 		local empty = UI.label(pop, scroll, "No matches", true)
 		empty.Size = UDim2.new(1, 0, 0, 32)
 		empty.TextXAlignment = Enum.TextXAlignment.Center
@@ -260,7 +258,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 			if item == read()[1] then
 				pop.initialSelection = row
 			end
-			pop.owner:Give(row.Activated:Connect(function()
+			pop.owner:Connect(row.Activated, function()
 				if o.Multi then
 					local values = table.clone(read())
 					local index = table.find(values, item)
@@ -274,27 +272,27 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 					pop.owner:Destroy()
 					apply(item)
 				end
-			end))
+			end)
 		end
 		-- Open a long list at its current value.
 		if current and content > listHeight then
 			local revealed = false
-			pop.owner:Give(scroll:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
+			pop.owner:Connect(scroll:GetPropertyChangedSignal("AbsoluteCanvasSize"), function()
 				if not revealed and scroll.AbsoluteCanvasSize.Y > scroll.AbsoluteSize.Y then
 					revealed = true
 					scroll.CanvasPosition = Vector2.new(0, scrolled * s.ctx.scale())
 				end
-			end))
+			end)
 		end
 		if o.Search then
 			local search = UI.field(pop, pop.host, "Search", nil, true, nil, "search")
-			pop.owner:Give(search:GetPropertyChangedSignal("Text"):Connect(function()
+			pop.owner:Connect(search:GetPropertyChangedSignal("Text"), function()
 				setFilter(string.lower(search.Text))
 				scroll.CanvasPosition = Vector2.zero
-			end))
+			end)
 		end
-		Flux.effect(pop.owner, update)
-	end))
+		Reactive.effect(pop.owner, update)
+	end)
 	return Toggle.withSwitch({
 		SetValue = function(_, v: string | { string })
 			apply(v)

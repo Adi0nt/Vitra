@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local input = game:GetService("UserInputService")
@@ -17,22 +17,22 @@ local function track(
 )
 	local pointer: InputObject? = nil
 	local x, y = 0, 0
-	s.owner:Give(host.InputBegan:Connect(function(e)
+	s.owner:Connect(host.InputBegan, function(e: InputObject)
 		if not pointer and (e.UserInputType == T.Touch or e.UserInputType == T.MouseButton1) and begin() then
 			pointer = e
 			x = e.Position.X
 			y = e.Position.Y
 		end
-	end))
-	s.owner:Give(input.InputChanged:Connect(function(e)
+	end)
+	s.owner:Connect(input.InputChanged, function(e: InputObject)
 		local active = pointer
 		if
 			active and (active == e or (active.UserInputType == T.MouseButton1 and e.UserInputType == T.MouseMovement))
 		then
 			move((e.Position.X - x) / s.ctx.scale(), (e.Position.Y - y) / s.ctx.scale())
 		end
-	end))
-	s.owner:Give(input.InputEnded:Connect(function(e)
+	end)
+	s.owner:Connect(input.InputEnded, function(e: InputObject)
 		local active = pointer
 		if
 			active and (e == active or (active.UserInputType == T.MouseButton1 and e.UserInputType == T.MouseButton1))
@@ -40,13 +40,13 @@ local function track(
 			pointer = nil
 			finish(e.UserInputState == Enum.UserInputState.Cancel)
 		end
-	end))
-	s.owner:Give(input.WindowFocusReleased:Connect(function()
+	end)
+	s.owner:Connect(input.WindowFocusReleased, function()
 		if pointer then
 			pointer = nil
 			finish(true)
 		end
-	end))
+	end)
 end
 
 export type RepeatOptions = { Title: string, Callback: () -> (), Delay: number?, Interval: number?, Accent: boolean? }
@@ -56,17 +56,14 @@ local function repeatButton(parent: UI.Scope, o: RepeatOptions): UI.Handle
 	local button = UI.button(s, s.host, o.Title, o.Accent == true)
 	button.Position = UDim2.fromOffset(12, 10)
 	button.Size = UDim2.new(1, -24, 0, UI.controlHeight())
-	local timer: thread? = nil
+	local repeatKey = {}
 	local held: InputObject? = nil
 	local function stop()
 		held = nil
-		if timer then
-			task.cancel(timer)
-			timer = nil
-		end
+		s.owner:RemoveKey(repeatKey)
 	end
 	local function pulse()
-		timer = nil
+		s.owner:DetachKey(repeatKey)
 		if not held or s.owner:IsDestroyed() then
 			return
 		end
@@ -74,7 +71,7 @@ local function repeatButton(parent: UI.Scope, o: RepeatOptions): UI.Handle
 			stop()
 			return
 		end
-		timer = task.delay(math.max(0.03, o.Interval or 0.08), pulse)
+		s.owner:Set(repeatKey, task.delay(math.max(0.03, o.Interval or 0.08), pulse))
 		o.Callback()
 	end
 	local function start(e: InputObject)
@@ -82,15 +79,15 @@ local function repeatButton(parent: UI.Scope, o: RepeatOptions): UI.Handle
 			return
 		end
 		held = e
-		timer = task.delay(math.max(0, o.Delay or 0.4), pulse)
+		s.owner:Set(repeatKey, task.delay(math.max(0, o.Delay or 0.4), pulse))
 		o.Callback()
 	end
-	s.owner:Give(button.InputBegan:Connect(function(e)
+	s.owner:Connect(button.InputBegan, function(e: InputObject)
 		if e.UserInputType == T.MouseButton1 or e.UserInputType == T.Touch then
 			start(e)
 		end
-	end))
-	s.owner:Give(input.InputBegan:Connect(function(e)
+	end)
+	s.owner:Connect(input.InputBegan, function(e: InputObject)
 		if
 			gui.SelectedObject == button
 			and not input:GetFocusedTextBox()
@@ -99,8 +96,8 @@ local function repeatButton(parent: UI.Scope, o: RepeatOptions): UI.Handle
 		then
 			start(e)
 		end
-	end))
-	s.owner:Give(input.InputEnded:Connect(function(e)
+	end)
+	s.owner:Connect(input.InputEnded, function(e: InputObject)
 		local h = held
 		if
 			h
@@ -115,11 +112,11 @@ local function repeatButton(parent: UI.Scope, o: RepeatOptions): UI.Handle
 		then
 			stop()
 		end
-	end))
-	s.owner:Give(button.MouseLeave:Connect(stop))
+	end)
+	s.owner:Connect(button.MouseLeave, stop)
 	UI.onDisabled(s, stop)
-	s.owner:Give(input.WindowFocusReleased:Connect(stop))
-	s.owner:Give(stop)
+	s.owner:Connect(input.WindowFocusReleased, stop)
+	s.owner:Add(stop)
 	return {
 		Destroy = function(_)
 			s.owner:Destroy()
@@ -138,7 +135,7 @@ local function swipe(parent: UI.Scope, o: SwipeOptions): SwipeHandle
 	local panel = UI.frame(s, host, "SwipePanel", UDim2.fromScale(1, 1))
 	panel.ZIndex = 2
 	UI.surface(s, panel, Theme.Radius.Control)
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		panel.BackgroundColor3 = UI.palette(s).FlyoutFillDefault
 	end)
 	local face = UI.ghostButton(s, panel, "SwipeFace", UDim2.fromScale(1, 1))
@@ -169,10 +166,10 @@ local function swipe(parent: UI.Scope, o: SwipeOptions): SwipeHandle
 		local b = UI.button(s, host, v.Title, true)
 		b.Size = UDim2.new(0, width - 8, 1, -8)
 		b.Position = if isLeft then UDim2.fromOffset(4, 4) else UDim2.new(1, -width + 4, 0, 4)
-		s.owner:Give(b.Activated:Connect(function()
+		s.owner:Connect(b.Activated, function()
 			show(0, true)
 			v.Callback()
-		end))
+		end)
 		return b
 	end
 	if o.Left then
@@ -193,7 +190,7 @@ local function swipe(parent: UI.Scope, o: SwipeOptions): SwipeHandle
 	end, function(cancel)
 		show(if cancel then base elseif math.abs(offset) < width * 0.4 then 0 else math.sign(offset) * width, true)
 	end)
-	s.owner:Give(input.InputBegan:Connect(function(e)
+	s.owner:Connect(input.InputBegan, function(e: InputObject)
 		if gui.SelectedObject ~= face or s.ctx.popup then
 			return
 		end
@@ -204,7 +201,7 @@ local function swipe(parent: UI.Scope, o: SwipeOptions): SwipeHandle
 		elseif e.KeyCode == K.Escape then
 			show(0, true)
 		end
-	end))
+	end)
 	return {
 		Open = function(_, side)
 			show(if side == "Left" then width else -width, true)
@@ -268,21 +265,21 @@ local function zoom(parent: UI.Scope, o: ZoomOptions): ZoomHandle
 		local animate = if out then b else a
 		animate({ Position = UDim2.fromOffset(0, 40) }, Theme.Motion.Control)
 	end
-	s.owner:Give(toggle.Activated:Connect(function()
+	s.owner:Connect(toggle.Activated, function()
 		change(not out)
-	end))
-	s.owner:Give(s.host.InputChanged:Connect(function(e)
+	end)
+	s.owner:Connect(s.host.InputChanged, function(e)
 		if e.UserInputType == T.MouseWheel and (input:IsKeyDown(K.LeftControl) or input:IsKeyDown(K.RightControl)) then
 			change(e.Position.Z < 0)
 		end
-	end))
-	s.owner:Give(s.host.TouchPinch:Connect(function(_, scale)
+	end)
+	s.owner:Connect(s.host.TouchPinch, function(_, scale)
 		if scale < 0.8 then
 			change(true)
 		elseif scale > 1.2 then
 			change(false)
 		end
-	end))
+	end)
 	return {
 		Detail = detail,
 		Overview = overview,

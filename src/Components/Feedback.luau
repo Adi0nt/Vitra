@@ -1,13 +1,14 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
+local Motion = require(script.Parent.Parent.Core.Motion)
 local Theme = require(script.Parent.Parent.Core.Theme)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 
 local function watchMotion(s: UI.Scope, refresh: () -> ())
 	local continuousMotion = s.ctx.continuousMotion
 	if continuousMotion then
 		local last = continuousMotion()
-		Flux.effect(s.owner, function()
+		Reactive.effect(s.owner, function()
 			local enabled = continuousMotion()
 			if enabled ~= last then
 				last = enabled
@@ -19,35 +20,18 @@ end
 
 -- A repeating linear clock for indeterminate motion. It returns start and stop.
 local function loop(s: UI.Scope, seconds: number, apply: (number) -> ()): (() -> (), () -> ())
-	local clock = Flux.create(s.owner, "NumberValue", nil, function(v: NumberValue)
-		v.Value = 0
-	end)
-	local current: Tween? = nil
+	local current: Motion.Stop? = nil
 	local function stop()
 		if current then
-			current:Cancel()
-			current:Destroy()
+			current()
 			current = nil
 		end
 	end
-	s.owner:Give(stop)
-	s.owner:Give(clock.Changed:Connect(function()
-		if current then
-			apply(clock.Value)
-		end
-	end))
+	s.owner:Add(stop)
 	return function()
 		stop()
-		clock.Value = 0
-		local tween = game:GetService("TweenService"):Create(
-			clock,
-			TweenInfo.new(seconds, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
-			{ Value = 1 }
-		)
-		current = tween
-		tween:Play()
-	end,
-		stop
+		current = Motion.loop(seconds, apply)
+	end, stop
 end
 -- Close to the storyboards' cubic-bezier(0.4, 0, 0.6, 1).
 local function ease(x: number): number
@@ -101,7 +85,7 @@ local function progress(parent: UI.Scope, o: ProgressOptions)
 	label.Size = UDim2.new(0, 48, 1, 0)
 	label.Position = UDim2.new(1, -48, 0, 0)
 	label.TextXAlignment = Enum.TextXAlignment.Right
-	local state, setState = Flux.signal(o.State or "Normal" :: ProgressState)
+	local state, setState = Reactive.signal(o.State or "Normal" :: ProgressState)
 	UI.paint(s, function(p)
 		track.BackgroundColor3 = p.SliderTrack
 		fill.BackgroundColor3 = if state() == "Paused"
@@ -206,8 +190,8 @@ local function rating(parent: UI.Scope, o: RatingOptions)
 		return 112
 	end)
 	local initial = o.Default or 0
-	local read, write = Flux.signal(if initial == initial then math.clamp(math.round(initial), 0, 5) else 0)
-	local preview, point = Flux.signal(0)
+	local read, write = Reactive.signal(if initial == initial then math.clamp(math.round(initial), 0, 5) else 0)
+	local preview, point = Reactive.signal(0)
 	local function set(v: number)
 		if s.owner:IsDestroyed() or v ~= v then
 			return
@@ -234,23 +218,23 @@ local function rating(parent: UI.Scope, o: RatingOptions)
 			return icon
 		end
 		local empty, full = star(false), star(true)
-		Flux.effect(s.owner, function()
+		Reactive.effect(s.owner, function()
 			local count = if preview() > 0 then preview() else read()
 			empty.Visible = i > count
 			full.Visible = i <= count
 		end)
-		s.owner:Give(b.MouseEnter:Connect(function()
+		s.owner:Connect(b.MouseEnter, function()
 			point(i)
-		end))
-		s.owner:Give(b.MouseLeave:Connect(function()
+		end)
+		s.owner:Connect(b.MouseLeave, function()
 			if preview() == i then
 				point(0)
 			end
-		end))
-		s.owner:Give(b.Activated:Connect(function()
+		end)
+		s.owner:Connect(b.Activated, function()
 			point(0)
 			set(if read() == i then 0 else i)
-		end))
+		end)
 	end
 	return {
 		GetValue = function(_: unknown)
@@ -287,12 +271,12 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 		arc.AnchorPoint = Vector2.new(0.5, 0.5)
 		arc.Position = UDim2.fromScale(0.5, 0.5)
 		UI.round(s, arc, "Pill")
-		local stroke = Flux.create(s.owner, "UIStroke", arc, function(st: UIStroke)
+		local stroke = Reactive.create(s.owner, "UIStroke", arc, function(st: UIStroke)
 			st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 			st.Thickness = 4
 			(st :: any).BorderStrokePosition = (Enum :: any).BorderStrokePosition.Inner
 		end)
-		local grad: any = Flux.create(s.owner, "UIGradient", stroke, function(g: any)
+		local grad: any = Reactive.create(s.owner, "UIGradient", stroke, function(g: any)
 			UI.configureConical(g)
 			g.Rotation = -90
 			g.Transparency = NumberSequence.new({
@@ -323,11 +307,11 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 			local arc = UI.frame(s, clip, name .. "Arc", UDim2.fromOffset(24, 24))
 			arc.Position = UDim2.fromOffset(if right then -12 else 4, 4)
 			UI.round(s, arc, "Pill")
-			local stroke = Flux.create(s.owner, "UIStroke", arc, function(st: UIStroke)
+			local stroke = Reactive.create(s.owner, "UIStroke", arc, function(st: UIStroke)
 				st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 				st.Thickness = 4
 			end)
-			local grad = Flux.create(s.owner, "UIGradient", stroke, function(g: UIGradient)
+			local grad = Reactive.create(s.owner, "UIGradient", stroke, function(g: UIGradient)
 				g.Transparency = if right
 					then NumberSequence.new({
 						NumberSequenceKeypoint.new(0, 0),
@@ -401,7 +385,7 @@ local function progressRing(parent: UI.Scope, o: RingOptions)
 		host.Position = if hasDesc and w > 0 and w < 350 then UDim2.new(1, -16, 0, 29) else UDim2.new(1, -16, 0.5, 0)
 	end
 	alignInline()
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(alignInline))
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), alignInline)
 	if o.Default then
 		value = math.clamp(if o.Default == o.Default then o.Default else 0, 0, 100)
 	end

@@ -1,6 +1,6 @@
 --!strict
 local input = game:GetService("UserInputService")
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Layout = require(script.Parent.Parent.Core.WindowLayout)
@@ -47,18 +47,14 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 		UI.paintFlyout(p, suggestionsPanel, panelStroke)
 	end)
 
-	local openSig, setOpen = Flux.signal(false)
-	local matchesSig, setMatches = Flux.signal({} :: { string })
-	local rowOwner = s.owner:Fork()
-	local hideToken: thread? = nil
+	local openSig, setOpen = Reactive.signal(false)
+	local matchesSig, setMatches = Reactive.signal({} :: { string })
+	local rowOwner = s.owner:Extend()
+	local hideKey = {}
 	local suppressChange = false
 	local function cancelHide()
-		if hideToken then
-			task.cancel(hideToken)
-			hideToken = nil
-		end
+		s.owner:RemoveKey(hideKey)
 	end
-	s.owner:Give(cancelHide)
 	local function place()
 		if not overlay.Visible then
 			return
@@ -128,8 +124,7 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 		end
 	end
 	local function rebuildRows(list: { string })
-		rowOwner:Destroy()
-		rowOwner = s.owner:Fork()
+		rowOwner:Clean()
 		table.clear(marks)
 		highlighted = 0
 		scroll.CanvasPosition = Vector2.zero
@@ -147,15 +142,15 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 			local lbl = UI.label(sub, row, item, false)
 			lbl.Position = UDim2.fromOffset(10, 0)
 			lbl.Size = UDim2.new(1, -20, 1, 0)
-			rowOwner:Give(row.MouseButton1Down:Connect(function()
+			rowOwner:Connect(row.MouseButton1Down, function()
 				pick(item)
-			end))
-			rowOwner:Give(row.Activated:Connect(function()
+			end)
+			rowOwner:Connect(row.Activated, function()
 				pick(item)
-			end))
+			end)
 		end
 	end
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		local list = matchesSig()
 		local vis = openSig() and (#list > 0 or (o.ShowEmpty == true and box.Text ~= ""))
 		overlay.Visible = vis
@@ -164,18 +159,18 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 			place()
 		end
 	end)
-	s.owner:Give(shell:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
-	s.owner:Give(shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
-	s.owner:Give(s.ctx.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
-	s.owner:Give(box.Focused:Connect(function()
+	s.owner:Connect(shell:GetPropertyChangedSignal("AbsolutePosition"), place)
+	s.owner:Connect(shell:GetPropertyChangedSignal("AbsoluteSize"), place)
+	s.owner:Connect(s.ctx.view:GetPropertyChangedSignal("AbsoluteSize"), place)
+	s.owner:Connect(box.Focused, function()
 		cancelHide()
 		if o.OpenOnType then
 			return
 		end
 		setMatches(computeMatches(box.Text))
 		setOpen(true)
-	end))
-	s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(function()
+	end)
+	s.owner:Connect(box:GetPropertyChangedSignal("Text"), function()
 		if suppressChange then
 			return
 		end
@@ -185,8 +180,8 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 		if box:IsFocused() then
 			setOpen(true)
 		end
-	end))
-	s.owner:Give(box.FocusLost:Connect(function(enterPressed: boolean)
+	end)
+	s.owner:Connect(box.FocusLost, function(enterPressed: boolean)
 		if enterPressed then
 			cancelHide()
 			local choice = matchesSig()[highlighted]
@@ -199,14 +194,17 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 			return
 		end
 		cancelHide()
-		hideToken = task.delay(0.12, function()
-			hideToken = nil
-			if not s.owner:IsDestroyed() and not box:IsFocused() then
-				setOpen(false)
-			end
-		end)
-	end))
-	s.owner:Give(input.InputBegan:Connect(function(key)
+		s.owner:Set(
+			hideKey,
+			task.delay(0.12, function()
+				s.owner:DetachKey(hideKey)
+				if not s.owner:IsDestroyed() and not box:IsFocused() then
+					setOpen(false)
+				end
+			end)
+		)
+	end)
+	s.owner:Connect(input.InputBegan, function(key)
 		if not overlay.Visible then
 			return
 		end
@@ -222,7 +220,7 @@ local function attach(s: UI.Scope, box: TextBox, shell: Frame, o: Source)
 				)
 			end
 		end
-	end))
+	end)
 	return {
 		GetValue = function(_: unknown)
 			return value

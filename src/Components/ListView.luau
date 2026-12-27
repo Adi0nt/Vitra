@@ -1,6 +1,6 @@
 --!strict
 local Collection = require(script.Parent.Collection)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Reorder = require(script.Parent.Parent.Core.Reorder)
@@ -51,7 +51,7 @@ local function new(parent: UI.Scope, o: Options)
 		frame.Position = UDim2.fromOffset(8, topPad)
 		frame.AutomaticSize = Enum.AutomaticSize.Y
 		UI.list(s, frame, 4)
-		Flux.create(s.owner, "UIPadding", frame, function(p: UIPadding)
+		Reactive.create(s.owner, "UIPadding", frame, function(p: UIPadding)
 			p.PaddingBottom = UDim.new(0, 6)
 		end)
 		container = frame
@@ -59,8 +59,8 @@ local function new(parent: UI.Scope, o: Options)
 
 	local items = table.clone(o.Items)
 	local validIds: { [string]: boolean } = {}
-	local selectedSig, setSelected = Flux.signal({} :: { string })
-	local itemOwner = s.owner:Fork()
+	local selectedSig, setSelected = Reactive.signal({} :: { string })
+	local itemOwner = s.owner:Extend()
 	local rebuild: () -> ()
 
 	local function applySelection(raw: string | { string } | nil, silent: boolean?)
@@ -283,8 +283,7 @@ local function new(parent: UI.Scope, o: Options)
 			refresh(#items)
 			return
 		end
-		itemOwner:Destroy()
-		itemOwner = s.owner:Fork()
+		itemOwner:Clean()
 		table.clear(validIds)
 		table.clear(rowById)
 		table.clear(idOfRow)
@@ -305,9 +304,9 @@ local function new(parent: UI.Scope, o: Options)
 			rowById[id] = row
 			idOfRow[row] = id
 			if reorder then
-				itemOwner:Give(row.InputBegan:Connect(function(event)
+				itemOwner:Connect(row.InputBegan, function(event)
 					press(event, row, id)
-				end))
+				end)
 			end
 			local hover, down = UI.pointer(sub, row)
 			local function chosen(): boolean
@@ -360,7 +359,7 @@ local function new(parent: UI.Scope, o: Options)
 				end
 			end
 			layoutRow()
-			itemOwner:Give(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutRow))
+			itemOwner:Connect(row:GetPropertyChangedSignal("AbsoluteSize"), layoutRow)
 			local first = true
 			UI.paint(sub, function(p)
 				titleLbl.TextColor3 = if down() then p.TextSecondary else p.TextPrimary
@@ -371,7 +370,7 @@ local function new(parent: UI.Scope, o: Options)
 				end
 				first = false
 			end)
-			itemOwner:Give(row.Activated:Connect(function(event)
+			itemOwner:Connect(row.Activated, function(event)
 				if suppressed(event) then
 					return
 				end
@@ -387,7 +386,7 @@ local function new(parent: UI.Scope, o: Options)
 				else
 					applySelection(id)
 				end
-			end))
+			end)
 		end
 	end
 
@@ -402,7 +401,7 @@ local function new(parent: UI.Scope, o: Options)
 		end
 		-- Roblox can move the focus on the arrow press itself, so note the row as the modifiers go down.
 		local grabbed: string? = nil
-		s.owner:Give(input.InputBegan:Connect(function(event)
+		s.owner:Connect(input.InputBegan, function(event)
 			local key = event.KeyCode
 			local selected = gui.SelectedObject
 			local focused = if selected then idOfRow[selected] else nil
@@ -447,7 +446,7 @@ local function new(parent: UI.Scope, o: Options)
 			keep()
 			-- Roblox may also move the selection for the same key press.
 			task.defer(keep)
-		end))
+		end)
 	end
 	return {
 		GetOrder = function(_: unknown)

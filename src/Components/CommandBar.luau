@@ -107,10 +107,10 @@ local function new(parent: UI.Scope, o: Options): Handle
 		local btn = part.button
 		parts[cmd] = part
 		widths[i] = part.width
-		s.owner:Give(btn.Activated:Connect(function()
+		s.owner:Connect(btn.Activated, function()
 			UI.dismiss(s.ctx)
 			invoke(cmd)
-		end))
+		end)
 		buttons[i] = btn
 	end
 	local lastFit = -1
@@ -156,7 +156,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 			end
 		end
 	end
-	s.owner:Give(moreBtn.Activated:Connect(function()
+	s.owner:Connect(moreBtn.Activated, function()
 		if #overflow == 0 then
 			return
 		end
@@ -178,8 +178,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 			})
 		end
 		Actions.menuFlyout(s, { Anchor = moreBtn, Items = items })
-	end))
-	s.owner:Give(bar:GetPropertyChangedSignal("AbsoluteSize"):Connect(rebuild))
+	end)
+	s.owner:Connect(bar:GetPropertyChangedSignal("AbsoluteSize"), rebuild)
 	rebuild()
 	local function find(id: string): Command
 		return assert(byId[id], "Unknown command " .. id)
@@ -269,10 +269,10 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 			lbl.TextXAlignment = Enum.TextXAlignment.Center
 			lbl.Size = UDim2.fromScale(1, 1)
 		end
-		pop.owner:Give(btn.Activated:Connect(function()
+		pop.owner:Connect(btn.Activated, function()
 			pop.owner:Destroy()
 			cmd.Callback()
-		end))
+		end)
 		x += w + 2
 	end
 	-- Both states share one panel, so expanding never drops the primary commands,
@@ -339,11 +339,11 @@ local function flyout(parent: UI.Scope, o: FlyoutOptions): UI.Handle
 			resize(width, 44)
 		end
 	end
-	pop.owner:Give(moreBtn.Activated:Connect(function()
+	pop.owner:Connect(moreBtn.Activated, function()
 		expanded = not expanded
 		layout()
-	end))
-	pop.owner:Give(parent.ctx.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	end)
+	pop.owner:Connect(parent.ctx.view:GetPropertyChangedSignal("AbsoluteSize"), layout)
 	layout()
 	return {
 		Destroy = function(_self: unknown)

@@ -8,6 +8,7 @@ on:
       - 'README.md'
       - 'docs/**'
       - 'src/Core/Theme.luau'
+      - 'src/Core/Tingere.luau'
       - 'assets/fonts/**'
       - 'tools/site/**'
       - '.github/workflows/docs.yml'

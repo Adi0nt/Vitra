@@ -1,6 +1,6 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 
 export type BadgeKind = "Accent" | "Info" | "Success" | "Warning" | "Error"
@@ -21,7 +21,7 @@ local function badge(s: UI.Scope, host: GuiObject)
 	pill.ZIndex = 3
 	UI.round(s, pill, "Pill")
 	local stroke = UI.hairline(s.owner, pill, s.ctx.scale)
-	local label = Flux.create(s.owner, "TextLabel", pill, function(l: TextLabel)
+	local label = Reactive.create(s.owner, "TextLabel", pill, function(l: TextLabel)
 		l.Name = "BadgeText"
 		l.Size = UDim2.fromScale(1, 1)
 		l.BackgroundTransparency = 1
@@ -86,7 +86,7 @@ local function portrait(s: UI.Scope, host: GuiObject, size: number, name: string
 	letters.FontFace = Theme.Typography.SemiBoldFace
 	letters.TextSize = math.floor(size * 0.38)
 	local fallback = UI.glyph(s, avatar, "person", size / 4, size / 4, nil, size / 2)
-	local photo = Flux.create(s.owner, "ImageLabel", avatar, function(i: ImageLabel)
+	local photo = Reactive.create(s.owner, "ImageLabel", avatar, function(i: ImageLabel)
 		i.Name = "ProfilePhoto"
 		i.Size = UDim2.fromScale(1, 1)
 		i.BackgroundTransparency = 1
@@ -122,29 +122,25 @@ local function portrait(s: UI.Scope, host: GuiObject, size: number, name: string
 		refresh()
 	end
 	-- IsLoaded can change without a property signal for cached thumbnails.
-	local pending: thread? = nil
-	local function stopChecking()
-		if pending then
-			task.cancel(pending)
-			pending = nil
-		end
-	end
-	s.owner:Give(stopChecking)
+	local retryKey = {}
 	local function setImage(v: string?)
-		stopChecking()
+		s.owner:RemoveKey(retryKey)
 		photo.Image = v or ""
 		local function check(delaySeconds: number)
-			pending = nil
+			s.owner:DetachKey(retryKey)
 			refresh()
 			if photo.Image ~= "" and not photo.IsLoaded and delaySeconds <= 6.4 then
-				pending = task.delay(delaySeconds, function()
-					check(delaySeconds * 2)
-				end)
+				s.owner:Set(
+					retryKey,
+					task.delay(delaySeconds, function()
+						check(delaySeconds * 2)
+					end)
+				)
 			end
 		end
 		check(0.05)
 	end
-	s.owner:Give(photo:GetPropertyChangedSignal("IsLoaded"):Connect(refresh))
+	s.owner:Connect(photo:GetPropertyChangedSignal("IsLoaded"), refresh)
 	setName(name)
 	setImage(image)
 	return avatar, setName, setImage
@@ -226,10 +222,10 @@ local function info(parent: UI.Scope, o: BadgeOptions)
 		-- Padding on the row would pull the centered badge upward, so the label carries it.
 		title.Size = UDim2.new(1, -left - 56, 0, 20 + pad)
 	end
-	Flux.effect(s.owner, place)
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+	Reactive.effect(s.owner, place)
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), place)
 	UI.wrap(title)
-	Flux.create(s.owner, "UIPadding", title, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", title, function(p: UIPadding)
 		p.PaddingBottom = UDim.new(0, pad)
 	end)
 	s.host.AutomaticSize = Enum.AutomaticSize.Y

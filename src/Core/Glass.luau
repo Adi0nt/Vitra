@@ -1,15 +1,16 @@
 --!strict
 -- Optional camera-space approximation for the 3D scene behind Acrylic.
 -- A single near-focus band serves all visible Vitra windows on this client.
-local Maid = require(script.Parent.Maid)
-local Flux = require(script.Parent.Flux)
+local Purgare = require(script.Parent.Purgare)
+local Nuntiare = require(script.Parent.Nuntiare)
+local Reactive = require(script.Parent.Reactive)
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local UserInput = game:GetService("UserInputService")
 
 local surfaces: { [Frame]: boolean } = {}
-local session: Maid.Maid? = nil
+local session: Purgare.Purgare? = nil
 local owned: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 -- Studs from the near clipping plane to the panes. The near plane sits 0.1 to 0.5 studs
 -- out depending on the platform.
@@ -64,8 +65,8 @@ local function fit(camera: Camera, basis: CFrame, depth: number, gutter: Vector2
 	)
 end
 
-local function mount(owner: Maid.Maid, camera: Camera)
-	local effect = Flux.create(owner, "DepthOfFieldEffect", camera, function(v: DepthOfFieldEffect)
+local function mount(owner: Purgare.Purgare, camera: Camera)
+	local effect = Reactive.create(owner, "DepthOfFieldEffect", camera, function(v: DepthOfFieldEffect)
 		owned[v] = true
 		v.Name = "VitraGlass"
 		v.InFocusRadius = 0
@@ -74,7 +75,7 @@ local function mount(owner: Maid.Maid, camera: Camera)
 	end)
 	local panels: { [Frame]: { part: Part, mesh: BlockMesh } } = {}
 	for frame in surfaces do
-		local part = Flux.create(owner, "Part", effect, function(p: Part)
+		local part = Reactive.create(owner, "Part", effect, function(p: Part)
 			p.Name = "AcrylicPane"
 			p.Anchored = true
 			p.CanCollide = false
@@ -86,7 +87,7 @@ local function mount(owner: Maid.Maid, camera: Camera)
 			p.Transparency = 0.999
 			p.Size = Vector3.one * grain
 		end)
-		local mesh = Flux.create(owner, "BlockMesh", part, function(m: BlockMesh)
+		local mesh = Reactive.create(owner, "BlockMesh", part, function(m: BlockMesh)
 			m.Name = "AcrylicMesh"
 		end)
 		panels[frame] = { part = part, mesh = mesh }
@@ -121,39 +122,29 @@ local function mount(owner: Maid.Maid, camera: Camera)
 	place()
 	-- A game may move its camera in a PreRender listener that runs after this one, and
 	-- even a hundredth of a stud shows at this depth. Place the panes after them all.
-	owner:Give(RunService.PreRender:Connect(function()
+	owner:Connect(RunService.PreRender, function()
 		task.defer(place)
-	end))
+	end)
 end
 
-local function watch(owner: Maid.Maid)
-	local active: Maid.Maid? = nil
+local function watch(owner: Purgare.Purgare)
 	local function cameraChanged()
-		if active then
-			active:Destroy()
-			active = nil
-		end
 		local camera = Workspace.CurrentCamera
 		if not camera then
+			owner:RemoveKey("camera")
 			return
 		end
-		local scope = owner:Fork()
-		active = scope
-		local layer: Maid.Maid? = nil
+		local scope = owner:Extend("camera")
 		local function refresh()
-			if layer then
-				layer:Destroy()
-				layer = nil
-			end
 			if
 				UserInput.VREnabled
 				or Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
 				or camera:FindFirstChildOfClass("DepthOfFieldEffect")
 			then
+				scope:RemoveKey("layer")
 				return
 			end
-			local render = scope:Fork()
-			layer = render
+			local render = scope:Extend("layer")
 			local ok = pcall(mount, render, camera)
 			if not ok then
 				render:Destroy()
@@ -164,14 +155,14 @@ local function watch(owner: Maid.Maid)
 				refresh()
 			end
 		end
-		scope:Give(UserInput:GetPropertyChangedSignal("VREnabled"):Connect(refresh))
+		scope:Connect(UserInput:GetPropertyChangedSignal("VREnabled"), refresh)
 		for _, host in { camera, Lighting } do
-			scope:Give(host.ChildAdded:Connect(changed))
-			scope:Give(host.ChildRemoved:Connect(changed))
+			scope:Connect(host.ChildAdded, changed)
+			scope:Connect(host.ChildRemoved, changed)
 		end
 		refresh()
 	end
-	owner:Give(Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(cameraChanged))
+	owner:Connect(Workspace:GetPropertyChangedSignal("CurrentCamera"), cameraChanged)
 	cameraChanged()
 end
 
@@ -181,17 +172,19 @@ local function rebuild()
 		session = nil
 	end
 	if next(surfaces) then
-		local owner = Maid.new()
+		local owner = Purgare.new()
 		session = owner
-		watch(owner)
+		-- Keep the shared client-wide camera and render listeners owned by Vitra
+		-- so they survive if the script that opened the first Acrylic window is destroyed.
+		Nuntiare.runOwned(watch, owner)
 	end
 end
-local function attach(owner: Maid.Maid, frame: Frame)
+local function attach(owner: Purgare.Purgare, frame: Frame)
 	if not RunService or not RunService:IsClient() then
 		return
 	end
 	surfaces[frame] = true
-	owner:Give(function()
+	owner:Add(function()
 		surfaces[frame] = nil
 		rebuild()
 	end)

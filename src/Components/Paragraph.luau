@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 export type Alignment = "Left" | "Center" | "Right"
@@ -39,8 +39,8 @@ local function new(parent: UI.Scope, o: Options)
 	desc.TextXAlignment = align
 	desc.TextWrapped = true
 	desc.TextTruncate = Enum.TextTruncate.None
-	local readTitle, writeTitle = Flux.signal(o.Title)
-	local readDesc, writeDesc = Flux.signal(o.Description or "")
+	local readTitle, writeTitle = Reactive.signal(o.Title)
+	local readDesc, writeDesc = Reactive.signal(o.Description or "")
 	-- Heights are measured here instead of using AutomaticSize. After a window
 	-- resize Roblox can keep a stale zero-width measurement and wrap every
 	-- character onto its own line.
@@ -78,12 +78,12 @@ local function new(parent: UI.Scope, o: Options)
 		end
 		s.host.Size = UDim2.new(1, 0, 0, y + 2 * PADDING - 2)
 	end
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		title.Text = readTitle()
 		desc.Text = readDesc()
 		layout()
 	end)
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), layout)
 	return {
 		SetTitle = function(_, value: string)
 			writeTitle(value)

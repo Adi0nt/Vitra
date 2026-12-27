@@ -1,6 +1,6 @@
 --!strict
 local Splitter = require(script.Parent.Splitter)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 
@@ -52,14 +52,14 @@ local function new(parent: UI.Scope, o: Options)
 
 	local contentHost = UI.frame(s, wrap, "SplitContent", UDim2.fromScale(1, 1))
 	contentHost.ZIndex = 1
-	Flux.create(s.owner, "UIPadding", contentHost, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", contentHost, function(p: UIPadding)
 		p.PaddingLeft = UDim.new(0, if hasTitle then 12 else 44)
 		p.PaddingRight = UDim.new(0, 12)
 		p.PaddingTop = UDim.new(0, 10)
 		p.PaddingBottom = UDim.new(0, 10)
 	end)
 
-	local scrim = Flux.create(s.owner, "TextButton", wrap, function(b: TextButton)
+	local scrim = Reactive.create(s.owner, "TextButton", wrap, function(b: TextButton)
 		b.Name = "SplitScrim"
 		b.Text = ""
 		b.AutoButtonColor = false
@@ -90,7 +90,7 @@ local function new(parent: UI.Scope, o: Options)
 	local paneTop = if o.PaneTitle and o.PaneTitle ~= "" then 32 else 10
 	local paneContent = UI.frame(s, pane, "PaneContent", UDim2.new(1, -1, 1, -paneTop))
 	paneContent.Position = UDim2.fromOffset(0, paneTop)
-	Flux.create(s.owner, "UIPadding", paneContent, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", paneContent, function(p: UIPadding)
 		p.PaddingLeft = UDim.new(0, 10)
 		p.PaddingRight = UDim.new(0, 10)
 		p.PaddingBottom = UDim.new(0, 8)
@@ -166,14 +166,14 @@ local function new(parent: UI.Scope, o: Options)
 			o.Callback(v)
 		end
 	end
-	s.owner:Give(toggleBtn.Activated:Connect(function()
+	s.owner:Connect(toggleBtn.Activated, function()
 		setOpen(not isOpen)
-	end))
-	s.owner:Give(scrim.Activated:Connect(function()
+	end)
+	s.owner:Connect(scrim.Activated, function()
 		setOpen(false)
-	end))
-	s.owner:Give(wrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
-	Flux.effect(s.owner, layout)
+	end)
+	s.owner:Connect(wrap:GetPropertyChangedSignal("AbsoluteSize"), layout)
+	Reactive.effect(s.owner, layout)
 	if o.Resizable then
 		divider.Visible = false
 		Splitter.attach(

@@ -23,7 +23,7 @@ local function new(parent: UI.Scope, o: Options)
 	local rail = UI.frame(s, s.host, "BreadcrumbBar", UDim2.new(1, -28, 0, 32))
 	rail.Position = UDim2.fromOffset(14, if hasTitle then 34 else 8)
 	rail.ClipsDescendants = true
-	local itemOwner = s.owner:Fork()
+	local itemOwner = s.owner:Extend()
 	-- Crumbs carry 2px of padding and a 12px chevron with 2px on each side.
 	local CHEVRON, ELLIPSIS = 16, 20
 	local first = 0
@@ -54,8 +54,7 @@ local function new(parent: UI.Scope, o: Options)
 			return
 		end
 		first = start
-		itemOwner:Destroy()
-		itemOwner = s.owner:Fork()
+		itemOwner:Clean()
 		local sub: UI.Scope = { owner = itemOwner, ctx = s.ctx, host = rail }
 		local x = 0
 		local function crumb(name: string, width: number): (TextButton, () -> boolean, () -> boolean)
@@ -76,7 +75,7 @@ local function new(parent: UI.Scope, o: Options)
 				return if down() then p.TextTertiary elseif hover() then p.TextSecondary else p.TextPrimary
 			end, 16)
 			UI.tooltip(sub, button, "Show path")
-			itemOwner:Give(button.Activated:Connect(function()
+			itemOwner:Connect(button.Activated, function()
 				local hidden: { Actions.MenuItem } = {}
 				-- Nearest parent first, as in WinUI.
 				for i = start - 1, 1, -1 do
@@ -88,7 +87,7 @@ local function new(parent: UI.Scope, o: Options)
 					})
 				end
 				Actions.menuFlyout(s, { Anchor = button, AlignLeft = true, Items = hidden })
-			end))
+			end)
 			chevron()
 		end
 		for i = start, #items do
@@ -102,17 +101,17 @@ local function new(parent: UI.Scope, o: Options)
 			UI.paint(sub, function(p)
 				label.TextColor3 = if down() then p.TextTertiary elseif hover() then p.TextSecondary else p.TextPrimary
 			end)
-			itemOwner:Give(button.Activated:Connect(function()
+			itemOwner:Connect(button.Activated, function()
 				pick(i)
-			end))
+			end)
 			if not last then
 				chevron()
 			end
 		end
 	end
-	s.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	s.owner:Connect(rail:GetPropertyChangedSignal("AbsoluteSize"), function()
 		rebuild(false)
-	end))
+	end)
 	rebuild(true)
 	return {
 		GetItems = function(_: unknown)

@@ -27,7 +27,7 @@ More captures (Shortcuts, Practice, Schedule, Explore, combo box, CommandBarFlyo
 - **Zero-upload Fluent icons** — 90 embedded Microsoft Fluent System Icons masks (65 distinct symbols and 25 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
 - **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with layered backdrops and optional Studio acrylic previews.
 - **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), compact and minimal navigation modes, touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
-- **Reactive, lightweight core** — Uses the Flux 0.6.0 reactive graph for effects while `Maid` owns UI instances, connections, and timers directly.
+- **Built on [Struere](https://github.com/struere)** — Seven small libraries, all embedded in the one file, cover state (`Fluere`), cleanup (`Purgare`), signals (`Nuntiare`), animation (`Movere`), shortcuts and dragging (`Premere`), long lists (`Volvere`) and color (`Tingere`).
 - **Custom fonts** — Load Selawik, Segoe UI or any other `.ttf` or `.otf` file at runtime through the [sUNC](https://docs.sunc.io/) file functions, with text sizes matched automatically.
 - **Optional persistence** — Explicit `Vitra.Config` JSON save/load API with pluggable storage; Vitra never persists settings automatically.
 - **Strict Luau & offline tests** — Tested with Lune 0.11.1 (`Foundation`, `WindowLayout`, and full simulated `Window` + demo runs).
@@ -42,7 +42,7 @@ More captures (Shortcuts, Practice, Schedule, Explore, combo box, CommandBarFlyo
 - [Theming & Accent Colors](#theming--accent-colors)
 - [Settings Persistence (`Vitra.Config`)](#settings-persistence-vitraconfig)
 - [Icons, Motion & Engine Features](#icons-motion--engine-features)
-- [Flux, Sizing & Core Conventions](#flux-sizing--core-conventions)
+- [State, Sizing & Core Conventions](#state-sizing--core-conventions)
 - [Development, Building & Testing](#development-building--testing)
 - [Demo Place](#demo-place)
 - [Project Layout](#project-layout)
@@ -128,8 +128,9 @@ Only `Title` is required. Key options:
 - The window fits inside the safe area with a preferred minimum of `320 × 240 px`.
 - **PlayerList caveat:** When a window is maximized full-width in Roblox experiences with `Enum.CoreGuiType.PlayerList` enabled, Roblox's top-right PlayerList can overlap and intercept clicks on the caption controls. Hide `PlayerList` if full-width maximized windows are desired.
 - **Methods:** `AddStatusBar`, `AddTab`, `AddGroup`, `AddHeader`, `AddSeparator`, `SelectTab(index | title | tab)`, `GetSelectedTab`, `GetAppearance`, `ApplyAppearance`, `GetPalette`, `GetTransparencyEffects`, `SetTheme`, `GetTheme`, `SetAccent(color | ramp | nil)`, `GetAccent`, `GetResolvedAccent`, `SetAccentTitleBar`, `GetAccentTitleBar`, `SetTitle`, `SetVisible`, `IsVisible`, `SetMinimized`, `SetSidebarCollapsed`, `SetToggleKey(key | nil)`, `GetToggleKey`, `SetNotificationPosition`, `GetPlacement`, `SetPlacement`, `Notify`, `Dialog`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, `Flyout`, `AddAccelerator`, `GoBack`, `CanGoBack`, `Destroy`.
-- **Mount frames:** `window.Content` and `window.Navigation`. Closing destroys the window and its descendants.
-- **Exported Luau types:** `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `NavigationGroupOptions`, `NavigationGroupHandle`, `NavigationHeaderHandle`, `NavigationSeparatorHandle`, `SearchOptions`, `FlyoutOptions`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `WindowPlacement`, `NotificationPosition`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `LogViewOptions`, `LogViewHandle`, `LogEntry`, `LogLevel`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
+- **Signals (`Nuntiare` `"Snapshot"` mode):** `window.AppearanceChanged`, `window.PlacementChanged`, `window.TabChanged`, and `window.Destroying` (also exported as `Vitra.Nuntiare` and `Vitra.Signal<T...>`). Passing `AppearanceChanged` or `PlacementChanged` in `CreateWindow` options connects to the corresponding signal automatically.
+- **Mount frames:** `window.Content` and `window.Navigation`. Closing fires `window.Destroying` and destroys the window and its descendants.
+- **Exported Luau types:** `Purgare`, `Signal`, `Connection`, `DispatchMode`, `Palette`, `AccentRamp`, `BadgeKind`, `BadgeValue`, `TabOptions`, `TabHandle`, `NavigationGroupOptions`, `NavigationGroupHandle`, `NavigationHeaderHandle`, `NavigationSeparatorHandle`, `SearchOptions`, `FlyoutOptions`, `SectionHandle`, `WindowOptions`, `WindowHandle`, `WindowPlacement`, `NotificationPosition`, `SingleDropdownOptions`, `MultiDropdownOptions`, `ListViewItem`, `TreeNode`, `TabViewItemOptions`, `CommandItem`, `CommandBarHandle`, `MenuFlyoutItem`, `MenuFlyoutOptions`, `CommandBarFlyoutOptions`, `SplitViewOptions`, `InfoBarOptions`, `InfoBarHandle`, `ItemsRepeaterOptions`, `LogViewOptions`, `LogViewHandle`, `LogEntry`, `LogLevel`, `ConfigHandle`, `ConfigOptions`, `StorageAdapter`, and `SegmentedItem`.
 
 ### Window placement
 
@@ -290,7 +291,7 @@ Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names
 | `AddListView` | Optional `Title`, `Items` (`{ Id, Title, Description, Detail, Icon }`), `Multi`, `Default`, `Height`, `EmptyText`, `CanReorder`, `Reordered` | Selected id string or list of ids (`:GetSelected()`, `:SetSelected()`, `:SetItems()`, `:GetOrder()`) |
 | `AddTreeView` | Optional `Title`, `Nodes` (`{ Id, Title, Icon, Expanded, Children, HasChildren, LoadChildren }`), `Default` | Selected node id/title and node table (`:GetSelected()`, `:SetSelected()`, `:SetNodes()`) |
 | `AddGridView` / `AddFlipView` | `Title`, nonempty `Items` (`{ Id, Title, Icon?, Description? }`), `Default` (first ID if omitted; IDs unique). GridView also takes `CanReorder` and `Reordered` | Selected ID via `GetValue`, `SetValue`, and `Callback`. `:GetOrder()` returns the IDs. |
-| `AddItemsRepeater` | Optional `Title`, `Items`, `Layout` (`"Stack" \| "Wrap"`), `Gap`, `Height`, `ItemHeight`, `ItemWidth`, `MeasureItem`, `EmptyText`, `ItemBuilder` (`(scope, item, index) -> GuiObject?`) | Managed per item via forked `Maid` (`:GetItems()`, `:SetItems()`) |
+| `AddItemsRepeater` | Optional `Title`, `Items`, `Layout` (`"Stack" \| "Wrap"`), `Gap`, `Height`, `ItemHeight`, `ItemWidth`, `MeasureItem`, `EmptyText`, `ItemBuilder` (`(scope, item, index) -> GuiObject?`) | Managed per item via child `Purgare` (`:GetItems()`, `:SetItems()`) |
 | `AddPersonPicture` | `Title`, `Description`, `Image`, `Badge`, `BadgeKind` | Shows initials while loading or a person icon when blank. `:SetTitle`, `:SetDesc`, `:SetImage`, `:SetBadge`, `:GetBadge`. |
 | `AddInfoBadge` | `Title`, `Icon`, `Value` (`number \| "dot" \| nil`), `Kind` | Counts above 99 display as `99+`. `:SetValue(value, kind?)`, `:GetValue()`. |
 | `AddInfoBar` | `Content`, `Type`, `Closable`, `Closed` | `Closed` fires once on dismissal. `:SetTitle(title)`, `:SetContent(message)`, `:SetType(type)`, `:Close()`, `:Destroy()`. |
@@ -326,7 +327,7 @@ local save = window:AddAccelerator("Ctrl+S", function() end)
 save:Destroy()
 ```
 
-- A chord is a key name with optional `Ctrl`, `Shift` and `Alt`, such as `F5`, `Delete`, `Ctrl+Shift+N` or `Ctrl+1`.
+- A chord is a key name with optional `Ctrl`, `Shift` and `Alt`, such as `F5`, `Delete`, `Ctrl+Shift+N` or `Ctrl+1`. Short names such as `Esc`, `Del`, `PgUp` and `Enter` work too.
 - `Accelerator` on a command bar command, or on an action in a menu bar, drop-down button or split button, also works while the menu is closed, as long as the control is on screen. A disabled command ignores its chord.
 - `ContextFlyout` and `MenuFlyout` accelerators only work while their menu is open.
 - Chords are ignored while typing, while a dialog, menu or other popup is open, while a keybind is being recorded and while the window is hidden, minimized or unfocused. One key press runs one command, and the newest one on screen wins.
@@ -525,7 +526,7 @@ more.Content:AddSettingsCard({
 })
 ```
 
-Use `Trailing(frame, owner, paint)` to build a custom trailing control. Register instances and connections with `owner:Give` and call `paint(function(palette) ... end)` to keep colors current. A custom `window:Flyout` can supply `Paint(content, palette)` alongside `Build`. The picker, settings rows and color controls export Options and Handle types.
+Use `Trailing(frame, owner, paint)` to build a custom trailing control. Register instances, connections, and callbacks with `owner:Add` / `owner:Connect` and call `paint(function(palette) ... end)` to keep colors current. A custom `window:Flyout` can supply `Paint(content, palette)` alongside `Build`. The picker, settings rows and color controls export Options and Handle types.
 
 ### Custom fonts
 
@@ -653,14 +654,22 @@ At load time, Vitra probes [native shadows](https://devforum.roblox.com/t/463626
 - **`UIGradient.Type = Conical`** — Single-stroke `ProgressRing` updated via `Scale` (with dual-half clip fallback).
 - **`UIListLayout.Wraps`** and per-corner **`UICorner`** radii — Wrapping pills in `TagBox`/`ItemsRepeater` and attached window/`TabView` geometry.
 
-## Flux, Sizing & Core Conventions
+## State, Sizing & Core Conventions
 
-- **Flux & Maid:** Vitra embeds the reactive graph from [Flux 0.6.0](https://github.com/kohltastrophe/flux/releases/tag/v0.6.0). Flux scopes own reactive effects while `Maid` directly owns UI instances, disposal, input connections, and timers. `TweenService` drives transitions, and `Vitra.Creator` remains available for callers.
+- **Struere libraries:** Vitra embeds these in `src/Core`, unchanged:
+  - [Fluere](https://struere.github.io/fluere/) runs the reactive effects that paint the interface, through `Core/Reactive.luau`.
+  - [Purgare](https://struere.github.io/purgare/) owns instances, connections, child scopes and timers.
+  - [Nuntiare](https://struere.github.io/nuntiare/) provides the window signals.
+  - [Movere](https://struere.github.io/movere/) runs every animation, through `Core/Motion.luau`. All windows share one frame connection, which rests while nothing moves.
+  - [Premere](https://struere.github.io/premere/) parses and routes shortcuts, and recognizes drags in lists, tiles and column headings.
+  - [Volvere](https://struere.github.io/volvere/) works out which rows of a long list are on screen.
+  - [Tingere](https://struere.github.io/tingere/) provides the contrast and HSL math behind the themes.
+- `Vitra.Creator` remains available for callers.
 - **Logical scaling:** Desktop windows use the smaller safe-area ratio relative to 1920×1080, with a floor of `0.9×` and a cap of `1×`. Near-1080p safe areas (ratio ≥ 0.94) use native pixels. A larger Player window therefore keeps the same control sizes as a near-1080p Studio viewport. Touch-only screens retain automatic scaling up to `1.5×`. Set `Scale = 1` for fixed native pixels on any viewport, or choose a fixed scale from `0.65` to `2`.
-- **Strict Luau:** All modules under `src/` use `--!strict`, except `src/Core/Fonts.luau`, which calls functions that Roblox does not define. The generated `src/Core/FluxRuntime.luau` and compact standalone `dist/Vitra.luau` disable type checking because the embedded Flux runtime strips internal types.
+- **Strict Luau:** All modules under `src/` use `--!strict`, except `src/Core/Fonts.luau` (which calls sUNC functions not defined by Roblox) and some of the embedded libraries, which export strict public types over `--!native` internals. The compact standalone `dist/Vitra.luau` disables type checking.
 
 ```luau
-local owner = Vitra.Maid.new()
+local owner = Vitra.Purgare.new()
 local surface = Vitra.Creator.new(owner, function()
     return Instance.new("Frame")
 end, screenGui, function(frame: Frame)
@@ -668,14 +677,14 @@ end, screenGui, function(frame: Frame)
     frame.BorderSizePixel = 0
 end)
 
-owner:Give(surface.InputBegan:Connect(function(input)
+owner:Connect(surface.InputBegan, function(input: InputObject)
     print(input.UserInputType)
-end))
+end)
 
 owner:Destroy()
 ```
 
-Read the frozen palette with `window:GetPalette()`. `owner:Fork()` creates an independently disposable child maid. `Destroy` runs tasks in reverse order and immediately cleans tasks added after destruction. Cleanup callbacks should be synchronous, and `Creator` factories must return a fresh unparented instance.
+Read the frozen palette with `window:GetPalette()`. `owner:Extend(key?)` creates an independently disposable (or keyed) child cleaner, and `owner:Clean()` resets a cleaner for reuse without reallocating it. `Destroy` runs tasks in reverse order with error isolation and immediately cleans tasks added after destruction. Cleanup callbacks should be synchronous, and `Creator` factories must return a fresh unparented instance.
 
 ## Development, Building & Testing
 
@@ -683,7 +692,7 @@ Tool versions are pinned in [`rokit.toml`](rokit.toml) (`lune 0.11.1`, `darklua 
 
 ```bash
 rokit install                               # Install pinned tools (once)
-lune run tests/Foundation.luau              # Themes, contrast (729 colors/theme), icons, Config, Maid
+lune run tests/Foundation.luau              # Themes, contrast (729 colors/theme), icons, Config, Purgare
 lune run tests/WindowLayout.luau            # Window sizing, scaling, and pixel snapping
 lune run tests/Window.luau                  # Simulated input, controls, theme switch, cleanup, full demo
 lune run tools/bundle.luau                  # Rebuild dist/Vitra.luau and dist/Vitra.rbxm
@@ -692,7 +701,7 @@ rojo build demo.project.json -o VitraDemo.rbxl
 ```
 
 - Always edit `src/`, never `dist/`. `tools/bundle.luau` uses the pinned Darklua config to preserve Luau type exports, compiles the generated output, and verifies `dist/Vitra.rbxm` contains a single childless `ModuleScript` with identical source.
-- To regenerate `src/Core/FluxRuntime.luau` (hash-verified against upstream), run `python tools/vendor-flux.py`, then rerun `lune run tools/bundle.luau`.
+- The Struere libraries are pinned in `tools/vendor.luau` with a checksum each. Do not edit them here. `lune run tools/vendor.luau` downloads them again, and `lune run tools/vendor.luau check` verifies the copies in `src/Core`.
 - Offline tests simulate synchronous signals and instant tweens; verify rendering, animation timing, and real device input in Roblox Studio.
 
 ### Documentation site
@@ -753,7 +762,7 @@ Vitra/
     Export-WindowsAccent.ps1
     FluentIcons.LICENSE
     icons.cjs
-    vendor-flux.py
+    vendor.luau                 Pinned Struere libraries
     site/                       Documentation site (Astro Starlight)
   src/
     init.luau                   ModuleScript entry point & exported types
@@ -763,14 +772,20 @@ Vitra/
       VirtualWindow.luau
       Config.luau
       Creator.luau
-      Flux.luau
       Fonts.luau                Font files through the sUNC functions
-      FluxRuntime.luau          Generated Flux 0.6.0 subset (MIT)
+      Fluere.luau               Struere: reactive state (MIT)
       IconMasks.luau            Generated Fluent icon masks (MIT)
       JsonText.luau
-      Maid.luau
+      Motion.luau               Animations on Movere
+      Movere.luau               Struere: tweens and springs (MIT)
+      Nuntiare.luau             Struere: signals (MIT)
+      Premere.luau              Struere: shortcuts and drags (MIT)
+      Purgare.luau              Struere: cleanup (MIT)
+      Reactive.luau             Signals and effects on Fluere
       Theme.luau
+      Tingere.luau              Struere: color (MIT)
       UI.luau
+      Volvere.luau              Struere: virtual lists (MIT)
       WindowLayout.luau
     Components/
       Actions.luau              AutoSuggest.luau          BreadcrumbBar.luau
@@ -795,7 +810,7 @@ Vitra/
 ## Third-Party Notices
 
 - **[Microsoft Fluent System Icons](https://github.com/microsoft/fluentui-system-icons)** — MIT License ([`tools/FluentIcons.LICENSE`](tools/FluentIcons.LICENSE)).
-- **[Flux 0.6.0](https://github.com/kohltastrophe/flux/releases/tag/v0.6.0)** — MIT License (notice embedded in [`src/Core/FluxRuntime.luau`](src/Core/FluxRuntime.luau)).
+- **[Struere](https://github.com/struere)** — Purgare 0.1.0, Nuntiare 0.3.0, Fluere 0.1.0, Movere 0.1.0, Premere 0.1.0, Volvere 0.1.0 and Tingere 0.1.0, all MIT License.
 - **[Selawik 1.01](https://github.com/microsoft/Selawik)** — SIL Open Font License 1.1 ([`assets/fonts/LICENSE.txt`](assets/fonts/LICENSE.txt)). It is not part of the library file.
 - The editor themes use the published colors of [Dracula](https://draculatheme.com), [Nord](https://www.nordtheme.com), [Gruvbox](https://github.com/morhetz/gruvbox), [Catppuccin](https://github.com/catppuccin/palette), [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme), [One Dark](https://github.com/atom/one-dark-syntax), [Monokai](https://github.com/textmate/monokai.tmbundle), [GitHub](https://github.com/primer/github-vscode-theme), [Rosé Pine](https://rosepinetheme.com) and [Solarized](https://ethanschoonover.com/solarized/). Windows XP and Windows Vista are approximations and contain no Microsoft assets. None of these projects or companies made or endorsed Vitra.
 - Window reference scaling is inspired by [Fluent Renewed](https://github.com/ActualMasterOogway/Fluent-Renewed/blob/main/src/init.luau).

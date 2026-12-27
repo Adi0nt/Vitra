@@ -1,6 +1,6 @@
 --!strict
 local input = game:GetService("UserInputService")
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local Layout = require(script.Parent.Parent.Core.WindowLayout)
@@ -89,9 +89,9 @@ local function new(parent: UI.Scope, o: Options)
 		return p.TextSecondary
 	end, 16)
 	UI.tooltip(s, close, "Close tip")
-	s.owner:Give(close.Activated:Connect(function()
+	s.owner:Connect(close.Activated, function()
 		s.owner:Destroy()
-	end))
+	end)
 
 	if hasButtons then
 		local primary = o.Primary
@@ -101,7 +101,7 @@ local function new(parent: UI.Scope, o: Options)
 			local btn = UI.button(s, card, cfg.Title, isPrimary, 8, 8)
 			btn.Size = if both then UDim2.new(0.5, -16, 0, 32) else UDim2.new(1, -24, 0, 32)
 			btn.Position = UDim2.new(xScale, xOffset, 1, -44)
-			s.owner:Give(btn.Activated:Connect(function()
+			s.owner:Connect(btn.Activated, function()
 				if s.owner:IsDestroyed() then
 					return
 				end
@@ -109,7 +109,7 @@ local function new(parent: UI.Scope, o: Options)
 				if cfg.Callback then
 					cfg.Callback()
 				end
-			end))
+			end)
 		end
 		if primary then
 			addBtn(primary, true, 0, 12)
@@ -183,30 +183,30 @@ local function new(parent: UI.Scope, o: Options)
 			card.Position = goal
 		end
 	end
-	Flux.effect(s.owner, place)
-	s.owner:Give(s.ctx.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+	Reactive.effect(s.owner, place)
+	s.owner:Connect(s.ctx.view:GetPropertyChangedSignal("AbsoluteSize"), place)
 	if o.Anchor then
-		s.owner:Give(o.Anchor:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
-		s.owner:Give(o.Anchor:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+		s.owner:Connect(o.Anchor:GetPropertyChangedSignal("AbsolutePosition"), place)
+		s.owner:Connect(o.Anchor:GetPropertyChangedSignal("AbsoluteSize"), place)
 		-- A tip about something on a page closes when that page does.
 		local anchor = o.Anchor
 		local node: Instance? = anchor
 		while node and node ~= s.ctx.view do
 			if node:IsA("GuiObject") then
-				s.owner:Give(node:GetPropertyChangedSignal("Visible"):Connect(function()
+				s.owner:Connect(node:GetPropertyChangedSignal("Visible"), function()
 					if not UI.visibleIn(anchor, s.ctx.view) then
 						s.owner:Destroy()
 					end
-				end))
+				end)
 			end
 			node = node.Parent
 		end
 	end
-	s.owner:Give(input.InputBegan:Connect(function(key)
+	s.owner:Connect(input.InputBegan, function(key)
 		if key.KeyCode == Enum.KeyCode.Escape then
 			s.owner:Destroy()
 		end
-	end))
+	end)
 	return {
 		Destroy = function(_: unknown)
 			s.owner:Destroy()

@@ -36,7 +36,7 @@ const EXPECTED_ROUTES = [
 	'custom-fonts/index.html',
 	'icons-and-motion/index.html',
 	'saving-settings/index.html',
-	'flux-and-sizing/index.html',
+	'state-and-sizing/index.html',
 	'winui-parity/index.html',
 	'development/index.html',
 	'credits/index.html',

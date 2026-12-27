@@ -1,6 +1,6 @@
 --!strict
 local Virtual = require(script.Parent.Parent.Core.VirtualWindow)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 local textService = game:GetService("TextService")
@@ -78,9 +78,9 @@ local function new(parent: UI.Scope, o: Options): Handle
 		part.button.AnchorPoint = Vector2.new(1, 0)
 		part.button.Position = UDim2.new(1, -right, 0, 0)
 		right += part.width + 4
-		s.owner:Give(part.button.Activated:Connect(function()
+		s.owner:Connect(part.button.Activated, function()
 			run()
-		end))
+		end)
 		return part
 	end
 	local clear: UI.CommandButton? = nil
@@ -120,7 +120,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 	type Filter = { button: TextButton, label: TextLabel, select: (boolean, boolean?) -> (), dim: (boolean) -> () }
 	local filters: { [Level]: Filter } = {}
 	for _, level in LEVELS do
-		local on, setOn = Flux.signal(true)
+		local on, setOn = Reactive.signal(true)
 		local button, select = UI.ghostButton(s, bar, "Show" .. NAMES[level], UDim2.fromOffset(60, 36))
 		local color = levelColor(level)
 		UI.icon(s, button, ICONS[level], 8, 10, function(p)
@@ -170,9 +170,9 @@ local function new(parent: UI.Scope, o: Options): Handle
 		render(true)
 	end
 	for _, level in LEVELS do
-		s.owner:Give(filters[level].button.Activated:Connect(function()
+		s.owner:Connect(filters[level].button.Activated, function()
 			setLevel(level, not visible[level])
-		end))
+		end)
 	end
 
 	-- Messages -----------------------------------------------------------------------------------
@@ -193,7 +193,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 	empty.Size = UDim2.fromScale(1, 1)
 
 	local function makeLine(sub: UI.Scope, frame: Frame): Virtual.Bind
-		local level, setShownLevel = Flux.signal("Info" :: Level)
+		local level, setShownLevel = Reactive.signal("Info" :: Level)
 		local plate = UI.frame(sub, frame, "Line", UDim2.new(1, 0, 1, -2))
 		UI.round(sub, plate, Theme.Radius.Control)
 		local icons: { [Level]: GuiObject } = {}
@@ -250,7 +250,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 			table.clear(heights)
 		end
 		local kept: { [string]: number } = {}
-		local offsets = { [0] = 0 }
+		local lines: { number } = {}
 		for i, entry in shown do
 			local meta = note(entry)
 			local reserve = if meta == "" then 0 else UI.textWidth(meta, Theme.Typography.CaptionSize) + 8
@@ -261,10 +261,10 @@ local function new(parent: UI.Scope, o: Options): Handle
 				line = math.max(LINE, textService:GetTextSize(entry.Text, TEXT_SIZE, Enum.Font.Code, room).Y + 14)
 			end
 			kept[key] = line
-			offsets[i] = offsets[i - 1] + math.ceil(line)
+			lines[i] = math.ceil(line)
 		end
 		heights = kept
-		return offsets
+		return lines
 	end
 
 	-- The view follows new messages until the player scrolls up, and again once they are back at the
@@ -284,8 +284,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 		follow(true)
 		window.scroll(#shown)
 	end
-	s.owner:Give(newest.Activated:Connect(toNewest))
-	s.owner:Give(view:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	s.owner:Connect(newest.Activated, toNewest)
+	s.owner:Connect(view:GetPropertyChangedSignal("CanvasPosition"), function()
 		local y = view.CanvasPosition.Y
 		if y + view.AbsoluteSize.Y >= view.AbsoluteCanvasSize.Y - 8 * s.ctx.scale() then
 			follow(true)
@@ -293,15 +293,15 @@ local function new(parent: UI.Scope, o: Options): Handle
 			follow(false)
 		end
 		lastY = y
-	end))
+	end)
 	-- Roblox applies a taller canvas after the change, so the end can only be reached then.
-	s.owner:Give(view:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
+	s.owner:Connect(view:GetPropertyChangedSignal("AbsoluteCanvasSize"), function()
 		local extent = view.AbsoluteCanvasSize.Y
 		if following and extent ~= lastExtent then
 			window.scroll(#shown)
 		end
 		lastExtent = extent
-	end))
+	end)
 
 	local function place()
 		window.refresh(#shown, nil, false, false, measure())
@@ -336,12 +336,12 @@ local function new(parent: UI.Scope, o: Options): Handle
 		place()
 	end
 	render()
-	s.owner:Give(bar:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutFilters))
-	s.owner:Give(view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	s.owner:Connect(bar:GetPropertyChangedSignal("AbsoluteSize"), layoutFilters)
+	s.owner:Connect(view:GetPropertyChangedSignal("AbsoluteSize"), function()
 		if viewWidth() ~= measuredWidth then
 			place()
 		end
-	end))
+	end)
 
 	return {
 		SetItems = function(_, nextItems)

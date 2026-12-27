@@ -1,7 +1,7 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 
 export type CheckOptions = { Title: string, Default: boolean?, Callback: ((boolean) -> ())? }
 export type RadioOptions = { Title: string, Values: { string }, Default: string?, Callback: ((string) -> ())? }
@@ -34,7 +34,7 @@ local function choice(
 	-- The bottom padding is part of the label, so the first line stays level with the mark.
 	label.Size = UDim2.new(1, -44, 0, 26)
 	UI.wrap(label)
-	Flux.create(s.owner, "UIPadding", label, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", label, function(p: UIPadding)
 		p.PaddingBottom = UDim.new(0, 6)
 	end)
 	if radio then
@@ -64,16 +64,16 @@ local function choice(
 		local box = UI.checkBox(s, b, "CheckMark", Theme.Radius.Control, selected, hover, down)
 		box.Position = UDim2.fromOffset(8, 6)
 	end
-	s.owner:Give(b.Activated:Connect(function()
+	s.owner:Connect(b.Activated, function()
 		selectValue()
-	end))
+	end)
 end
 
 local function check(parent: UI.Scope, o: CheckOptions)
 	local s = UI.row(parent, o.Title, 0)
 	-- The box shares a column with the icons of the rows around it.
 	stack(s, ((s.height or Theme.Row.Item) - 32) / 2, 10)
-	local read, write = Flux.signal(o.Default == true)
+	local read, write = Reactive.signal(o.Default == true)
 	local function set(value: boolean)
 		if s.owner:IsDestroyed() or value == read() then
 			return
@@ -117,7 +117,7 @@ local function radio(parent: UI.Scope, o: RadioOptions)
 	heading.Size = UDim2.new(1, -16, 0, 20)
 	UI.wrap(heading)
 	heading.FontFace = Theme.Typography.SemiBoldFace
-	local read, write = Flux.signal(initial)
+	local read, write = Reactive.signal(initial)
 	local function set(v: string)
 		if s.owner:IsDestroyed() or not valid[v] or read() == v then
 			return

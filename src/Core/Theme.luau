@@ -1,4 +1,5 @@
 --!strict
+local Tingere = require(script.Parent.Tingere)
 local rgb = Color3.fromRGB
 
 -- Matches the seven UIColorType accent values exposed by Windows UISettings.
@@ -294,13 +295,7 @@ end
 local current = { __index = typography(builderSans, 1) }
 local typeRamp: typeof(typography("", 1)) = table.freeze(setmetatable({}, current)) :: any
 
-local function linearize(c: number): number
-	return if c <= 0.04045 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
-end
-
-local function luminance(c: Color3): number
-	return 0.2126 * linearize(c.R) + 0.7152 * linearize(c.G) + 0.0722 * linearize(c.B)
-end
+local luminance, contrastRatio = Tingere.luminance, Tingere.contrastRatio
 
 -- Match a luminance along the source hue's black-to-color-to-white ramp.
 -- Starting at the most saturated point avoids washing out deep custom colors.
@@ -328,43 +323,6 @@ local function shade(source: Color3, target: number): Color3
 		end
 	end
 	return low:Lerp(high, 0.5)
-end
-
-local function toHSL(c: Color3): (number, number, number)
-	local mx, mn = math.max(c.R, c.G, c.B), math.min(c.R, c.G, c.B)
-	local l = (mx + mn) * 0.5
-	local d = mx - mn
-	if d == 0 then
-		return 0, 0, l
-	end
-	local s = if l > 0.5 then d / (2 - mx - mn) else d / (mx + mn)
-	local h = if mx == c.R then ((c.G - c.B) / d) % 6 elseif mx == c.G then (c.B - c.R) / d + 2 else (c.R - c.G) / d + 4
-	return h / 6, s, l
-end
-
-local function fromHSL(h: number, s: number, l: number): Color3
-	if s == 0 then
-		return Color3.new(l, l, l)
-	end
-	local q = if l < 0.5 then l * (1 + s) else l + s - l * s
-	local p = 2 * l - q
-	local function channel(t: number): number
-		t %= 1
-		if t < 1 / 6 then
-			return p + (q - p) * 6 * t
-		elseif t < 1 / 2 then
-			return q
-		elseif t < 2 / 3 then
-			return p + (q - p) * (2 / 3 - t) * 6
-		end
-		return p
-	end
-	return Color3.new(channel(h + 1 / 3), channel(h), channel(h - 1 / 3))
-end
-
-local function contrastRatio(a: Color3, b: Color3): number
-	local x, y = luminance(a), luminance(b)
-	return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
 end
 
 -- WinUI uses 90% and 80% opacity for hover and press. Limit the
@@ -573,15 +531,17 @@ local function withAccent(base: FrozenPalette, accent: FrozenAccent): FrozenPale
 	else
 		-- Approximate Windows 11 UISettings stops in HSL (calibrated against 10
 		-- captured presets) and clamp minimally so every surface keeps 4.5:1 AA.
-		local h, s, l = toHSL(accent)
-		fill = ensureInkContrast(fromHSL(h, s, math.clamp(if darkMode then l + (1 - l) * 0.40 else l * 0.88, 0, 1)))
+		local h, s, l = Tingere.toHSL(accent)
+		fill = ensureInkContrast(
+			Tingere.fromHSL(h, s, math.clamp(if darkMode then l + (1 - l) * 0.40 else l * 0.88, 0, 1))
+		)
 		copy.AccentText = ensureSurfaceContrast(
-			fromHSL(h, s, math.clamp(if darkMode then l + (1 - l) * 0.65 else l * 0.64, 0, 1)),
+			Tingere.fromHSL(h, s, math.clamp(if darkMode then l + (1 - l) * 0.65 else l * 0.64, 0, 1)),
 			base
 		)
 		copy.AccentTextHover = if darkMode
 			then copy.AccentText
-			else ensureSurfaceContrast(fromHSL(h, s, math.clamp(l * 0.39, 0, 1)), base)
+			else ensureSurfaceContrast(Tingere.fromHSL(h, s, math.clamp(l * 0.39, 0, 1)), base)
 		copy.AccentTextPressed = ensureSurfaceContrast(fill, base)
 	end
 	copy.AccentBase = if type(accent) == "table" then accent.Accent else accent

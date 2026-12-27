@@ -101,7 +101,7 @@ export default defineConfig({
 					label: 'Reference',
 					items: [
 						{ label: 'Saving settings', slug: 'saving-settings' },
-						{ label: 'Flux and sizing', slug: 'flux-and-sizing' },
+						{ label: 'State and sizing', slug: 'state-and-sizing' },
 						{ label: 'WinUI parity', slug: 'winui-parity' },
 						{ label: 'Development', slug: 'development' },
 						{ label: 'Credits and licenses', slug: 'credits' },

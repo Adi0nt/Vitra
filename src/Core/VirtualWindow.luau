@@ -1,10 +1,11 @@
 --!strict
 local UI = require(script.Parent.UI)
-local Flux = require(script.Parent.Flux)
+local Reactive = require(script.Parent.Reactive)
+local Volvere = require(script.Parent.Volvere)
 export type Bind = (number) -> ()
 -- Map each logical index to a stable circular slot. A one-row scroll only binds one slot.
 local function new(s: UI.Scope, host: GuiObject, height: number, pitch: number, make: (UI.Scope, Frame) -> Bind)
-	local view = Flux.create(s.owner, "ScrollingFrame", host, function(v: ScrollingFrame)
+	local view = Reactive.create(s.owner, "ScrollingFrame", host, function(v: ScrollingFrame)
 		v.Name = "Viewport"
 		v.BackgroundTransparency = 1
 		v.BorderSizePixel = 0
@@ -14,40 +15,16 @@ local function new(s: UI.Scope, host: GuiObject, height: number, pitch: number, 
 	end)
 	UI.adaptiveScroll(s, view, 3, true)
 	local pool: { { frame: Frame, scope: UI.Scope, index: number, revision: number, bind: Bind } } = {}
-	local count, width = 0, 0
-	-- Measured rows use cumulative offsets. Fixed-height sources keep O(1) lookup.
-	local offsets: { number }? = nil
-	local function edge(i: number): number
-		local positions = offsets
-		return if positions then positions[i] else i * pitch
-	end
-	local function indexAt(y: number): number
-		if not offsets then
-			return math.floor(y / pitch) + 1
-		end
-		local lo, hi = 1, count
-		while lo < hi do
-			local mid = math.floor((lo + hi) / 2)
-			if edge(mid) <= y then
-				lo = mid + 1
-			else
-				hi = mid
-			end
-		end
-		return lo
-	end
+	local width = 0
+	-- Rows of one height are plain arithmetic. Measured rows get their own list, with a tree of sizes.
+	local uniform = Volvere.list({ itemSize = pitch })
+	local measured = Volvere.list({ itemSize = pitch })
+	local list = uniform
 	local revision = 0
-	local pending: thread? = nil
-	local function cancel()
-		if pending then
-			task.cancel(pending)
-			pending = nil
-		end
-	end
-	s.owner:Give(cancel)
+	local drawKey = {}
 	-- Coalesce repeated refreshes and resume expensive custom renderers on the next frame.
 	local function draw(force: boolean, budget: boolean?)
-		cancel()
+		s.owner:RemoveKey(drawKey)
 		if force then
 			revision += 1
 		end
@@ -57,8 +34,12 @@ local function new(s: UI.Scope, host: GuiObject, height: number, pitch: number, 
 		end
 		local scale = s.ctx.scale()
 		local y = view.CanvasPosition.Y / scale
-		local capacity =
-			math.min(count, if offsets then indexAt(y + height) - indexAt(y) + 5 else math.ceil(height / pitch) + 5)
+		local count = list:GetCount()
+		-- Scrolling must not change how many slots rows of one height share, or they would all rebind.
+		local rows = if list == uniform
+			then math.ceil(height / pitch)
+			else list:IndexAtOffset(y + height) - list:IndexAtOffset(y)
+		local capacity = math.min(count, rows + 5)
 		while #pool > capacity do
 			local slot = table.remove(pool)
 			if slot then
@@ -68,9 +49,9 @@ local function new(s: UI.Scope, host: GuiObject, height: number, pitch: number, 
 		if capacity == 0 then
 			return
 		end
-		local first = math.clamp(indexAt(y) - 2, 1, count - capacity + 1)
-		for i = first, first + capacity - 1 do
-			local k = (i - 1) % capacity + 1
+		local first = math.clamp(list:IndexAtOffset(y) - 2, 1, count - capacity + 1)
+		for _, row in list:AssignSlots(first, first + capacity - 1, capacity) do
+			local i, k = row.index, row.slot
 			local slot = pool[k]
 			if not slot then
 				local sub = UI.child(s)
@@ -81,39 +62,45 @@ local function new(s: UI.Scope, host: GuiObject, height: number, pitch: number, 
 			end
 			if slot.index ~= i or slot.revision ~= revision then
 				if i > first and os.clock() >= deadline then
-					pending = task.delay(0, function()
-						pending = nil
-						draw(false, true)
-					end)
+					s.owner:Set(
+						drawKey,
+						task.delay(0, function()
+							s.owner:DetachKey(drawKey)
+							draw(false, true)
+						end)
+					)
 					return
 				end
 				slot.revision = revision
 				slot.index = i
-				local h = edge(i) - edge(i - 1)
-				slot.frame.Size = if width > 0 then UDim2.fromOffset(width, h) else UDim2.new(1, 0, 0, h)
-				slot.frame.Position = UDim2.fromOffset(0, edge(i - 1))
+				slot.frame.Size = if width > 0 then UDim2.fromOffset(width, row.size) else UDim2.new(1, 0, 0, row.size)
+				slot.frame.Position = UDim2.fromOffset(0, row.offset)
 				slot.bind(i)
 			end
 		end
 	end
 	-- Without a width, rows span the view and never scroll sideways.
-	local function refresh(n: number, w: number?, extentOnly: boolean?, budget: boolean?, measured: { number }?)
-		offsets = measured
-		count = n
+	local function refresh(n: number, w: number?, extentOnly: boolean?, budget: boolean?, heights: { number }?)
+		if heights then
+			list = measured
+			list:SetItemSizes(heights)
+		else
+			list = uniform
+			list:SetCount(n)
+		end
 		width = w or 0
-		view.CanvasSize = UDim2.fromOffset(width, edge(count))
+		view.CanvasSize = UDim2.fromOffset(width, list:GetTotalSize())
 		draw(not extentOnly, budget)
 	end
 	local function scroll(i: number)
-		if i < 1 or i > count then
+		if i < 1 or i > list:GetCount() then
 			return
 		end
 		local p = view.CanvasPosition
 		local scale = s.ctx.scale()
-		view.CanvasPosition = Vector2.new(
-			p.X,
-			math.max(0, math.clamp(p.Y, math.min(edge(i - 1), edge(i) - height) * scale, edge(i - 1) * scale))
-		)
+		-- A row taller than the view shows its start.
+		local align: Volvere.Align = if list:GetItemSize(i) > height then "start" else "nearest"
+		view.CanvasPosition = Vector2.new(p.X, list:ScrollOffsetFor(i, height, p.Y / scale, align) * scale)
 		draw(false)
 	end
 	local function resize(h: number)
@@ -124,9 +111,9 @@ local function new(s: UI.Scope, host: GuiObject, height: number, pitch: number, 
 		view.Size = UDim2.new(1, 0, 0, h)
 		draw(false)
 	end
-	s.owner:Give(view:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	s.owner:Connect(view:GetPropertyChangedSignal("CanvasPosition"), function()
 		draw(false)
-	end))
+	end)
 	return { view = view, refresh = refresh, scroll = scroll, resize = resize }
 end
 return table.freeze({ new = new })

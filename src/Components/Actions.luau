@@ -1,8 +1,8 @@
 --!strict
-local requireMaid = require(script.Parent.Parent.Core.Maid)
+local Purgare = require(script.Parent.Parent.Core.Purgare)
 local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Shortcuts = require(script.Parent.Parent.Core.Shortcuts)
 
 export type ToggleOptions = {
@@ -55,7 +55,7 @@ export type SplitOptions = {
 
 local function toggle(parent: UI.Scope, o: ToggleOptions)
 	local s = UI.row(parent, o.Label, 60, o.Icon, o.Description)
-	local read, write = Flux.signal(o.Default == true)
+	local read, write = Reactive.signal(o.Default == true)
 	local button = UI.button(s, s.host, o.Title, false, nil, nil, nil, read)
 	local width = UI.measure(o.Title, button.TextSize, button.FontFace, Vector2.new(1000, 32)).X
 	UI.trailing(s, button, function()
@@ -70,9 +70,9 @@ local function toggle(parent: UI.Scope, o: ToggleOptions)
 			o.Callback(v)
 		end
 	end
-	s.owner:Give(button.Activated:Connect(function()
+	s.owner:Connect(button.Activated, function()
 		set(not read())
-	end))
+	end)
 	return {
 		GetValue = function(_: unknown)
 			return read()
@@ -93,7 +93,7 @@ local function link(parent: UI.Scope, o: LinkOptions)
 	local width = UI.measure(o.Title, Theme.Typography.BodySize, Theme.Typography.Body, Vector2.new(1000, 32)).X
 	local b = UI.ghostButton(s, s.host, o.Title, UDim2.new(1, -16, 0, 32))
 	b.Position = UDim2.fromOffset(8, (height - 32) / 2)
-	Flux.create(s.owner, "UISizeConstraint", b, function(c: UISizeConstraint)
+	Reactive.create(s.owner, "UISizeConstraint", b, function(c: UISizeConstraint)
 		c.MaxSize = Vector2.new(math.ceil(width) + 20, 32)
 	end)
 	local label = UI.label(s, b, o.Title, false)
@@ -103,9 +103,9 @@ local function link(parent: UI.Scope, o: LinkOptions)
 	UI.paint(s, function(p)
 		label.TextColor3 = if down() then p.AccentTextPressed elseif hover() then p.AccentTextHover else p.AccentText
 	end)
-	s.owner:Give(b.Activated:Connect(function()
+	s.owner:Connect(b.Activated, function()
 		o.Callback()
-	end))
+	end)
 	return {
 		Destroy = function(_: unknown)
 			s.owner:Destroy()
@@ -186,14 +186,10 @@ local function fillMenu(
 	UI.padText(pop, list, MENU_PAD, MENU_PAD)
 	local child: UI.Scope? = nil
 	local current: TextButton? = nil
-	local pending: thread? = nil
+	local hoverKey = {}
 	local function cancel()
-		if pending then
-			task.cancel(pending)
-			pending = nil
-		end
+		pop.owner:RemoveKey(hoverKey)
 	end
-	pop.owner:Give(cancel)
 	local function closeChild()
 		cancel()
 		if child then
@@ -207,7 +203,7 @@ local function fillMenu(
 		list.Visible = true
 	end
 	local commands: { [number]: () -> () } = {}
-	pop.owner:Give(input.InputBegan:Connect(function(e, processed)
+	pop.owner:Connect(input.InputBegan, function(e: InputObject, processed: boolean)
 		if processed or child or input:GetFocusedTextBox() or top.owner:IsDestroyed() or not e.KeyCode then
 			return
 		end
@@ -236,7 +232,7 @@ local function fillMenu(
 				return
 			end
 		end
-	end))
+	end)
 	if back and not cascade then
 		local previous = UI.ghostButton(pop, list, "MenuBack", UDim2.new(1, 0, 0, rowH))
 		previous.LayoutOrder = 0
@@ -244,9 +240,9 @@ local function fillMenu(
 		local caption = UI.label(pop, previous, "Back", false)
 		caption.Position = UDim2.fromOffset(36, 0)
 		caption.Size = UDim2.new(1, -48, 1, 0)
-		pop.owner:Give(previous.Activated:Connect(function()
+		pop.owner:Connect(previous.Activated, function()
 			back()
-		end))
+		end)
 	end
 	local inset = menuInset(items)
 	for i, item in items do
@@ -377,22 +373,25 @@ local function fillMenu(
 				end
 			end
 		end
-		pop.owner:Give(row.MouseEnter:Connect(function()
+		pop.owner:Connect(row.MouseEnter, function()
 			cancel()
 			if current == row or UI.isTouchOnly() then
 				return
 			end
 			if child or item.Items then
-				pending = task.delay(0.25, function()
-					pending = nil
-					closeChild()
-					if item.Items and top.overlay then
-						openSub(false)
-					end
-				end)
+				pop.owner:Set(
+					hoverKey,
+					task.delay(0.25, function()
+						pop.owner:DetachKey(hoverKey)
+						closeChild()
+						if item.Items and top.overlay then
+							openSub(false)
+						end
+					end)
+				)
 			end
-		end))
-		pop.owner:Give(row.MouseLeave:Connect(cancel))
+		end)
+		pop.owner:Connect(row.MouseLeave, cancel)
 		local function invoke()
 			if disabled then
 				return
@@ -419,9 +418,9 @@ local function fillMenu(
 			end
 		end
 		commands[i] = invoke
-		pop.owner:Give(row.Activated:Connect(function()
+		pop.owner:Connect(row.Activated, function()
 			invoke()
-		end))
+		end)
 	end
 	return list, rows
 end
@@ -429,15 +428,15 @@ end
 local function menuFlyout(parent: UI.Scope, o: MenuFlyoutOptions): UI.Handle
 	assert(#o.Items > 0, "MenuFlyout requires at least one item")
 	local items = table.clone(o.Items)
-	local tempOwner: requireMaid.Maid? = nil
+	local tempOwner: Purgare.Purgare? = nil
 	local anchor = o.Anchor
 	if not anchor and o.Position then
 		local pos = o.Position
 		local f = parent.ctx.scale()
 		local origin = parent.ctx.view.AbsolutePosition
-		local fork = parent.owner:Fork()
+		local fork = parent.owner:Extend()
 		tempOwner = fork
-		anchor = Flux.create(fork, "Frame", parent.ctx.view, function(dot: Frame)
+		anchor = Reactive.create(fork, "Frame", parent.ctx.view, function(dot: Frame)
 			dot.Name = "MenuAnchor"
 			dot.BackgroundTransparency = 1
 			dot.BorderSizePixel = 0
@@ -451,15 +450,8 @@ local function menuFlyout(parent: UI.Scope, o: MenuFlyoutOptions): UI.Handle
 		alignLeft = if o.AlignLeft == nil then o.Anchor == nil else o.AlignLeft,
 		lightDismiss = true,
 	})
-	local temporary = tempOwner
-	if temporary then
-		if pop.owner:IsDestroyed() then
-			temporary:Destroy()
-		else
-			pop.owner:Give(function()
-				temporary:Destroy()
-			end)
-		end
+	if tempOwner then
+		pop.owner:Add(tempOwner)
 	end
 	if not pop.owner:IsDestroyed() then
 		fillMenu(pop, items, nil, nil)
@@ -497,7 +489,7 @@ end
 local function menu(s: UI.Scope, host: GuiObject, more: TextButton, arrow: Frame, items: { Action })
 	bindActions(s, items)
 	UI.pressChevron(s, more, arrow)
-	s.owner:Give(more.Activated:Connect(function()
+	s.owner:Connect(more.Activated, function()
 		local entries = actionItems(items)
 		local width = math.max(menuWidth(entries), math.round(host.AbsoluteSize.X / s.ctx.scale()))
 		local pop = UI.popup(s, host, width, menuHeight(entries), { pad = MENU_PAD })
@@ -505,7 +497,7 @@ local function menu(s: UI.Scope, host: GuiObject, more: TextButton, arrow: Frame
 			return
 		end
 		fillMenu(pop, entries, nil, nil)
-	end))
+	end)
 end
 
 export type BarOptions = { Menus: { { Title: string, Items: { Action } } } }
@@ -516,7 +508,7 @@ local function bar(parent: UI.Scope, o: BarOptions)
 	end
 	local s = UI.row(parent, "MenuBar", 0)
 	s.host.Size = UDim2.new(1, 0, 0, 46)
-	local rail = Flux.create(s.owner, "ScrollingFrame", s.host, function(v: ScrollingFrame)
+	local rail = Reactive.create(s.owner, "ScrollingFrame", s.host, function(v: ScrollingFrame)
 		v.Name = "MenuHeaders"
 		v.Position = UDim2.fromOffset(6, 7)
 		v.Size = UDim2.new(1, -12, 0, 36)
@@ -539,7 +531,7 @@ local function bar(parent: UI.Scope, o: BarOptions)
 		-- above it so pointer movement can switch menus without a second click.
 		local overlay = pop.overlay :: Frame
 		for j, header in headers do
-			local hit = Flux.create(pop.owner, "TextButton", overlay, function(v: TextButton)
+			local hit = Reactive.create(pop.owner, "TextButton", overlay, function(v: TextButton)
 				v.Name = "MenuHit_" .. o.Menus[j].Title
 				v.Text = ""
 				v.AutoButtonColor = false
@@ -567,16 +559,16 @@ local function bar(parent: UI.Scope, o: BarOptions)
 				hit.Size = UDim2.fromOffset(math.max(0, right - left) / scale, header.AbsoluteSize.Y / scale)
 			end
 			place()
-			pop.owner:Give(header:GetPropertyChangedSignal("AbsolutePosition"):Connect(place))
-			pop.owner:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+			pop.owner:Connect(header:GetPropertyChangedSignal("AbsolutePosition"), place)
+			pop.owner:Connect(rail:GetPropertyChangedSignal("AbsoluteSize"), place)
 			if i ~= j then
-				pop.owner:Give(hit.MouseEnter:Connect(function()
+				pop.owner:Connect(hit.MouseEnter, function()
 					open(j)
-				end))
+				end)
 			end
-			pop.owner:Give(hit.Activated:Connect(function()
+			pop.owner:Connect(hit.Activated, function()
 				open(j)
-			end))
+			end)
 		end
 	end
 	local x = 0
@@ -596,9 +588,9 @@ local function bar(parent: UI.Scope, o: BarOptions)
 			button.TextColor3 = if down() then p.TextSecondary else p.TextPrimary
 			rail.ScrollBarImageColor3 = p.StrokeStrong
 		end)
-		s.owner:Give(button.Activated:Connect(function()
+		s.owner:Connect(button.Activated, function()
 			open(i)
-		end))
+		end)
 		x += width + 8
 	end
 	rail.CanvasSize = UDim2.fromOffset(x, 0)
@@ -678,10 +670,10 @@ end
 
 local function split(parent: UI.Scope, o: SplitOptions)
 	local s, main = splitParts(parent, o, o.Style == "Accent", nil)
-	s.owner:Give(main.Activated:Connect(function()
+	s.owner:Connect(main.Activated, function()
 		UI.dismiss(s.ctx)
 		o.Callback()
-	end))
+	end)
 	return {
 		Destroy = function(_: unknown)
 			s.owner:Destroy()
@@ -690,7 +682,7 @@ local function split(parent: UI.Scope, o: SplitOptions)
 end
 
 local function toggleSplit(parent: UI.Scope, o: ToggleSplitOptions)
-	local read, write = Flux.signal(o.Default == true)
+	local read, write = Reactive.signal(o.Default == true)
 	local s, main = splitParts(parent, o, false, read)
 	local function set(v: boolean)
 		if s.owner:IsDestroyed() or read() == v then
@@ -701,10 +693,10 @@ local function toggleSplit(parent: UI.Scope, o: ToggleSplitOptions)
 			o.Callback(v)
 		end
 	end
-	s.owner:Give(main.Activated:Connect(function()
+	s.owner:Connect(main.Activated, function()
 		UI.dismiss(s.ctx)
 		set(not read())
-	end))
+	end)
 	return {
 		GetValue = function(_: unknown)
 			return read()

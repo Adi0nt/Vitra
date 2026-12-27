@@ -13,10 +13,24 @@ local function signal()
 		Connect = function(_, callback)
 			liveConnections += 1
 			listeners[callback] = true
-			return function()
+			local conn = { Connected = true }
+			function conn:Disconnect()
+				if not self.Connected then
+					return
+				end
+				self.Connected = false
 				liveConnections -= 1
 				listeners[callback] = nil
 			end
+			return conn
+		end,
+		Once = function(self, callback)
+			local conn: any
+			conn = self:Connect(function(...: any)
+				conn:Disconnect()
+				callback(...)
+			end)
+			return conn
 		end,
 		fire = function(...: any)
 			for callback in listeners do
@@ -156,21 +170,6 @@ local services: any = {
 		end,
 	},
 	UserInputService = input,
-	TweenService = {
-		Create = function(_, target, _, goals)
-			tweenCount += 1
-			return {
-				Cancel = function() end,
-				Destroy = function() end,
-				Play = function()
-					for key, value in goals do
-						target[key] = value
-					end
-					target.Changed.fire()
-				end,
-			}
-		end,
-	},
 }
 local function mockTypeof(value)
 	if type(value) == "table" and value.Destroy and value.AbsoluteSize then
@@ -178,24 +177,57 @@ local function mockTypeof(value)
 	end
 	return typeof(value)
 end
-local core = {
-	Maid = loadModule("src/Core/Maid.luau", { typeof = mockTypeof }),
-	Creator = {},
-	Theme = loadModule("src/Core/Theme.luau", rb),
-	WindowLayout = loadModule("src/Core/WindowLayout.luau", rb),
-}
 local env = table.clone(rb)
-local timers = {}
+local timers: { [any]: boolean } = {}
+local timerEntries: { [thread]: any } = {}
 env.task = {
-	delay = function(duration, fn)
-		local token = { seconds = duration, run = fn }
+	delay = function(duration, fn, ...)
+		local args = table.pack(...)
+		local co: thread
+		co = coroutine.create(function()
+			fn(table.unpack(args, 1, args.n))
+		end)
+		local token = {
+			seconds = duration,
+			thread = co,
+			run = function()
+				timerEntries[co] = nil
+				local ok, err = coroutine.resume(co)
+				if not ok then
+					error(err, 0)
+				end
+			end,
+		}
 		timers[token] = true
-		return token
+		timerEntries[co] = token
+		return co
 	end,
 	defer = function() end,
-	cancel = function(token)
-		timers[token] = nil
+	cancel = function(co)
+		local token = timerEntries[co]
+		if token then
+			timers[token] = nil
+			timerEntries[co] = nil
+		end
+		if type(co) == "thread" and coroutine.status(co) == "suspended" then
+			coroutine.close(co)
+		end
 	end,
+}
+-- The libraries isolate errors in callbacks. Collect them, so a failed check in one still fails the test.
+local problems: { string } = {}
+local function report(...: any)
+	local parts = {}
+	for i = 1, select("#", ...) do
+		parts[i] = tostring((select(i, ...)))
+	end
+	table.insert(problems, table.concat(parts, " "))
+end
+local core = {
+	Purgare = loadModule("src/Core/Purgare.luau", { typeof = mockTypeof, task = env.task }),
+	Nuntiare = loadModule("src/Core/Nuntiare.luau", { typeof = mockTypeof, task = env.task }),
+	Creator = {},
+	WindowLayout = loadModule("src/Core/WindowLayout.luau", rb),
 }
 env.game = {
 	Destroy = function(obj)
@@ -209,22 +241,35 @@ env.script = { Parent = { Parent = { Core = core } } }
 env.require = function(value)
 	return value
 end
+local libraryEnv = table.clone(env)
+libraryEnv.warn = report
+libraryEnv.typeof = mockTypeof
+for _, name in { "Fluere", "Movere", "Premere", "Volvere", "Tingere" } do
+	(core :: any)[name] = loadModule(`src/Core/{name}.luau`, libraryEnv)
+end
+-- Animations jump to their end state.
+do
+	local movere: any = (core :: any).Movere
+	local tween = movere.tween
+	movere.tween = function(options)
+		tweenCount += 1
+		local track = tween(options)
+		movere.step(1e9)
+		return track
+	end
+end
 env.Instance = { new = instance }
-env.TweenInfo = {
-	new = function()
-		return {}
-	end,
-}
 local components = env.script.Parent
 env.script = { Parent = core }
 local runtimeEnv = table.clone(env)
 runtimeEnv.typeof = mockTypeof
-core.FluxRuntime = loadModule("src/Core/FluxRuntime.luau", runtimeEnv)
-core.Flux = table.clone(loadModule("src/Core/Flux.luau", env))
-local originalCreate = core.Flux.create
+core.Theme = loadModule("src/Core/Theme.luau", env)
+core.Motion = loadModule("src/Core/Motion.luau", env)
+core.Reactive = table.clone(loadModule("src/Core/Reactive.luau", env))
+local originalCreate = core.Reactive.create
 local createdLabels: { any } = {}
 local createdToggles: { any } = {}
-core.Flux.create = function(...)
+core.Reactive.create = function(...)
 	local obj = originalCreate(...)
 	table.insert(registry, obj)
 	objects[obj.Name] = obj
@@ -304,7 +349,7 @@ do
 		end,
 	}
 	local glass = loadModule("src/Core/Glass.luau", probe)
-	local a, b = core.Maid.new(), core.Maid.new()
+	local a, b = core.Purgare.new(), core.Purgare.new()
 	local frame, other = instance("Frame"), instance("Frame")
 	glass.attach(a, frame)
 	local part, mesh = objects.AcrylicPane, objects.AcrylicMesh
@@ -2641,6 +2686,14 @@ if fs.isFile("dist/Vitra.luau") then
 	bundleEnv.typeof = mockTypeof
 	local bundle = loadModule("dist/Vitra.luau", bundleEnv)
 	assert(bundle.Version == library.Version and type(bundle.CreateWindow) == "function")
+	assert(bundle.Purgare and bundle.Purgare.VERSION == library.Purgare.VERSION)
+	local bCleaner = bundle.Purgare.new()
+	local bDone = false
+	bCleaner:Add(function()
+		bDone = true
+	end)
+	bCleaner:Destroy()
+	assert(bDone and bCleaner:IsDestroyed())
 	local mounted = bundle:CreateWindow({ Title = "Bundle", Parent = {} })
 	local testGrid = mounted
 		:AddTab({ Title = "Data" })
@@ -2818,11 +2871,11 @@ assert(
 )
 print("Full demo simulation passed")
 
--- Exercise the actual Flux graph and factory against the Studio doubles.
-local scope = core.Maid.new()
-local read, write = core.Flux.signal(1)
+-- Exercise the actual reactive graph and factory against the Studio doubles.
+local scope = core.Purgare.new()
+local read, write = core.Reactive.signal(1)
 local observed = 0
-core.Flux.effect(scope, function()
+core.Reactive.effect(scope, function()
 	observed = read()
 end)
 assert(observed == 1)
@@ -2830,9 +2883,9 @@ write(2)
 scope:Destroy()
 write(3)
 assert(observed == 2)
--- Flux.create must clean up its scope if configure throws.
-local badScope = core.Maid.new()
-assert(not pcall(core.Flux.create, badScope, "Frame", nil, function()
+-- Reactive.create must clean up if configure throws.
+local badScope = core.Purgare.new()
+assert(not pcall(core.Reactive.create, badScope, "Frame", nil, function()
 	error("boom")
 end))
 badScope:Destroy()
@@ -3363,7 +3416,7 @@ do
 		Items = { "A", "B" },
 		ItemBuilder = function(scope, value)
 			built += 1
-			scope.owner:Give(function()
+			scope.owner:Add(function()
 				cleaned += 1
 			end)
 			local lbl = env.Instance.new("TextLabel")
@@ -4205,6 +4258,10 @@ do
 		Menus = { { Title = "File", Items = { { Title = "New", Accelerator = "Ctrl+N", Callback = record("new") } } } },
 	})
 	local global = win:AddAccelerator("Ctrl+1", record("one"))
+	-- Shorthand names work, and text that is not a chord never runs.
+	win:AddAccelerator("Shift + PgDn", record("page")):Destroy()
+	win:AddAccelerator("Swipe left", record("never")):Destroy()
+	assert(core.Shortcuts.matches("Del", rb.Enum.KeyCode.Delete) and not core.Shortcuts.matches("Swipe left", rb.Enum.KeyCode.Left))
 	heldKeys[rb.Enum.KeyCode.LeftControl] = true
 	press("S")
 	press("N")
@@ -4312,7 +4369,7 @@ print("Reordering, typed dropdown, shortcuts and nested navigation passed")
 top:Destroy()
 assert(not divider.Visible)
 dynamic:Destroy()
-print("Flux lifetime and scaling tests passed")
+print("Reactive lifetime and scaling tests passed")
 
 do
 	local function ratio(a, b)
@@ -4463,7 +4520,7 @@ do
 			paint(function(p)
 				painted = p.TextSecondary
 			end)
-			owner:Give(function()
+			owner:Add(function()
 				painted = nil
 			end)
 		end,
@@ -4965,5 +5022,52 @@ do
 		assert(objects.Choose.Text == "All")
 	end
 	win:Destroy()
+	-- Window Nuntiare Snapshot signals: AppearanceChanged, PlacementChanged, TabChanged, Destroying.
+	do
+		local beforeLinks = liveConnections
+		local log: { string } = {}
+		local optAppearances = 0
+		local sigWin = Window.new({
+			Parent = {},
+			Title = "Signals",
+			Theme = "Dark",
+			Scale = 1,
+			Motion = "Off",
+			AppearanceChanged = function(settings)
+				optAppearances += 1
+				table.insert(log, "opt:" .. settings.Theme)
+			end,
+		})
+		sigWin.AppearanceChanged:Connect(function(settings)
+			table.insert(log, "sub:" .. settings.Theme)
+			if settings.Theme == "Light" then
+				sigWin:SetTheme("Nord")
+			end
+		end)
+		sigWin.TabChanged:Connect(function(tab)
+			table.insert(log, "tab:" .. if tab then tab.Content.Name else "nil")
+		end)
+		local destroyed = 0
+		sigWin.Destroying:Connect(function()
+			destroyed += 1
+			table.insert(log, "destroying")
+		end)
+		local t1 = sigWin:AddTab({ Title = "First" })
+		local t2 = sigWin:AddTab({ Title = "Second" })
+		sigWin:SelectTab(t2)
+		t2:Destroy()
+		t1:Destroy()
+		sigWin:SetTheme("Light")
+		assert(optAppearances == 2, `optAppearances={optAppearances}`)
+		sigWin:Destroy()
+		sigWin:Destroy()
+		assert(destroyed == 1, `destroyed={destroyed}`)
+		assert(
+			table.concat(log, ",") == "tab:First,tab:Second,tab:First,tab:nil,opt:Light,sub:Light,opt:Nord,sub:Nord,destroying",
+			`window signals: {table.concat(log, ",")}`
+		)
+		assert(liveConnections == beforeLinks, `signal window leaked connections: {liveConnections} vs {beforeLinks}`)
+	end
 	print("Settings cards, disabled controls, combo box and JSON colors passed")
 end
+assert(#problems == 0, table.concat(problems, "\n"))

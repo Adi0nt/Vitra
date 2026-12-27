@@ -4,8 +4,8 @@ local Identity = require(script.Parent.Identity)
 local Core = script.Parent.Parent.Core
 local Section = require(script.Parent.Section)
 local UI = require(Core.UI)
-local Maid = require(Core.Maid)
-local Flux = require(Core.Flux)
+local Purgare = require(Core.Purgare)
+local Reactive = require(Core.Reactive)
 local Theme = require(Core.Theme)
 local Layout = require(Core.WindowLayout)
 
@@ -63,7 +63,7 @@ type Item = {
 -- One row of the pane. Order is the order of this tree, depth first.
 type Node = { button: GuiObject, entry: any?, group: any? }
 type GroupEntry = {
-	owner: Maid.Maid,
+	owner: Purgare.Purgare,
 	item: Item,
 	title: string,
 	icon: string?,
@@ -82,7 +82,7 @@ type GroupEntry = {
 type Entry = {
 	button: TextButton,
 	handle: Tab,
-	owner: Maid.Maid,
+	owner: Purgare.Purgare,
 	title: string,
 	icon: string?,
 	-- The group this sits inside, and the group it is the page of.
@@ -92,7 +92,7 @@ type Entry = {
 -- A first-level item. Top navigation lays these out and moves the rest to overflow.
 type Top = { button: TextButton, title: string, entry: Entry?, group: GroupEntry? }
 
-local create = Flux.create
+local create = Reactive.create
 local motion = Theme.Motion
 local ITEM_HEIGHT = 36
 local ITEM_GAP = 4
@@ -115,7 +115,7 @@ local function indentFor(group: GroupEntry?, icon: string?): number
 	return (depthOf(group) - (if icon and icon ~= "" then 0 else 1)) * INDENT
 end
 
-local function list(owner: Maid.Maid, parent: Frame, name: string, inset: number, gap: number): ScrollingFrame
+local function list(owner: Purgare.Purgare, parent: Frame, name: string, inset: number, gap: number): ScrollingFrame
 	local scroll = create(owner, "ScrollingFrame", parent, function(s: ScrollingFrame)
 		s.Name = name
 		s.BackgroundTransparency = 1
@@ -135,13 +135,14 @@ local function list(owner: Maid.Maid, parent: Frame, name: string, inset: number
 end
 
 local function attach(
-	parent: Maid.Maid,
+	parent: Purgare.Purgare,
 	navigation: Frame,
 	content: Frame,
 	ctx: UI.Context,
 	profile: boolean,
 	onInvoke: () -> (),
-	horizontal: boolean?
+	horizontal: boolean?,
+	onSelect: ((Tab?) -> ())?
 )
 	local rail = list(parent, navigation, "TabList", 4, ITEM_GAP)
 	local footer = list(parent, navigation, "FooterItems", 4, ITEM_GAP)
@@ -235,10 +236,10 @@ local function attach(
 		end
 		walk(roots)
 	end
-	local function addNode(owner: Maid.Maid, group: GroupEntry?, node: Node)
+	local function addNode(owner: Purgare.Purgare, group: GroupEntry?, node: Node)
 		local siblings = if group then group.children else roots
 		table.insert(siblings, node)
-		owner:Give(function()
+		owner:Add(function()
 			local index = table.find(siblings, node)
 			if index then
 				table.remove(siblings, index)
@@ -246,10 +247,10 @@ local function attach(
 		end)
 		renumber()
 	end
-	local current, choose = Flux.signal(nil :: Entry?)
+	local current, choose = Reactive.signal(nil :: Entry?)
 	-- Pages visited before this one, newest last.
 	local history: { Entry } = {}
-	local canGoBack, setCanGoBack = Flux.signal(false)
+	local canGoBack, setCanGoBack = Reactive.signal(false)
 	local returning = false
 	local function syncHistory()
 		while #history > 0 and history[#history] == current() do
@@ -307,11 +308,11 @@ local function attach(
 		local button = UI.ghostButton(navScope, navigation, "NavigationOverflow", UDim2.fromOffset(36, 36))
 		UI.glyph(navScope, button, "more", 10, 10, nil, 16)
 		UI.tooltip(navScope, button, "More pages")
-		parent:Give(button.Activated:Connect(function()
+		parent:Connect(button.Activated, function()
 			if #overflow > 0 then
 				Actions.menuFlyout(navScope, { Anchor = button, Items = overflow })
 			end
-		end))
+		end)
 		more = button
 	end
 	local function positionRail()
@@ -428,7 +429,7 @@ local function attach(
 		end
 	end
 	positionRail()
-	parent:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(positionRail))
+	parent:Connect(navigation:GetPropertyChangedSignal("AbsoluteSize"), positionRail)
 	rail.Visible = true
 	UI.adaptiveScroll(navScope, rail, 2)
 	UI.adaptiveScroll(navScope, footer, 2)
@@ -461,7 +462,7 @@ local function attach(
 		pill.Size = UDim2.fromOffset(3, 16 + math.round(stretch))
 		placeIndicator()
 	end, false, ctx.motion)
-	Flux.effect(parent, function()
+	Reactive.effect(parent, function()
 		local p = ctx.palette()
 		pill.BackgroundColor3 = p.AccentFillDefault
 		UI.paintFlyout(p, tooltip, tooltipStroke)
@@ -592,11 +593,14 @@ local function attach(
 		refreshGroups()
 		moveIndicator(1, if travel ~= 0 then motion.Slide else 0, 0)
 		reveal()
+		if onSelect then
+			onSelect(item.handle)
+		end
 	end
-	parent:Give(footer:GetPropertyChangedSignal("AbsoluteSize"):Connect(reveal))
-	parent:Give(rail:GetPropertyChangedSignal("AbsoluteSize"):Connect(reveal))
-	parent:Give(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(reveal))
-	parent:Give(function()
+	parent:Connect(footer:GetPropertyChangedSignal("AbsoluteSize"), reveal)
+	parent:Connect(rail:GetPropertyChangedSignal("AbsoluteSize"), reveal)
+	parent:Connect(rail:GetPropertyChangedSignal("AbsoluteCanvasSize"), reveal)
+	parent:Add(function()
 		choose(nil)
 		table.clear(entries)
 		table.clear(groups)
@@ -606,18 +610,18 @@ local function attach(
 		table.clear(history)
 	end)
 
-	local function track(owner: Maid.Maid, row: GuiObject)
+	local function track(owner: Purgare.Purgare, row: GuiObject)
 		table.insert(rows, row)
-		owner:Give(function()
+		owner:Add(function()
 			local index = table.find(rows, row)
 			if index then
 				table.remove(rows, index)
 			end
 		end)
 	end
-	local function addTop(owner: Maid.Maid, top: Top)
+	local function addTop(owner: Purgare.Purgare, top: Top)
 		table.insert(tops, top)
-		owner:Give(function()
+		owner:Add(function()
 			local index = table.find(tops, top)
 			if index then
 				table.remove(tops, index)
@@ -627,7 +631,7 @@ local function attach(
 
 	-- One navigation item: a page or the header of a group.
 	local function navItem(
-		owner: Maid.Maid,
+		owner: Purgare.Purgare,
 		list_: ScrollingFrame,
 		label: string,
 		icon: string?,
@@ -639,7 +643,7 @@ local function attach(
 		local indent = 0
 		local hasIcon = icon ~= nil and icon ~= ""
 		local inset = if horizontal and not hasIcon then 12 else 40
-		local pressedSig, setPressedSig = Flux.signal(false)
+		local pressedSig, setPressedSig = Reactive.signal(false)
 		local button = create(owner, "TextButton", list_, function(b: TextButton)
 			b.Name = label
 			b.Size = UDim2.new(1, 0, 0, ITEM_HEIGHT)
@@ -727,7 +731,7 @@ local function attach(
 			paintBadge()
 		end
 		resize()
-		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+		owner:Connect(navigation:GetPropertyChangedSignal("AbsoluteSize"), resize)
 		local lastPalette: Palette? = nil
 		local tint, cancelTint = UI.tween(scope, button)
 		local function update(p: Palette, snap: boolean?)
@@ -793,34 +797,34 @@ local function attach(
 			end,
 		}
 		if horizontal then
-			owner:Give(function()
+			owner:Add(function()
 				natural[button] = nil
 			end)
 		end
-		owner:Give(button.Activated:Connect(function()
+		owner:Connect(button.Activated, function()
 			hideTooltip(entry :: any)
-		end))
-		owner:Give(button.MouseEnter:Connect(function()
+		end)
+		owner:Connect(button.MouseEnter, function()
 			hover = true
 			update(ctx.palette())
 			showTooltip(entry :: any, button, label)
-		end))
-		owner:Give(button.MouseLeave:Connect(function()
+		end)
+		owner:Connect(button.MouseLeave, function()
 			hover, pressed = false, false
 			setPressedSig(false)
 			update(ctx.palette())
 			hideTooltip(entry :: any)
-		end))
-		owner:Give(button.MouseButton1Down:Connect(function()
+		end)
+		owner:Connect(button.MouseButton1Down, function()
 			pressed = true
 			setPressedSig(true)
 			update(ctx.palette())
-		end))
-		owner:Give(button.MouseButton1Up:Connect(function()
+		end)
+		owner:Connect(button.MouseButton1Up, function()
 			pressed = false
 			setPressedSig(false)
 			update(ctx.palette())
-		end))
+		end)
 		UI.paint(scope, function(p)
 			local snap = lastPalette ~= nil and lastPalette ~= p
 			lastPalette = p
@@ -830,7 +834,7 @@ local function attach(
 	end
 
 	-- group is the one the page sits inside; own is the group it is the page of.
-	local function build(owner: Maid.Maid, options: Options, group: GroupEntry?, own: GroupEntry?): Entry
+	local function build(owner: Purgare.Purgare, options: Options, group: GroupEntry?, own: GroupEntry?): Entry
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = content }
 		local page = list(owner, content, options.Title, 24, Theme.Space.Page)
 		UI.adaptiveScroll(scope, page, 3)
@@ -852,13 +856,13 @@ local function attach(
 				return frame
 			end
 			local left, right = stack(1), stack(2)
-			local wide, writeWide = Flux.signal(false)
+			local wide, writeWide = Reactive.signal(false)
 			sectionHost = left
 			secondHost = function()
 				return if wide() then right else left
 			end
 			setWide = writeWide
-			Flux.effect(owner, function()
+			Reactive.effect(owner, function()
 				right.Visible = wide()
 				left.Size = if wide() then UDim2.new(0.5, -8, 0, 0) else UDim2.new(1, 0, 0, 0)
 			end)
@@ -895,7 +899,7 @@ local function attach(
 			rule.Visible = active and amount > 0
 			rule.BackgroundTransparency = 1 - amount
 		end
-		owner:Give(page:GetPropertyChangedSignal("CanvasPosition"):Connect(scrollState))
+		owner:Connect(page:GetPropertyChangedSignal("CanvasPosition"), scrollState)
 		local progress = 1
 		local function place(progressValue: number)
 			progress = progressValue
@@ -931,12 +935,12 @@ local function attach(
 			page.Size = UDim2.new(1, -padLeft - 4, 1, -topY)
 		end
 		layoutPage()
-		owner:Give(content:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPage))
+		owner:Connect(content:GetPropertyChangedSignal("AbsoluteSize"), layoutPage)
 		local inFooter = options.Footer == true and group == nil and own == nil
 		if inFooter then
 			footCount += 1
 			positionRail()
-			owner:Give(function()
+			owner:Add(function()
 				footCount -= 1
 				if not parent:IsDestroyed() then
 					positionRail()
@@ -1023,6 +1027,8 @@ local function attach(
 				end
 				if wasSelected and #entries > 0 then
 					selectEntry(entries[math.min(index, #entries)])
+				elseif wasSelected and onSelect then
+					onSelect(nil)
 				end
 			end,
 		}
@@ -1046,22 +1052,22 @@ local function attach(
 				end
 			end
 		end
-		owner:Give(button:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+		owner:Connect(button:GetPropertyChangedSignal("AbsolutePosition"), function()
 			if active then
 				placeIndicator()
 			end
-		end))
-		Flux.effect(owner, function()
+		end)
+		Reactive.effect(owner, function()
 			local nextActive = current() == item
 			if nextActive ~= active then
 				activate(nextActive)
 			end
 		end)
 		if not own then
-			owner:Give(button.Activated:Connect(function()
+			owner:Connect(button.Activated, function()
 				handle:Select()
 				onInvoke()
-			end))
+			end)
 		end
 		return item
 	end
@@ -1069,7 +1075,7 @@ local function attach(
 	local function add(options: Options, group: GroupEntry?, own: GroupEntry?): Tab
 		assert(not parent:IsDestroyed(), "Cannot add a tab to a destroyed window")
 		assert(string.find(options.Title, "%S"), "Tab requires a nonempty Title")
-		local owner = (if own then own.owner else parent):Fork()
+		local owner = (if own then own.owner else parent):Extend()
 		local ok, item = pcall(build, owner, options, group, own)
 		if not ok then
 			owner:Destroy()
@@ -1085,7 +1091,7 @@ local function attach(
 		end
 		return item.handle
 	end
-	local function buildGroup(owner: Maid.Maid, options: GroupOptions, inside: GroupEntry?): GroupEntry
+	local function buildGroup(owner: Purgare.Purgare, options: GroupOptions, inside: GroupEntry?): GroupEntry
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = navigation }
 		local nav = navItem(owner, rail, options.Title, options.Icon, inside ~= nil, 20)
 		if inside and not horizontal then
@@ -1138,9 +1144,9 @@ local function attach(
 			reveal()
 		end
 		if pageToggle then
-			owner:Give(pageToggle.Activated:Connect(flip))
+			owner:Connect(pageToggle.Activated, flip)
 		end
-		owner:Give(nav.button.Activated:Connect(function()
+		owner:Connect(nav.button.Activated, function()
 			local page: Entry? = group.page
 			if horizontal or not paneOpen() then
 				if page and #group.children == 0 then
@@ -1165,8 +1171,8 @@ local function attach(
 				return
 			end
 			flip()
-		end))
-		owner:Give(nav.button:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeIndicator))
+		end)
+		owner:Connect(nav.button:GetPropertyChangedSignal("AbsolutePosition"), placeIndicator)
 		return group
 	end
 	-- Whether a page is the group's own, or anywhere below it.
@@ -1183,7 +1189,7 @@ local function attach(
 	local function addGroup(options: GroupOptions, inside: GroupEntry?): Group
 		assert(not parent:IsDestroyed(), "Cannot add a group to a destroyed window")
 		assert(string.find(options.Title, "%S"), "Group requires a nonempty Title")
-		local owner = (if inside then inside.owner else parent):Fork()
+		local owner = (if inside then inside.owner else parent):Extend()
 		local ok, group = pcall(buildGroup, owner, options, inside)
 		if not ok then
 			owner:Destroy()
@@ -1269,9 +1275,9 @@ local function attach(
 		return handle
 	end
 	-- Headers and separators only show in an open side pane.
-	local function addDecoration(name: string, height: number, make: (Maid.Maid, UI.Scope, Frame) -> ())
+	local function addDecoration(name: string, height: number, make: (Purgare.Purgare, UI.Scope, Frame) -> ())
 		assert(not parent:IsDestroyed(), "Cannot add to a destroyed window")
-		local owner = parent:Fork()
+		local owner = parent:Extend()
 		local scope: UI.Scope = { owner = owner, ctx = ctx, host = navigation }
 		local row = UI.frame(scope, rail, name, UDim2.new(1, 0, 0, height))
 		addNode(owner, nil, { button = row })
@@ -1280,7 +1286,7 @@ local function attach(
 			row.Visible = not horizontal and paneOpen()
 		end
 		resize()
-		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+		owner:Connect(navigation:GetPropertyChangedSignal("AbsoluteSize"), resize)
 		track(owner, row)
 		return owner
 	end
@@ -1339,7 +1345,7 @@ local function attach(
 		end
 		return result
 	end
-	parent:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshGroups))
+	parent:Connect(navigation:GetPropertyChangedSignal("AbsoluteSize"), refreshGroups)
 	local function selectTab(target: number | string | Tab): boolean
 		if parent:IsDestroyed() then
 			return false

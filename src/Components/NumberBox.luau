@@ -1,6 +1,6 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 
 export type Options = {
 	Title: string,
@@ -38,7 +38,7 @@ local function new(parent: UI.Scope, o: Options)
 	end)
 	-- Two 32px spin buttons with 4px margins, increase first as in WinUI's inline placement.
 	box.Size = UDim2.new(1, -76, 1, 0)
-	local read, write = Flux.signal(normalize(initial))
+	local read, write = Reactive.signal(normalize(initial))
 	local function set(v: number)
 		if s.owner:IsDestroyed() then
 			return
@@ -54,19 +54,19 @@ local function new(parent: UI.Scope, o: Options)
 		end
 	end
 	set(read())
-	s.owner:Give(box.FocusLost:Connect(function()
+	s.owner:Connect(box.FocusLost, function()
 		set(tonumber(box.Text) or read())
-	end))
+	end)
 	local function spin(up: boolean)
 		local draft = tonumber(box.Text)
 		local value = if draft and finite(draft) then normalize(draft) else read()
 		set(tonumber(string.format("%.14g", value + (if up then step else -step))) or read())
 	end
-	s.owner:Give(box.InputBegan:Connect(function(key)
+	s.owner:Connect(box.InputBegan, function(key)
 		if box:IsFocused() and (key.KeyCode == Enum.KeyCode.Up or key.KeyCode == Enum.KeyCode.Down) then
 			spin(key.KeyCode == Enum.KeyCode.Up)
 		end
-	end))
+	end)
 	for _, up in { true, false } do
 		local b = UI.ghostButton(s, shell, if up then "Increment" else "Decrement", UDim2.new(0, 32, 1, -8))
 		b.AnchorPoint = Vector2.new(0, 0.5)
@@ -80,14 +80,14 @@ local function new(parent: UI.Scope, o: Options)
 		arrow.AnchorPoint = Vector2.new(0.5, 0.5)
 		arrow.Position = UDim2.fromScale(0.5, 0.5)
 		UI.tooltip(s, b, if up then "Increase" else "Decrease")
-		Flux.effect(s.owner, function()
+		Reactive.effect(s.owner, function()
 			b.Interactable = enabled()
 		end)
-		s.owner:Give(b.Activated:Connect(function()
+		s.owner:Connect(b.Activated, function()
 			if enabled() then
 				spin(up)
 			end
-		end))
+		end)
 	end
 	return {
 		GetValue = function(_: unknown)

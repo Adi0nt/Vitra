@@ -1,7 +1,7 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Notification = require(script.Parent.Notification)
 
 export type Severity = "Info" | "Success" | "Warning" | "Error"
@@ -28,10 +28,9 @@ local function new(parent: UI.Scope, o: Options): Handle
 	local stroke = UI.hairline(s.owner, card, s.ctx.scale)
 	-- The severity owns its badge and fill so SetType can swap them in place.
 	local severity: Severity = o.Type or "Info"
-	local statusOwner = s.owner:Fork()
+	local statusOwner = s.owner:Extend()
 	local function paintStatus()
-		statusOwner:Destroy()
-		statusOwner = s.owner:Fork()
+		statusOwner:Clean()
 		Notification.status({ owner = statusOwner, ctx = s.ctx, host = card }, card, stroke, severity)
 	end
 	paintStatus()
@@ -39,7 +38,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 	text.Position = UDim2.fromOffset(46, 0)
 	text.AutomaticSize = Enum.AutomaticSize.Y
 	local flow = UI.list(s, text, 4)
-	Flux.create(s.owner, "UIPadding", text, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", text, function(p: UIPadding)
 		p.PaddingTop = UDim.new(0, 14)
 		p.PaddingBottom = UDim.new(0, 14)
 	end)
@@ -61,8 +60,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 		body.Size = if inline then UDim2.fromOffset(bodyW, 20) else UDim2.new(1, 0, 0, 20)
 		body.Visible = body.Text ~= ""
 	end
-	Flux.effect(s.owner, arrange)
-	s.owner:Give(text:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange))
+	Reactive.effect(s.owner, arrange)
+	s.owner:Connect(text:GetPropertyChangedSignal("AbsoluteSize"), arrange)
 	local function close()
 		if s.owner:IsDestroyed() then
 			return
@@ -77,7 +76,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 		button.Position = UDim2.new(1, -43, 0, 5)
 		UI.glyph(s, button, "close", 11, 11, nil, 16)
 		UI.tooltip(s, button, "Dismiss")
-		s.owner:Give(button.Activated:Connect(close))
+		s.owner:Connect(button.Activated, close)
 	end
 	return {
 		SetTitle = function(_: unknown, v: string)

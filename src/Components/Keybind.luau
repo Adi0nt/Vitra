@@ -1,6 +1,6 @@
 --!strict
 local input = game:GetService("UserInputService")
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local UI = require(script.Parent.Parent.Core.UI)
 type Key = Enum.KeyCode | Enum.UserInputType
 export type Options = {
@@ -56,8 +56,8 @@ local function identify(i: InputObject): Key?
 end
 local function new(parent: UI.Scope, o: Options)
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
-	local keySig, setKey = Flux.signal(o.Default :: Key?)
-	local capturingSig, setCapturing = Flux.signal(false)
+	local keySig, setKey = Reactive.signal(o.Default :: Key?)
+	local capturingSig, setCapturing = Reactive.signal(false)
 	local b = UI.button(s, s.host, "Bind", false, nil, nil, function(p)
 		return if capturingSig() then p.AccentFillDefault else nil
 	end)
@@ -71,7 +71,7 @@ local function new(parent: UI.Scope, o: Options)
 		return math.min(math.max(math.ceil(size.X) + 24, 64), maxW)
 	end
 	local refresh = UI.trailing(s, b, widthFor)
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		local listening = capturingSig()
 		local current = keySig()
 		b.Text = if listening then "Press a key..." else (if current then describe(current) else "Click to bind")
@@ -104,13 +104,13 @@ local function new(parent: UI.Scope, o: Options)
 		end
 		change(false)
 	end
-	s.owner:Give(b.Activated:Connect(function()
+	s.owner:Connect(b.Activated, function()
 		UI.dismiss(s.ctx)
 		release()
 		s.ctx.capture = cancel
 		setCapturing(true)
-	end))
-	s.owner:Give(input.InputBegan:Connect(function(i, processed)
+	end)
+	s.owner:Connect(input.InputBegan, function(i, processed)
 		local k = identify(i)
 		if s.ctx.capture then
 			if s.ctx.capture == cancel and k then
@@ -144,19 +144,19 @@ local function new(parent: UI.Scope, o: Options)
 		end
 		down = true
 		change(if o.Mode == "Hold" then true else not active)
-	end))
-	s.owner:Give(input.InputEnded:Connect(function(i)
+	end)
+	s.owner:Connect(input.InputEnded, function(i)
 		if down and identify(i) == keySig() then
 			release()
 		end
-	end))
-	s.owner:Give(input.WindowFocusReleased:Connect(function()
+	end)
+	s.owner:Connect(input.WindowFocusReleased, function()
 		if s.ctx.capture == cancel then
 			cancel()
 		end
 		release()
-	end))
-	s.owner:Give(function()
+	end)
+	s.owner:Add(function()
 		if s.ctx.capture == cancel then
 			s.ctx.capture = nil
 		end

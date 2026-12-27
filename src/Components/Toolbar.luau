@@ -1,7 +1,7 @@
 --!strict
 -- A compact row of search boxes, dropdowns and commands for tool pages, where
 -- one settings card per option would push the content off screen.
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local UI = require(script.Parent.Parent.Core.UI)
 local Dropdown = require(script.Parent.Dropdown)
 
@@ -65,29 +65,29 @@ local function textBox(s: UI.Scope, entry: Entry, item: Item)
 	shell.Size = UDim2.fromScale(1, 1)
 	box.Name = "ToolbarText"
 	box.TextTruncate = Enum.TextTruncate.AtEnd
-	local enabled, setEnabled = Flux.signal(item.Disabled ~= true)
+	local enabled, setEnabled = Reactive.signal(item.Disabled ~= true)
 	local icon = UI.icon(s, shell, iconName, 10, 8, function(p)
 		return if enabled() then p.TextSecondary else p.TextDisabled
 	end, 16)
 	if icon then
 		icon.ZIndex = 2
 	end
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		local on = enabled()
 		box.TextEditable = on
 		box.Interactable = on
 	end)
 	box.Text = item.Text or ""
-	s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(function()
+	s.owner:Connect(box:GetPropertyChangedSignal("Text"), function()
 		if item.Changed then
 			item.Changed(box.Text)
 		end
-	end))
-	s.owner:Give(box.FocusLost:Connect(function(enter)
+	end)
+	s.owner:Connect(box.FocusLost, function(enter)
 		if enter and item.Submitted then
 			item.Submitted(box.Text)
 		end
-	end))
+	end)
 	if item.Tooltip then
 		UI.tooltip(s, shell, item.Tooltip)
 	end
@@ -143,7 +143,7 @@ local function filledButton(s: UI.Scope, entry: Entry, item: Item)
 	local hasIcon = item.Icon ~= nil and item.Icon ~= ""
 	local compact = hasIcon and item.IconOnly == true
 	local left = if compact then 8 elseif hasIcon then 34 else 12
-	local enabled, writeEnabled = Flux.signal(item.Disabled ~= true)
+	local enabled, writeEnabled = Reactive.signal(item.Disabled ~= true)
 	local button = UI.button(s, entry.frame, if compact then "" else title, accent, left, if compact then 8 else 12)
 	button.Name = title
 	button.Size = UDim2.fromScale(1, 1)
@@ -159,11 +159,11 @@ local function filledButton(s: UI.Scope, entry: Entry, item: Item)
 	end
 	entry.width = item.Width or (if compact then 32 else UI.textWidth(title) + left + 14)
 	button.Interactable = enabled()
-	s.owner:Give(button.Activated:Connect(function()
+	s.owner:Connect(button.Activated, function()
 		if item.Callback then
 			item.Callback(button)
 		end
-	end))
+	end)
 	local tip = item.Tooltip or (if compact then title else nil)
 	if tip then
 		UI.tooltip(s, button, tip)
@@ -193,14 +193,14 @@ local function command(s: UI.Scope, entry: Entry, item: Item)
 	if item.Kind == "Toggle" then
 		entry.isChecked, entry.setChecked = cmd.isChecked, setChecked
 	end
-	s.owner:Give(cmd.button.Activated:Connect(function()
+	s.owner:Connect(cmd.button.Activated, function()
 		if item.Kind == "Toggle" then
 			setChecked(not cmd.isChecked())
 		end
 		if item.Callback then
 			item.Callback(cmd.button)
 		end
-	end))
+	end)
 end
 
 local function new(parent: UI.Scope, o: Options): Handle
@@ -296,8 +296,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 		flush()
 		s.host.Size = UDim2.new(1, 0, 0, y + height + 10)
 	end
-	Flux.effect(s.owner, layout)
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	Reactive.effect(s.owner, layout)
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), layout)
 	local function find(id: string): Entry
 		return assert(byId[id], "Unknown toolbar item " .. id)
 	end

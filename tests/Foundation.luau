@@ -20,7 +20,12 @@ for name, mask in masks do
 	assert(samples == 1600 and ink > 0 and ink < samples * 15, name)
 end
 
-local theme = loadSource("src/Core/Theme.luau", roblox)()
+local themeEnvironment = table.clone(roblox) :: any
+themeEnvironment.script = { Parent = { Tingere = "src/Core/Tingere.luau" } }
+themeEnvironment.require = function(path: string)
+	return loadSource(path, table.clone(roblox) :: any)()
+end
+local theme = loadSource("src/Core/Theme.luau", themeEnvironment)()
 local function ratio(a, b)
 	local x, y = theme.luminance(a), theme.luminance(b)
 	return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
@@ -71,29 +76,58 @@ for _, palette in { theme.Dark, theme.Light } do
 	end
 end
 
-local Maid = loadSource("src/Core/Maid.luau", {})()
+local Purgare = loadSource("src/Core/Purgare.luau", {})()
 local Creator = loadSource("src/Core/Creator.luau", {
-	script = { Parent = { Maid = "Maid" } },
+	script = { Parent = { Purgare = "Purgare" } },
 	require = function(name: string)
-		assert(name == "Maid")
-		return Maid
+		assert(name == "Purgare")
+		return Purgare
 	end,
 })()
-local owner = Maid.new()
+local owner = Purgare.new()
 local order = {}
-owner:Give(function()
+owner:Add(function()
 	table.insert(order, 1)
 end)
-owner:Give(function()
+owner:Add(function()
 	table.insert(order, 2)
+end)
+local child = owner:Extend("sub")
+local childCleaned = 0
+child:Add(function()
+	childCleaned += 1
+end)
+child:Clean()
+assert(childCleaned == 1 and not child:IsDestroyed())
+child:Add(function()
+	childCleaned += 1
+end)
+-- Replacing a keyed child scope cleans the previous scope automatically.
+local replaced = 0
+local firstKeyed = owner:Extend("slot")
+firstKeyed:Add(function()
+	replaced += 1
+end)
+local secondKeyed = owner:Extend("slot")
+assert(replaced == 1 and firstKeyed:IsDestroyed() and not secondKeyed:IsDestroyed())
+secondKeyed:Add(function()
+	replaced += 1
+end)
+-- Error isolation: a throwing cleanup callback never blocks remaining teardown.
+local afterThrow = false
+owner:Add(function()
+	afterThrow = true
+end)
+owner:Add(function()
+	error("expected cleanup failure")
 end)
 local root = roblox.Instance.new("Folder")
 local function factory()
 	return roblox.Instance.new("Frame")
 end
-local frame = Creator.new(owner, factory, root, function(child)
-	assert(child.Parent == nil)
-	child.Name = "Configured"
+local frame = Creator.new(owner, factory, root, function(childFrame)
+	assert(childFrame.Parent == nil)
+	childFrame.Name = "Configured"
 end)
 assert(root:FindFirstChild("Configured") == frame)
 local failed = factory()
@@ -113,7 +147,8 @@ assert(not pcall(function()
 end))
 owner:Destroy()
 owner:Destroy()
-owner:Give(function()
+assert(owner:IsDestroyed() and child:IsDestroyed() and secondKeyed:IsDestroyed() and childCleaned == 2 and replaced == 2 and afterThrow)
+owner:Add(function()
 	table.insert(order, 3)
 end)
 assert(table.concat(order) == "213" and #root:GetChildren() == 0)
@@ -334,6 +369,101 @@ do
 	end))
 	theme.setTypeface()
 	assert(not kind.Custom and kind.BodySize == 16 and kind.BodyFace.Family:find("BuilderSans"))
+end
+-- Nuntiare Snapshot signals & Purgare integration.
+do
+	local Nuntiare = loadSource("src/Core/Nuntiare.luau", {})()
+	local sig = Nuntiare.new("Snapshot")
+	local scope = Purgare.new()
+	local log: { string } = {}
+	local second: any = nil
+	scope:Connect(sig, function(n: number)
+		table.insert(log, `a{n}`)
+		if n == 1 then
+			second:Disconnect()
+			sig:Fire(2)
+			table.insert(log, "a1_after")
+		end
+	end)
+	second = scope:Connect(sig, function(n: number)
+		table.insert(log, `b{n}`)
+	end)
+	sig:Fire(1)
+	assert(table.concat(log, ",") == "a1,b1,a2,a1_after", `Snapshot order: {table.concat(log, ",")}`)
+	table.clear(log)
+	scope:Destroy()
+	sig:Fire(3)
+	assert(#log == 0, "Purgare:Destroy disconnects Nuntiare listeners")
+	assert(Nuntiare.runOwned(function(a: number, b: number)
+		return a + b
+	end, 20, 22) == 42)
+end
+-- Motion: real frame steps, interruption, loops, and one shared connection that rests when idle.
+do
+	local problems: { string } = {}
+	local frame: ((number) -> ())? = nil
+	local environment: { [string]: any } = table.clone(roblox) :: any
+	environment.warn = function(...)
+		table.insert(problems, tostring((...)))
+	end
+	environment.game = {
+		GetService = function()
+			return {
+				PreRender = {
+					Connect = function(_, callback)
+						assert(not frame, "Animations share one connection")
+						frame = callback
+						return {
+							Disconnect = function()
+								frame = nil
+							end,
+						}
+					end,
+				},
+			}
+		end,
+	}
+	environment.script = {
+		Parent = {
+			Movere = loadSource("src/Core/Movere.luau", environment)(),
+			Nuntiare = loadSource("src/Core/Nuntiare.luau", {})(),
+		},
+	}
+	environment.require = function(module)
+		return module
+	end
+	local Motion = loadSource("src/Core/Motion.luau", environment)()
+	local function step(seconds: number)
+		(frame :: any)(seconds)
+	end
+	local red, blue = roblox.Color3.new(1, 0, 0), roblox.Color3.new(0, 0, 1)
+	local panel: any = { Rotation = 10, BackgroundColor3 = red, Size = roblox.UDim2.fromOffset(100, 20) }
+	Motion.to(panel, { Rotation = 90, BackgroundColor3 = blue, Size = roblox.UDim2.fromOffset(200, 20) }, 0.2)
+	step(0.1)
+	-- Halfway through a cubic ease out is 7/8 of the distance.
+	assert(math.abs(panel.Rotation - 80) < 1e-4, panel.Rotation)
+	assert(math.abs(panel.BackgroundColor3.B - 0.875) < 1e-4 and panel.Size.X.Offset == 188)
+	step(0.1)
+	assert(panel.Rotation == 90 and panel.BackgroundColor3 == blue and panel.Size.X.Offset == 200)
+	assert(not frame, "No connection while nothing moves")
+
+	local seen: { number } = {}
+	local stop = Motion.run(1, function(t)
+		table.insert(seen, t)
+	end)
+	step(0.25)
+	stop()
+	assert(#seen == 1 and seen[1] == 0.25 and not frame)
+	local phase = -1
+	local stopLoop = Motion.loop(2, function(t)
+		phase = t
+	end)
+	for _ = 1, 9 do
+		step(0.5)
+	end
+	assert(math.abs(phase - 0.25) < 1e-6, phase)
+	stopLoop()
+	assert(not frame and #problems == 0, table.concat(problems, " "))
 end
 luau.compile(fs.readFile("examples/Demo.client.luau"))
 luau.compile(fs.readFile("src/init.luau"))

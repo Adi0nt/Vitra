@@ -100,9 +100,9 @@ local function new(s: UI.Scope, o: Options): Handle
 		local current: Grid.Row = {}
 		local previous: unknown = nil
 		local expanded = false
-		sub.owner:Give(toggle.Activated:Connect(function()
+		sub.owner:Connect(toggle.Activated, function()
 			toggleNode(current)
-		end))
+		end)
 		return function(data: Grid.Row)
 			current = data
 			local group = if type(data.Group) == "string" then data.Group else nil

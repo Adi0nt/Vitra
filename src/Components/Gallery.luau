@@ -1,7 +1,7 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
 local Theme = require(script.Parent.Parent.Core.Theme)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Reorder = require(script.Parent.Parent.Core.Reorder)
 local input = game:GetService("UserInputService")
 local gui = game:GetService("GuiService")
@@ -31,7 +31,7 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 	heading.Position = UDim2.fromOffset(16, 10)
 	heading.Size = UDim2.new(1, -90, 0, 20)
 	heading.FontFace = Theme.Typography.SemiBoldFace
-	local index, write = Flux.signal(indices[o.Default or items[1].Id])
+	local index, write = Reactive.signal(indices[o.Default or items[1].Id])
 	local count = UI.label(s, s.host, "", true, "GalleryCount")
 	count.Position = UDim2.new(1, -80, 0, 10)
 	count.Size = UDim2.fromOffset(64, 20)
@@ -134,9 +134,9 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			UI.paint(s, function()
 				b.Visible = items[index() + step] ~= nil
 			end)
-			s.owner:Give(b.Activated:Connect(function()
+			s.owner:Connect(b.Activated, function()
 				selectIndex(index() + step)
-			end))
+			end)
 			table.insert(navButtons, { btn = b, right = right, glyph = glyph })
 		end
 		local function layoutFlip()
@@ -170,12 +170,12 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			end
 		end
 		layoutFlip()
-		s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutFlip))
+		s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), layoutFlip)
 	else
 		local tiles: { TextButton } = {}
 		local reorder = if o.CanReorder then Reorder.new(s) else nil
 		-- Changes whenever the tiles swap places, so their outlines repaint.
-		local arranged, setArranged = Flux.signal(0)
+		local arranged, setArranged = Reactive.signal(0)
 		local revision, columnCount = 0, 1
 		local layoutGrid: () -> ()
 		local function move(id: string, to: number)
@@ -268,17 +268,17 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 				arranged()
 				border.Color = if indices[id] == index() then p.AccentFillDefault else p.StrokeDefault
 			end)
-			s.owner:Give(b.Activated:Connect(function(event)
+			s.owner:Connect(b.Activated, function(event)
 				if not (reorder and reorder.suppressed(event)) then
 					selectIndex(indices[id])
 				end
-			end))
+			end)
 			if reorder then
-				s.owner:Give(b.InputBegan:Connect(function(event)
+				s.owner:Connect(b.InputBegan, function(event)
 					reorder.press(event, b, function(start)
 						return dragTile(id, b, start)
 					end)
-				end))
+				end)
 			end
 		end
 		local function layout()
@@ -298,8 +298,8 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 		end
 		layoutGrid = layout
 		layout()
-		s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
-		s.owner:Give(body:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+		s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), layout)
+		s.owner:Connect(body:GetPropertyChangedSignal("AbsoluteSize"), layout)
 		-- Alt+Shift+arrows move the focused tile.
 		if reorder then
 			local function held(a: Enum.KeyCode, b: Enum.KeyCode): boolean
@@ -307,7 +307,7 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			end
 			-- Roblox can move the focus on the arrow press itself, so note the tile as the modifiers go down.
 			local grabbed: TextButton? = nil
-			s.owner:Give(input.InputBegan:Connect(function(event)
+			s.owner:Connect(input.InputBegan, function(event)
 				local key = event.KeyCode
 				local selected = gui.SelectedObject
 				local focused = if selected and table.find(tiles, selected :: TextButton)
@@ -350,7 +350,7 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 						gui.SelectedObject = tile
 					end
 				end)
-			end))
+			end)
 		end
 	end
 	return {

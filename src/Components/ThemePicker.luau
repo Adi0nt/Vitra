@@ -1,6 +1,6 @@
 --!strict
 local UI = require(script.Parent.Parent.Core.UI)
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 
 export type Options = {
@@ -55,7 +55,7 @@ local function miniature(s: UI.Scope, button: TextButton, name: Theme.Name, sele
 	UI.glyph(s, badge, "check", 4, 4, function(p)
 		return p.TextOnAccent
 	end, 12)
-	local stroke = Flux.create(s.owner, "UIStroke", button, function(line: UIStroke)
+	local stroke = Reactive.create(s.owner, "UIStroke", button, function(line: UIStroke)
 		line.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	end)
 	UI.paint(s, function(p)
@@ -93,7 +93,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 		assert(Theme.Palettes[name] and table.find(names, name) == i, "Invalid or duplicate theme")
 	end
 	local s = UI.row(parent, o.Title, 0)
-	local read, write = Flux.signal(initial)
+	local read, write = Reactive.signal(initial)
 	local function set(name: Theme.Name, silent: boolean?)
 		if s.owner:IsDestroyed() or read() == name then
 			return
@@ -107,7 +107,7 @@ local function new(parent: UI.Scope, o: Options): Handle
 	local tiles: { TextButton } = {}
 	local input = game:GetService("UserInputService")
 	local gui = game:GetService("GuiService")
-	s.owner:Give(input.InputBegan:Connect(function(key: InputObject, processed: boolean)
+	s.owner:Connect(input.InputBegan, function(key: InputObject, processed: boolean)
 		if processed or input:GetFocusedTextBox() or s.ctx.popup or not s.ctx.canUseShortcuts() then
 			return
 		end
@@ -124,14 +124,14 @@ local function new(parent: UI.Scope, o: Options): Handle
 				return
 			end
 		end
-	end))
+	end)
 	for i, name in names do
 		local tile = UI.ghostButton(s, s.host, "Theme_" .. name, UDim2.new())
 		tiles[i] = tile
 		miniature(s, tile, name, read)
-		s.owner:Give(tile.Activated:Connect(function()
+		s.owner:Connect(tile.Activated, function()
 			set(name)
-		end))
+		end)
 	end
 	local function layout()
 		local width = math.max(1, s.host.AbsoluteSize.X / s.ctx.scale() - 32)
@@ -147,8 +147,8 @@ local function new(parent: UI.Scope, o: Options): Handle
 		end
 		s.host.Size = UDim2.new(1, 0, 0, 20 + math.ceil(#tiles / cols) * 124)
 	end
-	Flux.effect(s.owner, layout)
-	s.owner:Give(s.host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	Reactive.effect(s.owner, layout)
+	s.owner:Connect(s.host:GetPropertyChangedSignal("AbsoluteSize"), layout)
 	return {
 		GetValue = function(_)
 			return read()

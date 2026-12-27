@@ -153,32 +153,30 @@ local function new(parent: UI.Scope, config: Config): Handle
 		end
 		box:CaptureFocus()
 	end
-	s.owner:Give(toggle.Activated:Connect(focus))
-	local closing: thread? = nil
+	s.owner:Connect(toggle.Activated, focus)
+	local closeKey = {}
 	local function cancelClose()
-		if closing then
-			task.cancel(closing)
-			closing = nil
-		end
+		s.owner:RemoveKey(closeKey)
 	end
-	s.owner:Give(cancelClose)
-	s.owner:Give(box.Focused:Connect(cancelClose))
-	s.owner:Give(box.FocusLost:Connect(function()
+	s.owner:Connect(box.Focused, cancelClose)
+	s.owner:Connect(box.FocusLost, function()
 		if not opened then
 			return
 		end
-		cancelClose()
 		-- Wait so a click on a suggestion or the clear button lands first.
-		closing = task.delay(0.15, function()
-			closing = nil
-			if not s.owner:IsDestroyed() and not box:IsFocused() then
-				opened = false
-				layout(lastWidth)
-			end
-		end)
-	end))
+		s.owner:Set(
+			closeKey,
+			task.delay(0.15, function()
+				s.owner:DetachKey(closeKey)
+				if not s.owner:IsDestroyed() and not box:IsFocused() then
+					opened = false
+					layout(lastWidth)
+				end
+			end)
+		)
+	end)
 	-- Ctrl+F reaches the search box from anywhere in the active window.
-	s.owner:Give(input.InputBegan:Connect(function(key, processed)
+	s.owner:Connect(input.InputBegan, function(key, processed)
 		if processed or key.KeyCode ~= Enum.KeyCode.F or input:GetFocusedTextBox() then
 			return
 		end
@@ -189,7 +187,7 @@ local function new(parent: UI.Scope, config: Config): Handle
 		then
 			focus()
 		end
-	end))
+	end)
 	return { layout = layout }
 end
 return table.freeze({ new = new })

@@ -1,7 +1,7 @@
 --!strict
 local textService = game:GetService("TextService")
 local Core = script.Parent.Parent.Core
-local Flux = require(Core.Flux)
+local Reactive = require(Core.Reactive)
 local JsonText = require(Core.JsonText)
 local Theme = require(Core.Theme)
 local UI = require(Core.UI)
@@ -24,7 +24,7 @@ local function new(parent: UI.Scope, o: Options)
 	body.Position = UDim2.fromOffset(16, 0)
 	body.AutomaticSize = Enum.AutomaticSize.Y
 	UI.list(s, body, 8)
-	Flux.create(s.owner, "UIPadding", body, function(p: UIPadding)
+	Reactive.create(s.owner, "UIPadding", body, function(p: UIPadding)
 		p.PaddingTop = UDim.new(0, 12)
 		p.PaddingBottom = UDim.new(0, 12)
 	end)
@@ -40,7 +40,7 @@ local function new(parent: UI.Scope, o: Options)
 	shell.LayoutOrder = 2
 	local editorH = math.max(96, o.Height or 168)
 	shell.Size = UDim2.new(1, 0, 0, editorH)
-	local scroll = Flux.create(s.owner, "ScrollingFrame", shell, function(f: ScrollingFrame)
+	local scroll = Reactive.create(s.owner, "ScrollingFrame", shell, function(f: ScrollingFrame)
 		f.Name = "JsonScroll"
 		f.BackgroundTransparency = 1
 		f.BorderSizePixel = 0
@@ -113,7 +113,7 @@ local function new(parent: UI.Scope, o: Options)
 		end
 	end
 	layoutActions()
-	s.owner:Give(actions:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutActions))
+	s.owner:Connect(actions:GetPropertyChangedSignal("AbsoluteSize"), layoutActions)
 	local focused = false
 	local lastMeasureText, lastMeasureW, lastFontSize, lastMeasuredH = "", -1, 0, 0
 	-- TextBox rasterizes the scaled Code font at an integer pixel size. Measuring
@@ -216,19 +216,19 @@ local function new(parent: UI.Scope, o: Options)
 		followCaret()
 	end
 	UI.paint(s, update)
-	s.owner:Give(scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	s.owner:Connect(scroll:GetPropertyChangedSignal("AbsoluteSize"), function()
 		syncHeight()
 		followCaret()
-	end))
-	s.owner:Give(box.Focused:Connect(function()
+	end)
+	s.owner:Connect(box.Focused, function()
 		focused = true
 		highlight()
 		followCaret()
-	end))
-	s.owner:Give(box.FocusLost:Connect(function()
+	end)
+	s.owner:Connect(box.FocusLost, function()
 		focused = false
 		highlight()
-	end))
+	end)
 	-- Only a selection changes the colored text, so moving the caret alone does not rebuild it.
 	local selecting = false
 	local function selectionChanged()
@@ -238,12 +238,12 @@ local function new(parent: UI.Scope, o: Options)
 			highlight()
 		end
 	end
-	s.owner:Give(box:GetPropertyChangedSignal("SelectionStart"):Connect(selectionChanged))
-	s.owner:Give(box:GetPropertyChangedSignal("CursorPosition"):Connect(function()
+	s.owner:Connect(box:GetPropertyChangedSignal("SelectionStart"), selectionChanged)
+	s.owner:Connect(box:GetPropertyChangedSignal("CursorPosition"), function()
 		selectionChanged()
 		followCaret()
-	end))
-	s.owner:Give(box:GetPropertyChangedSignal("Text"):Connect(update))
+	end)
+	s.owner:Connect(box:GetPropertyChangedSignal("Text"), update)
 	local function draft(text: string)
 		box.Text = text
 		scroll.CanvasPosition = Vector2.zero
@@ -264,9 +264,9 @@ local function new(parent: UI.Scope, o: Options)
 		draft(formatted)
 		return true, nil
 	end
-	s.owner:Give(format.Activated:Connect(function() pretty() end))
-	s.owner:Give(revert.Activated:Connect(function() draft(saved) end))
-	s.owner:Give(apply.Activated:Connect(function() commit(box.Text) end))
+	s.owner:Connect(format.Activated, function() pretty() end)
+	s.owner:Connect(revert.Activated, function() draft(saved) end)
+	s.owner:Connect(apply.Activated, function() commit(box.Text) end)
 	return {
 		GetValue = function(_: unknown) return saved end,
 		SetValue = function(_: unknown, text: string) return commit(text) end,

@@ -3,7 +3,6 @@ local StatusBar = require(script.Parent.StatusBar)
 local Identity = require(script.Parent.Identity)
 local Players = game:GetService("Players")
 local Input = game:GetService("UserInputService")
-local Tweens = game:GetService("TweenService")
 local Tab = require(script.Parent.Tab)
 local Core = script.Parent.Parent.Core
 local UI = require(Core.UI)
@@ -14,9 +13,11 @@ local TeachingTip = require(script.Parent.TeachingTip)
 local Actions = require(script.Parent.Actions)
 local TitleSearch = require(script.Parent.TitleSearch)
 local CommandBar = require(script.Parent.CommandBar)
-local Maid = require(Core.Maid)
+local Purgare = require(Core.Purgare)
+local Nuntiare = require(Core.Nuntiare)
 local Shortcuts = require(Core.Shortcuts)
-local Flux = require(Core.Flux)
+local Reactive = require(Core.Reactive)
+local Motion = require(Core.Motion)
 local Theme = require(Core.Theme)
 local Appearance = require(Core.Appearance)
 local Glass = require(Core.Glass)
@@ -66,6 +67,10 @@ export type Options = {
 }
 export type Window = {
 	Content: Frame,
+	AppearanceChanged: Nuntiare.Signal<Appearance.Settings>,
+	PlacementChanged: Nuntiare.Signal<Placement>,
+	TabChanged: Nuntiare.Signal<Tab.Tab?>,
+	Destroying: Nuntiare.Signal<()>,
 	Notify: (self: Window, config: Notification.Options) -> UI.Handle,
 	Dialog: (self: Window, config: Dialog.Options) -> UI.Handle,
 	TeachingTip: (self: Window, config: TeachingTip.Options) -> UI.Handle,
@@ -115,9 +120,9 @@ local windows = 0
 -- Focus is local to windows mounted under the same GUI parent.
 type FocusEntry = { setActive: (boolean) -> (), gui: ScreenGui, base: number }
 local groups: { [Instance]: { FocusEntry } } = setmetatable({}, { __mode = "k" }) :: any
-local function trackFocus(owner: Maid.Maid, parent: Instance, shell: Frame, gui: ScreenGui)
+local function trackFocus(owner: Purgare.Purgare, parent: Instance, shell: Frame, gui: ScreenGui)
 	local stack = groups[parent] or {}
-	local active, setActive = Flux.signal(true)
+	local active, setActive = Reactive.signal(true)
 	local entry: FocusEntry = { setActive = setActive, gui = gui, base = gui.DisplayOrder }
 	local function focus(visible: boolean)
 		local index = table.find(stack, entry)
@@ -147,23 +152,23 @@ local function trackFocus(owner: Maid.Maid, parent: Instance, shell: Frame, gui:
 	end
 	groups[parent] = stack
 	focus(true)
-	owner:Give(shell.InputBegan:Connect(function(event)
+	owner:Connect(shell.InputBegan, function(event)
 		if
 			event.UserInputType == Enum.UserInputType.MouseButton1
 			or event.UserInputType == Enum.UserInputType.Touch
 		then
 			focus(true)
 		end
-	end))
-	owner:Give(function()
+	end)
+	owner:Add(function()
 		focus(false)
 	end)
 	return active, focus
 end
 
-local function build(owner: Maid.Maid, options: Options): Window
+local function build(owner: Purgare.Purgare, options: Options): Window
 	windows += 1
-	owner:Give(function()
+	owner:Add(function()
 		windows -= 1
 	end)
 	local parent = options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -171,12 +176,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local customAccent: Theme.FrozenAccent? = Theme.snapshotAccent(options.Accent)
 	local backdrop: Appearance.Backdrop = options.Backdrop or (if options.Acrylic then "Acrylic" else "Solid")
 	local transparency = options.TransparencyEffects
-	local glassEnabled, setGlassEnabled = Flux.signal(options.GlassBlur == true)
+	local glassEnabled, setGlassEnabled = Reactive.signal(options.GlassBlur == true)
 	local requestedMotion = options.Motion
 	local prefersReduced = false
 	local preferredAlpha = 1
 	local recent: { string } = {}
-	local revision, setRevision = Flux.signal(0)
+	local revision, setRevision = Reactive.signal(0)
 	local function opacityPreference(): number
 		if transparency ~= nil then
 			return if transparency then 1 else 0
@@ -189,12 +194,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 		return opacityPreference() * (if backdrop == "Mica" then 0.045 else 0.12)
 	end
-	local amount, setAmount = Flux.signal(material())
-	local acrylicAmount, setAcrylicAmount = Flux.signal(if backdrop == "Acrylic" then material() * 0.55 else 0)
+	local amount, setAmount = Reactive.signal(material())
+	local acrylicAmount, setAcrylicAmount = Reactive.signal(if backdrop == "Acrylic" then material() * 0.55 else 0)
 	local function resolvePalette(): typeof(Theme.Dark)
 		return Theme.withMaterial(Theme.Palettes[themeName], customAccent, material())
 	end
-	local palette, setPalette = Flux.signal(resolvePalette())
+	local palette, setPalette = Reactive.signal(resolvePalette())
 	local function updateMaterials()
 		local alpha = material()
 		setAmount(alpha)
@@ -202,28 +207,26 @@ local function build(owner: Maid.Maid, options: Options): Window
 		setPalette(resolvePalette())
 	end
 	local function bind(paint: (typeof(Theme.Dark)) -> ())
-		Flux.effect(owner, function()
+		Reactive.effect(owner, function()
 			paint(palette())
 		end)
 	end
 	local mode: UI.MotionMode = options.Motion or "Full"
-	local continuousMotion, setContinuousMotion = Flux.signal(mode == "Full")
+	local continuousMotion, setContinuousMotion = Reactive.signal(mode == "Full")
 	local function getMotion(): UI.MotionMode
 		return mode
 	end
-	local running: { [Instance]: Tween } = {}
-	owner:Give(function()
-		for _, tween in running do
-			tween:Cancel()
-			tween:Destroy()
+	local running: { [Instance]: Motion.Stop } = {}
+	owner:Add(function()
+		for _, stop in running do
+			stop()
 		end
 		table.clear(running)
 	end)
 	local function animate(target: Instance, duration: number, goal: { [string]: any })
 		local previous = running[target]
 		if previous then
-			previous:Cancel()
-			previous:Destroy()
+			previous()
 		end
 		if mode == "Off" then
 			running[target] = nil
@@ -232,11 +235,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 			end
 			return
 		end
-		local tween = Tweens:Create(target, TweenInfo.new(duration, motion.Style, motion.Direction), goal)
-		running[target] = tween
-		tween:Play()
+		running[target] = Motion.to(target, goal, duration)
 	end
-	local create = Flux.create
+	local create = Reactive.create
 	local gui = create(owner, "ScreenGui", nil, function(g: ScreenGui)
 		g.Name = "Vitra"
 		g.ResetOnSpawn = false
@@ -258,13 +259,13 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local scaler = create(owner, "UIScale", view, function(v: UIScale)
 		v.Scale = 1
 	end)
-	local viewport, setViewport = Flux.signal(safe.AbsoluteSize)
-	local scaleOverride, setScaleOverride = Flux.signal(options.Scale)
+	local viewport, setViewport = Reactive.signal(safe.AbsoluteSize)
+	local scaleOverride, setScaleOverride = Reactive.signal(options.Scale)
 	local touchOnly = UI.isTouchOnly()
 	local function scale(): number
 		return Layout.scale(viewport(), scaleOverride(), touchOnly)
 	end
-	Flux.effect(owner, function()
+	Reactive.effect(owner, function()
 		local factor = scale()
 		scaler.Scale = factor
 		view.Size = UDim2.fromScale(1 / factor, 1 / factor)
@@ -281,7 +282,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local toastScaler = create(owner, "UIScale", toastView, function(v: UIScale)
 		v.Name = "ToastScale"
 	end)
-	Flux.effect(owner, function()
+	Reactive.effect(owner, function()
 		local factor = scale()
 		toastScaler.Scale = factor
 		toastView.Size = UDim2.fromScale(1 / factor, 1 / factor)
@@ -292,8 +293,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 	shell.BackgroundTransparency = 0
 	local shellCorner = UI.corner(owner, shell, Theme.Radius.Surface)
 	local active, focus = trackFocus(owner, parent, shell, gui)
-	local isMaximized, setMaximized = Flux.signal(false)
-	local accented, setAccented = Flux.signal(options.AccentTitleBar == true)
+	local isMaximized, setMaximized = Reactive.signal(false)
+	local accented, setAccented = Reactive.signal(options.AccentTitleBar == true)
 	local function captionInk(p: typeof(Theme.Dark))
 		local ink = if accented() then Theme.accentInk(p.AccentBase) else p.TextPrimary
 		return if active() or p.IsContrast
@@ -372,9 +373,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 			separator.Visible = subtitle.Visible
 			subtitle.Size = UDim2.new(1, -inset - width - 20, 0, 20)
 		end
-		owner:Give(primary:GetPropertyChangedSignal("TextBounds"):Connect(align))
-		owner:Give(drag:GetPropertyChangedSignal("AbsoluteSize"):Connect(align))
-		Flux.effect(owner, align)
+		owner:Connect(primary:GetPropertyChangedSignal("TextBounds"), align)
+		owner:Connect(drag:GetPropertyChangedSignal("AbsoluteSize"), align)
+		Reactive.effect(owner, align)
 	end
 
 	local isTouch = UI.isTouchOnly()
@@ -432,9 +433,9 @@ local function build(owner: Maid.Maid, options: Options): Window
 				goalTrans = if pressed then 0.79 elseif over then 0.87 else 1
 			end
 			if snap then
-				if running[button] then
-					running[button]:Cancel()
-					running[button]:Destroy()
+				local stop = running[button]
+				if stop then
+					stop()
 					running[button] = nil
 				end
 				button.BackgroundColor3 = goalColor
@@ -451,22 +452,22 @@ local function build(owner: Maid.Maid, options: Options): Window
 			lastPalette = p
 			update(snap or (not over and not pressed))
 		end)
-		owner:Give(button.MouseEnter:Connect(function()
+		owner:Connect(button.MouseEnter, function()
 			over = true
 			update()
-		end))
-		owner:Give(button.MouseLeave:Connect(function()
+		end)
+		owner:Connect(button.MouseLeave, function()
 			over, pressed = false, false
 			update()
-		end))
-		owner:Give(button.MouseButton1Down:Connect(function()
+		end)
+		owner:Connect(button.MouseButton1Down, function()
 			pressed = true
 			update()
-		end))
-		owner:Give(button.MouseButton1Up:Connect(function()
+		end)
+		owner:Connect(button.MouseButton1Up, function()
 			pressed = false
 			update()
-		end))
+		end)
 		return button, isHot
 	end
 	local capY = if isTouch then 4 else 6
@@ -484,7 +485,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end
 	local close, closeHot = control("Close", UDim2.new(1, -capW, 0, 0), true)
 	menu.Visible = not topNav
-	local footer, setFooter = Flux.signal(0)
+	local footer, setFooter = Reactive.signal(0)
 	local status: StatusBar.Handle? = nil
 	local clip = frame(shell, "Body")
 	clip.Position = UDim2.fromOffset(0, Layout.Header)
@@ -546,16 +547,16 @@ local function build(owner: Maid.Maid, options: Options): Window
 		line.BackgroundTransparency = 1
 		table.insert(gripLines, line)
 	end
-	owner:Give(grip.MouseEnter:Connect(function()
+	owner:Connect(grip.MouseEnter, function()
 		for _, line in gripLines do
 			animate(line, motion.Hover, { BackgroundTransparency = 0 })
 		end
-	end))
-	owner:Give(grip.MouseLeave:Connect(function()
+	end)
+	owner:Connect(grip.MouseLeave, function()
 		for _, line in gripLines do
 			animate(line, motion.Hover, { BackgroundTransparency = 1 })
 		end
-	end))
+	end)
 	bind(function(p)
 		UI.paintFlyout(p, navSurface, navStroke)
 		-- Keep the tint and page layer independent of camera effects.
@@ -601,30 +602,47 @@ local function build(owner: Maid.Maid, options: Options): Window
 			Maximized = maximized,
 		}
 	end
-	local function placed()
-		if options.PlacementChanged then
-			options.PlacementChanged(placement())
-		end
+	local appearanceChanged = Nuntiare.new("Snapshot") :: Nuntiare.Signal<Appearance.Settings>
+	local placementChanged = Nuntiare.new("Snapshot") :: Nuntiare.Signal<Placement>
+	local tabChanged = Nuntiare.new("Snapshot") :: Nuntiare.Signal<Tab.Tab?>
+	local destroying = Nuntiare.new("Snapshot") :: Nuntiare.Signal<()>
+	owner:Add(appearanceChanged)
+	owner:Add(placementChanged)
+	owner:Add(tabChanged)
+	owner:Add(destroying)
+	if options.AppearanceChanged then
+		owner:Connect(appearanceChanged, options.AppearanceChanged)
 	end
-	local glass: Maid.Maid? = nil
+	if options.PlacementChanged then
+		owner:Connect(placementChanged, options.PlacementChanged)
+	end
+	local destroyingFired = false
+	local function destroyWindow()
+		if destroyingFired or owner:IsDestroyed() then
+			return
+		end
+		destroyingFired = true
+		destroying:Fire()
+		owner:Destroy()
+	end
+	local function placed()
+		placementChanged:Fire(placement())
+	end
 	local function updateGlass()
 		local enabled = glassEnabled() and acrylicAmount() > 0 and gui.Enabled and not minimized
-		if enabled and not glass then
-			local mount = owner:Fork()
-			glass = mount
-			Glass.attach(mount, shell)
-		elseif not enabled and glass then
-			glass:Destroy()
-			glass = nil
+		if enabled and not owner:Get("glass") then
+			Glass.attach(owner:Extend("glass"), shell)
+		elseif not enabled then
+			owner:RemoveKey("glass")
 		end
 	end
-	Flux.effect(owner, updateGlass)
-	owner:Give(gui:GetPropertyChangedSignal("Enabled"):Connect(updateGlass))
+	Reactive.effect(owner, updateGlass)
+	owner:Connect(gui:GetPropertyChangedSignal("Enabled"), updateGlass)
 	local collapsed = options.SidebarCollapsed == true
 	local compact: boolean? = nil
 	local minimal: boolean? = nil
 	local resizeEdges: { Frame } = {}
-	local paneOpen, setPaneOpen = Flux.signal(false)
+	local paneOpen, setPaneOpen = Reactive.signal(false)
 	local inLayout = false
 	local search: TitleSearch.Handle? = nil
 	layout = function()
@@ -726,7 +744,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		return Vector2.new(input.Position.X, input.Position.Y)
 	end
 	local function capture(region: Frame, edge: Vector2?)
-		owner:Give(region.InputBegan:Connect(function(input)
+		owner:Connect(region.InputBegan, function(input)
 			local kind = input.UserInputType
 			if
 				maximized
@@ -739,7 +757,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 				return
 			end
 			gesture = { input = input, edge = edge, start = point(input), pos = position, size = full }
-		end))
+		end)
 	end
 	capture(drag, nil)
 	if options.Resizable ~= false then
@@ -773,7 +791,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 			capture(zone, side)
 		end
 	end
-	owner:Give(Input.InputChanged:Connect(function(input)
+	owner:Connect(Input.InputChanged, function(input)
 		local g = gesture
 		if not g then
 			return
@@ -793,8 +811,8 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end
 		layout()
 		origin = position
-	end))
-	owner:Give(Input.InputEnded:Connect(function(input)
+	end)
+	owner:Connect(Input.InputEnded, function(input: InputObject)
 		local g = gesture
 		if
 			g
@@ -811,16 +829,16 @@ local function build(owner: Maid.Maid, options: Options): Window
 				placed()
 			end
 		end
-	end))
-	owner:Give(Input.WindowFocusReleased:Connect(function()
+	end)
+	owner:Connect(Input.WindowFocusReleased, function()
 		gesture = nil
-	end))
-	Flux.effect(owner, layout)
-	owner:Give(safe:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	end)
+	Reactive.effect(owner, layout)
+	owner:Connect(safe:GetPropertyChangedSignal("AbsoluteSize"), function()
 		gesture = nil
 		setViewport(safe.AbsoluteSize)
-	end))
-	local previewVersion, setPreviewVersion = Flux.signal(0)
+	end)
+	local previewVersion, setPreviewVersion = Reactive.signal(0)
 	local ctx: UI.Context = {
 		owner = owner,
 		preview = function(name: Theme.Name)
@@ -845,11 +863,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 		sequence = 0,
 		stack = Notification.stack(owner, toastView, options.NotificationPosition),
 	}
-	owner:Give(Input.InputEnded:Connect(function(key)
+	owner:Connect(Input.InputEnded, function(key)
 		if ctx.capturedInput == key then
 			ctx.capturedInput = nil
 		end
-	end))
+	end)
 	local root: UI.Scope = { owner = owner, host = view, ctx = ctx }
 	-- Tooltips on a notification belong to its layer. Everything else is shared with the window.
 	local toastRoot: UI.Scope = {
@@ -960,10 +978,10 @@ local function build(owner: Maid.Maid, options: Options): Window
 			bar.Size = UDim2.fromScale(13 / capW, ct / capH)
 		end
 	end
-	owner:Give(close.MouseEnter:Connect(paintCloseGlyph))
-	owner:Give(close.MouseLeave:Connect(paintCloseGlyph))
-	owner:Give(close.MouseButton1Down:Connect(paintCloseGlyph))
-	owner:Give(close.MouseButton1Up:Connect(paintCloseGlyph))
+	owner:Connect(close.MouseEnter, paintCloseGlyph)
+	owner:Connect(close.MouseLeave, paintCloseGlyph)
+	owner:Connect(close.MouseButton1Down, paintCloseGlyph)
+	owner:Connect(close.MouseButton1Up, paintCloseGlyph)
 	bind(function(p)
 		minBar.BackgroundColor3 = captionInk(p)
 		restoreBar.BackgroundColor3 = captionInk(p)
@@ -973,7 +991,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		layoutCaptionStrokes()
 		paintCloseGlyph()
 	end)
-	Flux.effect(owner, layoutCaptionStrokes)
+	Reactive.effect(owner, layoutCaptionStrokes)
 	local function switchMaximized()
 		if options.Resizable == false then
 			return
@@ -994,7 +1012,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 	local lastTitleClick = 0
 	local lastTitlePos = Vector2.zero
 	local function onDoubleClick(region: Frame)
-		owner:Give(region.InputBegan:Connect(function(input)
+		owner:Connect(region.InputBegan, function(input)
 			if options.Resizable == false or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 				return
 			end
@@ -1007,10 +1025,10 @@ local function build(owner: Maid.Maid, options: Options): Window
 				lastTitleClick = now
 				lastTitlePos = pos
 			end
-		end))
+		end)
 	end
 	onDoubleClick(drag)
-	owner:Give(maximize.Activated:Connect(toggleMaximize))
+	owner:Connect(maximize.Activated, toggleMaximize)
 	local profile = options.Profile
 	if profile then
 		local avatar = Identity.portrait(root, navigation, 36, profile.Name, profile.Image)
@@ -1048,7 +1066,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 			name.Visible = visible
 			detail.Visible = visible
 		end
-		owner:Give(navigation:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeProfile))
+		owner:Connect(navigation:GetPropertyChangedSignal("AbsoluteSize"), resizeProfile)
 		resizeProfile()
 	end
 	local function setCollapsed(value: boolean)
@@ -1063,8 +1081,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 			setCollapsed(true)
 		end
 	end
-	owner:Give(dismissPane.Activated:Connect(dismissNavigation))
-	local tabs = Tab.attach(owner, navigation, content, ctx, profile ~= nil, dismissNavigation, topNav)
+	owner:Connect(dismissPane.Activated, dismissNavigation)
+	local tabs = Tab.attach(owner, navigation, content, ctx, profile ~= nil, dismissNavigation, topNav, function(tab)
+		if not owner:IsDestroyed() then
+			tabChanged:Fire(tab)
+		end
+	end)
 	if backButton then
 		local button = backButton
 		UI.focusRing(root, button, Theme.Radius.Control)
@@ -1076,7 +1098,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 				elseif p.IsContrast then (if accented() then ink else p.TextDisabled)
 				else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.64)
 		end, 16)
-		Flux.effect(owner, function()
+		Reactive.effect(owner, function()
 			local enabled = tabs.canGoBack()
 			button.Interactable = enabled
 			button.Selectable = enabled
@@ -1084,11 +1106,11 @@ local function build(owner: Maid.Maid, options: Options): Window
 				button.BackgroundTransparency = 1
 			end
 		end)
-		owner:Give(button.Activated:Connect(function()
+		owner:Connect(button.Activated, function()
 			tabs.goBack()
-		end))
+		end)
 		-- Alt+Left, as in WinUI.
-		owner:Give(Input.InputBegan:Connect(function(key, processed)
+		owner:Connect(Input.InputBegan, function(key, processed)
 			if processed or key.KeyCode ~= Enum.KeyCode.Left or ctx.popup or not ctx.canUseShortcuts() then
 				return
 			end
@@ -1098,7 +1120,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 			then
 				tabs.goBack()
 			end
-		end))
+		end)
 	end
 	local searchOptions = options.Search
 	if searchOptions then
@@ -1123,21 +1145,17 @@ local function build(owner: Maid.Maid, options: Options): Window
 		})
 		layout()
 	end
-	local paneKeys: Maid.Maid? = nil
-	Flux.effect(owner, function()
-		if paneKeys then
-			paneKeys:Destroy()
-			paneKeys = nil
-		end
+	Reactive.effect(owner, function()
 		if paneOpen() then
-			local keys = owner:Fork()
-			paneKeys = keys
+			local keys = owner:Extend("paneKeys")
 			UI.trapFocus(keys, ctx, navigation, tabs.getSelectedButton, menu)
-			keys:Give(Input.InputBegan:Connect(function(event)
+			keys:Connect(Input.InputBegan, function(event)
 				if event.KeyCode == Enum.KeyCode.Escape and active() and not ctx.popup then
 					dismissNavigation()
 				end
-			end))
+			end)
+		else
+			owner:RemoveKey("paneKeys")
 		end
 	end)
 	local function resize(factor: number?)
@@ -1164,9 +1182,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 		}
 	end
 	local function changed()
-		if options.AppearanceChanged then
-			options.AppearanceChanged(snapshot())
-		end
+		appearanceChanged:Fire(snapshot())
 	end
 	local function refresh()
 		mode = requestedMotion or (if prefersReduced then "Reduced" else "Full")
@@ -1204,9 +1220,12 @@ local function build(owner: Maid.Maid, options: Options): Window
 	end)
 	observing = true
 	local toggleKey: (Enum.KeyCode | Enum.UserInputType)? = nil
-	local toggleListener: Maid.Maid? = nil
 	local window: Window
 	window = {
+		AppearanceChanged = appearanceChanged,
+		PlacementChanged = placementChanged,
+		TabChanged = tabChanged,
+		Destroying = destroying,
 		Notify = function(_self: Window, config: Notification.Options)
 			return Notification.new(toastRoot, config)
 		end,
@@ -1445,22 +1464,22 @@ local function build(owner: Maid.Maid, options: Options): Window
 		end,
 		SetToggleKey = function(_self: Window, key: (Enum.KeyCode | Enum.UserInputType)?)
 			toggleKey = key
-			if key == nil and toggleListener then
-				toggleListener:Destroy()
-				toggleListener = nil
-			elseif key ~= nil and not toggleListener and not owner:IsDestroyed() then
-				local listener = owner:Fork()
-				toggleListener = listener
-				listener:Give(Input.InputBegan:Connect(function(event, processed)
-					-- The key press that records a new toggle key must not also use it.
-					if processed or event == ctx.capturedInput or Keybind.identify(event) ~= toggleKey then
-						return
-					end
-					if Input:GetFocusedTextBox() ~= nil or ctx.capture ~= nil then
-						return
-					end
-					window:SetVisible(not window:IsVisible())
-				end))
+			if key == nil then
+				owner:RemoveKey("toggleKey")
+			elseif not owner:Get("toggleKey") and not owner:IsDestroyed() then
+				owner:Set(
+					"toggleKey",
+					Input.InputBegan:Connect(function(event, processed)
+						-- The key press that records a new toggle key must not also use it.
+						if processed or event == ctx.capturedInput or Keybind.identify(event) ~= toggleKey then
+							return
+						end
+						if Input:GetFocusedTextBox() ~= nil or ctx.capture ~= nil then
+							return
+						end
+						window:SetVisible(not window:IsVisible())
+					end)
+				)
 			end
 		end,
 		GetToggleKey = function(_self: Window)
@@ -1490,25 +1509,23 @@ local function build(owner: Maid.Maid, options: Options): Window
 			layout()
 		end,
 		Destroy = function(_self: Window)
-			owner:Destroy()
+			destroyWindow()
 		end,
 	}
-	owner:Give(menu.Activated:Connect(function()
+	owner:Connect(menu.Activated, function()
 		window:SetSidebarCollapsed(not collapsed)
-	end))
-	owner:Give(minimize.Activated:Connect(function()
+	end)
+	owner:Connect(minimize.Activated, function()
 		window:SetMinimized(not minimized)
-	end))
-	owner:Give(close.Activated:Connect(function()
+	end)
+	owner:Connect(close.Activated, function()
 		window:Destroy()
-	end))
-	owner:Give(gui.Destroying:Connect(function()
+	end)
+	owner:Connect(gui.Destroying, function()
 		-- External removal locks the ScreenGui's Parent during Destroying.
 		-- Let that removal finish before the owner releases the same instance.
-		task.defer(function()
-			owner:Destroy()
-		end)
-	end))
+		task.defer(destroyWindow)
+	end)
 	window:SetToggleKey(options.ToggleKey)
 	gui.Parent = parent
 	toastGui.Parent = parent
@@ -1518,7 +1535,7 @@ local function build(owner: Maid.Maid, options: Options): Window
 end
 
 local function new(options: Options): Window
-	local owner = Maid.new()
+	local owner = Purgare.new()
 	local ok, result = pcall(build, owner, options)
 	if not ok then
 		owner:Destroy()

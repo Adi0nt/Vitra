@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 export type Options = {
@@ -20,7 +20,7 @@ local function new(parent: UI.Scope, o: Options, selectable: boolean?): Handle
 	s.host.Size = UDim2.new(1, 0, 0, o.Height or 40)
 	local label: TextBox | TextLabel
 	if selectable or o.Selectable then
-		label = Flux.create(s.owner, "TextBox", s.host, function(b: TextBox)
+		label = Reactive.create(s.owner, "TextBox", s.host, function(b: TextBox)
 			b.Name = "SelectableTextBlock"
 			b.TextEditable = false
 			b.ClearTextOnFocus = false
@@ -55,7 +55,7 @@ local function new(parent: UI.Scope, o: Options, selectable: boolean?): Handle
 		button.Position = UDim2.new(1, -40, 0.5, -16)
 		UI.tooltip(s, button, "Copy")
 		UI.glyph(s, button, "copy", 8, 8, nil, 16)
-		s.owner:Give(button.Activated:Connect(copy))
+		s.owner:Connect(button.Activated, copy)
 	end
 	return {
 		GetText = function(_)

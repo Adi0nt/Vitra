@@ -1,5 +1,5 @@
 --!strict
-local Flux = require(script.Parent.Parent.Core.Flux)
+local Reactive = require(script.Parent.Parent.Core.Reactive)
 local Theme = require(script.Parent.Parent.Core.Theme)
 local UI = require(script.Parent.Parent.Core.UI)
 
@@ -28,8 +28,8 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 	local initial = math.clamp(math.floor(o.Default or 1), 1, count)
 	local s = UI.row(parent, o.Title, 60, o.Icon, o.Description)
 	local host = UI.frame(s, s.host, "PipsPager", UDim2.new())
-	local read, write = Flux.signal(initial)
-	local pipOwner = s.owner:Fork()
+	local read, write = Reactive.signal(initial)
+	local pipOwner = s.owner:Extend()
 
 	local function layoutHost(maxW: number, narrow: boolean): number
 		local ideal = math.min(count * 16 + 64, maxW)
@@ -52,7 +52,7 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 	UI.tooltip(s, nextBtn, "Next page")
 	local strip = UI.frame(s, host, "Pips", UDim2.new(1, -60, 1, 0))
 	strip.Position = UDim2.fromOffset(30, 0)
-	Flux.create(s.owner, "UIListLayout", strip, function(l: UIListLayout)
+	Reactive.create(s.owner, "UIListLayout", strip, function(l: UIListLayout)
 		l.FillDirection = Enum.FillDirection.Horizontal
 		l.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		l.VerticalAlignment = Enum.VerticalAlignment.Center
@@ -80,8 +80,7 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 		set(target)
 	end
 	local function rebuildPips()
-		pipOwner:Destroy()
-		pipOwner = s.owner:Fork()
+		pipOwner:Clean()
 		local sub: UI.Scope = { owner = pipOwner, ctx = s.ctx, host = strip }
 		for i = 1, count do
 			local btn = UI.ghostButton(sub, strip, "Pip_" .. i, UDim2.fromOffset(16, 20))
@@ -92,36 +91,36 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 			dot.BackgroundTransparency = 0
 			UI.round(sub, dot, "Pill")
 			local tween = UI.tween(sub, dot)
-			local hover, setHover = Flux.signal(false)
-			Flux.effect(pipOwner, function()
+			local hover, setHover = Reactive.signal(false)
+			Reactive.effect(pipOwner, function()
 				local active = read() == i
 				local p = UI.palette(s)
 				dot.BackgroundColor3 = if active or hover() then p.TextSecondary else p.StrokeStrong
 				local d = if active then 6 elseif hover() then 5 else 4
 				tween({ Size = UDim2.fromOffset(d, d) }, Theme.Motion.Control)
 			end)
-			pipOwner:Give(btn.MouseEnter:Connect(function()
+			pipOwner:Connect(btn.MouseEnter, function()
 				setHover(true)
-			end))
-			pipOwner:Give(btn.MouseLeave:Connect(function()
+			end)
+			pipOwner:Connect(btn.MouseLeave, function()
 				setHover(false)
-			end))
-			pipOwner:Give(btn.Activated:Connect(function()
+			end)
+			pipOwner:Connect(btn.Activated, function()
 				set(i)
-			end))
+			end)
 		end
 		refresh()
 	end
-	Flux.effect(s.owner, function()
+	Reactive.effect(s.owner, function()
 		prevBtn.Interactable = o.Wrap == true or read() > 1
 		nextBtn.Interactable = o.Wrap == true or read() < count
 	end)
-	s.owner:Give(prevBtn.Activated:Connect(function()
+	s.owner:Connect(prevBtn.Activated, function()
 		step(-1)
-	end))
-	s.owner:Give(nextBtn.Activated:Connect(function()
+	end)
+	s.owner:Connect(nextBtn.Activated, function()
 		step(1)
-	end))
+	end)
 	rebuildPips()
 	return {
 		GetValue = function(_: unknown)
@@ -188,7 +187,7 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 	pill.Position = UDim2.fromScale(0.5, 1)
 	pill.BackgroundTransparency = 0
 	UI.round(s, pill, "Pill")
-	local read, write = Flux.signal(initial)
+	local read, write = Reactive.signal(initial)
 	local slide, cancel = UI.tween(s, thumb)
 	local function placeThumb(snap: boolean)
 		local i = indices[read()]
@@ -249,18 +248,18 @@ local function segmented(parent: UI.Scope, o: SegmentedOptions)
 		else
 			lbl.Size = UDim2.fromScale(1, 1)
 		end
-		Flux.effect(s.owner, function()
+		Reactive.effect(s.owner, function()
 			local active = read() == name
 			local p = UI.palette(s)
 			lbl.TextColor3 = if active then p.TextPrimary else p.TextSecondary
 		end)
-		s.owner:Give(btn.Activated:Connect(function()
+		s.owner:Connect(btn.Activated, function()
 			set(name)
-		end))
+		end)
 	end
-	s.owner:Give(track:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	s.owner:Connect(track:GetPropertyChangedSignal("AbsoluteSize"), function()
 		placeThumb(true)
-	end))
+	end)
 	placeThumb(true)
 	return {
 		GetValue = function(_: unknown)

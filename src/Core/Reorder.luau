@@ -2,6 +2,7 @@
 -- Drag to reorder, shared by grid headers, list rows and tiles.
 local UI = require(script.Parent.UI)
 local Theme = require(script.Parent.Theme)
+local Premere = require(script.Parent.Premere)
 local input = game:GetService("UserInputService")
 local T = Enum.UserInputType
 
@@ -34,26 +35,17 @@ export type Preview = {
 }
 
 local function new(s: UI.Scope): Handle
-	local pointer: InputObject? = nil
-	local origin, last = Vector2.zero, Vector2.zero
+	local last = Vector2.zero
 	local make: ((Vector2) -> Drag?)? = nil
 	local source: GuiObject? = nil
 	local drag: Drag? = nil
-	local hold: thread? = nil
-	local ticker: thread? = nil
+	local tickKey, pressKey = {}, {}
 	local locked: { { frame: ScrollingFrame, value: boolean } } = {}
 	local swallow = false
 
 	local function release(apply: boolean)
-		if hold then
-			task.cancel(hold)
-			hold = nil
-		end
-		if ticker then
-			task.cancel(ticker)
-			ticker = nil
-		end
-		pointer, make, source = nil, nil, nil
+		s.owner:RemoveKey(tickKey)
+		make, source = nil, nil
 		for _, entry in locked do
 			entry.frame.ScrollingEnabled = entry.value
 		end
@@ -92,33 +84,45 @@ local function new(s: UI.Scope): Handle
 	end
 
 	local function tick()
-		ticker = task.delay(0.03, function()
-			ticker = nil
-			local active = drag
-			if active then
-				autoScroll(active)
-				tick()
-			end
-		end)
+		s.owner:Set(
+			tickKey,
+			task.delay(0.03, function()
+				s.owner:DetachKey(tickKey)
+				local active = drag
+				if active then
+					autoScroll(active)
+					tick()
+				end
+			end)
+		)
 	end
 
-	local function start()
+	local recognizer: Premere.DragRecognizer<any>
+	local function start(state: Premere.DragState<any>)
 		local begin = make
-		if not begin or s.owner:IsDestroyed() then
+		make = nil
+		last = state.position
+		local result = if begin and not s.owner:IsDestroyed() then begin(state.startPosition) else nil
+		if not result then
+			recognizer:Cancel()
 			return
 		end
-		make = nil
-		if hold then
-			task.cancel(hold)
-			hold = nil
-		end
-		local result = begin(origin)
-		if not result then
-			release(false)
+		if s.owner:IsDestroyed() then
+			result.Finish(false)
 			return
 		end
 		drag = result
 		swallow = true
+		-- The next press anywhere, including on something that cannot be dragged, clicks again.
+		s.owner:Set(
+			pressKey,
+			input.InputBegan:Connect(function(e)
+				if e.UserInputType == T.MouseButton1 or e.UserInputType == T.Touch then
+					swallow = false
+					s.owner:RemoveKey(pressKey)
+				end
+			end)
+		)
 		-- The same pointer would otherwise scroll every list around the dragged item.
 		local node: Instance? = source
 		while node and node ~= s.ctx.view do
@@ -134,80 +138,48 @@ local function new(s: UI.Scope): Handle
 		end
 	end
 
-	local function owns(e: InputObject): boolean
-		local active = pointer
-		return active ~= nil
-			and (e == active or (active.UserInputType == T.MouseButton1 and e.UserInputType == T.MouseMovement))
-	end
-
-	s.owner:Give(input.InputChanged:Connect(function(e)
-		if not owns(e) then
-			return
-		end
-		last = Vector2.new(e.Position.X, e.Position.Y)
-		if drag then
-			drag.Move(last)
-			return
-		end
-		local touch = (pointer :: InputObject).UserInputType == T.Touch
-		if (last - origin).Magnitude > (if touch then TOUCH_SLOP else MOUSE_SLOP) * s.ctx.scale() then
-			-- A finger that moves before it rests is scrolling.
-			if touch then
-				release(false)
-			else
-				start()
+	-- Escape and a window that loses focus cancel the drag.
+	recognizer = Premere.newDrag({
+		mouseSlop = MOUSE_SLOP,
+		touchSlop = TOUCH_SLOP,
+		touchHold = HOLD,
+		scale = s.ctx.scale,
+		onStart = start,
+		onMove = function(state)
+			last = state.position
+			if drag then
+				drag.Move(last)
 			end
-		end
-	end))
-	s.owner:Give(input.InputEnded:Connect(function(e)
-		local active = pointer
-		if
-			active and (e == active or (active.UserInputType == T.MouseButton1 and e.UserInputType == T.MouseButton1))
-		then
-			release(e.UserInputState ~= Enum.UserInputState.Cancel)
-		end
-	end))
-	s.owner:Give(input.InputBegan:Connect(function(e)
-		if drag then
-			if e.KeyCode == Enum.KeyCode.Escape then
-				release(false)
-			end
-		elseif e.UserInputType == T.MouseButton1 or e.UserInputType == T.Touch then
-			-- A new press anywhere, including on something that cannot be dragged.
-			swallow = false
-		end
-	end))
-	s.owner:Give(input.WindowFocusReleased:Connect(function()
-		release(false)
-	end))
-	s.owner:Give(function()
-		release(false)
+		end,
+		onEnd = function(state)
+			-- The system can take a touch away, which is not a drop.
+			release(state.input.UserInputState ~= Enum.UserInputState.Cancel)
+		end,
+		onCancel = function()
+			release(false)
+		end,
+	})
+	s.owner:Add(function()
+		recognizer:Cancel()
+		recognizer:Destroy()
 	end)
 
 	return {
 		press = function(event: InputObject, target: GuiObject, begin: (Vector2) -> Drag?)
-			local kind = event.UserInputType
-			if drag or (kind ~= T.MouseButton1 and kind ~= T.Touch) then
+			if drag or s.owner:IsDestroyed() then
 				return
 			end
-			release(false)
 			swallow = false
-			pointer, make, source = event, begin, target
-			origin = Vector2.new(event.Position.X, event.Position.Y)
-			last = origin
-			if kind == T.Touch then
-				hold = task.delay(HOLD, function()
-					hold = nil
-					start()
-				end)
-			end
+			recognizer:Cancel()
+			make, source = begin, target
+			recognizer:Press(event)
 		end,
 		suppressed = function(event: InputObject?)
 			local kind = if event then event.UserInputType else nil
 			return swallow and (kind == T.MouseButton1 or kind == T.Touch)
 		end,
 		cancel = function()
-			release(false)
+			recognizer:Cancel()
 		end,
 	}
 end

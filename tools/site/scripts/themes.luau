@@ -6,11 +6,16 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 
-local Theme = luau.load(fs.readFile("src/Core/Theme.luau"), {
-	debugName = "src/Core/Theme.luau",
-	environment = roblox :: any,
-	injectGlobals = true,
-})()
+local function load(name: string, environment: any): any
+	local path = `src/Core/{name}.luau`
+	return luau.load(fs.readFile(path), { debugName = path, environment = environment, injectGlobals = true })()
+end
+local environment = table.clone(roblox) :: any
+environment.script = { Parent = { Tingere = "Tingere" } }
+environment.require = function(name: string)
+	return load(name, table.clone(roblox) :: any)
+end
+local Theme = load("Theme", environment)
 
 local names: { string } = Theme.Names
 	or { "Light", "Dark", "Aquatic", "Desert", "Dusk", "Night sky" }
