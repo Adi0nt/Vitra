@@ -29,7 +29,7 @@
 
 local Purgare = {}
 Purgare.__index = Purgare
-Purgare.VERSION = "0.1.0"
+Purgare.VERSION = "0.1.1"
 
 local hasTask = type(task) == "table" and type(task.cancel) == "function"
 local taskCancel: (thread) -> () = if hasTask then task.cancel else coroutine.close
@@ -179,7 +179,7 @@ local runService: any = nil
 local function getRunService(): any
 	if runService == nil then
 		if game == nil then
-			error("Purgare: BindToRenderStep requires RunService", 3)
+			return nil
 		end
 		runService = game:GetService("RunService")
 	end
@@ -261,7 +261,10 @@ local function detectMethodSafe(object: any): number?
 	return nil
 end
 
-local function resolveKindSlow(object: any, cleanup: any): any
+-- Errors here report the caller of Add or Set, two levels up. The unused `...` keeps
+-- that true: Luau never inlines a variadic function, and inlining would remove a level.
+-- Raising in Add and Set instead costs Set 8-10% as native code.
+local function resolveKindSlow(object: any, cleanup: any, ...: any): any
 	if cleanup ~= nil then
 		local ct = type(cleanup)
 		if ct == "function" then
@@ -354,7 +357,11 @@ local function runItem(obj: any, kind: any)
 		obj._parentSlot = 0
 		obj:Destroy()
 	elseif kind == KIND_RENDER_STEP then
-		getRunService():UnbindFromRenderStep(obj)
+		local rs = getRunService()
+		if rs == nil then
+			error("Purgare: BindToRenderStep requires RunService", 2)
+		end
+		rs:UnbindFromRenderStep(obj)
 	elseif kind == KIND_LOWER_DESTROY then
 		obj:destroy()
 	elseif kind == KIND_LOWER_DISCONNECT then
@@ -1084,6 +1091,9 @@ function Purgare:BindToRenderStep(name: string, priority: number, fn: (number) -
 		return
 	end
 	local rs = getRunService()
+	if rs == nil then
+		error("Purgare: BindToRenderStep requires RunService", 2)
+	end
 	rs:BindToRenderStep(name, priority, fn)
 	local state = self._state
 	if state >= STATE_DESTROYED then
@@ -1526,9 +1536,10 @@ local function drain(self: any): number
 			-- xpcalls across arbitrarily deep Extend() trees). Re-anchor `child`
 			-- at `slot..len` while its own `_len > 0` so if a task inside `child`
 			-- throws, parent's retry loop finishes draining `child` first.
+			-- `_parentSlot` stays: a callback that takes the child out of this slot resets it.
 			obj._parent = false
-			obj._parentSlot = 0
-			local retried = obj._state == STATE_DESTROYED + STATE_CLEANING
+			-- The child may also be inside its own Clean(), which releases its array itself.
+			local retried = bit32.band(obj._state, STATE_CLEANING) ~= 0
 			local childLen = obj._len
 			local childPeak = childLen
 			if childLen > 0 then
@@ -1538,8 +1549,15 @@ local function drain(self: any): number
 				obj._state = STATE_DESTROYED + STATE_CLEANING
 				childPeak = drain(obj)
 				obj._dead = 0
-				self._len = expectedLen
+				if obj._parentSlot == slot then
+					if self._len == len then
+						self._len = expectedLen
+					else
+						clearSlot(self, slot, nil)
+					end
+				end
 			end
+			obj._parentSlot = 0
 			obj._state = STATE_DESTROYED
 			objIndex[obj] = nil
 			local childItems = obj._items

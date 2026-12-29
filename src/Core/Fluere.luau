@@ -19,11 +19,11 @@
 --   * Runaway effect loop detection with bounded flush passes.
 --   * Error isolation in effects and cleanups (warns with full traceback;
 --     sibling effects and remaining cleanups always run).
---   * Zero memory retention after :Destroy() on sources, computeds, effects,
---     and scopes; Purgare-compatible :Destroy() handles throughout.
+--   * :Destroy() unlinks graph edges and drops callbacks (sources and computeds
+--     keep their last value readable); Purgare-compatible handles throughout.
 
 local Fluere = {}
-Fluere.VERSION = "0.1.0"
+Fluere.VERSION = "0.1.1"
 
 local hasDebugTraceback = type(debug) == "table" and type(debug.traceback) == "function"
 local warnFn: (...any) -> () = if type(warn) == "function" then warn else print
@@ -83,7 +83,6 @@ local checkCursor: { number } = table.create(64)
 local checkTop = 0
 
 -- Forward declarations.
-local flush: () -> ()
 local detachFromScope: (scope: any, child: any) -> ()
 
 -- Subscriber list management on producers (Source / Computed).
@@ -161,7 +160,10 @@ local function removeDep(sub: any, producer: any)
 		return
 	end
 	local depVers = sub._depVers
-	local evaluating = bit32.band(sub._flags, FLAG_EVALUATING) ~= 0
+	-- Moving the last dependency into the gap would hide it from a check that has
+	-- already passed this slot. An effect has no flag for being checked, so it
+	-- always keeps the gap; its next run closes it.
+	local evaluating = sub._kind == KIND_EFFECT or bit32.band(sub._flags, FLAG_EVALUATING) ~= 0
 	for i = 1, len do
 		if deps[i] == producer then
 			if evaluating then
@@ -731,9 +733,9 @@ local function runEffect(eff: any)
 	end
 end
 
-flush = function()
+local function drainEffects(): string?
 	if flushing or pendingLen == 0 then
-		return
+		return nil
 	end
 	flushing = true
 	local passes = 0
@@ -748,7 +750,7 @@ flush = function()
 			end
 			pendingLen = 0
 			flushing = false
-			error(`Fluere: runaway effect loop detected (exceeded {MAX_FLUSH_PASSES} flush passes)`, 2)
+			return `Fluere: runaway effect loop detected (exceeded {MAX_FLUSH_PASSES} flush passes)`
 		end
 
 		local batch = pendingQueue
@@ -766,6 +768,7 @@ flush = function()
 		end
 	end
 	flushing = false
+	return nil
 end
 
 -- Source metatable & methods.
@@ -781,6 +784,31 @@ end
 
 function SourceMT:Peek(): any
 	return self._value
+end
+
+-- `Source:Set` for the setter from `signal` and for Update. Returns a runaway loop's
+-- message for them to raise. Set repeats the body: calling this made it 15% to 22%
+-- slower under Lune.
+local function write(src: any, value: any): string?
+	if src._flags ~= 0 then
+		return nil
+	end
+	local prev = src._value
+	local eq = src._equals
+	if eq then
+		if eq(prev, value) then
+			return nil
+		end
+	elseif prev == value or (prev ~= prev and value ~= value) then
+		return nil
+	end
+	src._value = value
+	src._version += 1
+	propagate(src)
+	if batchDepth == 0 and pendingLen > 0 and not flushing then
+		return drainEffects()
+	end
+	return nil
 end
 
 function SourceMT:Set(value: any)
@@ -800,7 +828,10 @@ function SourceMT:Set(value: any)
 	self._version += 1
 	propagate(self)
 	if batchDepth == 0 and pendingLen > 0 and not flushing then
-		flush()
+		local problem = drainEffects()
+		if problem then
+			error(problem, 2)
+		end
 	end
 end
 
@@ -824,7 +855,10 @@ function SourceMT:Update(fn: (any) -> any): any
 	if not ok then
 		error(nextValue, 0)
 	end
-	self:Set(nextValue)
+	local problem = write(self, nextValue)
+	if problem then
+		error(problem, 2)
+	end
 	return self._value
 end
 
@@ -849,7 +883,10 @@ local function settle(self: any, slot: number): any
 		activeSub._depVers[slot] = self._version
 	end
 	if batchDepth == 0 and pendingLen > 0 and not flushing then
-		flush()
+		local problem = drainEffects()
+		if problem then
+			error(problem, 0)
+		end
 	end
 	if bit32.band(self._flags, FLAG_ERROR) ~= 0 then
 		error(self._error, 0)
@@ -990,15 +1027,10 @@ detachFromScope = function(scope: any, child: any)
 	end
 end
 
-local function validateCleanup(cleanup: any)
+local function isCleanup(cleanup: any): boolean
 	local t = type(cleanup)
-	if t == "function" then
-		return
-	end
-	if (t == "table" or t == "userdata") and (methodOf(cleanup, "Destroy") or methodOf(cleanup, "Disconnect")) then
-		return
-	end
-	error("Fluere: Scope:Add expects a function, Destroy-able, or Disconnect-able", 3)
+	return t == "function"
+		or ((t == "table" or t == "userdata") and (methodOf(cleanup, "Destroy") or methodOf(cleanup, "Disconnect")) ~= nil)
 end
 
 local function attachToScope(scope: any, item: any)
@@ -1039,7 +1071,9 @@ local function adopt(node: any)
 end
 
 function ScopeMT:Add(cleanup: any)
-	validateCleanup(cleanup)
+	if not isCleanup(cleanup) then
+		error("Fluere: Scope:Add expects a function, Destroy-able, or Disconnect-able", 2)
+	end
 	if self._destroyed then
 		invokeCleanupSafe(cleanup)
 		return
@@ -1047,14 +1081,8 @@ function ScopeMT:Add(cleanup: any)
 	attachToScope(self, cleanup)
 end
 
-local function createEffect(fn: () -> (() -> ())?, ownerScope: any): any
-	if type(fn) ~= "function" then
-		error("Fluere.effect expects a function", 3)
-	end
-	if ownerScope and ownerScope._destroyed then
-		return DEAD_EFFECT
-	end
-
+-- Also returns a runaway loop's message for the public function to raise.
+local function createEffect(fn: () -> (() -> ())?, ownerScope: any): (any, string?)
 	local eff = setmetatable({
 		_kind = KIND_EFFECT,
 		_flags = FLAG_DIRTY,
@@ -1083,19 +1111,24 @@ local function createEffect(fn: () -> (() -> ())?, ownerScope: any): any
 	batchDepth = prevDepth
 
 	if batchDepth == 0 and pendingLen > 0 and not flushing then
-		flush()
+		return eff, drainEffects()
 	end
-	return eff
+	return eff, nil
 end
 
 function ScopeMT:Effect(fn: () -> (() -> ())?): any
+	if type(fn) ~= "function" then
+		local message = if self._destroyed then "Fluere: Scope:Effect expects a function" else "Fluere.effect expects a function"
+		error(message, 2)
+	end
 	if self._destroyed then
-		if type(fn) ~= "function" then
-			error("Fluere: Scope:Effect expects a function", 2)
-		end
 		return DEAD_EFFECT
 	end
-	return createEffect(fn, self)
+	local eff, problem = createEffect(fn, self)
+	if problem then
+		error(problem, 2)
+	end
+	return eff
 end
 
 function ScopeMT:Destroy()
@@ -1136,10 +1169,7 @@ end
 
 -- Public constructors & utilities.
 
-function Fluere.source(initial: any, equals: any): any
-	if equals ~= nil and type(equals) ~= "function" then
-		error("Fluere.source: equals must be a function or nil", 2)
-	end
+local function createSource(initial: any, equals: any): any
 	return setmetatable({
 		_kind = KIND_SOURCE,
 		_flags = FLAG_CLEAN,
@@ -1152,8 +1182,18 @@ function Fluere.source(initial: any, equals: any): any
 	}, SourceMT)
 end
 
+function Fluere.source(initial: any, equals: any): any
+	if equals ~= nil and type(equals) ~= "function" then
+		error("Fluere.source: equals must be a function or nil", 2)
+	end
+	return createSource(initial, equals)
+end
+
 function Fluere.signal(initial: any, equals: any): (() -> any, (any) -> ())
-	local src = Fluere.source(initial, equals)
+	if equals ~= nil and type(equals) ~= "function" then
+		error("Fluere.source: equals must be a function or nil", 2)
+	end
+	local src = createSource(initial, equals)
 	local function get(): any
 		if activeSub ~= nil and src._flags == 0 then
 			trackDep(src)
@@ -1161,7 +1201,10 @@ function Fluere.signal(initial: any, equals: any): (() -> any, (any) -> ())
 		return src._value
 	end
 	local function set(value: any)
-		src:Set(value)
+		local problem = write(src, value)
+		if problem then
+			error(problem, 2)
+		end
 	end
 	return get, set
 end
@@ -1196,7 +1239,14 @@ function Fluere.computed(fn: () -> any, equals: any): any
 end
 
 function Fluere.effect(fn: () -> (() -> ())?): any
-	return createEffect(fn, nil)
+	if type(fn) ~= "function" then
+		error("Fluere.effect expects a function", 2)
+	end
+	local eff, problem = createEffect(fn, nil)
+	if problem then
+		error(problem, 2)
+	end
+	return eff
 end
 
 function Fluere.onCleanup(fn: () -> ())
@@ -1279,7 +1329,11 @@ end
 local function finishBatch(prevDepth: number, ok: boolean, ...: any): ...any
 	batchDepth = prevDepth
 	if batchDepth == 0 and pendingLen > 0 and not flushing then
-		flush()
+		local problem = drainEffects()
+		if problem then
+			-- Level 3 is the caller of batch: a variadic function is never inlined.
+			error(problem, 3)
+		end
 	end
 	if not ok then
 		error((...), 0)
@@ -1297,7 +1351,10 @@ function Fluere.batch(fn: () -> ...any): ...any
 end
 
 function Fluere.flush()
-	flush()
+	local problem = drainEffects()
+	if problem then
+		error(problem, 2)
+	end
 end
 
 local function finishUntrack(
@@ -1330,6 +1387,12 @@ function Fluere.untrack(fn: () -> ...any): ...any
 end
 
 function Fluere.peek(node: any): any
+	if node.Peek == ComputedMT.Peek then
+		local flags = node._flags
+		if bit32.band(flags, FLAG_EVALUATING + FLAG_DESTROYED) == FLAG_EVALUATING then
+			error("Fluere: cyclic dependency detected in computed", 2)
+		end
+	end
 	return node:Peek()
 end
 

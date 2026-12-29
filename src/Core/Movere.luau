@@ -19,7 +19,7 @@
 --     references after :Destroy().
 
 local Movere = {}
-Movere.VERSION = "0.1.1"
+Movere.VERSION = "0.1.2"
 
 local TWO_PI = 2 * math.pi
 local BEZIER_SAMPLES = 11
@@ -34,6 +34,7 @@ local DEFAULT_SPRING_DAMPING = 1
 local DEFAULT_SPRING_PRECISION = 1e-4
 local DEFAULT_REDUCED_SCALE = 0.5
 local CRITICAL_EPS = 1e-4
+local MAX_DAMPING_RATIO = 1e100 -- its square is still finite
 local DECAY_SNAP_EXP = 50 -- exp(-50) < 2e-22 -> exact settle, zero sin(inf)/NaN
 local MAX_UNDAMPED_DT = 0.1
 
@@ -89,10 +90,11 @@ local function clamp01(x: number): number
 	return x
 end
 
-local function validatePolicy(policy: any, context: string)
+local function policyError(policy: any, context: string): string?
 	if policy ~= "Full" and policy ~= "Reduced" and policy ~= "Off" then
-		error(`Movere: {context} policy must be "Full", "Reduced", or "Off", got {tostring(policy)}`, 3)
+		return `Movere: {context} policy must be "Full", "Reduced", or "Off", got {tostring(policy)}`
 	end
+	return nil
 end
 
 --------------------------------------------------------------------------------
@@ -278,31 +280,31 @@ local function detectType(value: any): number
 	return 0
 end
 
-local function validateFiniteValue(typeTag: number, value: any, label: string)
+local function finiteValueError(typeTag: number, value: any, label: string): string?
 	if typeTag == TYPE_NUMBER then
 		if not isFinite(value) then
-			error(`Movere: {label} must be a finite number`, 3)
+			return `Movere: {label} must be a finite number`
 		end
 	elseif typeTag == TYPE_VECTOR2 then
 		if not (isFinite(value.X) and isFinite(value.Y)) then
-			error(`Movere: {label} Vector2 components must be finite`, 3)
+			return `Movere: {label} Vector2 components must be finite`
 		end
 	elseif typeTag == TYPE_VECTOR3 then
 		if not (isFinite(value.X) and isFinite(value.Y) and isFinite(value.Z)) then
-			error(`Movere: {label} Vector3 components must be finite`, 3)
+			return `Movere: {label} Vector3 components must be finite`
 		end
 	elseif typeTag == TYPE_UDIM then
 		if not (isFinite(value.Scale) and isFinite(value.Offset)) then
-			error(`Movere: {label} UDim components must be finite`, 3)
+			return `Movere: {label} UDim components must be finite`
 		end
 	elseif typeTag == TYPE_UDIM2 then
 		local x, y = value.X, value.Y
 		if not (isFinite(x.Scale) and isFinite(x.Offset) and isFinite(y.Scale) and isFinite(y.Offset)) then
-			error(`Movere: {label} UDim2 components must be finite`, 3)
+			return `Movere: {label} UDim2 components must be finite`
 		end
 	elseif typeTag == TYPE_COLOR3 then
 		if not (isFinite(value.R) and isFinite(value.G) and isFinite(value.B)) then
-			error(`Movere: {label} Color3 components must be finite`, 3)
+			return `Movere: {label} Color3 components must be finite`
 		end
 	elseif typeTag == TYPE_CFRAME then
 		local c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12 = value:GetComponents()
@@ -322,9 +324,10 @@ local function validateFiniteValue(typeTag: number, value: any, label: string)
 				and isFinite(c12)
 			)
 		then
-			error(`Movere: {label} CFrame components must be finite`, 3)
+			return `Movere: {label} CFrame components must be finite`
 		end
 	end
+	return nil
 end
 
 local function unpack4(typeTag: number, value: any): (number, number, number, number)
@@ -396,9 +399,22 @@ function Movere.bezier(x1: number, y1: number, x2: number, y2: number): (number)
 		end
 
 		-- Locate bracketing sample interval [lo, hi].
-		local idx = 1
-		while idx < BEZIER_SAMPLES - 1 and samples[idx + 1] <= x do
-			idx += 1
+		-- Fixed decision tree over the ten brackets in the eleven-point grid.
+		local idx: number
+		if x < samples[6] then
+			if x < samples[3] then
+				idx = if x < samples[2] then 1 else 2
+			elseif x < samples[4] then
+				idx = 3
+			else
+				idx = if x < samples[5] then 4 else 5
+			end
+		elseif x < samples[8] then
+			idx = if x < samples[7] then 6 else 7
+		elseif x < samples[9] then
+			idx = 8
+		else
+			idx = if x < samples[10] then 9 else 10
 		end
 		local x0 = samples[idx]
 		local x1s = samples[idx + 1]
@@ -1131,19 +1147,25 @@ function TweenTrack:SetTarget(to: any, duration: number?, curve: ((number) -> nu
 	if detectType(to) ~= self._typeTag then
 		error("Movere: SetTarget value type does not match track type", 2)
 	end
-	validateFiniteValue(self._typeTag, to, "SetTarget")
+	local problem = finiteValueError(self._typeTag, to, "SetTarget")
+	if problem then
+		error(problem, 2)
+	end
 
 	if duration ~= nil then
 		if not isFinite(duration) or duration < 0 then
 			error("Movere: duration must be a finite number >= 0", 2)
 		end
-		self._baseDuration = duration
 	end
+	-- Everything is checked before anything is stored, so a rejected call changes nothing.
 	if curve ~= nil then
 		if type(curve) ~= "function" then
 			error("Movere: curve must be a function", 2)
 		end
 		self._curve = curve
+	end
+	if duration ~= nil then
+		self._baseDuration = duration
 	end
 
 	self._version += 1
@@ -1210,7 +1232,10 @@ function TweenTrack:Snap(value: any)
 	if detectType(value) ~= self._typeTag then
 		error("Movere: Snap value type does not match track type", 2)
 	end
-	validateFiniteValue(self._typeTag, value, "Snap")
+	local problem = finiteValueError(self._typeTag, value, "Snap")
+	if problem then
+		error(problem, 2)
+	end
 
 	self._version += 1
 	self._paused = false
@@ -1290,7 +1315,10 @@ function SpringTrack:SetTarget(to: any)
 	if detectType(to) ~= self._typeTag then
 		error("Movere: SetTarget value type does not match spring type", 2)
 	end
-	validateFiniteValue(self._typeTag, to, "SetTarget")
+	local problem = finiteValueError(self._typeTag, to, "SetTarget")
+	if problem then
+		error(problem, 2)
+	end
 
 	self._version += 1
 	self._to = to
@@ -1334,7 +1362,10 @@ function SpringTrack:Impulse(velocity: any)
 	if detectType(velocity) ~= self._typeTag then
 		error("Movere: Impulse velocity type does not match spring type", 2)
 	end
-	validateFiniteValue(self._typeTag, velocity, "Impulse")
+	local problem = finiteValueError(self._typeTag, velocity, "Impulse")
+	if problem then
+		error(problem, 2)
+	end
 
 	local policy, reducedScale = resolvePolicyAndScale(self)
 	if policy == "Off" or (policy == "Reduced" and reducedScale == 0) then
@@ -1379,7 +1410,10 @@ function SpringTrack:Snap(value: any)
 	if detectType(value) ~= self._typeTag then
 		error("Movere: Snap value type does not match spring type", 2)
 	end
-	validateFiniteValue(self._typeTag, value, "Snap")
+	local problem = finiteValueError(self._typeTag, value, "Snap")
+	if problem then
+		error(problem, 2)
+	end
 
 	self._version += 1
 	self._current = value
@@ -1444,54 +1478,59 @@ end
 -- Constructors (Tween & Spring)
 --------------------------------------------------------------------------------
 
-local function createTween(options: any, group: any): any
+local function createTween(options: any, group: any): (any, string?)
 	if type(options) ~= "table" then
-		error("Movere.tween: options must be a table", 3)
+		return nil, "Movere.tween: options must be a table"
 	end
 	local fromVal = options.from
 	local toVal = options.to
 	local typeTag = detectType(fromVal)
 	if typeTag == 0 then
-		error(`Movere.tween: unsupported Animatable type ({typeof(fromVal)})`, 3)
+		return nil, `Movere.tween: unsupported Animatable type ({typeof(fromVal)})`
 	end
 	if detectType(toVal) ~= typeTag then
-		error(`Movere.tween: from ({typeof(fromVal)}) and to ({typeof(toVal)}) must have the same type`, 3)
+		return nil, `Movere.tween: from ({typeof(fromVal)}) and to ({typeof(toVal)}) must have the same type`
 	end
-	validateFiniteValue(typeTag, fromVal, "from")
-	validateFiniteValue(typeTag, toVal, "to")
+	local problem = finiteValueError(typeTag, fromVal, "from") or finiteValueError(typeTag, toVal, "to")
+	if problem then
+		return nil, problem
+	end
 
 	local duration = options.duration
 	if not isFinite(duration) or duration < 0 then
-		error("Movere.tween: duration must be a finite number >= 0", 3)
+		return nil, "Movere.tween: duration must be a finite number >= 0"
 	end
 
 	local delay = options.delay
 	if delay == nil then
 		delay = 0
 	elseif not isFinite(delay) or delay < 0 then
-		error("Movere.tween: delay must be a finite number >= 0", 3)
+		return nil, "Movere.tween: delay must be a finite number >= 0"
 	end
 
 	local curve = options.curve
 	if curve == nil then
 		curve = linearCurve
 	elseif type(curve) ~= "function" then
-		error("Movere.tween: curve must be a function", 3)
+		return nil, "Movere.tween: curve must be a function"
 	end
 
 	local onUpdate = options.onUpdate
 	if type(onUpdate) ~= "function" then
-		error("Movere.tween: onUpdate must be a function", 3)
+		return nil, "Movere.tween: onUpdate must be a function"
 	end
 
 	local onComplete = options.onComplete
 	if onComplete ~= nil and type(onComplete) ~= "function" then
-		error("Movere.tween: onComplete must be a function or nil", 3)
+		return nil, "Movere.tween: onComplete must be a function or nil"
 	end
 
 	local explicitPolicy = options.policy
 	if explicitPolicy ~= nil then
-		validatePolicy(explicitPolicy, "tween")
+		local problem = policyError(explicitPolicy, "tween")
+		if problem then
+			return nil, problem
+		end
 	end
 
 	local fx, fy, fz, fw = 0, 0, 0, 0
@@ -1532,7 +1571,7 @@ local function createTween(options: any, group: any): any
 			_curve = false,
 			_onUpdate = false,
 			_onComplete = false,
-		}, TweenTrack)
+		}, TweenTrack), nil
 	end
 
 	local track = setmetatable({
@@ -1572,7 +1611,7 @@ local function createTween(options: any, group: any): any
 		track._duration = 0
 		track._delay = 0
 		finishTrackAtTarget(track)
-		return track
+		return track, nil
 	end
 
 	local effDuration = if policy == "Reduced" then duration * reducedScale else duration
@@ -1582,7 +1621,7 @@ local function createTween(options: any, group: any): any
 
 	if effDuration == 0 and effDelay == 0 then
 		finishTrackAtTarget(track)
-		return track
+		return track, nil
 	end
 
 	track._active = true
@@ -1590,34 +1629,36 @@ local function createTween(options: any, group: any): any
 		groupAddTrack(group, track)
 	end
 	schedAdd(track)
-	return track
+	return track, nil
 end
 
-local function createSpring(options: any, group: any): any
+local function createSpring(options: any, group: any): (any, string?)
 	if type(options) ~= "table" then
-		error("Movere.spring: options must be a table", 3)
+		return nil, "Movere.spring: options must be a table"
 	end
 	local fromVal = options.from
 	local toVal = options.to
 	local typeTag = detectType(fromVal)
 	if typeTag == 0 then
-		error(`Movere.spring: unsupported Animatable type ({typeof(fromVal)})`, 3)
+		return nil, `Movere.spring: unsupported Animatable type ({typeof(fromVal)})`
 	end
 	if detectType(toVal) ~= typeTag then
-		error(`Movere.spring: from ({typeof(fromVal)}) and to ({typeof(toVal)}) must have the same type`, 3)
+		return nil, `Movere.spring: from ({typeof(fromVal)}) and to ({typeof(toVal)}) must have the same type`
 	end
-	validateFiniteValue(typeTag, fromVal, "from")
-	validateFiniteValue(typeTag, toVal, "to")
+	local problem = finiteValueError(typeTag, fromVal, "from") or finiteValueError(typeTag, toVal, "to")
+	if problem then
+		return nil, problem
+	end
 
 	local baseOmega: number
 	if options.frequency ~= nil then
 		if not isFinite(options.frequency) or options.frequency <= 0 then
-			error("Movere.spring: frequency must be a finite number > 0", 3)
+			return nil, "Movere.spring: frequency must be a finite number > 0"
 		end
 		baseOmega = TWO_PI * options.frequency
 	elseif options.stiffness ~= nil then
 		if not isFinite(options.stiffness) or options.stiffness <= 0 then
-			error("Movere.spring: stiffness must be a finite number > 0", 3)
+			return nil, "Movere.spring: stiffness must be a finite number > 0"
 		end
 		baseOmega = math.sqrt(options.stiffness)
 	else
@@ -1628,29 +1669,34 @@ local function createSpring(options: any, group: any): any
 	if dampingRatio == nil then
 		dampingRatio = DEFAULT_SPRING_DAMPING
 	elseif not isFinite(dampingRatio) or dampingRatio < 0 then
-		error("Movere.spring: dampingRatio must be a finite number >= 0", 3)
+		return nil, "Movere.spring: dampingRatio must be a finite number >= 0"
+	elseif dampingRatio > MAX_DAMPING_RATIO then
+		dampingRatio = MAX_DAMPING_RATIO
 	end
 
 	local precision = options.precision
 	if precision == nil then
 		precision = DEFAULT_SPRING_PRECISION
 	elseif not isFinite(precision) or precision <= 0 then
-		error("Movere.spring: precision must be a finite number > 0", 3)
+		return nil, "Movere.spring: precision must be a finite number > 0"
 	end
 
 	local onUpdate = options.onUpdate
 	if type(onUpdate) ~= "function" then
-		error("Movere.spring: onUpdate must be a function", 3)
+		return nil, "Movere.spring: onUpdate must be a function"
 	end
 
 	local onComplete = options.onComplete
 	if onComplete ~= nil and type(onComplete) ~= "function" then
-		error("Movere.spring: onComplete must be a function or nil", 3)
+		return nil, "Movere.spring: onComplete must be a function or nil"
 	end
 
 	local explicitPolicy = options.policy
 	if explicitPolicy ~= nil then
-		validatePolicy(explicitPolicy, "spring")
+		local problem = policyError(explicitPolicy, "spring")
+		if problem then
+			return nil, problem
+		end
 	end
 
 	if group ~= false and group._destroyed then
@@ -1695,7 +1741,7 @@ local function createSpring(options: any, group: any): any
 			_sD = 0,
 			_onUpdate = false,
 			_onComplete = false,
-		}, SpringTrack)
+		}, SpringTrack), nil
 	end
 
 	local px, py, pz, pw = 0, 0, 0, 0
@@ -1779,13 +1825,13 @@ local function createSpring(options: any, group: any): any
 	local policy, reducedScale = resolvePolicyAndScale(track)
 	if policy == "Off" or (policy == "Reduced" and reducedScale == 0) then
 		finishTrackAtTarget(track)
-		return track
+		return track, nil
 	end
 
 	configureSpringCoeffs(track, policy, reducedScale)
 	if isSpringAtRest(track) then
 		finishTrackAtTarget(track)
-		return track
+		return track, nil
 	end
 
 	track._active = true
@@ -1793,7 +1839,7 @@ local function createSpring(options: any, group: any): any
 		groupAddTrack(group, track)
 	end
 	schedAdd(track)
-	return track
+	return track, nil
 end
 
 --------------------------------------------------------------------------------
@@ -1804,11 +1850,19 @@ local Group = {}
 Group.__index = Group
 
 function Group:Tween(options: any): any
-	return createTween(options, self)
+	local track, problem = createTween(options, self)
+	if problem then
+		error(problem, 2)
+	end
+	return track
 end
 
 function Group:Spring(options: any): any
-	return createSpring(options, self)
+	local track, problem = createSpring(options, self)
+	if problem then
+		error(problem, 2)
+	end
+	return track
 end
 
 function Group:GetPolicy(): string
@@ -1819,7 +1873,10 @@ function Group:GetPolicy(): string
 end
 
 function Group:SetPolicy(policy: string)
-	validatePolicy(policy, "Group:SetPolicy")
+	local problem = policyError(policy, "Group:SetPolicy")
+	if problem then
+		error(problem, 2)
+	end
 	if self._destroyed then
 		return
 	end
@@ -1905,11 +1962,19 @@ end
 --------------------------------------------------------------------------------
 
 function Movere.tween(options: any): any
-	return createTween(options, false)
+	local track, problem = createTween(options, false)
+	if problem then
+		error(problem, 2)
+	end
+	return track
 end
 
 function Movere.spring(options: any): any
-	return createSpring(options, false)
+	local track, problem = createSpring(options, false)
+	if problem then
+		error(problem, 2)
+	end
+	return track
 end
 
 function Movere.group(options: any?): any
@@ -1921,7 +1986,10 @@ function Movere.group(options: any?): any
 			error("Movere.group: options must be a table or nil", 2)
 		end
 		if options.policy ~= nil then
-			validatePolicy(options.policy, "group")
+			local problem = policyError(options.policy, "group")
+			if problem then
+				error(problem, 2)
+			end
 			explicitPolicy = options.policy
 		end
 		if options.reducedScale ~= nil then
@@ -1981,7 +2049,10 @@ function Movere.step(dt: number)
 end
 
 function Movere.setPolicy(policy: string)
-	validatePolicy(policy, "setPolicy")
+	local problem = policyError(policy, "setPolicy")
+	if problem then
+		error(problem, 2)
+	end
 	globalPolicy = policy
 	if policy == "Off" and activeCount > 0 then
 		local n = activeCount

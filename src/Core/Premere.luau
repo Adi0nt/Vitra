@@ -155,7 +155,7 @@ export type Premere = {
 }
 
 local Premere = {}
-Premere.VERSION = "0.1.0"
+Premere.VERSION = "0.1.1"
 
 local MOD_CTRL = 1
 local MOD_SHIFT = 2
@@ -224,67 +224,32 @@ local function resolveInput(explicit: any): any
 		cachedDefaultInput = service
 		return service
 	end
-	error("Premere: no Input adapter provided and UserInputService is unavailable", 3)
-end
-
-local function tryKeyCode(name: string): Enum.KeyCode?
-	local ok, item = pcall(function()
-		return (Enum.KeyCode :: any)[name]
-	end)
-	if ok and item ~= nil then
-		return item
-	end
 	return nil
 end
 
-local function tryUserInputType(name: string): Enum.UserInputType?
-	local ok, item = pcall(function()
-		return (Enum.UserInputType :: any)[name]
-	end)
-	if ok and item ~= nil then
-		return item
-	end
-	return nil
-end
+local KC_LCTRL: Enum.KeyCode?
+local KC_RCTRL: Enum.KeyCode?
+local KC_LSHIFT: Enum.KeyCode?
+local KC_RSHIFT: Enum.KeyCode?
+local KC_LALT: Enum.KeyCode?
+local KC_RALT: Enum.KeyCode?
+local KC_LMETA: Enum.KeyCode?
+local KC_RMETA: Enum.KeyCode?
+local KC_LSUPER: Enum.KeyCode?
+local KC_RSUPER: Enum.KeyCode?
+local KC_ESCAPE: Enum.KeyCode?
+local KC_UNKNOWN: Enum.KeyCode?
 
--- Pre-resolved modifier KeyCodes (safe across Roblox and Lune enum sets).
-local KC_LCTRL = tryKeyCode("LeftControl")
-local KC_RCTRL = tryKeyCode("RightControl")
-local KC_LSHIFT = tryKeyCode("LeftShift")
-local KC_RSHIFT = tryKeyCode("RightShift")
-local KC_LALT = tryKeyCode("LeftAlt")
-local KC_RALT = tryKeyCode("RightAlt")
-local KC_LMETA = tryKeyCode("LeftMeta")
-local KC_RMETA = tryKeyCode("RightMeta")
-local KC_LSUPER = tryKeyCode("LeftSuper")
-local KC_RSUPER = tryKeyCode("RightSuper")
-local KC_ESCAPE = tryKeyCode("Escape")
-local KC_UNKNOWN = tryKeyCode("Unknown")
+local UIT_KEYBOARD: Enum.UserInputType?
+local UIT_MOUSE1: Enum.UserInputType?
+local UIT_MOUSE2: Enum.UserInputType?
+local UIT_MOUSE3: Enum.UserInputType?
+local UIT_MOUSEMOVE: Enum.UserInputType?
+local UIT_TOUCH: Enum.UserInputType?
 
-local UIT_KEYBOARD = tryUserInputType("Keyboard")
-local UIT_MOUSE1 = tryUserInputType("MouseButton1")
-local UIT_MOUSE2 = tryUserInputType("MouseButton2")
-local UIT_MOUSE3 = tryUserInputType("MouseButton3")
-local UIT_MOUSEMOVE = tryUserInputType("MouseMovement")
-local UIT_TOUCH = tryUserInputType("Touch")
-
--- The modifier each physical modifier key holds down, by KeyCode value.
 local MODIFIER_OF_KEY: { [number]: number } = {}
-for mask, names in
-	{
-		[MOD_CTRL] = { "LeftControl", "RightControl" },
-		[MOD_SHIFT] = { "LeftShift", "RightShift" },
-		[MOD_ALT] = { "LeftAlt", "RightAlt" },
-		[MOD_META] = { "LeftMeta", "RightMeta", "LeftSuper", "RightSuper" },
-	}
-do
-	for _, name in names do
-		local item = tryKeyCode(name)
-		if item ~= nil then
-			MODIFIER_OF_KEY[item.Value] = mask
-		end
-	end
-end
+local KEY_BY_LOWER: { [string]: Enum.KeyCode } = {}
+local CANONICAL_KEY_NAME: { [number]: string } = {}
 
 local MODIFIER_MASK: { [string]: number } = {
 	ctrl = MOD_CTRL,
@@ -302,101 +267,84 @@ local MODIFIER_MASK: { [string]: number } = {
 	windows = MOD_META,
 }
 
-local KEY_BY_LOWER: { [string]: Enum.KeyCode } = {}
-local CANONICAL_KEY_NAME: { [number]: string } = {}
-
 do
+	local keyByName: { [string]: Enum.KeyCode } = {}
 	for _, item in Enum.KeyCode:GetEnumItems() do
-		if item ~= KC_UNKNOWN then
-			KEY_BY_LOWER[string.lower(item.Name)] = item
+		local name = item.Name
+		keyByName[name] = item
+		if name ~= "Unknown" then
+			KEY_BY_LOWER[string.lower(name)] = item
 		end
 	end
 
-	local function alias(name: string, keyName: string)
-		local item = tryKeyCode(keyName)
+	KC_LCTRL = keyByName.LeftControl
+	KC_RCTRL = keyByName.RightControl
+	KC_LSHIFT = keyByName.LeftShift
+	KC_RSHIFT = keyByName.RightShift
+	KC_LALT = keyByName.LeftAlt
+	KC_RALT = keyByName.RightAlt
+	KC_LMETA = keyByName.LeftMeta
+	KC_RMETA = keyByName.RightMeta
+	KC_LSUPER = keyByName.LeftSuper
+	KC_RSUPER = keyByName.RightSuper
+	KC_ESCAPE = keyByName.Escape
+	KC_UNKNOWN = keyByName.Unknown
+
+	local uitByName: { [string]: Enum.UserInputType } = {}
+	for _, item in Enum.UserInputType:GetEnumItems() do
+		uitByName[item.Name] = item
+	end
+
+	UIT_KEYBOARD = uitByName.Keyboard
+	UIT_MOUSE1 = uitByName.MouseButton1
+	UIT_MOUSE2 = uitByName.MouseButton2
+	UIT_MOUSE3 = uitByName.MouseButton3
+	UIT_MOUSEMOVE = uitByName.MouseMovement
+	UIT_TOUCH = uitByName.Touch
+
+	-- The modifier each physical modifier key holds down, by KeyCode value.
+	local function bindMod(item: Enum.KeyCode?, mask: number)
 		if item ~= nil then
-			KEY_BY_LOWER[name] = item
+			MODIFIER_OF_KEY[item.Value] = mask
+		end
+	end
+	bindMod(KC_LCTRL, MOD_CTRL)
+	bindMod(KC_RCTRL, MOD_CTRL)
+	bindMod(KC_LSHIFT, MOD_SHIFT)
+	bindMod(KC_RSHIFT, MOD_SHIFT)
+	bindMod(KC_LALT, MOD_ALT)
+	bindMod(KC_RALT, MOD_ALT)
+	bindMod(KC_LMETA, MOD_META)
+	bindMod(KC_RMETA, MOD_META)
+	bindMod(KC_LSUPER, MOD_META)
+	bindMod(KC_RSUPER, MOD_META)
+
+	-- Compact pair strings keep [top level] small and avoid dozens of inlined pcall closures.
+	local keyAliasSpec =
+		"0 Zero 1 One 2 Two 3 Three 4 Four 5 Five 6 Six 7 Seven 8 Eight 9 Nine "
+		.. ", Comma . Period / Slash - Minus = Equals ; Semicolon ' Quote [ LeftBracket ] RightBracket "
+		.. "\\ BackSlash ` Backquote plus Plus "
+		.. "esc Escape enter Return ret Return del Delete ins Insert "
+		.. "bs Backspace bksp Backspace pgup PageUp pgdn PageDown pgdown PageDown "
+		.. "spc Space spacebar Space "
+		.. "arrowleft Left arrowright Right arrowup Up arrowdown Down"
+	for aliasName, keyName in string.gmatch(keyAliasSpec, "(%S+) (%S+)") do
+		local item = keyByName[keyName]
+		if item ~= nil then
+			KEY_BY_LOWER[aliasName] = item
 		end
 	end
 
-	local function canonical(keyName: string, display: string)
-		local item = tryKeyCode(keyName)
+	local canonicalSpec =
+		"Zero 0 One 1 Two 2 Three 3 Four 4 Five 5 Six 6 Seven 7 Eight 8 Nine 9 "
+		.. "Comma , Period . Slash / Minus - Equals = Semicolon ; Quote ' LeftBracket [ RightBracket ] "
+		.. "BackSlash \\ Backquote ` Escape Esc Return Enter Delete Del Insert Ins"
+	for keyName, display in string.gmatch(canonicalSpec, "(%S+) (%S+)") do
+		local item = keyByName[keyName]
 		if item ~= nil then
 			CANONICAL_KEY_NAME[item.Value] = display
 		end
 	end
-
-	-- Digits
-	alias("0", "Zero")
-	alias("1", "One")
-	alias("2", "Two")
-	alias("3", "Three")
-	alias("4", "Four")
-	alias("5", "Five")
-	alias("6", "Six")
-	alias("7", "Seven")
-	alias("8", "Eight")
-	alias("9", "Nine")
-
-	canonical("Zero", "0")
-	canonical("One", "1")
-	canonical("Two", "2")
-	canonical("Three", "3")
-	canonical("Four", "4")
-	canonical("Five", "5")
-	canonical("Six", "6")
-	canonical("Seven", "7")
-	canonical("Eight", "8")
-	canonical("Nine", "9")
-
-	-- Punctuation
-	alias(",", "Comma")
-	alias(".", "Period")
-	alias("/", "Slash")
-	alias("-", "Minus")
-	alias("=", "Equals")
-	alias(";", "Semicolon")
-	alias("'", "Quote")
-	alias("[", "LeftBracket")
-	alias("]", "RightBracket")
-	alias("\\", "BackSlash")
-	alias("`", "Backquote")
-	alias("plus", "Plus")
-
-	canonical("Comma", ",")
-	canonical("Period", ".")
-	canonical("Slash", "/")
-	canonical("Minus", "-")
-	canonical("Equals", "=")
-	canonical("Semicolon", ";")
-	canonical("Quote", "'")
-	canonical("LeftBracket", "[")
-	canonical("RightBracket", "]")
-	canonical("BackSlash", "\\")
-	canonical("Backquote", "`")
-
-	-- Common short key names
-	alias("esc", "Escape")
-	alias("enter", "Return")
-	alias("ret", "Return")
-	alias("del", "Delete")
-	alias("ins", "Insert")
-	alias("bs", "Backspace")
-	alias("bksp", "Backspace")
-	alias("pgup", "PageUp")
-	alias("pgdn", "PageDown")
-	alias("pgdown", "PageDown")
-	alias("spc", "Space")
-	alias("spacebar", "Space")
-	alias("arrowleft", "Left")
-	alias("arrowright", "Right")
-	alias("arrowup", "Up")
-	alias("arrowdown", "Down")
-
-	canonical("Escape", "Esc")
-	canonical("Return", "Enter")
-	canonical("Delete", "Del")
-	canonical("Insert", "Ins")
 end
 
 -- ============================================================================
@@ -434,15 +382,17 @@ local function trimBounds(str: string, startIdx: number, endIdx: number): (numbe
 	return startIdx, endIdx
 end
 
-local function parseChord(chord: string): ParsedChord
+-- Returns the parsed chord, or nil and a message, so each public function can raise
+-- the error at its own caller.
+local function readChord(chord: string): (ParsedChord?, string?)
 	if type(chord) ~= "string" then
-		error(`Premere.parseChord: expected string, got {typeof(chord)}`, 2)
+		return nil, `Premere.parseChord: expected string, got {typeof(chord)}`
 	end
 
 	local len = #chord
 	local trimStart, trimEnd = trimBounds(chord, 1, len)
 	if trimStart > trimEnd then
-		error("Premere.parseChord: chord string is empty", 2)
+		return nil, "Premere.parseChord: chord string is empty"
 	end
 
 	local mask = 0
@@ -456,9 +406,9 @@ local function parseChord(chord: string): ParsedChord
 
 		if a > b then
 			if plusIdx == nil then
-				error(`Premere.parseChord: missing key in "{chord}"`, 2)
+				return nil, `Premere.parseChord: missing key in "{chord}"`
 			end
-			error(`Premere.parseChord: empty token in "{chord}"`, 2)
+			return nil, `Premere.parseChord: empty token in "{chord}"`
 		end
 
 		local token = string.lower(string.sub(chord, a, b))
@@ -467,24 +417,24 @@ local function parseChord(chord: string): ParsedChord
 			-- Every token before the final '+' must be a unique modifier.
 			local bit = MODIFIER_MASK[token]
 			if bit == nil then
-				error(`Premere.parseChord: invalid modifier "{string.sub(chord, a, b)}" in "{chord}"`, 2)
+				return nil, `Premere.parseChord: invalid modifier "{string.sub(chord, a, b)}" in "{chord}"`
 			end
 			if bit32.band(mask, bit) ~= 0 then
-				error(`Premere.parseChord: duplicate modifier "{string.sub(chord, a, b)}" in "{chord}"`, 2)
+				return nil, `Premere.parseChord: duplicate modifier "{string.sub(chord, a, b)}" in "{chord}"`
 			end
 			mask += bit
 			pos = plusIdx + 1
 			if pos > trimEnd then
-				error(`Premere.parseChord: missing key in "{chord}"`, 2)
+				return nil, `Premere.parseChord: missing key in "{chord}"`
 			end
 		else
 			-- Final token must be a valid non-modifier key.
 			if MODIFIER_MASK[token] ~= nil then
-				error(`Premere.parseChord: missing key (ended with modifier "{string.sub(chord, a, b)}") in "{chord}"`, 2)
+				return nil, `Premere.parseChord: missing key (ended with modifier "{string.sub(chord, a, b)}") in "{chord}"`
 			end
 			local resolved = KEY_BY_LOWER[token]
 			if resolved == nil then
-				error(`Premere.parseChord: unknown key "{string.sub(chord, a, b)}" in "{chord}"`, 2)
+				return nil, `Premere.parseChord: unknown key "{string.sub(chord, a, b)}" in "{chord}"`
 			end
 			key = resolved
 			break
@@ -505,7 +455,16 @@ local function parseChord(chord: string): ParsedChord
 		meta = meta,
 		mask = mask,
 		canonical = formatCanonical(finalKey, ctrl, shift, alt, meta),
-	})
+	}),
+		nil
+end
+
+local function parseChord(chord: string): ParsedChord
+	local parsed, err = readChord(chord)
+	if parsed == nil then
+		error(err, 2)
+	end
+	return parsed
 end
 
 local function formatChord(parsed: ParsedChord): string
@@ -545,7 +504,14 @@ local function modifiersToMask(modifiers: Modifiers?): number
 end
 
 local function matchesChord(chord: string | ParsedChord, keyCode: Enum.KeyCode, modifiers: Modifiers): boolean
-	local parsed: ParsedChord = if type(chord) == "string" then parseChord(chord) else chord
+	local parsed: any = chord
+	if type(chord) == "string" then
+		local err: string?
+		parsed, err = readChord(chord)
+		if parsed == nil then
+			error(err, 2)
+		end
+	end
 	if parsed.key ~= keyCode then
 		return false
 	end
@@ -686,7 +652,7 @@ local function dispatchRouter(
 						-- It may have added or destroyed others ahead of this one.
 						i = table.find(bucket, b) or i
 					end
-					if allowed then
+					if allowed and b._enabled and (ctx == nil or (contextCounts[ctx] or 0) > 0) then
 						safeCall("binding callback", b._callback)
 						return true
 					end
@@ -699,16 +665,16 @@ local function dispatchRouter(
 	return false
 end
 
-local function ensureRouterConnected(self: any)
+local function ensureRouterConnected(self: any): string?
 	if self._conn ~= nil or self._destroyed then
-		return
+		return nil
 	end
 	local input = self._input
 	local signal = input.InputBegan
 	if signal == nil then
-		error("Premere: Input adapter is missing InputBegan signal", 3)
+		return "Premere: Input adapter is missing InputBegan signal"
 	end
-	self._conn = signal:Connect(function(inputObj: any, gameProcessed: boolean)
+	local conn = signal:Connect(function(inputObj: any, gameProcessed: boolean)
 		if self._destroyed or self._bindingCount == 0 then
 			return
 		end
@@ -733,6 +699,13 @@ local function ensureRouterConnected(self: any)
 		end
 		dispatchRouter(self, keyCode, modMask, if gameProcessed then true else false, inTextBox)
 	end)
+	-- A custom adapter's Connect may call back into the router.
+	if self._destroyed or self._conn ~= nil or self._bindingCount == 0 then
+		safeDisconnect(conn)
+	else
+		self._conn = conn
+	end
+	return nil
 end
 
 function RouterMT:Bind(chord: string | ParsedChord, callback: () -> (), options: BindOptions?): Binding
@@ -743,7 +716,14 @@ function RouterMT:Bind(chord: string | ParsedChord, callback: () -> (), options:
 		error(`Premere: Bind callback must be a function, got {typeof(callback)}`, 2)
 	end
 
-	local parsed: ParsedChord = if type(chord) == "string" then parseChord(chord) else chord
+	local parsed: any = chord
+	if type(chord) == "string" then
+		local err: string?
+		parsed, err = readChord(chord)
+		if parsed == nil then
+			error(err, 2)
+		end
+	end
 	if type(parsed) ~= "table" or parsed.key == nil then
 		error("Premere: Bind chord must be a chord string or ParsedChord", 2)
 	end
@@ -820,7 +800,12 @@ function RouterMT:Bind(chord: string | ParsedChord, callback: () -> (), options:
 
 	self._bindingCount += 1
 	if self._bindingCount == 1 then
-		ensureRouterConnected(self)
+		-- Undo the insert if connecting fails, so the router is left clean.
+		local ok, err = pcall(ensureRouterConnected, self)
+		if not ok or err ~= nil then
+			BindingMT.Destroy(binding)
+			error(err, if ok then 2 else 0)
+		end
 	end
 
 	return (binding :: any) :: Binding
@@ -923,6 +908,9 @@ end
 
 function Premere.newRouter(options: RouterOptions?): Router
 	local input = resolveInput(if options ~= nil then options.Input else nil)
+	if input == nil then
+		error("Premere: no Input adapter provided and UserInputService is unavailable", 2)
+	end
 	local self = setmetatable({
 		_input = input,
 		_byKey = {},
@@ -967,8 +955,10 @@ function CaptureMT:Start()
 		error("Premere: Input adapter is missing InputBegan signal", 2)
 	end
 	self._capturing = true
-	self._conn = signal:Connect(function(inputObj: any, gameProcessed: boolean)
-		if not self._capturing or self._destroyed or inputObj == nil then
+	self._generation += 1
+	local generation = self._generation
+	local ok, conn = pcall(signal.Connect, signal, function(inputObj: any, gameProcessed: boolean)
+		if generation ~= self._generation or not self._capturing or self._destroyed or inputObj == nil then
 			return
 		end
 
@@ -1002,7 +992,7 @@ function CaptureMT:Start()
 		local filter = self._filter
 		if filter ~= nil then
 			local ok, accepted = safeCall("capture filter", filter, captured, inputObj)
-			if not self._capturing or self._destroyed then
+			if generation ~= self._generation or not self._capturing or self._destroyed then
 				return
 			end
 			if not ok or not accepted then
@@ -1013,6 +1003,17 @@ function CaptureMT:Start()
 		stopCaptureConnection(self)
 		safeCall("capture onCapture", self._onCapture, captured)
 	end)
+	if not ok then
+		if generation == self._generation then
+			self._capturing = false
+		end
+		error(conn, 0)
+	end
+	if generation == self._generation and self._capturing and not self._destroyed then
+		self._conn = conn
+	else
+		safeDisconnect(conn)
+	end
 end
 
 function CaptureMT:Cancel()
@@ -1055,6 +1056,9 @@ function Premere.newCapture(options: CaptureOptions): Capture
 	end
 
 	local input = resolveInput(options.Input)
+	if input == nil then
+		error("Premere: no Input adapter provided and UserInputService is unavailable", 2)
+	end
 	local cancelKey = if options.cancelKey ~= nil then options.cancelKey else KC_ESCAPE
 
 	local self = setmetatable({
@@ -1066,6 +1070,7 @@ function Premere.newCapture(options: CaptureOptions): Capture
 		_allowProcessed = if options.allowProcessed then true else false,
 		_filter = options.filter,
 		_capturing = false,
+		_generation = 0,
 		_destroyed = false,
 		_conn = nil,
 	}, CaptureMT)
@@ -1215,6 +1220,9 @@ function DragMT:Press(inputObj: any, payload: any?): boolean
 
 			local pos = readPosition(changed, self._lastPos)
 			local s = readScale(self._scaleFn)
+			if self._destroyed or self._session ~= session then
+				return
+			end
 
 			if self._phase == PHASE_PENDING then
 				local dx = pos.X - self._startPos.X
@@ -1259,6 +1267,9 @@ function DragMT:Press(inputObj: any, payload: any?): boolean
 			if self._phase == PHASE_DRAGGING then
 				local pos = readPosition(ended, self._lastPos)
 				local s = readScale(self._scaleFn)
+				if self._destroyed or self._session ~= session or self._phase ~= PHASE_DRAGGING then
+					return
+				end
 				local state = makeDragState(self, pos, self._lastPos, s)
 				resetPendingOrActive(self)
 				if self._onEnd ~= nil then
@@ -1294,15 +1305,23 @@ function DragMT:Press(inputObj: any, payload: any?): boolean
 	if inputType == UIT_TOUCH then
 		local hold = self._touchHold
 		if hold <= 0 then
-			beginDrag(self, startPos, readScale(self._scaleFn))
+			local s = readScale(self._scaleFn)
+			if not self._destroyed and self._session == session and self._phase == PHASE_PENDING then
+				beginDrag(self, startPos, s)
+			end
 		elseif taskDelay ~= nil then
 			self._holdThread = taskDelay(hold, function()
 				if self._destroyed or self._session ~= session or self._phase ~= PHASE_PENDING then
 					return
 				end
-				beginDrag(self, self._lastPos, readScale(self._scaleFn))
+				self._holdThread = nil
+				local s = readScale(self._scaleFn)
+				if not self._destroyed and self._session == session and self._phase == PHASE_PENDING then
+					beginDrag(self, self._lastPos, s)
+				end
 			end)
 		else
+			resetPendingOrActive(self)
 			error("Premere: task.delay is unavailable for touch hold-to-drag", 2)
 		end
 	end
@@ -1315,7 +1334,11 @@ function DragMT:Cancel()
 		return
 	end
 	if self._phase == PHASE_DRAGGING then
+		local session = self._session
 		local s = readScale(self._scaleFn)
+		if self._destroyed or self._session ~= session or self._phase ~= PHASE_DRAGGING then
+			return
+		end
 		local state = makeDragState(self, self._lastPos, self._lastPos, s)
 		resetPendingOrActive(self)
 		if self._onCancel ~= nil then
@@ -1391,6 +1414,9 @@ function Premere.newDrag<T>(options: DragOptions<T>?): DragRecognizer<T>
 	end
 
 	local input = resolveInput(opts.Input)
+	if input == nil then
+		error("Premere: no Input adapter provided and UserInputService is unavailable", 2)
+	end
 	local cancelKey = if opts.cancelKey ~= nil then opts.cancelKey else KC_ESCAPE
 
 	local self = setmetatable({

@@ -679,70 +679,72 @@ color3New=Color3.new local INV_GAMMA=1/2.4 local THIRD=1/3 local DEG_TO_RAD=math
 1e-6 local MAX_SRGB_CHROMA=0.4 local GAMUT_SEARCH_ITERS=16 local
 CONTRAST_SEARCH_ITERS=18 local BLACK=color3New(0,0,0)local WHITE=color3New(1,1,1
 )local function clamp01(x:number):number if x>=1 then return 1 elseif x>0 then
-return x end return 0 end local function hexNibble(b:number):number if b>=48 and
-b<=57 then return b-48 elseif b>=65 and b<=70 then return b-55 elseif b>=97 and
-b<=102 then return b-87 end return-1 end local function parseHex(hex:string):
-Color3?if type(hex)~='string'then return nil end local len=#hex local offset=1
-if len>0 and sbyte(hex,1)==35 then offset=2 len-=1 end if len==6 then local r1=
-hexNibble(sbyte(hex,offset))local r2=hexNibble(sbyte(hex,offset+1))local g1=
-hexNibble(sbyte(hex,offset+2))local g2=hexNibble(sbyte(hex,offset+3))local b1=
-hexNibble(sbyte(hex,offset+4))local b2=hexNibble(sbyte(hex,offset+5))if r1<0 or
-r2<0 or g1<0 or g2<0 or b1<0 or b2<0 then return nil end return color3New((r1*16
-+r2)/255,(g1*16+g2)/255,(b1*16+b2)/255)elseif len==3 then local r=hexNibble(
-sbyte(hex,offset))local g=hexNibble(sbyte(hex,offset+1))local b=hexNibble(sbyte(
-hex,offset+2))if r<0 or g<0 or b<0 then return nil end return color3New((r*17)/
-255,(g*17)/255,(b*17)/255)end return nil end local function toLinear(channel:
-number):number if channel<=0 then return 0 elseif channel<=0.04045 then return
-channel/12.92 end return((channel+0.055)/1.055)^2.4 end local function
-fromLinear(channel:number):number if channel<=0 then return 0 elseif channel<=
-0.0031308 then return channel*12.92 end return 1.055*(channel^INV_GAMMA)-0.055
-end local function fromLinearClamped(channel:number):number if channel<=0 then
-return 0 elseif channel>=1 then return 1 elseif channel<=0.0031308 then return
-channel*12.92 end return 1.055*(channel^INV_GAMMA)-0.055 end local function
-colorToLinear(color:Color3):(number,number,number)return toLinear(color.R),
-toLinear(color.G),toLinear(color.B)end local function colorFromLinear(r:number,g
-:number,b:number):Color3 return color3New(fromLinearClamped(r),
-fromLinearClamped(g),fromLinearClamped(b))end local function toOKLab(color:
-Color3):(number,number,number)local r=toLinear(clamp01(color.R))local g=
-toLinear(clamp01(color.G))local b=toLinear(clamp01(color.B))local l=0.4122214708
-*r+0.5363325363*g+0.0514459929*b local m=0.2119034982*r+0.6806995451*g+
-0.1073969566*b local s=0.0883024619*r+0.2817188376*g+0.6299787005*b local l_=if
-l>0 then l^THIRD else 0 local m_=if m>0 then m^THIRD else 0 local s_=if s>0 then
-s^THIRD else 0 local L=0.2104542553*l_+0.793617785*m_-0.0040720468*s_ local a=
-1.9779984951*l_-2.428592205*m_+0.4505937099*s_ local bv=0.0259040371*l_+
-0.7827717662*m_-0.808675766*s_ return L,a,bv end local function fromOKLab(L:
-number,a:number,b:number):Color3 local l_=L+0.3963377774*a+0.2158037573*b local
-m_=L-0.1055613458*a-0.0638541728*b local s_=L-0.0894841775*a-1.291485548*b local
-l=l_*l_*l_ local m=m_*m_*m_ local s=s_*s_*s_ local r=4.0767416621*l-3.3077115913
-*m+0.2309699292*s local g=-1.2684380046*l+2.6097574011*m-0.3413193965*s local bv
-=-0.0041960863*l-0.7034186147*m+1.707614701*s return color3New(
-fromLinearClamped(r),fromLinearClamped(g),fromLinearClamped(bv))end local
-function toOKLCH(color:Color3):(number,number,number)local L,a,b=toOKLab(color)
-local C=sqrt(a*a+b*b)if C<ACHROMATIC_EPS then return L,0,0 end local H=atan2(b,a
-)*RAD_TO_DEG if H<0 then H+=360 end if H>=360 then H=0 end return L,C,H end
-local function oklchToLinearGamut(L:number,C:number,dl:number,dm:number,ds:
-number):(number,number,number)if L<=0 then return 0,0,0 elseif L>=1 then return
-1,1,1 end if C<=0 then local gray=L*L*L return gray,gray,gray end local l_=L+C*
-dl local m_=L+C*dm local s_=L+C*ds if l_>=-GAMUT_EPS and m_>=-GAMUT_EPS and s_>=
--GAMUT_EPS then local l=l_*l_*l_ local m=m_*m_*m_ local s=s_*s_*s_ local r=
-4.0767416621*l-3.3077115913*m+0.2309699292*s local g=-1.2684380046*l+
-2.6097574011*m-0.3413193965*s local b=-0.0041960863*l-0.7034186147*m+1.707614701
-*s if r>=-GAMUT_EPS and r<=1+GAMUT_EPS and g>=-GAMUT_EPS and g<=1+GAMUT_EPS and
-b>=-GAMUT_EPS and b<=1+GAMUT_EPS then return clamp01(r),clamp01(g),clamp01(b)end
-end local lo=0 local hi=if C>MAX_SRGB_CHROMA then MAX_SRGB_CHROMA else C local
-gray=L*L*L local bestR,bestG,bestB=gray,gray,gray for _=1,GAMUT_SEARCH_ITERS do
-local mid=(lo+hi)*0.5 local tl=L+mid*dl local tm=L+mid*dm local ts=L+mid*ds if
-tl>=0 and tm>=0 and ts>=0 then local l=tl*tl*tl local m=tm*tm*tm local s=ts*ts*
-ts local r=4.0767416621*l-3.3077115913*m+0.2309699292*s local g=-1.2684380046*l+
-2.6097574011*m-0.3413193965*s local b=-0.0041960863*l-0.7034186147*m+1.707614701
-*s if r>=0 and r<=1 and g>=0 and g<=1 and b>=0 and b<=1 then lo=mid bestR,bestG,
-bestB=r,g,b else hi=mid end else hi=mid end end return bestR,bestG,bestB end
-local function fromOKLCH(L:number,C:number,H:number):Color3 if L<=0 then return
-BLACK elseif L>=1 then return WHITE end if C<=0 then local v=fromLinearClamped(L
-*L*L)return color3New(v,v,v)end local rad=H*DEG_TO_RAD local cosH=cos(rad)local
-sinH=sin(rad)local dl=0.3963377774*cosH+0.2158037573*sinH local dm=-0.1055613458
-*cosH-0.0638541728*sinH local ds=-0.0894841775*cosH-1.291485548*sinH local r,g,b
-=oklchToLinearGamut(L,C,dl,dm,ds)return color3New(fromLinearClamped(r),
+return x end return 0 end local HEX_NIBBLES=buffer.create(256)buffer.fill(
+HEX_NIBBLES,0,255,256)for n=0,9 do buffer.writeu8(HEX_NIBBLES,48+n,n)end for n=0
+,5 do buffer.writeu8(HEX_NIBBLES,65+n,10+n)buffer.writeu8(HEX_NIBBLES,97+n,10+n)
+end local function hexNibble(b:number):number return buffer.readu8(HEX_NIBBLES,b
+)end local function parseHex(hex:string):Color3?if type(hex)~='string'then
+return nil end local len=#hex local offset=1 if len>0 and sbyte(hex,1)==35 then
+offset=2 len-=1 end if len==6 then local r1=hexNibble(sbyte(hex,offset))local r2
+=hexNibble(sbyte(hex,offset+1))local g1=hexNibble(sbyte(hex,offset+2))local g2=
+hexNibble(sbyte(hex,offset+3))local b1=hexNibble(sbyte(hex,offset+4))local b2=
+hexNibble(sbyte(hex,offset+5))if r1==255 or r2==255 or g1==255 or g2==255 or b1
+==255 or b2==255 then return nil end return color3New((r1*16+r2)/255,(g1*16+g2)/
+255,(b1*16+b2)/255)elseif len==3 then local r=hexNibble(sbyte(hex,offset))local
+g=hexNibble(sbyte(hex,offset+1))local b=hexNibble(sbyte(hex,offset+2))if r==255
+or g==255 or b==255 then return nil end return color3New((r*17)/255,(g*17)/255,(
+b*17)/255)end return nil end local function toLinear(channel:number):number if
+channel<=0 then return 0 elseif channel<=0.04045 then return channel/12.92 end
+return((channel+0.055)/1.055)^2.4 end local function fromLinear(channel:number):
+number if channel<=0 then return 0 elseif channel<=0.0031308 then return channel
+*12.92 end return 1.055*(channel^INV_GAMMA)-0.055 end local function
+fromLinearClamped(channel:number):number if channel<=0 then return 0 elseif
+channel>=1 then return 1 elseif channel<=0.0031308 then return channel*12.92 end
+return 1.055*(channel^INV_GAMMA)-0.055 end local function colorToLinear(color:
+Color3):(number,number,number)return toLinear(color.R),toLinear(color.G),
+toLinear(color.B)end local function colorFromLinear(r:number,g:number,b:number):
+Color3 return color3New(fromLinearClamped(r),fromLinearClamped(g),
+fromLinearClamped(b))end local function toOKLab(color:Color3):(number,number,
+number)local r=toLinear(clamp01(color.R))local g=toLinear(clamp01(color.G))local
+b=toLinear(clamp01(color.B))local l=0.4122214708*r+0.5363325363*g+0.0514459929*b
+local m=0.2119034982*r+0.6806995451*g+0.1073969566*b local s=0.0883024619*r+
+0.2817188376*g+0.6299787005*b local l_=if l>0 then l^THIRD else 0 local m_=if m>
+0 then m^THIRD else 0 local s_=if s>0 then s^THIRD else 0 local L=0.2104542553*
+l_+0.793617785*m_-0.0040720468*s_ local a=1.9779984951*l_-2.428592205*m_+
+0.4505937099*s_ local bv=0.0259040371*l_+0.7827717662*m_-0.808675766*s_ return L
+,a,bv end local function fromOKLab(L:number,a:number,b:number):Color3 local l_=L
++0.3963377774*a+0.2158037573*b local m_=L-0.1055613458*a-0.0638541728*b local s_
+=L-0.0894841775*a-1.291485548*b local l=l_*l_*l_ local m=m_*m_*m_ local s=s_*s_*
+s_ local r=4.0767416621*l-3.3077115913*m+0.2309699292*s local g=-1.2684380046*l+
+2.6097574011*m-0.3413193965*s local bv=-0.0041960863*l-0.7034186147*m+
+1.707614701*s return color3New(fromLinearClamped(r),fromLinearClamped(g),
+fromLinearClamped(bv))end local function toOKLCH(color:Color3):(number,number,
+number)local L,a,b=toOKLab(color)local C=sqrt(a*a+b*b)if C<ACHROMATIC_EPS then
+return L,0,0 end local H=atan2(b,a)*RAD_TO_DEG if H<0 then H+=360 end if H>=360
+then H=0 end return L,C,H end local function oklchToLinearGamut(L:number,C:
+number,dl:number,dm:number,ds:number):(number,number,number)if L<=0 then return
+0,0,0 elseif L>=1 then return 1,1,1 end if C<=0 then local gray=L*L*L return
+gray,gray,gray end local l_=L+C*dl local m_=L+C*dm local s_=L+C*ds if l_>=-
+GAMUT_EPS and m_>=-GAMUT_EPS and s_>=-GAMUT_EPS then local l=l_*l_*l_ local m=m_
+*m_*m_ local s=s_*s_*s_ local r=4.0767416621*l-3.3077115913*m+0.2309699292*s
+local g=-1.2684380046*l+2.6097574011*m-0.3413193965*s local b=-0.0041960863*l-
+0.7034186147*m+1.707614701*s if r>=-GAMUT_EPS and r<=1+GAMUT_EPS and g>=-
+GAMUT_EPS and g<=1+GAMUT_EPS and b>=-GAMUT_EPS and b<=1+GAMUT_EPS then return
+clamp01(r),clamp01(g),clamp01(b)end end local lo=0 local hi=if C>MAX_SRGB_CHROMA
+then MAX_SRGB_CHROMA else C local gray=L*L*L local bestR,bestG,bestB=gray,gray,
+gray for _=1,GAMUT_SEARCH_ITERS do local mid=(lo+hi)*0.5 local tl=L+mid*dl local
+tm=L+mid*dm local ts=L+mid*ds if tl>=0 and tm>=0 and ts>=0 then local l=tl*tl*tl
+local m=tm*tm*tm local s=ts*ts*ts local r=4.0767416621*l-3.3077115913*m+
+0.2309699292*s local g=-1.2684380046*l+2.6097574011*m-0.3413193965*s local b=-
+0.0041960863*l-0.7034186147*m+1.707614701*s if r>=0 and r<=1 and g>=0 and g<=1
+and b>=0 and b<=1 then lo=mid bestR,bestG,bestB=r,g,b else hi=mid end else hi=
+mid end end return bestR,bestG,bestB end local function fromOKLCH(L:number,C:
+number,H:number):Color3 if L<=0 then return BLACK elseif L>=1 then return WHITE
+end if C<=0 then local v=fromLinearClamped(L*L*L)return color3New(v,v,v)end
+local rad=H*DEG_TO_RAD local cosH=cos(rad)local sinH=sin(rad)local dl=
+0.3963377774*cosH+0.2158037573*sinH local dm=-0.1055613458*cosH-0.0638541728*
+sinH local ds=-0.0894841775*cosH-1.291485548*sinH local r,g,b=
+oklchToLinearGamut(L,C,dl,dm,ds)return color3New(fromLinearClamped(r),
 fromLinearClamped(g),fromLinearClamped(b))end local function luminance(color:
 Color3):number local r=toLinear(clamp01(color.R))local g=toLinear(clamp01(color.
 G))local b=toLinear(clamp01(color.B))return 0.2126*r+0.7152*g+0.0722*b end local
@@ -769,7 +771,7 @@ dm:number,ds:number):Color3 if C<ACHROMATIC_EPS then local cl=clamp01(L)local v=
 fromLinearClamped(cl*cl*cl)return color3New(v,v,v)end local r,g,b=
 oklchToLinearGamut(L,C,dl,dm,ds)return color3New(fromLinearClamped(r),
 fromLinearClamped(g),fromLinearClamped(b))end local TingereImpl={}TingereImpl.
-VERSION='0.1.0'function TingereImpl.tryFromHex(hex:string):Color3?return
+VERSION='0.1.1'function TingereImpl.tryFromHex(hex:string):Color3?return
 parseHex(hex)end function TingereImpl.fromHex(hex:string):Color3 local color=
 parseHex(hex)if color==nil then error(`Tingere.fromHex: invalid hex color "{
 tostring(hex)}" (expected #RRGGBB, RRGGBB, #RGB, or RGB)`,2)end return color end
@@ -1290,7 +1292,7 @@ local ok,result=pcall(build,options)if ok then return result,nil end return nil,
 tostring(result)end})end function __DARKLUA_BUNDLE_MODULES.d():typeof(__modImpl(
 ))local v=__DARKLUA_BUNDLE_MODULES.cache.d if not v then v={c=__modImpl()}
 __DARKLUA_BUNDLE_MODULES.cache.d=v end return v.c end end do local function
-__modImpl()local Purgare={}Purgare.__index=Purgare Purgare.VERSION='0.1.0'local
+__modImpl()local Purgare={}Purgare.__index=Purgare Purgare.VERSION='0.1.1'local
 hasTask=type(task)=='table'and type(task.cancel)=='function'local taskCancel:(
 thread)->()=if hasTask then task.cancel else coroutine.close local taskSpawn:(
 any,...any)->thread=if hasTask and type(task.spawn)=='function'then task.spawn::
@@ -1330,8 +1332,7 @@ then keys=freeKeys[freeKeysCount]freeKeys[freeKeysCount]=nil::any freeKeysCount
 [any]:number})table.clear(keys)if hotKeys==nil then hotKeys=keys elseif
 freeKeysCount<MAX_KEYS_POOL then freeKeysCount+=1 freeKeys[freeKeysCount]=keys
 end end local runService:any=nil local function getRunService():any if
-runService==nil then if game==nil then error(
-'Purgare: BindToRenderStep requires RunService',3)end runService=game:
+runService==nil then if game==nil then return nil end runService=game:
 GetService('RunService')end return runService end local function
 cancelIfSuspended(t:thread)if coroutine.status(t)=='suspended'then taskCancel(t)
 end end local function cancelThread(t:thread)local status=coroutine.status(t)if
@@ -1350,11 +1351,11 @@ DoCleaning end)if ok and type(v)=='function'then return KIND_DO_CLEANING end ok,
 v=pcall(function()return object.cancel end)if ok and type(v)=='function'then
 return KIND_CANCEL end ok,v=pcall(function()return object.Cancel end)if ok and
 type(v)=='function'then return KIND_UPPER_CANCEL end return nil end local
-function resolveKindSlow(object:any,cleanup:any):any if cleanup~=nil then local
-ct=type(cleanup)if ct=='function'then return cleanup elseif ct=='string'then
-local ot=type(object)if ot=='table'or ot=='userdata'then local ok,method=pcall(
-function()return object[cleanup]end)if ok and type(method)=='function'then
-return cleanup end end error(`Purgare: cleanup method "{cleanup}" is not a function on {
+function resolveKindSlow(object:any,cleanup:any,...:any):any if cleanup~=nil
+then local ct=type(cleanup)if ct=='function'then return cleanup elseif ct==
+'string'then local ot=type(object)if ot=='table'or ot=='userdata'then local ok,
+method=pcall(function()return object[cleanup]end)if ok and type(method)==
+'function'then return cleanup end end error(`Purgare: cleanup method "{cleanup}" is not a function on {
 typeof(object)}`,3)end error(`Purgare: cleanup must be a string or function, got {
 typeof(cleanup)}`,3)end local t=type(object)if t=='table'then local mt=
 getmetatable(object)local kind:number?=nil if mt==nil or type(mt)~='table'or
@@ -1377,84 +1378,85 @@ local function callDisconnect(obj:any)obj:Disconnect()end local function runItem
 (obj:any,kind:any)if kind==KIND_FN then obj()elseif kind==KIND_DESTROY then obj:
 Destroy()elseif kind==KIND_DISCONNECT then obj:Disconnect()elseif kind==
 KIND_THREAD then cancelThread(obj)elseif kind==KIND_CHILD then obj._parent=false
-obj._parentSlot=0 obj:Destroy()elseif kind==KIND_RENDER_STEP then getRunService(
-):UnbindFromRenderStep(obj)elseif kind==KIND_LOWER_DESTROY then obj:destroy()
-elseif kind==KIND_LOWER_DISCONNECT then obj:disconnect()elseif kind==KIND_CLEAN
-then obj:Clean()elseif kind==KIND_CLEANUP then obj:Cleanup()elseif kind==
-KIND_DO_CLEANING then obj:DoCleaning()elseif kind==KIND_CANCEL then obj:cancel()
-elseif kind==KIND_UPPER_CANCEL then obj:Cancel()elseif type(kind)=='function'
-then kind(obj)elseif type(kind)=='string'then obj[kind](obj)end end local
-function runSafe(obj:any,kind:any)local ok:boolean,err:any if kind==KIND_FN then
-ok,err=xpcall(obj,errorHandler)elseif kind==KIND_DESTROY then ok,err=xpcall(
-callDestroy,errorHandler,obj)elseif kind==KIND_DISCONNECT then ok,err=xpcall(
-callDisconnect,errorHandler,obj)else ok,err=xpcall(runItem,errorHandler,obj,kind
-)end if not ok then warnFn('Purgare cleanup error:\n'..tostring(err))end end
-local function pruneStaleKeys(keys:{[any]:number},len:number)for k,s in keys do
-if s>len then keys[k]=nil end end end local function indexAdd(self:any,obj:any,
-slot:number)local idx=objIndex[self]if idx==nil then return end if idx[obj]==nil
-then idx[obj]=slot else idx[obj]=-1 end end local function buildObjIndex(self:
-any):{[any]:number}local items=self._items local len=self._len local idx:{[any]:
-number}=setmetatable({},WEAK_KEYS_MT)::any for i=1,len,2 do if items[i+1]~=
-KIND_NONE then local obj=items[i]if idx[obj]==nil then idx[obj]=i else idx[obj]=
--1 end end end objIndex[self]=idx self._state=bit32.bor(self._state,
-STATE_INDEXED)return idx end local function onInsertNonIdle(self:any,state:
-number,obj:any,slot:number)if bit32.band(state,STATE_CLEANING)~=0 and self._keys
-then pruneStaleKeys(self._keys,slot-1)end if bit32.band(state,STATE_INDEXED)~=0
-then indexAdd(self,obj,slot)end end local function compact(self:any)local items=
-self._items local len=self._len local keys=self._keys local remap:{[number]:
-number}?=if keys then{}else nil local idx=if bit32.band(self._state,
-STATE_INDEXED)~=0 then objIndex[self]else nil if idx~=nil then table.clear(idx)
-end local write=0 for read=1,len,2 do local kind=items[read+1]if kind~=KIND_NONE
-then local dst=write+1 write+=2 local obj=items[read]if remap~=nil then remap[
-read]=dst end if idx~=nil then if idx[obj]==nil then idx[obj]=dst else idx[obj]=
--1 end end if dst~=read then items[dst]=obj items[dst+1]=kind items[read]=nil
-items[read+1]=nil if kind==KIND_CHILD then obj._parentSlot=dst end end else
-items[read]=nil items[read+1]=nil end end if remap~=nil then for k,oldSlot in
-keys do keys[k]=remap[oldSlot]end end self._len=write self._dead=0 end local
-function clearSlot(self:any,slot:number,knownKey:any?):(any,any)local items=self
-._items local obj=items[slot]local kind=items[slot+1]local keys=self._keys if
-keys then if knownKey~=nil then keys[knownKey]=nil else for k,s in keys do if s
-==slot then keys[k]=nil break end end end end local state=self._state if bit32.
-band(state,STATE_INDEXED)~=0 then local idx=objIndex[self]if idx~=nil and idx[
-obj]==slot then idx[obj]=nil end end if kind==KIND_CHILD then obj._parent=false
-obj._parentSlot=0 end local len=self._len if slot==len-1 then items[slot]=nil
-items[slot+1]=nil local newLen=len-2 while newLen>0 and items[newLen]==KIND_NONE
-do items[newLen-1]=nil items[newLen]=nil newLen-=2 self._dead-=1 end self._len=
-newLen else items[slot]=false items[slot+1]=KIND_NONE local dead=self._dead+1
-self._dead=dead if dead>=COMPACT_MIN_DEAD and dead*4>=len and bit32.band(state,
-STATE_CLEANING)==0 then compact(self)end end return obj,kind end local function
-findLastSlot(self:any,object:any):number?local len=self._len if len==0 then
-return nil end local items=self._items local state=self._state local dupIdx:{[
-any]:number}?=nil if bit32.band(state,STATE_INDEXED)~=0 then local idx=objIndex[
-self]if idx~=nil then local slot=idx[object]if slot==nil then return nil end if
-slot>0 then if slot<=len and items[slot]==object and items[slot+1]~=KIND_NONE
-then return slot end idx[object]=nil return nil end dupIdx=idx end elseif len>=
-INDEX_THRESHOLD_LEN and bit32.band(state,STATE_CLEANING)==0 then local idx=
-buildObjIndex(self)local slot=idx[object]if slot==nil then return nil end if
-slot>0 then return slot end dupIdx=idx end for i=len-1,1,-2 do if items[i]==
-object and items[i+1]~=KIND_NONE then return i end end if dupIdx~=nil then
-dupIdx[object]=nil end return nil end local function detachHint(self:any,object:
-any,hintSlot:number):boolean local len=self._len if len==0 then return false end
-local items=self._items if hintSlot<=len and items[hintSlot]==object and items[
-hintSlot+1]~=KIND_NONE then clearSlot(self,hintSlot,nil)return true end local
-slot=findLastSlot(self,object)if slot==nil then return false end clearSlot(self,
-slot,nil)return true end local function runTrackedThread(cleaner:any,hintSlot:
-number,fn:(...any)->(),...:any)local t=coroutine.running()local ok,err=xpcall(fn
-,errorHandler,...)detachHint(cleaner,t,hintSlot)if not ok then warnFn(
-'Purgare task error:\n'..tostring(err))end end local activeSpawnThread:thread?=
-nil local function runSpawnedThread(cleaner:any,fn:(...any)->(),...:any)local t=
-coroutine.running()activeSpawnThread=t local ok,err=xpcall(fn,errorHandler,...)
-if activeSpawnThread==t then activeSpawnThread=nil else cleaner:Detach(t)end if
-not ok then warnFn('Purgare task error:\n'..tostring(err))end end local function
-setParentNil(inst:any)inst.Parent=nil end local function
-isAlreadyDestroyedInstance(instance:any):boolean if typeof(instance)~='Instance'
-or instance==game or instance.Parent~=nil then return false end local ok=pcall(
-setParentNil,instance)return not ok end function Purgare.new()return
-setmetatable({_items=false,_len=0,_dead=0,_keys=false,_state=STATE_IDLE,_parent=
-false,_parentSlot=0},Purgare)end function Purgare.is(value:unknown):boolean
-return type(value)=='table'and getmetatable(value::any)==Purgare end function
-Purgare:Add(object:any,cleanup:any):any local kind:any if cleanup==nil then
-local t=type(object)if t=='function'then kind=KIND_FN elseif t=='table'then
+obj._parentSlot=0 obj:Destroy()elseif kind==KIND_RENDER_STEP then local rs=
+getRunService()if rs==nil then error(
+'Purgare: BindToRenderStep requires RunService',2)end rs:UnbindFromRenderStep(
+obj)elseif kind==KIND_LOWER_DESTROY then obj:destroy()elseif kind==
+KIND_LOWER_DISCONNECT then obj:disconnect()elseif kind==KIND_CLEAN then obj:
+Clean()elseif kind==KIND_CLEANUP then obj:Cleanup()elseif kind==KIND_DO_CLEANING
+then obj:DoCleaning()elseif kind==KIND_CANCEL then obj:cancel()elseif kind==
+KIND_UPPER_CANCEL then obj:Cancel()elseif type(kind)=='function'then kind(obj)
+elseif type(kind)=='string'then obj[kind](obj)end end local function runSafe(obj
+:any,kind:any)local ok:boolean,err:any if kind==KIND_FN then ok,err=xpcall(obj,
+errorHandler)elseif kind==KIND_DESTROY then ok,err=xpcall(callDestroy,
+errorHandler,obj)elseif kind==KIND_DISCONNECT then ok,err=xpcall(callDisconnect,
+errorHandler,obj)else ok,err=xpcall(runItem,errorHandler,obj,kind)end if not ok
+then warnFn('Purgare cleanup error:\n'..tostring(err))end end local function
+pruneStaleKeys(keys:{[any]:number},len:number)for k,s in keys do if s>len then
+keys[k]=nil end end end local function indexAdd(self:any,obj:any,slot:number)
+local idx=objIndex[self]if idx==nil then return end if idx[obj]==nil then idx[
+obj]=slot else idx[obj]=-1 end end local function buildObjIndex(self:any):{[any]
+:number}local items=self._items local len=self._len local idx:{[any]:number}=
+setmetatable({},WEAK_KEYS_MT)::any for i=1,len,2 do if items[i+1]~=KIND_NONE
+then local obj=items[i]if idx[obj]==nil then idx[obj]=i else idx[obj]=-1 end end
+end objIndex[self]=idx self._state=bit32.bor(self._state,STATE_INDEXED)return
+idx end local function onInsertNonIdle(self:any,state:number,obj:any,slot:number
+)if bit32.band(state,STATE_CLEANING)~=0 and self._keys then pruneStaleKeys(self.
+_keys,slot-1)end if bit32.band(state,STATE_INDEXED)~=0 then indexAdd(self,obj,
+slot)end end local function compact(self:any)local items=self._items local len=
+self._len local keys=self._keys local remap:{[number]:number}?=if keys then{}
+else nil local idx=if bit32.band(self._state,STATE_INDEXED)~=0 then objIndex[
+self]else nil if idx~=nil then table.clear(idx)end local write=0 for read=1,len,
+2 do local kind=items[read+1]if kind~=KIND_NONE then local dst=write+1 write+=2
+local obj=items[read]if remap~=nil then remap[read]=dst end if idx~=nil then if
+idx[obj]==nil then idx[obj]=dst else idx[obj]=-1 end end if dst~=read then items
+[dst]=obj items[dst+1]=kind items[read]=nil items[read+1]=nil if kind==
+KIND_CHILD then obj._parentSlot=dst end end else items[read]=nil items[read+1]=
+nil end end if remap~=nil then for k,oldSlot in keys do keys[k]=remap[oldSlot]
+end end self._len=write self._dead=0 end local function clearSlot(self:any,slot:
+number,knownKey:any?):(any,any)local items=self._items local obj=items[slot]
+local kind=items[slot+1]local keys=self._keys if keys then if knownKey~=nil then
+keys[knownKey]=nil else for k,s in keys do if s==slot then keys[k]=nil break end
+end end end local state=self._state if bit32.band(state,STATE_INDEXED)~=0 then
+local idx=objIndex[self]if idx~=nil and idx[obj]==slot then idx[obj]=nil end end
+if kind==KIND_CHILD then obj._parent=false obj._parentSlot=0 end local len=self.
+_len if slot==len-1 then items[slot]=nil items[slot+1]=nil local newLen=len-2
+while newLen>0 and items[newLen]==KIND_NONE do items[newLen-1]=nil items[newLen]
+=nil newLen-=2 self._dead-=1 end self._len=newLen else items[slot]=false items[
+slot+1]=KIND_NONE local dead=self._dead+1 self._dead=dead if dead>=
+COMPACT_MIN_DEAD and dead*4>=len and bit32.band(state,STATE_CLEANING)==0 then
+compact(self)end end return obj,kind end local function findLastSlot(self:any,
+object:any):number?local len=self._len if len==0 then return nil end local items
+=self._items local state=self._state local dupIdx:{[any]:number}?=nil if bit32.
+band(state,STATE_INDEXED)~=0 then local idx=objIndex[self]if idx~=nil then local
+slot=idx[object]if slot==nil then return nil end if slot>0 then if slot<=len and
+items[slot]==object and items[slot+1]~=KIND_NONE then return slot end idx[object
+]=nil return nil end dupIdx=idx end elseif len>=INDEX_THRESHOLD_LEN and bit32.
+band(state,STATE_CLEANING)==0 then local idx=buildObjIndex(self)local slot=idx[
+object]if slot==nil then return nil end if slot>0 then return slot end dupIdx=
+idx end for i=len-1,1,-2 do if items[i]==object and items[i+1]~=KIND_NONE then
+return i end end if dupIdx~=nil then dupIdx[object]=nil end return nil end local
+function detachHint(self:any,object:any,hintSlot:number):boolean local len=self.
+_len if len==0 then return false end local items=self._items if hintSlot<=len
+and items[hintSlot]==object and items[hintSlot+1]~=KIND_NONE then clearSlot(self
+,hintSlot,nil)return true end local slot=findLastSlot(self,object)if slot==nil
+then return false end clearSlot(self,slot,nil)return true end local function
+runTrackedThread(cleaner:any,hintSlot:number,fn:(...any)->(),...:any)local t=
+coroutine.running()local ok,err=xpcall(fn,errorHandler,...)detachHint(cleaner,t,
+hintSlot)if not ok then warnFn('Purgare task error:\n'..tostring(err))end end
+local activeSpawnThread:thread?=nil local function runSpawnedThread(cleaner:any,
+fn:(...any)->(),...:any)local t=coroutine.running()activeSpawnThread=t local ok,
+err=xpcall(fn,errorHandler,...)if activeSpawnThread==t then activeSpawnThread=
+nil else cleaner:Detach(t)end if not ok then warnFn('Purgare task error:\n'..
+tostring(err))end end local function setParentNil(inst:any)inst.Parent=nil end
+local function isAlreadyDestroyedInstance(instance:any):boolean if typeof(
+instance)~='Instance'or instance==game or instance.Parent~=nil then return false
+end local ok=pcall(setParentNil,instance)return not ok end function Purgare.new(
+)return setmetatable({_items=false,_len=0,_dead=0,_keys=false,_state=STATE_IDLE,
+_parent=false,_parentSlot=0},Purgare)end function Purgare.is(value:unknown):
+boolean return type(value)=='table'and getmetatable(value::any)==Purgare end
+function Purgare:Add(object:any,cleanup:any):any local kind:any if cleanup==nil
+then local t=type(object)if t=='function'then kind=KIND_FN elseif t=='table'then
 local mt=getmetatable(object)if mt==nil or type(mt)~='table'or type(mt.__index)
 ~='function'then if type(object.Destroy)=='function'then kind=KIND_DESTROY
 elseif type(object.Disconnect)=='function'then kind=KIND_DISCONNECT else kind=
@@ -1553,16 +1555,18 @@ type(name)~='string'then error(`Purgare: BindToRenderStep expected string name, 
 typeof(name)}`,2)end if type(priority)~='number'then error(`Purgare: BindToRenderStep expected number priority, got {
 typeof(priority)}`,2)end if type(fn)~='function'then error(`Purgare: BindToRenderStep expected function, got {
 typeof(fn)}`,2)end if self._state>=STATE_DESTROYED then return end local rs=
-getRunService()rs:BindToRenderStep(name,priority,fn)local state=self._state if
-state>=STATE_DESTROYED then rs:UnbindFromRenderStep(name)return end local items=
-self._items if not items then items=acquireItems()self._items=items items[1]=
-name items[2]=KIND_RENDER_STEP self._len=2 if state~=STATE_IDLE then
-onInsertNonIdle(self,state,name,1)end return end local len=self._len local slot=
-len+1 items[slot]=name items[len+2]=KIND_RENDER_STEP self._len=len+2 if state~=
-STATE_IDLE then onInsertNonIdle(self,state,name,slot)end end function Purgare:
-Construct(class:any,...:any):any local obj:any local ct=type(class)if ct==
-'table'then if type(class.new)=='function'then obj=class.new(...)else obj=class(
-...)end elseif ct=='function'then obj=class(...)else error(`Purgare: Construct expected table or function, got {
+getRunService()if rs==nil then error(
+'Purgare: BindToRenderStep requires RunService',2)end rs:BindToRenderStep(name,
+priority,fn)local state=self._state if state>=STATE_DESTROYED then rs:
+UnbindFromRenderStep(name)return end local items=self._items if not items then
+items=acquireItems()self._items=items items[1]=name items[2]=KIND_RENDER_STEP
+self._len=2 if state~=STATE_IDLE then onInsertNonIdle(self,state,name,1)end
+return end local len=self._len local slot=len+1 items[slot]=name items[len+2]=
+KIND_RENDER_STEP self._len=len+2 if state~=STATE_IDLE then onInsertNonIdle(self,
+state,name,slot)end end function Purgare:Construct(class:any,...:any):any local
+obj:any local ct=type(class)if ct=='table'then if type(class.new)=='function'
+then obj=class.new(...)else obj=class(...)end elseif ct=='function'then obj=
+class(...)else error(`Purgare: Construct expected table or function, got {
 typeof(class)}`,2)end return self:Add(obj)end function Purgare:Clone(instance:
 any):any local cloned=instance:Clone()if cloned==nil then error(
 'Purgare: Clone failed (Instance is not Archivable)',2)end local state=self.
@@ -1660,17 +1664,18 @@ local reentrant=0 while len>0 do local slot=len-1 local kind=items[len]local obj
 =items[slot]local expectedLen=len-2 self._len=expectedLen if kind==KIND_FN then
 obj()elseif kind==KIND_DESTROY then obj:Destroy()elseif kind==KIND_DISCONNECT
 then obj:Disconnect()elseif kind==KIND_THREAD then cancelThread(obj)elseif kind
-==KIND_CHILD then obj._parent=false obj._parentSlot=0 local retried=obj._state==
-STATE_DESTROYED+STATE_CLEANING local childLen=obj._len local childPeak=childLen
-if childLen>0 then items[slot]=obj items[len]=KIND_CHILD self._len=len obj.
-_state=STATE_DESTROYED+STATE_CLEANING childPeak=drain(obj)obj._dead=0 self._len=
-expectedLen end obj._state=STATE_DESTROYED objIndex[obj]=nil local childItems=
-obj._items if childItems then obj._items=false if retried then table.clear(
-childItems)else releaseItems(childItems,childPeak)end end local childKeys=obj.
-_keys if childKeys then obj._keys=false releaseKeys(childKeys)end elseif kind==
-KIND_NONE then self._dead-=1 else runItem(obj,kind)end local curLen=self._len if
-curLen>expectedLen then reentrant+=1 if reentrant>MAX_REENTRANT_CLEAN_STEPS then
-warnFn(
+==KIND_CHILD then obj._parent=false local retried=bit32.band(obj._state,
+STATE_CLEANING)~=0 local childLen=obj._len local childPeak=childLen if childLen>
+0 then items[slot]=obj items[len]=KIND_CHILD self._len=len obj._state=
+STATE_DESTROYED+STATE_CLEANING childPeak=drain(obj)obj._dead=0 if obj.
+_parentSlot==slot then if self._len==len then self._len=expectedLen else
+clearSlot(self,slot,nil)end end end obj._parentSlot=0 obj._state=STATE_DESTROYED
+objIndex[obj]=nil local childItems=obj._items if childItems then obj._items=
+false if retried then table.clear(childItems)else releaseItems(childItems,
+childPeak)end end local childKeys=obj._keys if childKeys then obj._keys=false
+releaseKeys(childKeys)end elseif kind==KIND_NONE then self._dead-=1 else
+runItem(obj,kind)end local curLen=self._len if curLen>expectedLen then reentrant
++=1 if reentrant>MAX_REENTRANT_CLEAN_STEPS then warnFn(
 [[Purgare: Clean exceeded maximum re-entrant steps; discarding remaining tasks]]
 )self._len=0 self._dead=0 return peak end if curLen>peak then peak=curLen end
 end len=curLen end return peak end function Purgare:Clean()local state=self.
@@ -1805,92 +1810,93 @@ setmetatable(signal,Signal)end if mode=='Queued'then return setmetatable(signal,
 QueuedSignal)end if mode=='Snapshot'then return setmetatable(signal,
 SnapshotSignal)end error('Signal: expected "Roblox", "Queued" or "Snapshot"',2)
 end function Signal:Connect(fn:(...any)->())if type(fn)~='function'then error(`Signal: Connect expected function, got {
-typeof(fn)}`)end local seq=self._seq+1 self._seq=seq local tail=self._tail local
-node=setmetatable({_seq=seq,_signal=self,_fn=fn,_mode=0,_prev=tail,_next=false,
-Connected=true},Connection)if tail then tail._next=node self._singleFn=nil if
-self._flat then self._flat=false end else self._head=node self._singleFn=fn end
-self._tail=node return node end function Signal:ConnectAsync(fn:(...any)->())if
-type(fn)~='function'then error(`Signal: ConnectAsync expected function, got {
-typeof(fn)}`)end local seq=self._seq+1 self._seq=seq local tail=self._tail local
-node=setmetatable({_seq=seq,_signal=self,_fn=fn,_mode=0,_prev=tail,_next=false,
-Connected=true},Connection)if tail then tail._next=node self._singleFn=nil if
-self._flat then self._flat=false end else self._head=node self._singleFn=fn end
-self._tail=node return node end function Signal:Once(fn:(...any)->())if type(fn)
-~='function'then error(`Signal: Once expected function, got {typeof(fn)}`)end
-local seq=self._seq+1 self._seq=seq self._oneShots+=1 local tail=self._tail
-local node=setmetatable({_seq=seq,_signal=self,_fn=fn,_mode=2,_prev=tail,_next=
-false,_reservedBy=false,Connected=true},Connection)if tail then tail._next=node
-self._singleFn=nil if self._flat then self._flat=false end else self._head=node
-end self._tail=node if not self._firstUnclaimed then self._firstUnclaimed=node
-end return node end function Signal:Wait()local running=coroutine.running()if
-not coroutine.isyieldable()then error('Signal: Wait requires a yieldable thread'
-,2)end if running==owner then error('Signal: a runOwned job yielded',2)end local
-seq=self._seq+1 self._seq=seq local tail=self._tail local node=freeWaitNode if
-node~=nil then freeWaitNode=nil node._seq=seq node._signal=self node._fn=running
-node._prev=tail node._next=false else node={_seq=seq,_signal=self,_fn=running,
-_mode=3,_prev=tail,_next=false,_reservedBy=false}end if tail then tail._next=
-node self._oneShots+=1 if not self._firstUnclaimed then self._firstUnclaimed=
-node end self._singleFn=nil if self._flat then self._flat=false end else self.
-_head=node self._oneShots=1 self._firstUnclaimed=node end self._tail=node return
-coroutine.yield()end local freeFlatState:any=nil local freeListState:any=nil
-local function buildFlat(self:any):({any},number)local count=0 local node:any=
-self._head while node do count+=1 node=node._next end local flat=table.create(
-count*2)local i=0 node=self._head while node do i+=1 flat[i]=node._fn flat[count
-+i]=node node=node._next end self._flat=flat return flat,count end local
-detachedSignal={_flat=false}local function runFlat0(st:any)local n=st.n for i=st
-.idx,n do st.idx=i local fn:any=st.flat fn=fn[i]fn()if st.sig._flat~=st.flat
-then st.mutated=true return end end st.done=true end local function runFlat1(st:
-any,a:any)local n=st.n for i=st.idx,n do st.idx=i local fn:any=st.flat fn=fn[i]
-fn(a)if st.sig._flat~=st.flat then st.mutated=true return end end st.done=true
-end local function runFlat2(st:any,a:any,b:any)local n=st.n for i=st.idx,n do st
-.idx=i local fn:any=st.flat fn=fn[i]fn(a,b)if st.sig._flat~=st.flat then st.
-mutated=true return end end st.done=true end local function runFlat3(st:any,a:
-any,b:any,c:any)local n=st.n for i=st.idx,n do st.idx=i local fn:any=st.flat fn=
-fn[i]fn(a,b,c)if st.sig._flat~=st.flat then st.mutated=true return end end st.
-done=true end local function runFlatN(st:any,...:any)local n=st.n for i=st.idx,n
-do st.idx=i local fn:any=st.flat fn=fn[i]fn(...)if st.sig._flat~=st.flat then st
-.mutated=true return end end st.done=true end local function runList(st:any,...:
-any)local last=st.last local reservation=st.reservation while true do local node
-=st.node if not node then st.done=true return end local seq=node._seq if seq>
-last then st.done=true return end local mode=node._mode local fn=node._fn local
-unlinked=false if mode==0 then node=nil fn(...)if st.handedOff then return end
-node=st.node elseif not node._reservedBy or node._reservedBy==reservation then
-unlinked=true local wasUnreserved=not node._reservedBy unlinkNode(st.sig,node)if
-mode==2 then node=nil fn(...)if st.handedOff then return end else if coroutine.
-status(fn)=='suspended'then taskSpawn(fn,...)if st.handedOff then if
-wasUnreserved then recycleWaitNode(node)end return end end if wasUnreserved then
-recycleWaitNode(node)end end end if not unlinked and node._signal~=nil then st.
-anchor=node st.node=node._next else local anchor=st.anchor local nextNode=if
-anchor and anchor._signal~=nil then anchor._next else st.sig._head while
-nextNode and nextNode._seq<=seq do nextNode=nextNode._next end st.node=nextNode
-end end end local function dispatchListFrom(self:any,node:any,anchor:any,last:
-number,reservation:number?,...:any)while node and node._seq<=last do local st=
-freeListState if st~=nil then freeListState=nil st.sig=self st.node=node st.
-anchor=anchor st.last=last st.reservation=reservation st.done=false st.handedOff
-=false else st={sig=self,node=node,anchor=anchor,last=last,reservation=
-reservation,done=false,handedOff=false}end spawnListener(runList,st,...)if st.
-done then st.sig=nil st.node=nil st.anchor=nil freeListState=st return end local
-curNode=st.node anchor=st.anchor st.handedOff=true st.sig=nil st.node=nil st.
-anchor=nil local seq=curNode._seq if curNode._signal~=nil then anchor=curNode
-node=curNode._next else node=if anchor and anchor._signal~=nil then anchor._next
-else self._head while node and node._seq<=seq do node=node._next end end end end
-local function handoffFlatToList(self:any,flat:{any},n:number,stoppedAt:number,
-last:number,...:any)local curNode=flat[n+stoppedAt]local seq=curNode._seq local
-anchor:any=false local nextNode:any if curNode._signal~=nil then anchor=curNode
-nextNode=curNode._next else if stoppedAt>1 then local prevNode=flat[n+stoppedAt-
-1]if prevNode._signal~=nil then anchor=prevNode end end nextNode=if anchor then
-anchor._next else self._head while nextNode and nextNode._seq<=seq do nextNode=
-nextNode._next end end dispatchListFrom(self,nextNode,anchor,last,nil,...)end
-local function dispatchFlat(self:any,last:number,...:any)local flat=self._flat
-local n:number if flat then n=#flat//2 else flat,n=buildFlat(self)end local idx=
-1 local argc=select('#',...)local runner:any=if argc==0 then runFlat0 elseif
-argc==1 then runFlat1 elseif argc==2 then runFlat2 elseif argc==3 then runFlat3
-else runFlatN local yields=0 while idx<=n do if idx==n then spawnListener(flat[
-idx],...)return end local st=freeFlatState if st~=nil then freeFlatState=nil st.
-sig=self st.flat=flat st.idx=idx st.n=n st.done=false st.mutated=false else st={
-sig=self,flat=flat,idx=idx,n=n,done=false,mutated=false}end spawnListener(runner
-,st,...)if st.done then st.sig=nil st.flat=nil freeFlatState=st return end local
-stoppedAt=st.idx if st.mutated then st.sig=nil st.flat=nil freeFlatState=st
+typeof(fn)}`,2)end local seq=self._seq+1 self._seq=seq local tail=self._tail
+local node=setmetatable({_seq=seq,_signal=self,_fn=fn,_mode=0,_prev=tail,_next=
+false,Connected=true},Connection)if tail then tail._next=node self._singleFn=nil
+if self._flat then self._flat=false end else self._head=node self._singleFn=fn
+end self._tail=node return node end function Signal:ConnectAsync(fn:(...any)->()
+)if type(fn)~='function'then error(`Signal: ConnectAsync expected function, got {
+typeof(fn)}`,2)end local seq=self._seq+1 self._seq=seq local tail=self._tail
+local node=setmetatable({_seq=seq,_signal=self,_fn=fn,_mode=0,_prev=tail,_next=
+false,Connected=true},Connection)if tail then tail._next=node self._singleFn=nil
+if self._flat then self._flat=false end else self._head=node self._singleFn=fn
+end self._tail=node return node end function Signal:Once(fn:(...any)->())if
+type(fn)~='function'then error(`Signal: Once expected function, got {typeof(fn)}`
+,2)end local seq=self._seq+1 self._seq=seq self._oneShots+=1 local tail=self.
+_tail local node=setmetatable({_seq=seq,_signal=self,_fn=fn,_mode=2,_prev=tail,
+_next=false,_reservedBy=false,Connected=true},Connection)if tail then tail._next
+=node self._singleFn=nil if self._flat then self._flat=false end else self._head
+=node end self._tail=node if not self._firstUnclaimed then self._firstUnclaimed=
+node end return node end function Signal:Wait()local running=coroutine.running()
+if not coroutine.isyieldable()then error(
+'Signal: Wait requires a yieldable thread',2)end if running==owner then error(
+'Signal: a runOwned job yielded',2)end local seq=self._seq+1 self._seq=seq local
+tail=self._tail local node=freeWaitNode if node~=nil then freeWaitNode=nil node.
+_seq=seq node._signal=self node._fn=running node._prev=tail node._next=false
+else node={_seq=seq,_signal=self,_fn=running,_mode=3,_prev=tail,_next=false,
+_reservedBy=false}end if tail then tail._next=node self._oneShots+=1 if not self
+._firstUnclaimed then self._firstUnclaimed=node end self._singleFn=nil if self.
+_flat then self._flat=false end else self._head=node self._oneShots=1 self.
+_firstUnclaimed=node end self._tail=node return coroutine.yield()end local
+freeFlatState:any=nil local freeListState:any=nil local function buildFlat(self:
+any):({any},number)local count=0 local node:any=self._head while node do count+=
+1 node=node._next end local flat=table.create(count*2)local i=0 node=self._head
+while node do i+=1 flat[i]=node._fn flat[count+i]=node node=node._next end self.
+_flat=flat return flat,count end local detachedSignal={_flat=false}local
+function runFlat0(st:any)local n=st.n for i=st.idx,n do st.idx=i local fn:any=st
+.flat fn=fn[i]fn()if st.sig._flat~=st.flat then st.mutated=true return end end
+st.done=true end local function runFlat1(st:any,a:any)local n=st.n for i=st.idx,
+n do st.idx=i local fn:any=st.flat fn=fn[i]fn(a)if st.sig._flat~=st.flat then st
+.mutated=true return end end st.done=true end local function runFlat2(st:any,a:
+any,b:any)local n=st.n for i=st.idx,n do st.idx=i local fn:any=st.flat fn=fn[i]
+fn(a,b)if st.sig._flat~=st.flat then st.mutated=true return end end st.done=true
+end local function runFlat3(st:any,a:any,b:any,c:any)local n=st.n for i=st.idx,n
+do st.idx=i local fn:any=st.flat fn=fn[i]fn(a,b,c)if st.sig._flat~=st.flat then
+st.mutated=true return end end st.done=true end local function runFlatN(st:any,
+...:any)local n=st.n for i=st.idx,n do st.idx=i local fn:any=st.flat fn=fn[i]fn(
+...)if st.sig._flat~=st.flat then st.mutated=true return end end st.done=true
+end local function runList(st:any,...:any)local last=st.last local reservation=
+st.reservation while true do local node=st.node if not node then st.done=true
+return end local seq=node._seq if seq>last then st.done=true return end local
+mode=node._mode local fn=node._fn local unlinked=false if mode==0 then node=nil
+fn(...)if st.handedOff then return end node=st.node elseif not node._reservedBy
+or node._reservedBy==reservation then unlinked=true local wasUnreserved=not node
+._reservedBy unlinkNode(st.sig,node)if mode==2 then node=nil fn(...)if st.
+handedOff then return end else if coroutine.status(fn)=='suspended'then
+taskSpawn(fn,...)if st.handedOff then if wasUnreserved then recycleWaitNode(node
+)end return end end if wasUnreserved then recycleWaitNode(node)end end end if
+not unlinked and node._signal~=nil then st.anchor=node st.node=node._next else
+local anchor=st.anchor local nextNode=if anchor and anchor._signal~=nil then
+anchor._next else st.sig._head while nextNode and nextNode._seq<=seq do nextNode
+=nextNode._next end st.node=nextNode end end end local function dispatchListFrom
+(self:any,node:any,anchor:any,last:number,reservation:number?,...:any)while node
+and node._seq<=last do local st=freeListState if st~=nil then freeListState=nil
+st.sig=self st.node=node st.anchor=anchor st.last=last st.reservation=
+reservation st.done=false st.handedOff=false else st={sig=self,node=node,anchor=
+anchor,last=last,reservation=reservation,done=false,handedOff=false}end
+spawnListener(runList,st,...)if st.done then st.sig=nil st.node=nil st.anchor=
+nil freeListState=st return end local curNode=st.node anchor=st.anchor st.
+handedOff=true st.sig=nil st.node=nil st.anchor=nil local seq=curNode._seq if
+curNode._signal~=nil then anchor=curNode node=curNode._next else node=if anchor
+and anchor._signal~=nil then anchor._next else self._head while node and node.
+_seq<=seq do node=node._next end end end end local function handoffFlatToList(
+self:any,flat:{any},n:number,stoppedAt:number,last:number,...:any)local curNode=
+flat[n+stoppedAt]local seq=curNode._seq local anchor:any=false local nextNode:
+any if curNode._signal~=nil then anchor=curNode nextNode=curNode._next else if
+stoppedAt>1 then local prevNode=flat[n+stoppedAt-1]if prevNode._signal~=nil then
+anchor=prevNode end end nextNode=if anchor then anchor._next else self._head
+while nextNode and nextNode._seq<=seq do nextNode=nextNode._next end end
+dispatchListFrom(self,nextNode,anchor,last,nil,...)end local function
+dispatchFlat(self:any,last:number,...:any)local flat=self._flat local n:number
+if flat then n=#flat//2 else flat,n=buildFlat(self)end local idx=1 local argc=
+select('#',...)local runner:any=if argc==0 then runFlat0 elseif argc==1 then
+runFlat1 elseif argc==2 then runFlat2 elseif argc==3 then runFlat3 else runFlatN
+local yields=0 while idx<=n do if idx==n then spawnListener(flat[idx],...)return
+end local st=freeFlatState if st~=nil then freeFlatState=nil st.sig=self st.flat
+=flat st.idx=idx st.n=n st.done=false st.mutated=false else st={sig=self,flat=
+flat,idx=idx,n=n,done=false,mutated=false}end spawnListener(runner,st,...)if st.
+done then st.sig=nil st.flat=nil freeFlatState=st return end local stoppedAt=st.
+idx if st.mutated then st.sig=nil st.flat=nil freeFlatState=st
 handoffFlatToList(self,flat,n,stoppedAt,last,...)return end st.sig=
 detachedSignal st.flat=nil if self._flat~=flat then handoffFlatToList(self,flat,
 n,stoppedAt,last,...)return end idx=stoppedAt+1 yields+=1 if yields>=2 and idx<=
@@ -1909,7 +1915,8 @@ end local function deferLoop()while true do taskDeferCall(coroutine.yield())end
 end local scheduler=createOwnedThread(deferLoop)coroutine.resume(scheduler)local
 function deferOwned(...:any)if coroutine.status(scheduler)=='dead'then scheduler
 =createOwnedThread(deferLoop)coroutine.resume(scheduler)end local ok,err=
-coroutine.resume(scheduler,...)if not ok then error(err,2)end end local function
+coroutine.resume(scheduler,...)if not ok and coroutine.status(scheduler)=='dead'
+then coroutine.close(scheduler)end return ok,err end local function
 reserveOneShots(self:any,last:number)local node=self._firstUnclaimed while node
 do if node._mode>=2 and not node._reservedBy then node._reservedBy=last node.
 Connected=false end node=node._next end self._firstUnclaimed=false end local
@@ -1930,71 +1937,74 @@ taskSpawn(target,...)end recycleWaitNode(head)end end return end if self.
 _oneShots==0 and self._seq==last then dispatchFlat(self,last,...)return end
 dispatchListFrom(self,head,false,last,reservation,...)end local function
 fireDeferred(self:any,...:any)local head=self._head if not head then return end
-if not head._next then local mode=head._mode if mode==0 then deferOwned(
-deliverSingle,head,...)elseif not head._reservedBy then if mode==2 then
-deferOwned(deliverSingleOnce,head,...)else deferOwned(deliverSingleWait,head,...
-)end head._reservedBy=self._seq head.Connected=false self._firstUnclaimed=false
-end return end local last=self._seq if self._firstUnclaimed then deferOwned(
-deliverWalk,self,last,last,...)reserveOneShots(self,last)else deferOwned(
-deliverWalk,self,last,nil,...)end end local function fireDetect(self:any,...:any
-)local deferred=deferredFire if deferred==nil then deferred=detectDeferred()
-deferredFire=deferred Signal.Fire=if deferred then fireDeferred else
-fireImmediate end if deferred then fireDeferred(self,...)else fireImmediate(self
-,...)end end Signal.Fire=fireDetect Signal.FireImmediate=fireImmediate function
-Signal:DisconnectAll()local node=self._head if not node then return end while
-node do local nextNode=node._next node.Connected=false node._fn=nil node._prev=
-nil node._next=nil node._signal=nil if node._mode==3 and not node._reservedBy
-and freeWaitNode==nil then freeWaitNode=node end node=nextNode end self._head=
-false self._tail=false self._singleFn=nil self._oneShots=0 self._firstUnclaimed=
-false self._flat=false end Signal.Destroy=Signal.DisconnectAll local function
-buildSnapshotFlat(self:any):({any},number)local count=0 local node:any=self.
-_head while node do count+=1 node=node._next end local callbacks=table.create(
-count)local i=0 node=self._head while node do i+=1 callbacks[i]=node._fn node=
-node._next end self._flat=callbacks return callbacks,count end local function
-snapshotCallbacks(self:any):({any},number,boolean)local callbacks={}local n=0
-local hasWait=false local node:any=self._head while node do local nextNode=node.
-_next n+=1 callbacks[n]=node._fn if node._mode~=0 then unlinkNode(self,node)if
-node._mode==3 then hasWait=true recycleWaitNode(node)end end node=nextNode end
-return callbacks,n,hasWait end local MAX_SNAP_STATES=4 local freeSnapState:any=
-nil local snapStatePool:{any}=table.create(MAX_SNAP_STATES)local snapStateCount=
-0 local function recycleSnapState(state:any)if freeSnapState==nil then
-freeSnapState=state elseif snapStateCount<MAX_SNAP_STATES then snapStateCount+=1
-snapStatePool[snapStateCount]=state end end local activeSnapSig:any=nil local
-activeSnapThread:thread?=nil local function spawnSnapshot(self:any,fn:any,...:
-any)local thread=freeThread if thread~=nil then freeThread=nil else thread=
-takeOverflowWorker()end local prevSig=activeSnapSig local prevThread=
-activeSnapThread activeSnapSig=self activeSnapThread=thread workerEntered=false
-local ok,err=coroutine.resume(thread::thread,fn,...)if not ok then if not
-workerEntered then thread=newWorker()activeSnapThread=thread ok,err=coroutine.
-resume(thread::thread,fn,...)end if not ok then activeSnapSig=prevSig
-activeSnapThread=prevThread warnFn('Signal listener error:\n'..tostring(err))
-return end end activeSnapSig=prevSig activeSnapThread=prevThread end local
-function runCallbacks0(state:any)local count=state.count for i=state.index,count
-do state.index=i local fn:any=state.callbacks fn=fn[i]fn()if not state.callbacks
-then recycleSnapState(state)return end end state.done=true end local function
-runCallbacks1(state:any,a:any)local count=state.count for i=state.index,count do
-state.index=i local fn:any=state.callbacks fn=fn[i]fn(a)if not state.callbacks
-then recycleSnapState(state)return end end state.done=true end local function
-runCallbacks2(state:any,a:any,b:any)local count=state.count for i=state.index,
-count do state.index=i local fn:any=state.callbacks fn=fn[i]fn(a,b)if not state.
+if not head._next then local mode=head._mode if mode==0 then local ok,err=
+deferOwned(deliverSingle,head,...)if not ok then error(err,2)end elseif not head
+._reservedBy then local deliver=if mode==2 then deliverSingleOnce else
+deliverSingleWait local ok,err=deferOwned(deliver,head,...)if not ok then error(
+err,2)end head._reservedBy=self._seq head.Connected=false self._firstUnclaimed=
+false end return end local last=self._seq if self._firstUnclaimed then local ok,
+err=deferOwned(deliverWalk,self,last,last,...)if not ok then error(err,2)end
+reserveOneShots(self,last)else local ok,err=deferOwned(deliverWalk,self,last,nil
+,...)if not ok then error(err,2)end end end local function fireDetect(self:any,
+...:any)local deferred=deferredFire if deferred==nil then deferred=
+detectDeferred()deferredFire=deferred Signal.Fire=if deferred then fireDeferred
+else fireImmediate end if deferred then local ok,err=pcall(fireDeferred,self,...
+)if not ok then error(err,2)end else fireImmediate(self,...)end end Signal.Fire=
+fireDetect Signal.FireImmediate=fireImmediate function Signal:DisconnectAll()
+local node=self._head if not node then return end while node do local nextNode=
+node._next node.Connected=false node._fn=nil node._prev=nil node._next=nil node.
+_signal=nil if node._mode==3 and not node._reservedBy and freeWaitNode==nil then
+freeWaitNode=node end node=nextNode end self._head=false self._tail=false self.
+_singleFn=nil self._oneShots=0 self._firstUnclaimed=false self._flat=false end
+Signal.Destroy=Signal.DisconnectAll local function buildSnapshotFlat(self:any):(
+{any},number)local count=0 local node:any=self._head while node do count+=1 node
+=node._next end local callbacks=table.create(count)local i=0 node=self._head
+while node do i+=1 callbacks[i]=node._fn node=node._next end self._flat=
+callbacks return callbacks,count end local function snapshotCallbacks(self:any):
+({any},number,boolean)local callbacks={}local n=0 local hasWait=false local node
+:any=self._head while node do local nextNode=node._next n+=1 callbacks[n]=node.
+_fn if node._mode~=0 then unlinkNode(self,node)if node._mode==3 then hasWait=
+true recycleWaitNode(node)end end node=nextNode end return callbacks,n,hasWait
+end local MAX_SNAP_STATES=4 local freeSnapState:any=nil local snapStatePool:{any
+}=table.create(MAX_SNAP_STATES)local snapStateCount=0 local function
+recycleSnapState(state:any)if freeSnapState==nil then freeSnapState=state elseif
+snapStateCount<MAX_SNAP_STATES then snapStateCount+=1 snapStatePool[
+snapStateCount]=state end end local activeSnapSig:any=nil local activeSnapThread
+:thread?=nil local function spawnSnapshot(self:any,fn:any,...:any)local thread=
+freeThread if thread~=nil then freeThread=nil else thread=takeOverflowWorker()
+end local prevSig=activeSnapSig local prevThread=activeSnapThread activeSnapSig=
+self activeSnapThread=thread workerEntered=false local ok,err=coroutine.resume(
+thread::thread,fn,...)if not ok then if not workerEntered then thread=newWorker(
+)activeSnapThread=thread ok,err=coroutine.resume(thread::thread,fn,...)end if
+not ok then activeSnapSig=prevSig activeSnapThread=prevThread warnFn(
+'Signal listener error:\n'..tostring(err))return end end activeSnapSig=prevSig
+activeSnapThread=prevThread end local function runCallbacks0(state:any)local
+count=state.count for i=state.index,count do state.index=i local fn:any=state.
+callbacks fn=fn[i]fn()if not state.callbacks then recycleSnapState(state)return
+end end state.done=true end local function runCallbacks1(state:any,a:any)local
+count=state.count for i=state.index,count do state.index=i local fn:any=state.
+callbacks fn=fn[i]fn(a)if not state.callbacks then recycleSnapState(state)return
+end end state.done=true end local function runCallbacks2(state:any,a:any,b:any)
+local count=state.count for i=state.index,count do state.index=i local fn:any=
+state.callbacks fn=fn[i]fn(a,b)if not state.callbacks then recycleSnapState(
+state)return end end state.done=true end local function runCallbacks3(state:any,
+a:any,b:any,c:any)local count=state.count for i=state.index,count do state.index
+=i local fn:any=state.callbacks fn=fn[i]fn(a,b,c)if not state.callbacks then
+recycleSnapState(state)return end end state.done=true end local function
+runCallbacksN(state:any,...:any)local count=state.count for i=state.index,count
+do state.index=i local fn:any=state.callbacks fn=fn[i]fn(...)if not state.
 callbacks then recycleSnapState(state)return end end state.done=true end local
-function runCallbacks3(state:any,a:any,b:any,c:any)local count=state.count for i
-=state.index,count do state.index=i local fn:any=state.callbacks fn=fn[i]fn(a,b,
-c)if not state.callbacks then recycleSnapState(state)return end end state.done=
-true end local function runCallbacksN(state:any,...:any)local count=state.count
-for i=state.index,count do state.index=i local fn:any=state.callbacks fn=fn[i]
-fn(...)if not state.callbacks then recycleSnapState(state)return end end state.
-done=true end local function runSnapshot(state:any,...:any)local count=state.
-count for i=state.index,count do state.index=i local target:any=state.callbacks
-target=target[i]if type(target)=='thread'then if coroutine.status(target)==
-'suspended'then taskSpawn(target,...)end else target(...)end if not state.
-callbacks then recycleSnapState(state)return end end state.done=true end local
-function fireSnapshotMulti(self:any,...:any)local callbacks:{any}local count:
-number local hasWait=false if self._oneShots==0 then local flat=self._flat if
-flat then callbacks=flat count=#flat else callbacks,count=buildSnapshotFlat(self
-)end else callbacks,count,hasWait=snapshotCallbacks(self)end local runner:any if
-hasWait then runner=runSnapshot else local argc=select('#',...)runner=if argc==0
-then runCallbacks0 elseif argc==1 then runCallbacks1 elseif argc==2 then
+function runSnapshot(state:any,...:any)local count=state.count for i=state.index
+,count do state.index=i local target:any=state.callbacks target=target[i]if
+type(target)=='thread'then if coroutine.status(target)=='suspended'then
+taskSpawn(target,...)end else target(...)end if not state.callbacks then
+recycleSnapState(state)return end end state.done=true end local function
+fireSnapshotMulti(self:any,...:any)local callbacks:{any}local count:number local
+hasWait=false if self._oneShots==0 then local flat=self._flat if flat then
+callbacks=flat count=#flat else callbacks,count=buildSnapshotFlat(self)end else
+callbacks,count,hasWait=snapshotCallbacks(self)end local runner:any if hasWait
+then runner=runSnapshot else local argc=select('#',...)runner=if argc==0 then
+runCallbacks0 elseif argc==1 then runCallbacks1 elseif argc==2 then
 runCallbacks2 elseif argc==3 then runCallbacks3 else runCallbacksN end local
 index=1 local handoffs=0 while index<=count do if index==count then local target
 =callbacks[index]if hasWait and type(target)=='thread'then if coroutine.status(
@@ -2104,9 +2114,9 @@ orderedMethods(fireQueued)SnapshotSignal=orderedMethods(fireSnapshotOrdered)
 function Signal._setFireBehavior(behavior:string?)if behavior==nil then
 deferredFire=nil Signal.Fire=fireDetect elseif behavior=='Immediate'then
 deferredFire=false Signal.Fire=fireImmediate elseif behavior=='Deferred'then if
-taskDefer==nil then error('Signal: Deferred fire needs task.defer')end
+taskDefer==nil then error('Signal: Deferred fire needs task.defer',2)end
 deferredFire=true Signal.Fire=fireDeferred else error(`Signal: unknown fire behavior {
-tostring(behavior)}`)end end Signal.runOwned=runOwned Signal._deliver=
+tostring(behavior)}`,2)end end Signal.runOwned=runOwned Signal._deliver=
 fireImmediate Signal._spawn=spawnListener Signal._runOwned=runOwned Signal.
 _errorHandler=errorHandler Signal._warnFn=warnFn return(Signal::any)::
 Nuntiare__DARKLUA_TYPE_K end function __DARKLUA_BUNDLE_MODULES.f():typeof(
@@ -2334,7 +2344,7 @@ Vector2.new(w,h)end return table.freeze(Layout)end function
 __DARKLUA_BUNDLE_MODULES.h():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 .cache.h if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.h=v end
 return v.c end end do local function __modImpl()local Premere={}Premere.VERSION=
-'0.1.0'local MOD_CTRL=1 local MOD_SHIFT=2 local MOD_ALT=4 local MOD_META=8 local
+'0.1.1'local MOD_CTRL=1 local MOD_SHIFT=2 local MOD_ALT=4 local MOD_META=8 local
 PHASE_IDLE=0 local PHASE_PENDING=1 local PHASE_DRAGGING=2 local
 DEFAULT_MOUSE_SLOP=5 local DEFAULT_TOUCH_SLOP=10 local DEFAULT_TOUCH_HOLD=0.4
 local hasTask=type(task)=='table'local taskCancel:(thread)->()=if hasTask and
@@ -2354,86 +2364,85 @@ thread)=='suspended'then taskCancel(thread)end end local cachedDefaultInput:any=
 nil local function resolveInput(explicit:any):any if explicit~=nil then return
 explicit end if cachedDefaultInput~=nil then return cachedDefaultInput end local
 ok,service=pcall(function()return game:GetService('UserInputService')end)if ok
-and service~=nil then cachedDefaultInput=service return service end error(
-[[Premere: no Input adapter provided and UserInputService is unavailable]],3)end
-local function tryKeyCode(name:string):Enum.KeyCode?local ok,item=pcall(function
-()return(Enum.KeyCode::any)[name]end)if ok and item~=nil then return item end
-return nil end local function tryUserInputType(name:string):Enum.UserInputType?
-local ok,item=pcall(function()return(Enum.UserInputType::any)[name]end)if ok and
-item~=nil then return item end return nil end local KC_LCTRL=tryKeyCode(
-'LeftControl')local KC_RCTRL=tryKeyCode('RightControl')local KC_LSHIFT=
-tryKeyCode('LeftShift')local KC_RSHIFT=tryKeyCode('RightShift')local KC_LALT=
-tryKeyCode('LeftAlt')local KC_RALT=tryKeyCode('RightAlt')local KC_LMETA=
-tryKeyCode('LeftMeta')local KC_RMETA=tryKeyCode('RightMeta')local KC_LSUPER=
-tryKeyCode('LeftSuper')local KC_RSUPER=tryKeyCode('RightSuper')local KC_ESCAPE=
-tryKeyCode('Escape')local KC_UNKNOWN=tryKeyCode('Unknown')local UIT_KEYBOARD=
-tryUserInputType('Keyboard')local UIT_MOUSE1=tryUserInputType('MouseButton1')
-local UIT_MOUSE2=tryUserInputType('MouseButton2')local UIT_MOUSE3=
-tryUserInputType('MouseButton3')local UIT_MOUSEMOVE=tryUserInputType(
-'MouseMovement')local UIT_TOUCH=tryUserInputType('Touch')local MODIFIER_OF_KEY:{
-[number]:number}={}for mask,names in{[MOD_CTRL]={'LeftControl','RightControl'},[
-MOD_SHIFT]={'LeftShift','RightShift'},[MOD_ALT]={'LeftAlt','RightAlt'},[MOD_META
-]={'LeftMeta','RightMeta','LeftSuper','RightSuper'}}do for _,name in names do
-local item=tryKeyCode(name)if item~=nil then MODIFIER_OF_KEY[item.Value]=mask
-end end end local MODIFIER_MASK:{[string]:number}={ctrl=MOD_CTRL,control=
-MOD_CTRL,ctl=MOD_CTRL,shift=MOD_SHIFT,alt=MOD_ALT,option=MOD_ALT,opt=MOD_ALT,
-meta=MOD_META,cmd=MOD_META,command=MOD_META,super=MOD_META,win=MOD_META,windows=
-MOD_META}local KEY_BY_LOWER:{[string]:Enum.KeyCode}={}local CANONICAL_KEY_NAME:{
-[number]:string}={}do for _,item in Enum.KeyCode:GetEnumItems()do if item~=
-KC_UNKNOWN then KEY_BY_LOWER[string.lower(item.Name)]=item end end local
-function alias(name:string,keyName:string)local item=tryKeyCode(keyName)if item
-~=nil then KEY_BY_LOWER[name]=item end end local function canonical(keyName:
-string,display:string)local item=tryKeyCode(keyName)if item~=nil then
-CANONICAL_KEY_NAME[item.Value]=display end end alias('0','Zero')alias('1','One')
-alias('2','Two')alias('3','Three')alias('4','Four')alias('5','Five')alias('6',
-'Six')alias('7','Seven')alias('8','Eight')alias('9','Nine')canonical('Zero','0')
-canonical('One','1')canonical('Two','2')canonical('Three','3')canonical('Four',
-'4')canonical('Five','5')canonical('Six','6')canonical('Seven','7')canonical(
-'Eight','8')canonical('Nine','9')alias(',','Comma')alias('.','Period')alias('/',
-'Slash')alias('-','Minus')alias('=','Equals')alias(';','Semicolon')alias("'",
-'Quote')alias('[','LeftBracket')alias(']','RightBracket')alias('\\','BackSlash')
-alias('`','Backquote')alias('plus','Plus')canonical('Comma',',')canonical(
-'Period','.')canonical('Slash','/')canonical('Minus','-')canonical('Equals','=')
-canonical('Semicolon',';')canonical('Quote',"'")canonical('LeftBracket','[')
-canonical('RightBracket',']')canonical('BackSlash','\\')canonical('Backquote',
-'`')alias('esc','Escape')alias('enter','Return')alias('ret','Return')alias('del'
-,'Delete')alias('ins','Insert')alias('bs','Backspace')alias('bksp','Backspace')
-alias('pgup','PageUp')alias('pgdn','PageDown')alias('pgdown','PageDown')alias(
-'spc','Space')alias('spacebar','Space')alias('arrowleft','Left')alias(
-'arrowright','Right')alias('arrowup','Up')alias('arrowdown','Down')canonical(
-'Escape','Esc')canonical('Return','Enter')canonical('Delete','Del')canonical(
-'Insert','Ins')end local function formatCanonical(key:Enum.KeyCode,ctrl:boolean,
-shift:boolean,alt:boolean,meta:boolean):string local keyName=CANONICAL_KEY_NAME[
-key.Value]or key.Name if not ctrl and not shift and not alt and not meta then
-return keyName end local prefix=''if ctrl then prefix='Ctrl+'end if shift then
-prefix..='Shift+'end if alt then prefix..='Alt+'end if meta then prefix..=
-'Meta+'end return prefix..keyName end local function trimBounds(str:string,
-startIdx:number,endIdx:number):(number,number)while startIdx<=endIdx and string.
-byte(str,startIdx)<=32 do startIdx+=1 end while endIdx>=startIdx and string.
-byte(str,endIdx)<=32 do endIdx-=1 end return startIdx,endIdx end local function
-parseChord(chord:string):ParsedChord__DARKLUA_TYPE_M if type(chord)~='string'
-then error(`Premere.parseChord: expected string, got {typeof(chord)}`,2)end
+and service~=nil then cachedDefaultInput=service return service end return nil
+end local KC_LCTRL:Enum.KeyCode?local KC_RCTRL:Enum.KeyCode?local KC_LSHIFT:Enum
+.KeyCode?local KC_RSHIFT:Enum.KeyCode?local KC_LALT:Enum.KeyCode?local KC_RALT:
+Enum.KeyCode?local KC_LMETA:Enum.KeyCode?local KC_RMETA:Enum.KeyCode?local
+KC_LSUPER:Enum.KeyCode?local KC_RSUPER:Enum.KeyCode?local KC_ESCAPE:Enum.KeyCode
+?local KC_UNKNOWN:Enum.KeyCode?local UIT_KEYBOARD:Enum.UserInputType?local
+UIT_MOUSE1:Enum.UserInputType?local UIT_MOUSE2:Enum.UserInputType?local
+UIT_MOUSE3:Enum.UserInputType?local UIT_MOUSEMOVE:Enum.UserInputType?local
+UIT_TOUCH:Enum.UserInputType?local MODIFIER_OF_KEY:{[number]:number}={}local
+KEY_BY_LOWER:{[string]:Enum.KeyCode}={}local CANONICAL_KEY_NAME:{[number]:string
+}={}local MODIFIER_MASK:{[string]:number}={ctrl=MOD_CTRL,control=MOD_CTRL,ctl=
+MOD_CTRL,shift=MOD_SHIFT,alt=MOD_ALT,option=MOD_ALT,opt=MOD_ALT,meta=MOD_META,
+cmd=MOD_META,command=MOD_META,super=MOD_META,win=MOD_META,windows=MOD_META}do
+local keyByName:{[string]:Enum.KeyCode}={}for _,item in Enum.KeyCode:
+GetEnumItems()do local name=item.Name keyByName[name]=item if name~='Unknown'
+then KEY_BY_LOWER[string.lower(name)]=item end end KC_LCTRL=keyByName.
+LeftControl KC_RCTRL=keyByName.RightControl KC_LSHIFT=keyByName.LeftShift
+KC_RSHIFT=keyByName.RightShift KC_LALT=keyByName.LeftAlt KC_RALT=keyByName.
+RightAlt KC_LMETA=keyByName.LeftMeta KC_RMETA=keyByName.RightMeta KC_LSUPER=
+keyByName.LeftSuper KC_RSUPER=keyByName.RightSuper KC_ESCAPE=keyByName.Escape
+KC_UNKNOWN=keyByName.Unknown local uitByName:{[string]:Enum.UserInputType}={}for
+_,item in Enum.UserInputType:GetEnumItems()do uitByName[item.Name]=item end
+UIT_KEYBOARD=uitByName.Keyboard UIT_MOUSE1=uitByName.MouseButton1 UIT_MOUSE2=
+uitByName.MouseButton2 UIT_MOUSE3=uitByName.MouseButton3 UIT_MOUSEMOVE=uitByName
+.MouseMovement UIT_TOUCH=uitByName.Touch local function bindMod(item:Enum.
+KeyCode?,mask:number)if item~=nil then MODIFIER_OF_KEY[item.Value]=mask end end
+bindMod(KC_LCTRL,MOD_CTRL)bindMod(KC_RCTRL,MOD_CTRL)bindMod(KC_LSHIFT,MOD_SHIFT)
+bindMod(KC_RSHIFT,MOD_SHIFT)bindMod(KC_LALT,MOD_ALT)bindMod(KC_RALT,MOD_ALT)
+bindMod(KC_LMETA,MOD_META)bindMod(KC_RMETA,MOD_META)bindMod(KC_LSUPER,MOD_META)
+bindMod(KC_RSUPER,MOD_META)local keyAliasSpec=
+[[0 Zero 1 One 2 Two 3 Three 4 Four 5 Five 6 Six 7 Seven 8 Eight 9 Nine ]]..
+[[, Comma . Period / Slash - Minus = Equals ; Semicolon ' Quote [ LeftBracket ] RightBracket ]]
+..'\\ BackSlash ` Backquote plus Plus '..
+'esc Escape enter Return ret Return del Delete ins Insert '..
+[[bs Backspace bksp Backspace pgup PageUp pgdn PageDown pgdown PageDown ]]..
+'spc Space spacebar Space '..
+'arrowleft Left arrowright Right arrowup Up arrowdown Down'for aliasName,keyName
+in string.gmatch(keyAliasSpec,'(%S+) (%S+)')do local item=keyByName[keyName]if
+item~=nil then KEY_BY_LOWER[aliasName]=item end end local canonicalSpec=
+[[Zero 0 One 1 Two 2 Three 3 Four 4 Five 5 Six 6 Seven 7 Eight 8 Nine 9 ]]..
+[[Comma , Period . Slash / Minus - Equals = Semicolon ; Quote ' LeftBracket [ RightBracket ] ]]
+..[[BackSlash \ Backquote ` Escape Esc Return Enter Delete Del Insert Ins]]for
+keyName,display in string.gmatch(canonicalSpec,'(%S+) (%S+)')do local item=
+keyByName[keyName]if item~=nil then CANONICAL_KEY_NAME[item.Value]=display end
+end end local function formatCanonical(key:Enum.KeyCode,ctrl:boolean,shift:
+boolean,alt:boolean,meta:boolean):string local keyName=CANONICAL_KEY_NAME[key.
+Value]or key.Name if not ctrl and not shift and not alt and not meta then return
+keyName end local prefix=''if ctrl then prefix='Ctrl+'end if shift then prefix
+..='Shift+'end if alt then prefix..='Alt+'end if meta then prefix..='Meta+'end
+return prefix..keyName end local function trimBounds(str:string,startIdx:number,
+endIdx:number):(number,number)while startIdx<=endIdx and string.byte(str,
+startIdx)<=32 do startIdx+=1 end while endIdx>=startIdx and string.byte(str,
+endIdx)<=32 do endIdx-=1 end return startIdx,endIdx end local function readChord
+(chord:string):(ParsedChord__DARKLUA_TYPE_M?,string?)if type(chord)~='string'
+then return nil,`Premere.parseChord: expected string, got {typeof(chord)}`end
 local len=#chord local trimStart,trimEnd=trimBounds(chord,1,len)if trimStart>
-trimEnd then error('Premere.parseChord: chord string is empty',2)end local mask=
-0 local key:Enum.KeyCode?=nil local pos=trimStart while true do local plusIdx=
-string.find(chord,'+',pos,true)local segEnd=if plusIdx~=nil then plusIdx-1 else
-trimEnd local a,b=trimBounds(chord,pos,segEnd)if a>b then if plusIdx==nil then
-error(`Premere.parseChord: missing key in "{chord}"`,2)end error(`Premere.parseChord: empty token in "{
-chord}"`,2)end local token=string.lower(string.sub(chord,a,b))if plusIdx~=nil
-then local bit=MODIFIER_MASK[token]if bit==nil then error(`Premere.parseChord: invalid modifier "{
-string.sub(chord,a,b)}" in "{chord}"`,2)end if bit32.band(mask,bit)~=0 then
-error(`Premere.parseChord: duplicate modifier "{string.sub(chord,a,b)}" in "{
-chord}"`,2)end mask+=bit pos=plusIdx+1 if pos>trimEnd then error(`Premere.parseChord: missing key in "{
-chord}"`,2)end else if MODIFIER_MASK[token]~=nil then error(`Premere.parseChord: missing key (ended with modifier "{
-string.sub(chord,a,b)}") in "{chord}"`,2)end local resolved=KEY_BY_LOWER[token]
-if resolved==nil then error(`Premere.parseChord: unknown key "{string.sub(chord,
-a,b)}" in "{chord}"`,2)end key=resolved break end end local finalKey=key::Enum.
-KeyCode local ctrl=bit32.band(mask,MOD_CTRL)~=0 local shift=bit32.band(mask,
-MOD_SHIFT)~=0 local alt=bit32.band(mask,MOD_ALT)~=0 local meta=bit32.band(mask,
+trimEnd then return nil,'Premere.parseChord: chord string is empty'end local
+mask=0 local key:Enum.KeyCode?=nil local pos=trimStart while true do local
+plusIdx=string.find(chord,'+',pos,true)local segEnd=if plusIdx~=nil then plusIdx
+-1 else trimEnd local a,b=trimBounds(chord,pos,segEnd)if a>b then if plusIdx==
+nil then return nil,`Premere.parseChord: missing key in "{chord}"`end return nil
+,`Premere.parseChord: empty token in "{chord}"`end local token=string.lower(
+string.sub(chord,a,b))if plusIdx~=nil then local bit=MODIFIER_MASK[token]if bit
+==nil then return nil,`Premere.parseChord: invalid modifier "{string.sub(chord,a
+,b)}" in "{chord}"`end if bit32.band(mask,bit)~=0 then return nil,`Premere.parseChord: duplicate modifier "{
+string.sub(chord,a,b)}" in "{chord}"`end mask+=bit pos=plusIdx+1 if pos>trimEnd
+then return nil,`Premere.parseChord: missing key in "{chord}"`end else if
+MODIFIER_MASK[token]~=nil then return nil,`Premere.parseChord: missing key (ended with modifier "{
+string.sub(chord,a,b)}") in "{chord}"`end local resolved=KEY_BY_LOWER[token]if
+resolved==nil then return nil,`Premere.parseChord: unknown key "{string.sub(
+chord,a,b)}" in "{chord}"`end key=resolved break end end local finalKey=key::
+Enum.KeyCode local ctrl=bit32.band(mask,MOD_CTRL)~=0 local shift=bit32.band(mask
+,MOD_SHIFT)~=0 local alt=bit32.band(mask,MOD_ALT)~=0 local meta=bit32.band(mask,
 MOD_META)~=0 return table.freeze({key=finalKey,ctrl=ctrl,shift=shift,alt=alt,
-meta=meta,mask=mask,canonical=formatCanonical(finalKey,ctrl,shift,alt,meta)})end
-local function formatChord(parsed:ParsedChord__DARKLUA_TYPE_M):string if type(
-parsed)~='table'or parsed.key==nil then error(
+meta=meta,mask=mask,canonical=formatCanonical(finalKey,ctrl,shift,alt,meta)}),
+nil end local function parseChord(chord:string):ParsedChord__DARKLUA_TYPE_M
+local parsed,err=readChord(chord)if parsed==nil then error(err,2)end return
+parsed end local function formatChord(parsed:ParsedChord__DARKLUA_TYPE_M):string
+if type(parsed)~='table'or parsed.key==nil then error(
 'Premere.formatChord: expected ParsedChord',2)end if type(parsed.canonical)==
 'string'and table.isfrozen(parsed)then return parsed.canonical end return
 formatCanonical(parsed.key,if parsed.ctrl then true else false,if parsed.shift
@@ -2444,27 +2453,27 @@ mask=0 if modifiers.ctrl then mask+=MOD_CTRL end if modifiers.shift then mask+=
 MOD_SHIFT end if modifiers.alt then mask+=MOD_ALT end if modifiers.meta then
 mask+=MOD_META end return mask end local function matchesChord(chord:string|
 ParsedChord__DARKLUA_TYPE_M,keyCode:Enum.KeyCode,modifiers:
-Modifiers__DARKLUA_TYPE_L):boolean local parsed:ParsedChord__DARKLUA_TYPE_M=if
-type(chord)=='string'then parseChord(chord)else chord if parsed.key~=keyCode
-then return false end if modifiers==nil then return not parsed.ctrl and not
-parsed.shift and not parsed.alt and not parsed.meta end local ctrl=if modifiers.
-ctrl then true else false local shift=if modifiers.shift then true else false
-local alt=if modifiers.alt then true else false local meta=if modifiers.meta
-then true else false return parsed.ctrl==ctrl and parsed.shift==shift and parsed
-.alt==alt and parsed.meta==meta end Premere.parseChord=parseChord Premere.
-formatChord=formatChord Premere.matchesChord=matchesChord local function
-readModifiersMask(input:any):number local isKeyDown=input.IsKeyDown if type(
-isKeyDown)~='function'then return 0 end local mask=0 if(KC_LCTRL~=nil and
-isKeyDown(input,KC_LCTRL))or(KC_RCTRL~=nil and isKeyDown(input,KC_RCTRL))then
-mask+=MOD_CTRL end if(KC_LSHIFT~=nil and isKeyDown(input,KC_LSHIFT))or(KC_RSHIFT
-~=nil and isKeyDown(input,KC_RSHIFT))then mask+=MOD_SHIFT end if(KC_LALT~=nil
-and isKeyDown(input,KC_LALT))or(KC_RALT~=nil and isKeyDown(input,KC_RALT))then
-mask+=MOD_ALT end if(KC_LMETA~=nil and isKeyDown(input,KC_LMETA))or(KC_RMETA~=
-nil and isKeyDown(input,KC_RMETA))or(KC_LSUPER~=nil and isKeyDown(input,
-KC_LSUPER))or(KC_RSUPER~=nil and isKeyDown(input,KC_RSUPER))then mask+=MOD_META
-end return mask end local BindingMT={}BindingMT.__index=BindingMT function
-BindingMT:SetEnabled(enabled:boolean)if self._alive then self._enabled=if
-enabled then true else false end end function BindingMT:IsEnabled():boolean
+Modifiers__DARKLUA_TYPE_L):boolean local parsed:any=chord if type(chord)==
+'string'then local err:string?parsed,err=readChord(chord)if parsed==nil then
+error(err,2)end end if parsed.key~=keyCode then return false end if modifiers==
+nil then return not parsed.ctrl and not parsed.shift and not parsed.alt and not
+parsed.meta end local ctrl=if modifiers.ctrl then true else false local shift=if
+modifiers.shift then true else false local alt=if modifiers.alt then true else
+false local meta=if modifiers.meta then true else false return parsed.ctrl==ctrl
+and parsed.shift==shift and parsed.alt==alt and parsed.meta==meta end Premere.
+parseChord=parseChord Premere.formatChord=formatChord Premere.matchesChord=
+matchesChord local function readModifiersMask(input:any):number local isKeyDown=
+input.IsKeyDown if type(isKeyDown)~='function'then return 0 end local mask=0 if(
+KC_LCTRL~=nil and isKeyDown(input,KC_LCTRL))or(KC_RCTRL~=nil and isKeyDown(input
+,KC_RCTRL))then mask+=MOD_CTRL end if(KC_LSHIFT~=nil and isKeyDown(input,
+KC_LSHIFT))or(KC_RSHIFT~=nil and isKeyDown(input,KC_RSHIFT))then mask+=MOD_SHIFT
+end if(KC_LALT~=nil and isKeyDown(input,KC_LALT))or(KC_RALT~=nil and isKeyDown(
+input,KC_RALT))then mask+=MOD_ALT end if(KC_LMETA~=nil and isKeyDown(input,
+KC_LMETA))or(KC_RMETA~=nil and isKeyDown(input,KC_RMETA))or(KC_LSUPER~=nil and
+isKeyDown(input,KC_LSUPER))or(KC_RSUPER~=nil and isKeyDown(input,KC_RSUPER))then
+mask+=MOD_META end return mask end local BindingMT={}BindingMT.__index=BindingMT
+function BindingMT:SetEnabled(enabled:boolean)if self._alive then self._enabled=
+if enabled then true else false end end function BindingMT:IsEnabled():boolean
 return self._alive and self._enabled end function BindingMT:Destroy()if not self
 ._alive then return end self._alive=false self._enabled=false local router=self.
 _router self._router=nil self._callback=noop self._predicate=nil if router~=nil
@@ -2484,11 +2493,12 @@ if ctx==nil or(contextCounts[ctx]or 0)>0 then local pred=b._predicate local
 allowed=true if pred~=nil then local ok,res=safeCall('binding enabled predicate'
 ,pred)if self._destroyed then return false end allowed=ok and(if res then true
 else false)if not b._alive then continue end i=table.find(bucket,b)or i end if
-allowed then safeCall('binding callback',b._callback)return true end end end end
-i+=1 end return false end local function ensureRouterConnected(self:any)if self.
-_conn~=nil or self._destroyed then return end local input=self._input local
-signal=input.InputBegan if signal==nil then error(
-'Premere: Input adapter is missing InputBegan signal',3)end self._conn=signal:
+allowed and b._enabled and(ctx==nil or(contextCounts[ctx]or 0)>0)then safeCall(
+'binding callback',b._callback)return true end end end end i+=1 end return false
+end local function ensureRouterConnected(self:any):string?if self._conn~=nil or
+self._destroyed then return nil end local input=self._input local signal=input.
+InputBegan if signal==nil then return
+'Premere: Input adapter is missing InputBegan signal'end local conn=signal:
 Connect(function(inputObj:any,gameProcessed:boolean)if self._destroyed or self.
 _bindingCount==0 then return end if inputObj==nil or inputObj.UserInputType~=
 UIT_KEYBOARD then return end local keyCode=inputObj.KeyCode if keyCode==nil or
@@ -2497,35 +2507,38 @@ input)local own=MODIFIER_OF_KEY[keyCode.Value]if own~=nil then modMask=bit32.
 band(modMask,bit32.bnot(own))end local inTextBox=false local getFocused=input.
 GetFocusedTextBox if type(getFocused)=='function'then inTextBox=getFocused(input
 )~=nil end dispatchRouter(self,keyCode,modMask,if gameProcessed then true else
-false,inTextBox)end)end function RouterMT:Bind(chord:string|
-ParsedChord__DARKLUA_TYPE_M,callback:()->(),options:BindOptions__DARKLUA_TYPE_Q?
-):Binding__DARKLUA_TYPE_R if self._destroyed then error(
-'Premere: cannot Bind on a destroyed Router',2)end if type(callback)~='function'
-then error(`Premere: Bind callback must be a function, got {typeof(callback)}`,2
-)end local parsed:ParsedChord__DARKLUA_TYPE_M=if type(chord)=='string'then
-parseChord(chord)else chord if type(parsed)~='table'or parsed.key==nil then
-error('Premere: Bind chord must be a chord string or ParsedChord',2)end local
-opts=options local priority=0 local predicate:(()->boolean)?=nil local context:
-string?=nil local allowInTextBox=false local allowProcessed=false if opts~=nil
-then if opts.priority~=nil then if type(opts.priority)~='number'or opts.priority
-~=opts.priority then error(
-'Premere: Bind options.priority must be a finite number',2)end priority=opts.
-priority end if opts.enabled~=nil then if type(opts.enabled)~='function'then
-error('Premere: Bind options.enabled must be a function',2)end predicate=opts.
-enabled end if opts.context~=nil then if type(opts.context)~='string'then error(
-'Premere: Bind options.context must be a string',2)end context=opts.context end
-allowInTextBox=if opts.allowInTextBox then true else false allowProcessed=if
-opts.allowProcessed then true else false end self._nextOrder+=1 local order=self
-._nextOrder local mask=if type(parsed.mask)=='number'then parsed.mask else
-modifiersToMask(parsed::any)local keyValue=parsed.key.Value local binding=
-setmetatable({Chord=parsed,_router=self,_key=parsed.key,_keyValue=keyValue,_mask
-=mask,_priority=priority,_order=order,_callback=callback,_predicate=predicate,
-_context=context,_allowInTextBox=allowInTextBox,_allowProcessed=allowProcessed,
-_enabled=true,_alive=true},BindingMT)local bucket=self._byKey[keyValue]if bucket
-==nil then self._byKey[keyValue]={binding}else local insertAt=#bucket+1 for i=1,
-#bucket do if bucket[i]._priority<=priority then insertAt=i break end end table.
-insert(bucket,insertAt,binding)end self._bindingCount+=1 if self._bindingCount==
-1 then ensureRouterConnected(self)end return(binding::any)::
+false,inTextBox)end)if self._destroyed or self._conn~=nil or self._bindingCount
+==0 then safeDisconnect(conn)else self._conn=conn end return nil end function
+RouterMT:Bind(chord:string|ParsedChord__DARKLUA_TYPE_M,callback:()->(),options:
+BindOptions__DARKLUA_TYPE_Q?):Binding__DARKLUA_TYPE_R if self._destroyed then
+error('Premere: cannot Bind on a destroyed Router',2)end if type(callback)~=
+'function'then error(`Premere: Bind callback must be a function, got {typeof(
+callback)}`,2)end local parsed:any=chord if type(chord)=='string'then local err:
+string?parsed,err=readChord(chord)if parsed==nil then error(err,2)end end if
+type(parsed)~='table'or parsed.key==nil then error(
+'Premere: Bind chord must be a chord string or ParsedChord',2)end local opts=
+options local priority=0 local predicate:(()->boolean)?=nil local context:string
+?=nil local allowInTextBox=false local allowProcessed=false if opts~=nil then if
+opts.priority~=nil then if type(opts.priority)~='number'or opts.priority~=opts.
+priority then error('Premere: Bind options.priority must be a finite number',2)
+end priority=opts.priority end if opts.enabled~=nil then if type(opts.enabled)~=
+'function'then error('Premere: Bind options.enabled must be a function',2)end
+predicate=opts.enabled end if opts.context~=nil then if type(opts.context)~=
+'string'then error('Premere: Bind options.context must be a string',2)end
+context=opts.context end allowInTextBox=if opts.allowInTextBox then true else
+false allowProcessed=if opts.allowProcessed then true else false end self.
+_nextOrder+=1 local order=self._nextOrder local mask=if type(parsed.mask)==
+'number'then parsed.mask else modifiersToMask(parsed::any)local keyValue=parsed.
+key.Value local binding=setmetatable({Chord=parsed,_router=self,_key=parsed.key,
+_keyValue=keyValue,_mask=mask,_priority=priority,_order=order,_callback=callback
+,_predicate=predicate,_context=context,_allowInTextBox=allowInTextBox,
+_allowProcessed=allowProcessed,_enabled=true,_alive=true},BindingMT)local bucket
+=self._byKey[keyValue]if bucket==nil then self._byKey[keyValue]={binding}else
+local insertAt=#bucket+1 for i=1,#bucket do if bucket[i]._priority<=priority
+then insertAt=i break end end table.insert(bucket,insertAt,binding)end self.
+_bindingCount+=1 if self._bindingCount==1 then local ok,err=pcall(
+ensureRouterConnected,self)if not ok or err~=nil then BindingMT.Destroy(binding)
+error(err,if ok then 2 else 0)end end return(binding::any)::
 Binding__DARKLUA_TYPE_R end function RouterMT:PushContext(name:string)if self.
 _destroyed then error('Premere: cannot PushContext on a destroyed Router',2)end
 if type(name)~='string'or name==''then error(
@@ -2552,10 +2565,12 @@ i=1,#bucket do local b=bucket[i]b._alive=false b._enabled=false b._router=nil b.
 _callback=noop b._predicate=nil end end table.clear(self._byKey)table.clear(self
 ._contextStack)table.clear(self._contextCounts)self._bindingCount=0 end function
 Premere.newRouter(options:RouterOptions__DARKLUA_TYPE_S?):Router__DARKLUA_TYPE_T
-local input=resolveInput(if options~=nil then options.Input else nil)local self=
-setmetatable({_input=input,_byKey={},_contextStack={},_contextCounts={},
-_bindingCount=0,_nextOrder=0,_conn=nil,_destroyed=false},RouterMT)return(self::
-any)::Router__DARKLUA_TYPE_T end local function isMouseButton(inputType:Enum.
+local input=resolveInput(if options~=nil then options.Input else nil)if input==
+nil then error(
+[[Premere: no Input adapter provided and UserInputService is unavailable]],2)end
+local self=setmetatable({_input=input,_byKey={},_contextStack={},_contextCounts=
+{},_bindingCount=0,_nextOrder=0,_conn=nil,_destroyed=false},RouterMT)return(self
+::any)::Router__DARKLUA_TYPE_T end local function isMouseButton(inputType:Enum.
 UserInputType):boolean return inputType==UIT_MOUSE1 or inputType==UIT_MOUSE2 or
 inputType==UIT_MOUSE3 end local CaptureMT={}CaptureMT.__index=CaptureMT local
 function stopCaptureConnection(self:any)self._capturing=false if self._conn~=nil
@@ -2563,59 +2578,65 @@ then safeDisconnect(self._conn)self._conn=nil end end function CaptureMT:Start()
 if self._destroyed then error('Premere: cannot Start a destroyed Capture',2)end
 if self._capturing then return end local signal=self._input.InputBegan if signal
 ==nil then error('Premere: Input adapter is missing InputBegan signal',2)end
-self._capturing=true self._conn=signal:Connect(function(inputObj:any,
-gameProcessed:boolean)if not self._capturing or self._destroyed or inputObj==nil
-then return end local inputType=inputObj.UserInputType local cancelKey=self.
-_cancelKey if inputType==UIT_KEYBOARD and cancelKey~=nil and cancelKey~=
-KC_UNKNOWN and inputObj.KeyCode==cancelKey then stopCaptureConnection(self)if
-self._onCancel~=nil then safeCall('capture onCancel',self._onCancel)end return
-end if gameProcessed and not self._allowProcessed then return end local captured
-:CaptureKey__DARKLUA_TYPE_U?=nil if inputType==UIT_KEYBOARD then local keyCode=
-inputObj.KeyCode if keyCode==nil or keyCode==KC_UNKNOWN then return end captured
-=keyCode elseif self._allowMouse and isMouseButton(inputType)then captured=
-inputType else return end local filter=self._filter if filter~=nil then local ok
-,accepted=safeCall('capture filter',filter,captured,inputObj)if not self.
-_capturing or self._destroyed then return end if not ok or not accepted then
-return end end stopCaptureConnection(self)safeCall('capture onCapture',self.
-_onCapture,captured)end)end function CaptureMT:Cancel()if not self._capturing
-then return end stopCaptureConnection(self)if self._onCancel~=nil then safeCall(
-'capture onCancel',self._onCancel)end end function CaptureMT:IsCapturing():
-boolean return self._capturing end function CaptureMT:Destroy()if self.
-_destroyed then return end self._destroyed=true stopCaptureConnection(self)self.
-_onCapture=noop self._onCancel=nil self._filter=nil end function Premere.
-newCapture(options:CaptureOptions__DARKLUA_TYPE_V):Capture__DARKLUA_TYPE_W if
-type(options)~='table'then error('Premere.newCapture: options table is required'
-,2)end if type(options.onCapture)~='function'then error(
+self._capturing=true self._generation+=1 local generation=self._generation local
+ok,conn=pcall(signal.Connect,signal,function(inputObj:any,gameProcessed:boolean)
+if generation~=self._generation or not self._capturing or self._destroyed or
+inputObj==nil then return end local inputType=inputObj.UserInputType local
+cancelKey=self._cancelKey if inputType==UIT_KEYBOARD and cancelKey~=nil and
+cancelKey~=KC_UNKNOWN and inputObj.KeyCode==cancelKey then
+stopCaptureConnection(self)if self._onCancel~=nil then safeCall(
+'capture onCancel',self._onCancel)end return end if gameProcessed and not self.
+_allowProcessed then return end local captured:CaptureKey__DARKLUA_TYPE_U?=nil
+if inputType==UIT_KEYBOARD then local keyCode=inputObj.KeyCode if keyCode==nil
+or keyCode==KC_UNKNOWN then return end captured=keyCode elseif self._allowMouse
+and isMouseButton(inputType)then captured=inputType else return end local filter
+=self._filter if filter~=nil then local ok,accepted=safeCall('capture filter',
+filter,captured,inputObj)if generation~=self._generation or not self._capturing
+or self._destroyed then return end if not ok or not accepted then return end end
+stopCaptureConnection(self)safeCall('capture onCapture',self._onCapture,captured
+)end)if not ok then if generation==self._generation then self._capturing=false
+end error(conn,0)end if generation==self._generation and self._capturing and not
+self._destroyed then self._conn=conn else safeDisconnect(conn)end end function
+CaptureMT:Cancel()if not self._capturing then return end stopCaptureConnection(
+self)if self._onCancel~=nil then safeCall('capture onCancel',self._onCancel)end
+end function CaptureMT:IsCapturing():boolean return self._capturing end function
+CaptureMT:Destroy()if self._destroyed then return end self._destroyed=true
+stopCaptureConnection(self)self._onCapture=noop self._onCancel=nil self._filter=
+nil end function Premere.newCapture(options:CaptureOptions__DARKLUA_TYPE_V):
+Capture__DARKLUA_TYPE_W if type(options)~='table'then error(
+'Premere.newCapture: options table is required',2)end if type(options.onCapture)
+~='function'then error(
 'Premere.newCapture: options.onCapture must be a function',2)end if options.
 onCancel~=nil and type(options.onCancel)~='function'then error(
 'Premere.newCapture: options.onCancel must be a function',2)end if options.
 filter~=nil and type(options.filter)~='function'then error(
 'Premere.newCapture: options.filter must be a function',2)end local input=
-resolveInput(options.Input)local cancelKey=if options.cancelKey~=nil then
-options.cancelKey else KC_ESCAPE local self=setmetatable({_input=input,
-_onCapture=options.onCapture,_onCancel=options.onCancel,_cancelKey=cancelKey,
-_allowMouse=if options.allowMouse then true else false,_allowProcessed=if
-options.allowProcessed then true else false,_filter=options.filter,_capturing=
-false,_destroyed=false,_conn=nil},CaptureMT)return(self::any)::
-Capture__DARKLUA_TYPE_W end local function readPosition(inputObj:any,fallback:
-Vector2?):Vector2 if inputObj~=nil then local pos=inputObj.Position if pos~=nil
-then if typeof(pos)=='Vector2'then return pos end return Vector2.new(pos.X,pos.Y
-)end end return fallback or Vector2.new(0,0)end local function readScale(scaleFn
-:(()->number)?):number if scaleFn==nil then return 1 end local ok,value=
-safeCall('drag scale',scaleFn)if ok and type(value)=='number'and value>0 and
-value==value and value~=math.huge then return value end return 1 end local
-DragMT={}DragMT.__index=DragMT local function disconnectDragListeners(self:any)
-safeCancelThread(self._holdThread)self._holdThread=nil safeDisconnect(self.
-_changedConn)self._changedConn=nil safeDisconnect(self._endedConn)self.
-_endedConn=nil safeDisconnect(self._beganConn)self._beganConn=nil
-safeDisconnect(self._focusConn)self._focusConn=nil end local function
-makeDragState(self:any,pos:Vector2,prevPos:Vector2,scale:number):
-DragState__DARKLUA_TYPE_X<any>local startPos=self._startPos return{input=self.
-_activeInput,inputType=self._activeType,payload=self._payload,startPosition=
-startPos,position=pos,delta=Vector2.new((pos.X-prevPos.X)/scale,(pos.Y-prevPos.Y
-)/scale),totalDelta=Vector2.new((pos.X-startPos.X)/scale,(pos.Y-startPos.Y)/
-scale),scale=scale}end local function resetPendingOrActive(self:any)self.
-_session+=1 disconnectDragListeners(self)self._phase=PHASE_IDLE self.
+resolveInput(options.Input)if input==nil then error(
+[[Premere: no Input adapter provided and UserInputService is unavailable]],2)end
+local cancelKey=if options.cancelKey~=nil then options.cancelKey else KC_ESCAPE
+local self=setmetatable({_input=input,_onCapture=options.onCapture,_onCancel=
+options.onCancel,_cancelKey=cancelKey,_allowMouse=if options.allowMouse then
+true else false,_allowProcessed=if options.allowProcessed then true else false,
+_filter=options.filter,_capturing=false,_generation=0,_destroyed=false,_conn=nil
+},CaptureMT)return(self::any)::Capture__DARKLUA_TYPE_W end local function
+readPosition(inputObj:any,fallback:Vector2?):Vector2 if inputObj~=nil then local
+pos=inputObj.Position if pos~=nil then if typeof(pos)=='Vector2'then return pos
+end return Vector2.new(pos.X,pos.Y)end end return fallback or Vector2.new(0,0)
+end local function readScale(scaleFn:(()->number)?):number if scaleFn==nil then
+return 1 end local ok,value=safeCall('drag scale',scaleFn)if ok and type(value)
+=='number'and value>0 and value==value and value~=math.huge then return value
+end return 1 end local DragMT={}DragMT.__index=DragMT local function
+disconnectDragListeners(self:any)safeCancelThread(self._holdThread)self.
+_holdThread=nil safeDisconnect(self._changedConn)self._changedConn=nil
+safeDisconnect(self._endedConn)self._endedConn=nil safeDisconnect(self.
+_beganConn)self._beganConn=nil safeDisconnect(self._focusConn)self._focusConn=
+nil end local function makeDragState(self:any,pos:Vector2,prevPos:Vector2,scale:
+number):DragState__DARKLUA_TYPE_X<any>local startPos=self._startPos return{input
+=self._activeInput,inputType=self._activeType,payload=self._payload,
+startPosition=startPos,position=pos,delta=Vector2.new((pos.X-prevPos.X)/scale,(
+pos.Y-prevPos.Y)/scale),totalDelta=Vector2.new((pos.X-startPos.X)/scale,(pos.Y-
+startPos.Y)/scale),scale=scale}end local function resetPendingOrActive(self:any)
+self._session+=1 disconnectDragListeners(self)self._phase=PHASE_IDLE self.
 _activeInput=nil self._activeType=nil self._payload=nil end local function
 beginDrag(self:any,pos:Vector2,scale:number)self._holdThread=nil self._phase=
 PHASE_DRAGGING self._wasDragged=true self._suppressedInput=self._activeInput
@@ -2640,20 +2661,22 @@ _lastPos=startPos self._wasDragged=false self._suppressedInput=nil local adapter
 InputChanged:Connect(function(changed:any)if self._destroyed or self._session~=
 session or self._phase==PHASE_IDLE then return end if not matchesTrackedMove(
 self,changed)then return end local pos=readPosition(changed,self._lastPos)local
-s=readScale(self._scaleFn)if self._phase==PHASE_PENDING then local dx=pos.X-self
-._startPos.X local dy=pos.Y-self._startPos.Y local distSq=dx*dx+dy*dy if self.
-_activeType==UIT_MOUSE1 then local threshold=self._mouseSlop*s if distSq>=
-threshold*threshold then beginDrag(self,pos,s)end else local threshold=self.
-_touchSlop*s if distSq>threshold*threshold then resetPendingOrActive(self)else
-self._lastPos=pos end end elseif self._phase==PHASE_DRAGGING then local prevPos=
-self._lastPos self._lastPos=pos if self._onMove~=nil then local state=
-makeDragState(self,pos,prevPos,s)safeCall('drag onMove',self._onMove,state)end
-end end)end if adapter.InputEnded~=nil then self._endedConn=adapter.InputEnded:
-Connect(function(ended:any)if self._destroyed or self._session~=session or self.
-_phase==PHASE_IDLE then return end if not matchesTrackedEnd(self,ended)then
-return end if self._phase==PHASE_DRAGGING then local pos=readPosition(ended,self
-._lastPos)local s=readScale(self._scaleFn)local state=makeDragState(self,pos,
-self._lastPos,s)resetPendingOrActive(self)if self._onEnd~=nil then safeCall(
+s=readScale(self._scaleFn)if self._destroyed or self._session~=session then
+return end if self._phase==PHASE_PENDING then local dx=pos.X-self._startPos.X
+local dy=pos.Y-self._startPos.Y local distSq=dx*dx+dy*dy if self._activeType==
+UIT_MOUSE1 then local threshold=self._mouseSlop*s if distSq>=threshold*threshold
+then beginDrag(self,pos,s)end else local threshold=self._touchSlop*s if distSq>
+threshold*threshold then resetPendingOrActive(self)else self._lastPos=pos end
+end elseif self._phase==PHASE_DRAGGING then local prevPos=self._lastPos self.
+_lastPos=pos if self._onMove~=nil then local state=makeDragState(self,pos,
+prevPos,s)safeCall('drag onMove',self._onMove,state)end end end)end if adapter.
+InputEnded~=nil then self._endedConn=adapter.InputEnded:Connect(function(ended:
+any)if self._destroyed or self._session~=session or self._phase==PHASE_IDLE then
+return end if not matchesTrackedEnd(self,ended)then return end if self._phase==
+PHASE_DRAGGING then local pos=readPosition(ended,self._lastPos)local s=
+readScale(self._scaleFn)if self._destroyed or self._session~=session or self.
+_phase~=PHASE_DRAGGING then return end local state=makeDragState(self,pos,self.
+_lastPos,s)resetPendingOrActive(self)if self._onEnd~=nil then safeCall(
 'drag onEnd',self._onEnd,state)end else resetPendingOrActive(self)end end)end
 local cancelKey=self._cancelKey if adapter.InputBegan~=nil and cancelKey~=nil
 and cancelKey~=KC_UNKNOWN then self._beganConn=adapter.InputBegan:Connect(
@@ -2663,164 +2686,172 @@ and began.KeyCode==cancelKey then self:Cancel()end end)end if adapter.
 WindowFocusReleased~=nil then self._focusConn=adapter.WindowFocusReleased:
 Connect(function()if self._destroyed or self._session~=session or self._phase==
 PHASE_IDLE then return end self:Cancel()end)end if inputType==UIT_TOUCH then
-local hold=self._touchHold if hold<=0 then beginDrag(self,startPos,readScale(
-self._scaleFn))elseif taskDelay~=nil then self._holdThread=taskDelay(hold,
-function()if self._destroyed or self._session~=session or self._phase~=
-PHASE_PENDING then return end beginDrag(self,self._lastPos,readScale(self.
-_scaleFn))end)else error(
+local hold=self._touchHold if hold<=0 then local s=readScale(self._scaleFn)if
+not self._destroyed and self._session==session and self._phase==PHASE_PENDING
+then beginDrag(self,startPos,s)end elseif taskDelay~=nil then self._holdThread=
+taskDelay(hold,function()if self._destroyed or self._session~=session or self.
+_phase~=PHASE_PENDING then return end self._holdThread=nil local s=readScale(
+self._scaleFn)if not self._destroyed and self._session==session and self._phase
+==PHASE_PENDING then beginDrag(self,self._lastPos,s)end end)else
+resetPendingOrActive(self)error(
 'Premere: task.delay is unavailable for touch hold-to-drag',2)end end return
 true end function DragMT:Cancel()if self._phase==PHASE_IDLE then return end if
-self._phase==PHASE_DRAGGING then local s=readScale(self._scaleFn)local state=
-makeDragState(self,self._lastPos,self._lastPos,s)resetPendingOrActive(self)if
-self._onCancel~=nil then safeCall('drag onCancel',self._onCancel,state)end else
-resetPendingOrActive(self)end end function DragMT:IsDragging():boolean return
-self._phase==PHASE_DRAGGING end function DragMT:IsPending():boolean return self.
-_phase==PHASE_PENDING end function DragMT:WasDragged():boolean return self.
-_wasDragged end function DragMT:Suppressed(inputObj:any?):boolean if not self.
-_wasDragged then return false end if inputObj==nil then return true end local
-suppressed=self._suppressedInput if suppressed==nil then return true end if
-inputObj==suppressed then return true end return suppressed.UserInputType==
-UIT_MOUSE1 and inputObj.UserInputType==UIT_MOUSE1 end function DragMT:Destroy()
-if self._destroyed then return end self._destroyed=true resetPendingOrActive(
-self)self._wasDragged=false self._suppressedInput=nil self._onStart=nil self.
-_onMove=nil self._onEnd=nil self._onCancel=nil self._scaleFn=nil end function
-Premere.newDrag<T>(options:DragOptions__DARKLUA_TYPE_Y<T>?):
-DragRecognizer__DARKLUA_TYPE_Z<T>local opts=options or({}::any)if type(opts)~=
-'table'then error('Premere.newDrag: options must be a table or nil',2)end local
-mouseSlop=if opts.mouseSlop~=nil then opts.mouseSlop else DEFAULT_MOUSE_SLOP
-local touchSlop=if opts.touchSlop~=nil then opts.touchSlop else
-DEFAULT_TOUCH_SLOP local touchHold=if opts.touchHold~=nil then opts.touchHold
-else DEFAULT_TOUCH_HOLD if type(mouseSlop)~='number'or mouseSlop<0 or mouseSlop
-~=mouseSlop then error(
+self._phase==PHASE_DRAGGING then local session=self._session local s=readScale(
+self._scaleFn)if self._destroyed or self._session~=session or self._phase~=
+PHASE_DRAGGING then return end local state=makeDragState(self,self._lastPos,self
+._lastPos,s)resetPendingOrActive(self)if self._onCancel~=nil then safeCall(
+'drag onCancel',self._onCancel,state)end else resetPendingOrActive(self)end end
+function DragMT:IsDragging():boolean return self._phase==PHASE_DRAGGING end
+function DragMT:IsPending():boolean return self._phase==PHASE_PENDING end
+function DragMT:WasDragged():boolean return self._wasDragged end function DragMT
+:Suppressed(inputObj:any?):boolean if not self._wasDragged then return false end
+if inputObj==nil then return true end local suppressed=self._suppressedInput if
+suppressed==nil then return true end if inputObj==suppressed then return true
+end return suppressed.UserInputType==UIT_MOUSE1 and inputObj.UserInputType==
+UIT_MOUSE1 end function DragMT:Destroy()if self._destroyed then return end self.
+_destroyed=true resetPendingOrActive(self)self._wasDragged=false self.
+_suppressedInput=nil self._onStart=nil self._onMove=nil self._onEnd=nil self.
+_onCancel=nil self._scaleFn=nil end function Premere.newDrag<T>(options:
+DragOptions__DARKLUA_TYPE_Y<T>?):DragRecognizer__DARKLUA_TYPE_Z<T>local opts=
+options or({}::any)if type(opts)~='table'then error(
+'Premere.newDrag: options must be a table or nil',2)end local mouseSlop=if opts.
+mouseSlop~=nil then opts.mouseSlop else DEFAULT_MOUSE_SLOP local touchSlop=if
+opts.touchSlop~=nil then opts.touchSlop else DEFAULT_TOUCH_SLOP local touchHold=
+if opts.touchHold~=nil then opts.touchHold else DEFAULT_TOUCH_HOLD if type(
+mouseSlop)~='number'or mouseSlop<0 or mouseSlop~=mouseSlop then error(
 [[Premere.newDrag: options.mouseSlop must be a non-negative number]],2)end if
 type(touchSlop)~='number'or touchSlop<0 or touchSlop~=touchSlop then error(
 [[Premere.newDrag: options.touchSlop must be a non-negative number]],2)end if
 type(touchHold)~='number'or touchHold<0 or touchHold~=touchHold then error(
 [[Premere.newDrag: options.touchHold must be a non-negative number]],2)end local
-input=resolveInput(opts.Input)local cancelKey=if opts.cancelKey~=nil then opts.
-cancelKey else KC_ESCAPE local self=setmetatable({_input=input,_onStart=opts.
-onStart,_onMove=opts.onMove,_onEnd=opts.onEnd,_onCancel=opts.onCancel,_mouseSlop
-=mouseSlop,_touchSlop=touchSlop,_touchHold=touchHold,_scaleFn=opts.scale,
-_cancelKey=cancelKey,_phase=PHASE_IDLE,_session=0,_activeInput=nil,_activeType=
-nil,_payload=nil,_startPos=Vector2.new(0,0),_lastPos=Vector2.new(0,0),
-_wasDragged=false,_suppressedInput=nil,_holdThread=nil,_changedConn=nil,
-_endedConn=nil,_beganConn=nil,_focusConn=nil,_destroyed=false},DragMT)return(
-self::any)::DragRecognizer__DARKLUA_TYPE_Z<T>end return(Premere::any)::
-Premere__DARKLUA_TYPE__ end function __DARKLUA_BUNDLE_MODULES.i():typeof(
-__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.i if not v then v={c=
+input=resolveInput(opts.Input)if input==nil then error(
+[[Premere: no Input adapter provided and UserInputService is unavailable]],2)end
+local cancelKey=if opts.cancelKey~=nil then opts.cancelKey else KC_ESCAPE local
+self=setmetatable({_input=input,_onStart=opts.onStart,_onMove=opts.onMove,_onEnd
+=opts.onEnd,_onCancel=opts.onCancel,_mouseSlop=mouseSlop,_touchSlop=touchSlop,
+_touchHold=touchHold,_scaleFn=opts.scale,_cancelKey=cancelKey,_phase=PHASE_IDLE,
+_session=0,_activeInput=nil,_activeType=nil,_payload=nil,_startPos=Vector2.new(0
+,0),_lastPos=Vector2.new(0,0),_wasDragged=false,_suppressedInput=nil,_holdThread
+=nil,_changedConn=nil,_endedConn=nil,_beganConn=nil,_focusConn=nil,_destroyed=
+false},DragMT)return(self::any)::DragRecognizer__DARKLUA_TYPE_Z<T>end return(
+Premere::any)::Premere__DARKLUA_TYPE__ end function __DARKLUA_BUNDLE_MODULES.i()
+:typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.i if not v then v={c=
 __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.i=v end return v.c end end do local
-function __modImpl()local Movere={}Movere.VERSION='0.1.1'local TWO_PI=2*math.pi
+function __modImpl()local Movere={}Movere.VERSION='0.1.2'local TWO_PI=2*math.pi
 local BEZIER_SAMPLES=11 local BEZIER_STEP=1/(BEZIER_SAMPLES-1)local BEZIER_EPS=
 1e-7 local NEWTON_MIN_SLOPE=1e-6 local NEWTON_MAX_ITERS=8 local BISECT_MAX_ITERS
 =24 local DEFAULT_SPRING_FREQUENCY=4 local DEFAULT_SPRING_DAMPING=1 local
 DEFAULT_SPRING_PRECISION=1e-4 local DEFAULT_REDUCED_SCALE=0.5 local CRITICAL_EPS
-=1e-4 local DECAY_SNAP_EXP=50 local MAX_UNDAMPED_DT=0.1 local TYPE_NUMBER=1
-local TYPE_VECTOR2=2 local TYPE_VECTOR3=3 local TYPE_UDIM=4 local TYPE_UDIM2=5
-local TYPE_COLOR3=6 local TYPE_CFRAME=7 local KIND_TWEEN=1 local KIND_SPRING=2
-local SPRING_CRITICAL=1 local SPRING_UNDER=2 local SPRING_OVER=3 local
-hasDebugTraceback=type(debug)=='table'and type(debug.traceback)=='function'local
-warnFn:(...any)->()=if type(warn)=='function'then warn else print local function
-errorHandler(err:any):string if hasDebugTraceback then return debug.traceback(
-tostring(err),2)end return tostring(err)end local function callUpdate(fn:any,
-value:any)local ok,err=xpcall(fn,errorHandler,value)if not ok then warnFn(
-'Movere onUpdate error:\n'..tostring(err))end end local function callComplete(fn
-:any)local ok,err=xpcall(fn,errorHandler)if not ok then warnFn(
-'Movere onComplete error:\n'..tostring(err))end end local function isFinite(n:
-any):boolean return type(n)=='number'and n==n and n~=math.huge and n~=-math.huge
-end local function clamp01(x:number):number if x<=0 then return 0 elseif x>=1
-then return 1 end return x end local function validatePolicy(policy:any,context:
-string)if policy~='Full'and policy~='Reduced'and policy~='Off'then error(`Movere: {
-context} policy must be "Full", "Reduced", or "Off", got {tostring(policy)}`,3)
-end end local function matToQuat(r00:number,r01:number,r02:number,r10:number,r11
-:number,r12:number,r20:number,r21:number,r22:number):(number,number,number,
-number)local trace=r00+r11+r22 local qx,qy,qz,qw if trace>0 then local s=math.
-sqrt(trace+1)*2 qw=0.25*s qx=(r21-r12)/s qy=(r02-r20)/s qz=(r10-r01)/s elseif
-r00>r11 and r00>r22 then local s=math.sqrt(1+r00-r11-r22)*2 qw=(r21-r12)/s qx=
-0.25*s qy=(r01+r10)/s qz=(r02+r20)/s elseif r11>r22 then local s=math.sqrt(1+r11
--r00-r22)*2 qw=(r02-r20)/s qx=(r01+r10)/s qy=0.25*s qz=(r12+r21)/s else local s=
-math.sqrt(1+r22-r00-r11)*2 qw=(r10-r01)/s qx=(r02+r20)/s qy=(r12+r21)/s qz=0.25*
-s end local mag=math.sqrt(qx*qx+qy*qy+qz*qz+qw*qw)if mag<1e-12 then return 0,0,0
-,1 end local inv=1/mag return qx*inv,qy*inv,qz*inv,qw*inv end local function
-quatToCFrame(px:number,py:number,pz:number,qx:number,qy:number,qz:number,qw:
-number):CFrame local xx=qx*qx local yy=qy*qy local zz=qz*qz local xy=qx*qy local
-xz=qx*qz local yz=qy*qz local wx=qw*qx local wy=qw*qy local wz=qw*qz return
-CFrame.new(px,py,pz,1-2*(yy+zz),2*(xy-wz),2*(xz+wy),2*(xy+wz),1-2*(xx+zz),2*(yz-
-wx),2*(xz-wy),2*(yz+wx),1-2*(xx+yy))end local function quatMul(ax:number,ay:
-number,az:number,aw:number,bx:number,by:number,bz:number,bw:number):(number,
-number,number,number)return aw*bx+ax*bw+ay*bz-az*by,aw*by-ax*bz+ay*bw+az*bx,aw*
-bz+ax*by-ay*bx+az*bw,aw*bw-ax*bx-ay*by-az*bz end local function quatErrorLog(qx:
-number,qy:number,qz:number,qw:number,tx:number,ty:number,tz:number,tw:number):(
-number,number,number)local ex,ey,ez,ew=quatMul(qx,qy,qz,qw,-tx,-ty,-tz,tw)if ew<
-0 then ex=-ex ey=-ey ez=-ez ew=-ew end local sinHalf=math.sqrt(ex*ex+ey*ey+ez*ez
-)if sinHalf<1e-8 then return 2*ex,2*ey,2*ez end local angle=2*math.atan2(sinHalf
-,ew)local scale=angle/sinHalf return ex*scale,ey*scale,ez*scale end local
-function quatExpMul(rx:number,ry:number,rz:number,tx:number,ty:number,tz:number,
-tw:number):(number,number,number,number)local angle=math.sqrt(rx*rx+ry*ry+rz*rz)
-local ex,ey,ez,ew if angle<1e-8 then ex=0.5*rx ey=0.5*ry ez=0.5*rz ew=1 else
-local half=0.5*angle local s=math.sin(half)/angle ex=rx*s ey=ry*s ez=rz*s ew=
-math.cos(half)end local qx,qy,qz,qw=quatMul(ex,ey,ez,ew,tx,ty,tz,tw)local inv=1/
-math.sqrt(qx*qx+qy*qy+qz*qz+qw*qw)return qx*inv,qy*inv,qz*inv,qw*inv end local
-function detectType(value:any):number local t=type(value)if t=='number'then
-return TYPE_NUMBER end local r=typeof(value)if r=='Vector2'then return
-TYPE_VECTOR2 elseif r=='Vector3'then return TYPE_VECTOR3 elseif r=='UDim'then
-return TYPE_UDIM elseif r=='UDim2'then return TYPE_UDIM2 elseif r=='Color3'then
-return TYPE_COLOR3 elseif r=='CFrame'then return TYPE_CFRAME end return 0 end
-local function validateFiniteValue(typeTag:number,value:any,label:string)if
-typeTag==TYPE_NUMBER then if not isFinite(value)then error(`Movere: {label} must be a finite number`
-,3)end elseif typeTag==TYPE_VECTOR2 then if not(isFinite(value.X)and isFinite(
-value.Y))then error(`Movere: {label} Vector2 components must be finite`,3)end
-elseif typeTag==TYPE_VECTOR3 then if not(isFinite(value.X)and isFinite(value.Y)
-and isFinite(value.Z))then error(`Movere: {label} Vector3 components must be finite`
-,3)end elseif typeTag==TYPE_UDIM then if not(isFinite(value.Scale)and isFinite(
-value.Offset))then error(`Movere: {label} UDim components must be finite`,3)end
+=1e-4 local MAX_DAMPING_RATIO=1e100 local DECAY_SNAP_EXP=50 local
+MAX_UNDAMPED_DT=0.1 local TYPE_NUMBER=1 local TYPE_VECTOR2=2 local TYPE_VECTOR3=
+3 local TYPE_UDIM=4 local TYPE_UDIM2=5 local TYPE_COLOR3=6 local TYPE_CFRAME=7
+local KIND_TWEEN=1 local KIND_SPRING=2 local SPRING_CRITICAL=1 local
+SPRING_UNDER=2 local SPRING_OVER=3 local hasDebugTraceback=type(debug)=='table'
+and type(debug.traceback)=='function'local warnFn:(...any)->()=if type(warn)==
+'function'then warn else print local function errorHandler(err:any):string if
+hasDebugTraceback then return debug.traceback(tostring(err),2)end return
+tostring(err)end local function callUpdate(fn:any,value:any)local ok,err=xpcall(
+fn,errorHandler,value)if not ok then warnFn('Movere onUpdate error:\n'..
+tostring(err))end end local function callComplete(fn:any)local ok,err=xpcall(fn,
+errorHandler)if not ok then warnFn('Movere onComplete error:\n'..tostring(err))
+end end local function isFinite(n:any):boolean return type(n)=='number'and n==n
+and n~=math.huge and n~=-math.huge end local function clamp01(x:number):number
+if x<=0 then return 0 elseif x>=1 then return 1 end return x end local function
+policyError(policy:any,context:string):string?if policy~='Full'and policy~=
+'Reduced'and policy~='Off'then return`Movere: {context} policy must be "Full", "Reduced", or "Off", got {
+tostring(policy)}`end return nil end local function matToQuat(r00:number,r01:
+number,r02:number,r10:number,r11:number,r12:number,r20:number,r21:number,r22:
+number):(number,number,number,number)local trace=r00+r11+r22 local qx,qy,qz,qw
+if trace>0 then local s=math.sqrt(trace+1)*2 qw=0.25*s qx=(r21-r12)/s qy=(r02-
+r20)/s qz=(r10-r01)/s elseif r00>r11 and r00>r22 then local s=math.sqrt(1+r00-
+r11-r22)*2 qw=(r21-r12)/s qx=0.25*s qy=(r01+r10)/s qz=(r02+r20)/s elseif r11>r22
+then local s=math.sqrt(1+r11-r00-r22)*2 qw=(r02-r20)/s qx=(r01+r10)/s qy=0.25*s
+qz=(r12+r21)/s else local s=math.sqrt(1+r22-r00-r11)*2 qw=(r10-r01)/s qx=(r02+
+r20)/s qy=(r12+r21)/s qz=0.25*s end local mag=math.sqrt(qx*qx+qy*qy+qz*qz+qw*qw)
+if mag<1e-12 then return 0,0,0,1 end local inv=1/mag return qx*inv,qy*inv,qz*inv
+,qw*inv end local function quatToCFrame(px:number,py:number,pz:number,qx:number,
+qy:number,qz:number,qw:number):CFrame local xx=qx*qx local yy=qy*qy local zz=qz*
+qz local xy=qx*qy local xz=qx*qz local yz=qy*qz local wx=qw*qx local wy=qw*qy
+local wz=qw*qz return CFrame.new(px,py,pz,1-2*(yy+zz),2*(xy-wz),2*(xz+wy),2*(xy+
+wz),1-2*(xx+zz),2*(yz-wx),2*(xz-wy),2*(yz+wx),1-2*(xx+yy))end local function
+quatMul(ax:number,ay:number,az:number,aw:number,bx:number,by:number,bz:number,bw
+:number):(number,number,number,number)return aw*bx+ax*bw+ay*bz-az*by,aw*by-ax*bz
++ay*bw+az*bx,aw*bz+ax*by-ay*bx+az*bw,aw*bw-ax*bx-ay*by-az*bz end local function
+quatErrorLog(qx:number,qy:number,qz:number,qw:number,tx:number,ty:number,tz:
+number,tw:number):(number,number,number)local ex,ey,ez,ew=quatMul(qx,qy,qz,qw,-
+tx,-ty,-tz,tw)if ew<0 then ex=-ex ey=-ey ez=-ez ew=-ew end local sinHalf=math.
+sqrt(ex*ex+ey*ey+ez*ez)if sinHalf<1e-8 then return 2*ex,2*ey,2*ez end local
+angle=2*math.atan2(sinHalf,ew)local scale=angle/sinHalf return ex*scale,ey*scale
+,ez*scale end local function quatExpMul(rx:number,ry:number,rz:number,tx:number,
+ty:number,tz:number,tw:number):(number,number,number,number)local angle=math.
+sqrt(rx*rx+ry*ry+rz*rz)local ex,ey,ez,ew if angle<1e-8 then ex=0.5*rx ey=0.5*ry
+ez=0.5*rz ew=1 else local half=0.5*angle local s=math.sin(half)/angle ex=rx*s ey
+=ry*s ez=rz*s ew=math.cos(half)end local qx,qy,qz,qw=quatMul(ex,ey,ez,ew,tx,ty,
+tz,tw)local inv=1/math.sqrt(qx*qx+qy*qy+qz*qz+qw*qw)return qx*inv,qy*inv,qz*inv,
+qw*inv end local function detectType(value:any):number local t=type(value)if t==
+'number'then return TYPE_NUMBER end local r=typeof(value)if r=='Vector2'then
+return TYPE_VECTOR2 elseif r=='Vector3'then return TYPE_VECTOR3 elseif r=='UDim'
+then return TYPE_UDIM elseif r=='UDim2'then return TYPE_UDIM2 elseif r=='Color3'
+then return TYPE_COLOR3 elseif r=='CFrame'then return TYPE_CFRAME end return 0
+end local function finiteValueError(typeTag:number,value:any,label:string):
+string?if typeTag==TYPE_NUMBER then if not isFinite(value)then return`Movere: {
+label} must be a finite number`end elseif typeTag==TYPE_VECTOR2 then if not(
+isFinite(value.X)and isFinite(value.Y))then return`Movere: {label} Vector2 components must be finite`
+end elseif typeTag==TYPE_VECTOR3 then if not(isFinite(value.X)and isFinite(value
+.Y)and isFinite(value.Z))then return`Movere: {label} Vector3 components must be finite`
+end elseif typeTag==TYPE_UDIM then if not(isFinite(value.Scale)and isFinite(
+value.Offset))then return`Movere: {label} UDim components must be finite`end
 elseif typeTag==TYPE_UDIM2 then local x,y=value.X,value.Y if not(isFinite(x.
 Scale)and isFinite(x.Offset)and isFinite(y.Scale)and isFinite(y.Offset))then
-error(`Movere: {label} UDim2 components must be finite`,3)end elseif typeTag==
+return`Movere: {label} UDim2 components must be finite`end elseif typeTag==
 TYPE_COLOR3 then if not(isFinite(value.R)and isFinite(value.G)and isFinite(value
-.B))then error(`Movere: {label} Color3 components must be finite`,3)end elseif
+.B))then return`Movere: {label} Color3 components must be finite`end elseif
 typeTag==TYPE_CFRAME then local c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11,c12=value:
 GetComponents()if not(isFinite(c1)and isFinite(c2)and isFinite(c3)and isFinite(
 c4)and isFinite(c5)and isFinite(c6)and isFinite(c7)and isFinite(c8)and isFinite(
-c9)and isFinite(c10)and isFinite(c11)and isFinite(c12))then error(`Movere: {
-label} CFrame components must be finite`,3)end end end local function unpack4(
-typeTag:number,value:any):(number,number,number,number)if typeTag==TYPE_NUMBER
-then return value,0,0,0 elseif typeTag==TYPE_VECTOR2 then return value.X,value.Y
-,0,0 elseif typeTag==TYPE_VECTOR3 then return value.X,value.Y,value.Z,0 elseif
-typeTag==TYPE_UDIM then return value.Scale,value.Offset,0,0 elseif typeTag==
-TYPE_UDIM2 then local x,y=value.X,value.Y return x.Scale,x.Offset,y.Scale,y.
-Offset elseif typeTag==TYPE_COLOR3 then return value.R,value.G,value.B,0 end
-return 0,0,0,0 end local function linearCurve(x:number):number if x~=x or x<=0
-then return 0 elseif x>=1 then return 1 end return x end local trustedCurves:{[
-any]:boolean}=setmetatable({[linearCurve]=true},{__mode='k'})::any function
-Movere.bezier(x1:number,y1:number,x2:number,y2:number):(number)->number if not(
-isFinite(x1)and isFinite(y1)and isFinite(x2)and isFinite(y2))then error(
-'Movere.bezier: control points must be finite numbers',2)end if x1<0 or x1>1 or
-x2<0 or x2>1 then error('Movere.bezier: x1 and x2 must lie in [0, 1]',2)end if
-x1==y1 and x2==y2 then return linearCurve end local cx=3*x1 local bx=3*(x2-x1)-
-cx local ax=1-cx-bx local cy=3*y1 local by=3*(y2-y1)-cy local ay=1-cy-by local
-samples=table.create(BEZIER_SAMPLES)samples[1]=0 for i=2,BEZIER_SAMPLES-1 do
-local u=(i-1)*BEZIER_STEP samples[i]=((ax*u+bx)*u+cx)*u end samples[
+c9)and isFinite(c10)and isFinite(c11)and isFinite(c12))then return`Movere: {
+label} CFrame components must be finite`end end return nil end local function
+unpack4(typeTag:number,value:any):(number,number,number,number)if typeTag==
+TYPE_NUMBER then return value,0,0,0 elseif typeTag==TYPE_VECTOR2 then return
+value.X,value.Y,0,0 elseif typeTag==TYPE_VECTOR3 then return value.X,value.Y,
+value.Z,0 elseif typeTag==TYPE_UDIM then return value.Scale,value.Offset,0,0
+elseif typeTag==TYPE_UDIM2 then local x,y=value.X,value.Y return x.Scale,x.
+Offset,y.Scale,y.Offset elseif typeTag==TYPE_COLOR3 then return value.R,value.G,
+value.B,0 end return 0,0,0,0 end local function linearCurve(x:number):number if
+x~=x or x<=0 then return 0 elseif x>=1 then return 1 end return x end local
+trustedCurves:{[any]:boolean}=setmetatable({[linearCurve]=true},{__mode='k'})::
+any function Movere.bezier(x1:number,y1:number,x2:number,y2:number):(number)->
+number if not(isFinite(x1)and isFinite(y1)and isFinite(x2)and isFinite(y2))then
+error('Movere.bezier: control points must be finite numbers',2)end if x1<0 or x1
+>1 or x2<0 or x2>1 then error('Movere.bezier: x1 and x2 must lie in [0, 1]',2)
+end if x1==y1 and x2==y2 then return linearCurve end local cx=3*x1 local bx=3*(
+x2-x1)-cx local ax=1-cx-bx local cy=3*y1 local by=3*(y2-y1)-cy local ay=1-cy-by
+local samples=table.create(BEZIER_SAMPLES)samples[1]=0 for i=2,BEZIER_SAMPLES-1
+do local u=(i-1)*BEZIER_STEP samples[i]=((ax*u+bx)*u+cx)*u end samples[
 BEZIER_SAMPLES]=1 local function curve(x:number):number if x~=x or x<=0 then
-return 0 elseif x>=1 then return 1 end local idx=1 while idx<BEZIER_SAMPLES-1
-and samples[idx+1]<=x do idx+=1 end local x0=samples[idx]local x1s=samples[idx+1
-]local lo=(idx-1)*BEZIER_STEP local hi=idx*BEZIER_STEP local span=x1s-x0 local u
-=if span>1e-12 then lo+((x-x0)/span)*BEZIER_STEP else lo local solved=false for
-_=1,NEWTON_MAX_ITERS do local err=((ax*u+bx)*u+cx)*u-x if err>=-BEZIER_EPS and
-err<=BEZIER_EPS then solved=true break end local slope=(3*ax*u+2*bx)*u+cx if
-slope<NEWTON_MIN_SLOPE then break end local nextU=u-err/slope if nextU<0 or
-nextU>1 then break end u=nextU end if not solved then local bLo=lo local bHi=hi
-for _=1,BISECT_MAX_ITERS do local mid=0.5*(bLo+bHi)local err=((ax*mid+bx)*mid+cx
-)*mid-x if err>=-BEZIER_EPS and err<=BEZIER_EPS or(bHi-bLo)<=BEZIER_EPS then u=
-mid break end if err<0 then bLo=mid else bHi=mid end u=0.5*(bLo+bHi)end end
-return((ay*u+by)*u+cy)*u end trustedCurves[curve]=true return curve end Movere.
-Curves=table.freeze({Linear=linearCurve,EaseIn=Movere.bezier(0.42,0,1,1),EaseOut
-=Movere.bezier(0,0,0.58,1),EaseInOut=Movere.bezier(0.42,0,0.58,1),Decelerate=
-Movere.bezier(0,0,0.2,1),Accelerate=Movere.bezier(0.4,0,1,1),Standard=Movere.
-bezier(0.2,0,0,1)})local globalPolicy:string='Full'local globalReducedScale:
-number=DEFAULT_REDUCED_SCALE local activeTracks:{any}={}local activeCount=0
-local stepBuf:{any}={}local stepDepth=0 local stepId=0 local runConnection:any=
-nil local cachedStepSignal:any=nil local stepTrack:(track:any,dt:number)->()
-local function disconnectRunService()local conn=runConnection if conn~=nil then
+return 0 elseif x>=1 then return 1 end local idx:number if x<samples[6]then if x
+<samples[3]then idx=if x<samples[2]then 1 else 2 elseif x<samples[4]then idx=3
+else idx=if x<samples[5]then 4 else 5 end elseif x<samples[8]then idx=if x<
+samples[7]then 6 else 7 elseif x<samples[9]then idx=8 else idx=if x<samples[10]
+then 9 else 10 end local x0=samples[idx]local x1s=samples[idx+1]local lo=(idx-1)
+*BEZIER_STEP local hi=idx*BEZIER_STEP local span=x1s-x0 local u=if span>1e-12
+then lo+((x-x0)/span)*BEZIER_STEP else lo local solved=false for _=1,
+NEWTON_MAX_ITERS do local err=((ax*u+bx)*u+cx)*u-x if err>=-BEZIER_EPS and err<=
+BEZIER_EPS then solved=true break end local slope=(3*ax*u+2*bx)*u+cx if slope<
+NEWTON_MIN_SLOPE then break end local nextU=u-err/slope if nextU<0 or nextU>1
+then break end u=nextU end if not solved then local bLo=lo local bHi=hi for _=1,
+BISECT_MAX_ITERS do local mid=0.5*(bLo+bHi)local err=((ax*mid+bx)*mid+cx)*mid-x
+if err>=-BEZIER_EPS and err<=BEZIER_EPS or(bHi-bLo)<=BEZIER_EPS then u=mid break
+end if err<0 then bLo=mid else bHi=mid end u=0.5*(bLo+bHi)end end return((ay*u+
+by)*u+cy)*u end trustedCurves[curve]=true return curve end Movere.Curves=table.
+freeze({Linear=linearCurve,EaseIn=Movere.bezier(0.42,0,1,1),EaseOut=Movere.
+bezier(0,0,0.58,1),EaseInOut=Movere.bezier(0.42,0,0.58,1),Decelerate=Movere.
+bezier(0,0,0.2,1),Accelerate=Movere.bezier(0.4,0,1,1),Standard=Movere.bezier(0.2
+,0,0,1)})local globalPolicy:string='Full'local globalReducedScale:number=
+DEFAULT_REDUCED_SCALE local activeTracks:{any}={}local activeCount=0 local
+stepBuf:{any}={}local stepDepth=0 local stepId=0 local runConnection:any=nil
+local cachedStepSignal:any=nil local stepTrack:(track:any,dt:number)->()local
+function disconnectRunService()local conn=runConnection if conn~=nil then
 runConnection=nil pcall(function()conn:Disconnect()end)end end local function
 onFrame(dt:number)(Movere::any).step(dt)end local function connectRunService()if
 runConnection~=nil and runConnection.Connected~=false then return end
@@ -3007,16 +3038,16 @@ TweenTrack:IsActive():boolean return self._active end function TweenTrack:
 SetTarget(to:any,duration:number?,curve:((number)->number)?)if self._destroyed
 then return end local group=self._group if group~=false and group._destroyed
 then self:Destroy()return end if detectType(to)~=self._typeTag then error(
-'Movere: SetTarget value type does not match track type',2)end
-validateFiniteValue(self._typeTag,to,'SetTarget')if duration~=nil then if not
-isFinite(duration)or duration<0 then error(
-'Movere: duration must be a finite number >= 0',2)end self._baseDuration=
-duration end if curve~=nil then if type(curve)~='function'then error(
-'Movere: curve must be a function',2)end self._curve=curve end self._version+=1
-self._paused=false self._delay=0 self._elapsed=0 local current=self._current
-self._from=current self._to=to if self._typeTag~=TYPE_CFRAME then self._fx,self.
-_fy,self._fz,self._fw=unpack4(self._typeTag,current)self._tx,self._ty,self._tz,
-self._tw=unpack4(self._typeTag,to)end local policy,reducedScale=
+'Movere: SetTarget value type does not match track type',2)end local problem=
+finiteValueError(self._typeTag,to,'SetTarget')if problem then error(problem,2)
+end if duration~=nil then if not isFinite(duration)or duration<0 then error(
+'Movere: duration must be a finite number >= 0',2)end end if curve~=nil then if
+type(curve)~='function'then error('Movere: curve must be a function',2)end self.
+_curve=curve end if duration~=nil then self._baseDuration=duration end self.
+_version+=1 self._paused=false self._delay=0 self._elapsed=0 local current=self.
+_current self._from=current self._to=to if self._typeTag~=TYPE_CFRAME then self.
+_fx,self._fy,self._fz,self._fw=unpack4(self._typeTag,current)self._tx,self._ty,
+self._tz,self._tw=unpack4(self._typeTag,to)end local policy,reducedScale=
 resolvePolicyAndScale(self)if policy=='Off'or(policy=='Reduced'and reducedScale
 ==0)or self._baseDuration==0 then self._duration=0 finishTrackAtTarget(self)
 return end self._duration=if policy=='Reduced'then self._baseDuration*
@@ -3030,59 +3061,62 @@ false local policy,reducedScale=resolvePolicyAndScale(self)if policy=='Off'or(
 policy=='Reduced'and reducedScale==0)then finishTrackAtTarget(self)return end
 self._active=true schedAdd(self)end function TweenTrack:Snap(value:any)if self.
 _destroyed then return end if detectType(value)~=self._typeTag then error(
-'Movere: Snap value type does not match track type',2)end validateFiniteValue(
-self._typeTag,value,'Snap')self._version+=1 self._paused=false self._delay=0
-self._elapsed=self._duration self._current=value self._from=value self._to=value
-if self._typeTag~=TYPE_CFRAME then local a,b,c,d=unpack4(self._typeTag,value)
-self._fx,self._fy,self._fz,self._fw=a,b,c,d self._tx,self._ty,self._tz,self._tw=
-a,b,c,d end deactivateTrack(self)local onUpdate=self._onUpdate if onUpdate~=
-false then callUpdate(onUpdate,value)end end function TweenTrack:Cancel()if self
-._destroyed then return end self._version+=1 self._paused=false deactivateTrack(
-self)end function TweenTrack:Destroy()if self._destroyed then return end self.
-_destroyed=true self._version+=1 self._paused=false self._active=false
-schedRemove(self)local group=self._group if group~=false then groupRemoveTrack(
-group,self)self._group=false end self._onUpdate=false self._onComplete=false
-self._curve=false self._from=nil self._to=nil self._current=nil end local
-SpringTrack={}SpringTrack.__index=SpringTrack function SpringTrack:Get():any
-return self._current end function SpringTrack:IsActive():boolean return self.
-_active end function SpringTrack:SetTarget(to:any)if self._destroyed then return
-end local group=self._group if group~=false and group._destroyed then self:
-Destroy()return end if detectType(to)~=self._typeTag then error(
-'Movere: SetTarget value type does not match spring type',2)end
-validateFiniteValue(self._typeTag,to,'SetTarget')self._version+=1 self._to=to if
-self._typeTag~=TYPE_CFRAME then self._tx,self._ty,self._tz,self._tw=unpack4(self
-._typeTag,to)else local cf=self._cf local px,py,pz,r00,r01,r02,r10,r11,r12,r20,
-r21,r22=to:GetComponents()cf[8],cf[9],cf[10]=px,py,pz cf[11],cf[12],cf[13],cf[14
-]=matToQuat(r00,r01,r02,r10,r11,r12,r20,r21,r22)end local policy,reducedScale=
-resolvePolicyAndScale(self)if policy=='Off'or(policy=='Reduced'and reducedScale
-==0)then finishTrackAtTarget(self)return end configureSpringCoeffs(self,policy,
-reducedScale)if isSpringAtRest(self)then finishTrackAtTarget(self)return end
-self._active=true if group~=false then groupAddTrack(group,self)end schedAdd(
-self)end function SpringTrack:Impulse(velocity:any)if self._destroyed then
-return end local group=self._group if group~=false and group._destroyed then
-self:Destroy()return end if detectType(velocity)~=self._typeTag then error(
-'Movere: Impulse velocity type does not match spring type',2)end
-validateFiniteValue(self._typeTag,velocity,'Impulse')local policy,reducedScale=
-resolvePolicyAndScale(self)if policy=='Off'or(policy=='Reduced'and reducedScale
-==0)then finishTrackAtTarget(self)return end configureSpringCoeffs(self,policy,
-reducedScale)if self._typeTag~=TYPE_CFRAME then local vx,vy,vz,vw=unpack4(self.
-_typeTag,velocity)self._vx+=vx self._vy+=vy self._vz+=vz self._vw+=vw else local
-cf=self._cf local px,py,pz,r00,r01,r02,r10,r11,r12,r20,r21,r22=velocity:
-GetComponents()local qx,qy,qz,qw=matToQuat(r00,r01,r02,r10,r11,r12,r20,r21,r22)
-local rx,ry,rz=quatErrorLog(qx,qy,qz,qw,0,0,0,1)cf[15]+=px cf[16]+=py cf[17]+=pz
-cf[18]+=rx cf[19]+=ry cf[20]+=rz end if not isSpringAtRest(self)then self.
-_version+=1 self._active=true if group~=false then groupAddTrack(group,self)end
-schedAdd(self)end end function SpringTrack:Snap(value:any)if self._destroyed
-then return end if detectType(value)~=self._typeTag then error(
-'Movere: Snap value type does not match spring type',2)end validateFiniteValue(
-self._typeTag,value,'Snap')self._version+=1 self._current=value self._to=value
-if self._typeTag~=TYPE_CFRAME then local a,b,c,d=unpack4(self._typeTag,value)
-self._px,self._py,self._pz,self._pw=a,b,c,d self._tx,self._ty,self._tz,self._tw=
-a,b,c,d self._vx,self._vy,self._vz,self._vw=0,0,0,0 else local cf=self._cf local
-px,py,pz,r00,r01,r02,r10,r11,r12,r20,r21,r22=value:GetComponents()local qx,qy,qz
-,qw=matToQuat(r00,r01,r02,r10,r11,r12,r20,r21,r22)cf[1],cf[2],cf[3]=px,py,pz cf[
-4],cf[5],cf[6],cf[7]=qx,qy,qz,qw cf[8],cf[9],cf[10]=px,py,pz cf[11],cf[12],cf[13
-],cf[14]=qx,qy,qz,qw cf[15],cf[16],cf[17],cf[18],cf[19],cf[20]=0,0,0,0,0,0 end
+'Movere: Snap value type does not match track type',2)end local problem=
+finiteValueError(self._typeTag,value,'Snap')if problem then error(problem,2)end
+self._version+=1 self._paused=false self._delay=0 self._elapsed=self._duration
+self._current=value self._from=value self._to=value if self._typeTag~=
+TYPE_CFRAME then local a,b,c,d=unpack4(self._typeTag,value)self._fx,self._fy,
+self._fz,self._fw=a,b,c,d self._tx,self._ty,self._tz,self._tw=a,b,c,d end
+deactivateTrack(self)local onUpdate=self._onUpdate if onUpdate~=false then
+callUpdate(onUpdate,value)end end function TweenTrack:Cancel()if self._destroyed
+then return end self._version+=1 self._paused=false deactivateTrack(self)end
+function TweenTrack:Destroy()if self._destroyed then return end self._destroyed=
+true self._version+=1 self._paused=false self._active=false schedRemove(self)
+local group=self._group if group~=false then groupRemoveTrack(group,self)self.
+_group=false end self._onUpdate=false self._onComplete=false self._curve=false
+self._from=nil self._to=nil self._current=nil end local SpringTrack={}
+SpringTrack.__index=SpringTrack function SpringTrack:Get():any return self.
+_current end function SpringTrack:IsActive():boolean return self._active end
+function SpringTrack:SetTarget(to:any)if self._destroyed then return end local
+group=self._group if group~=false and group._destroyed then self:Destroy()return
+end if detectType(to)~=self._typeTag then error(
+'Movere: SetTarget value type does not match spring type',2)end local problem=
+finiteValueError(self._typeTag,to,'SetTarget')if problem then error(problem,2)
+end self._version+=1 self._to=to if self._typeTag~=TYPE_CFRAME then self._tx,
+self._ty,self._tz,self._tw=unpack4(self._typeTag,to)else local cf=self._cf local
+px,py,pz,r00,r01,r02,r10,r11,r12,r20,r21,r22=to:GetComponents()cf[8],cf[9],cf[10
+]=px,py,pz cf[11],cf[12],cf[13],cf[14]=matToQuat(r00,r01,r02,r10,r11,r12,r20,r21
+,r22)end local policy,reducedScale=resolvePolicyAndScale(self)if policy=='Off'or
+(policy=='Reduced'and reducedScale==0)then finishTrackAtTarget(self)return end
+configureSpringCoeffs(self,policy,reducedScale)if isSpringAtRest(self)then
+finishTrackAtTarget(self)return end self._active=true if group~=false then
+groupAddTrack(group,self)end schedAdd(self)end function SpringTrack:Impulse(
+velocity:any)if self._destroyed then return end local group=self._group if group
+~=false and group._destroyed then self:Destroy()return end if detectType(
+velocity)~=self._typeTag then error(
+'Movere: Impulse velocity type does not match spring type',2)end local problem=
+finiteValueError(self._typeTag,velocity,'Impulse')if problem then error(problem,
+2)end local policy,reducedScale=resolvePolicyAndScale(self)if policy=='Off'or(
+policy=='Reduced'and reducedScale==0)then finishTrackAtTarget(self)return end
+configureSpringCoeffs(self,policy,reducedScale)if self._typeTag~=TYPE_CFRAME
+then local vx,vy,vz,vw=unpack4(self._typeTag,velocity)self._vx+=vx self._vy+=vy
+self._vz+=vz self._vw+=vw else local cf=self._cf local px,py,pz,r00,r01,r02,r10,
+r11,r12,r20,r21,r22=velocity:GetComponents()local qx,qy,qz,qw=matToQuat(r00,r01,
+r02,r10,r11,r12,r20,r21,r22)local rx,ry,rz=quatErrorLog(qx,qy,qz,qw,0,0,0,1)cf[
+15]+=px cf[16]+=py cf[17]+=pz cf[18]+=rx cf[19]+=ry cf[20]+=rz end if not
+isSpringAtRest(self)then self._version+=1 self._active=true if group~=false then
+groupAddTrack(group,self)end schedAdd(self)end end function SpringTrack:Snap(
+value:any)if self._destroyed then return end if detectType(value)~=self._typeTag
+then error('Movere: Snap value type does not match spring type',2)end local
+problem=finiteValueError(self._typeTag,value,'Snap')if problem then error(
+problem,2)end self._version+=1 self._current=value self._to=value if self.
+_typeTag~=TYPE_CFRAME then local a,b,c,d=unpack4(self._typeTag,value)self._px,
+self._py,self._pz,self._pw=a,b,c,d self._tx,self._ty,self._tz,self._tw=a,b,c,d
+self._vx,self._vy,self._vz,self._vw=0,0,0,0 else local cf=self._cf local px,py,
+pz,r00,r01,r02,r10,r11,r12,r20,r21,r22=value:GetComponents()local qx,qy,qz,qw=
+matToQuat(r00,r01,r02,r10,r11,r12,r20,r21,r22)cf[1],cf[2],cf[3]=px,py,pz cf[4],
+cf[5],cf[6],cf[7]=qx,qy,qz,qw cf[8],cf[9],cf[10]=px,py,pz cf[11],cf[12],cf[13],
+cf[14]=qx,qy,qz,qw cf[15],cf[16],cf[17],cf[18],cf[19],cf[20]=0,0,0,0,0,0 end
 deactivateTrack(self)local onUpdate=self._onUpdate if onUpdate~=false then
 callUpdate(onUpdate,value)end end function SpringTrack:Cancel()if self.
 _destroyed then return end self._version+=1 self._vx,self._vy,self._vz,self._vw=
@@ -3092,106 +3126,114 @@ self._destroyed then return end self._destroyed=true self._version+=1 self.
 _active=false schedRemove(self)local group=self._group if group~=false then
 groupRemoveTrack(group,self)self._group=false end self._onUpdate=false self.
 _onComplete=false self._cf=false self._to=nil self._current=nil end local
-function createTween(options:any,group:any):any if type(options)~='table'then
-error('Movere.tween: options must be a table',3)end local fromVal=options.from
-local toVal=options.to local typeTag=detectType(fromVal)if typeTag==0 then
-error(`Movere.tween: unsupported Animatable type ({typeof(fromVal)})`,3)end if
-detectType(toVal)~=typeTag then error(`Movere.tween: from ({typeof(fromVal)}) and to ({
-typeof(toVal)}) must have the same type`,3)end validateFiniteValue(typeTag,
-fromVal,'from')validateFiniteValue(typeTag,toVal,'to')local duration=options.
-duration if not isFinite(duration)or duration<0 then error(
-'Movere.tween: duration must be a finite number >= 0',3)end local delay=options.
+function createTween(options:any,group:any):(any,string?)if type(options)~=
+'table'then return nil,'Movere.tween: options must be a table'end local fromVal=
+options.from local toVal=options.to local typeTag=detectType(fromVal)if typeTag
+==0 then return nil,`Movere.tween: unsupported Animatable type ({typeof(fromVal)
+})`end if detectType(toVal)~=typeTag then return nil,`Movere.tween: from ({
+typeof(fromVal)}) and to ({typeof(toVal)}) must have the same type`end local
+problem=finiteValueError(typeTag,fromVal,'from')or finiteValueError(typeTag,
+toVal,'to')if problem then return nil,problem end local duration=options.
+duration if not isFinite(duration)or duration<0 then return nil,
+'Movere.tween: duration must be a finite number >= 0'end local delay=options.
 delay if delay==nil then delay=0 elseif not isFinite(delay)or delay<0 then
-error('Movere.tween: delay must be a finite number >= 0',3)end local curve=
+return nil,'Movere.tween: delay must be a finite number >= 0'end local curve=
 options.curve if curve==nil then curve=linearCurve elseif type(curve)~=
-'function'then error('Movere.tween: curve must be a function',3)end local
-onUpdate=options.onUpdate if type(onUpdate)~='function'then error(
-'Movere.tween: onUpdate must be a function',3)end local onComplete=options.
-onComplete if onComplete~=nil and type(onComplete)~='function'then error(
-'Movere.tween: onComplete must be a function or nil',3)end local explicitPolicy=
-options.policy if explicitPolicy~=nil then validatePolicy(explicitPolicy,'tween'
-)end local fx,fy,fz,fw=0,0,0,0 local tx,ty,tz,tw=0,0,0,0 if typeTag~=TYPE_CFRAME
-then fx,fy,fz,fw=unpack4(typeTag,fromVal)tx,ty,tz,tw=unpack4(typeTag,toVal)end
-if group~=false and group._destroyed then return setmetatable({_kind=KIND_TWEEN,
-_typeTag=typeTag,_active=false,_paused=false,_destroyed=true,_version=1,
-_schedIdx=0,_groupIdx=0,_bornStep=0,_group=false,_policy=false,_from=nil,_to=nil
-,_current=nil,_fx=0,_fy=0,_fz=0,_fw=0,_tx=0,_ty=0,_tz=0,_tw=0,_baseDuration=0,
-_duration=0,_elapsed=0,_delay=0,_curve=false,_onUpdate=false,_onComplete=false},
-TweenTrack)end local track=setmetatable({_kind=KIND_TWEEN,_typeTag=typeTag,
-_active=false,_paused=false,_destroyed=false,_version=0,_schedIdx=0,_groupIdx=0,
-_bornStep=0,_group=group,_policy=if explicitPolicy~=nil then explicitPolicy else
-false,_from=fromVal,_to=toVal,_current=fromVal,_fx=fx,_fy=fy,_fz=fz,_fw=fw,_tx=
-tx,_ty=ty,_tz=tz,_tw=tw,_baseDuration=duration,_duration=duration,_elapsed=0,
-_delay=delay,_curve=curve,_onUpdate=onUpdate,_onComplete=if onComplete~=nil then
-onComplete else false},TweenTrack)local policy,reducedScale=
-resolvePolicyAndScale(track)if policy=='Off'or(policy=='Reduced'and reducedScale
-==0)then track._duration=0 track._delay=0 finishTrackAtTarget(track)return track
-end local effDuration=if policy=='Reduced'then duration*reducedScale else
-duration local effDelay=if policy=='Reduced'then delay*reducedScale else delay
-track._duration=effDuration track._delay=effDelay if effDuration==0 and effDelay
-==0 then finishTrackAtTarget(track)return track end track._active=true if group
-~=false then groupAddTrack(group,track)end schedAdd(track)return track end local
-function createSpring(options:any,group:any):any if type(options)~='table'then
-error('Movere.spring: options must be a table',3)end local fromVal=options.from
-local toVal=options.to local typeTag=detectType(fromVal)if typeTag==0 then
-error(`Movere.spring: unsupported Animatable type ({typeof(fromVal)})`,3)end if
-detectType(toVal)~=typeTag then error(`Movere.spring: from ({typeof(fromVal)}) and to ({
-typeof(toVal)}) must have the same type`,3)end validateFiniteValue(typeTag,
-fromVal,'from')validateFiniteValue(typeTag,toVal,'to')local baseOmega:number if
+'function'then return nil,'Movere.tween: curve must be a function'end local
+onUpdate=options.onUpdate if type(onUpdate)~='function'then return nil,
+'Movere.tween: onUpdate must be a function'end local onComplete=options.
+onComplete if onComplete~=nil and type(onComplete)~='function'then return nil,
+'Movere.tween: onComplete must be a function or nil'end local explicitPolicy=
+options.policy if explicitPolicy~=nil then local problem=policyError(
+explicitPolicy,'tween')if problem then return nil,problem end end local fx,fy,fz
+,fw=0,0,0,0 local tx,ty,tz,tw=0,0,0,0 if typeTag~=TYPE_CFRAME then fx,fy,fz,fw=
+unpack4(typeTag,fromVal)tx,ty,tz,tw=unpack4(typeTag,toVal)end if group~=false
+and group._destroyed then return setmetatable({_kind=KIND_TWEEN,_typeTag=typeTag
+,_active=false,_paused=false,_destroyed=true,_version=1,_schedIdx=0,_groupIdx=0,
+_bornStep=0,_group=false,_policy=false,_from=nil,_to=nil,_current=nil,_fx=0,_fy=
+0,_fz=0,_fw=0,_tx=0,_ty=0,_tz=0,_tw=0,_baseDuration=0,_duration=0,_elapsed=0,
+_delay=0,_curve=false,_onUpdate=false,_onComplete=false},TweenTrack),nil end
+local track=setmetatable({_kind=KIND_TWEEN,_typeTag=typeTag,_active=false,
+_paused=false,_destroyed=false,_version=0,_schedIdx=0,_groupIdx=0,_bornStep=0,
+_group=group,_policy=if explicitPolicy~=nil then explicitPolicy else false,_from
+=fromVal,_to=toVal,_current=fromVal,_fx=fx,_fy=fy,_fz=fz,_fw=fw,_tx=tx,_ty=ty,
+_tz=tz,_tw=tw,_baseDuration=duration,_duration=duration,_elapsed=0,_delay=delay,
+_curve=curve,_onUpdate=onUpdate,_onComplete=if onComplete~=nil then onComplete
+else false},TweenTrack)local policy,reducedScale=resolvePolicyAndScale(track)if
+policy=='Off'or(policy=='Reduced'and reducedScale==0)then track._duration=0
+track._delay=0 finishTrackAtTarget(track)return track,nil end local effDuration=
+if policy=='Reduced'then duration*reducedScale else duration local effDelay=if
+policy=='Reduced'then delay*reducedScale else delay track._duration=effDuration
+track._delay=effDelay if effDuration==0 and effDelay==0 then
+finishTrackAtTarget(track)return track,nil end track._active=true if group~=
+false then groupAddTrack(group,track)end schedAdd(track)return track,nil end
+local function createSpring(options:any,group:any):(any,string?)if type(options)
+~='table'then return nil,'Movere.spring: options must be a table'end local
+fromVal=options.from local toVal=options.to local typeTag=detectType(fromVal)if
+typeTag==0 then return nil,`Movere.spring: unsupported Animatable type ({typeof(
+fromVal)})`end if detectType(toVal)~=typeTag then return nil,`Movere.spring: from ({
+typeof(fromVal)}) and to ({typeof(toVal)}) must have the same type`end local
+problem=finiteValueError(typeTag,fromVal,'from')or finiteValueError(typeTag,
+toVal,'to')if problem then return nil,problem end local baseOmega:number if
 options.frequency~=nil then if not isFinite(options.frequency)or options.
-frequency<=0 then error('Movere.spring: frequency must be a finite number > 0',3
-)end baseOmega=TWO_PI*options.frequency elseif options.stiffness~=nil then if
-not isFinite(options.stiffness)or options.stiffness<=0 then error(
-'Movere.spring: stiffness must be a finite number > 0',3)end baseOmega=math.
-sqrt(options.stiffness)else baseOmega=TWO_PI*DEFAULT_SPRING_FREQUENCY end local
+frequency<=0 then return nil,
+'Movere.spring: frequency must be a finite number > 0'end baseOmega=TWO_PI*
+options.frequency elseif options.stiffness~=nil then if not isFinite(options.
+stiffness)or options.stiffness<=0 then return nil,
+'Movere.spring: stiffness must be a finite number > 0'end baseOmega=math.sqrt(
+options.stiffness)else baseOmega=TWO_PI*DEFAULT_SPRING_FREQUENCY end local
 dampingRatio=options.dampingRatio if dampingRatio==nil then dampingRatio=
 DEFAULT_SPRING_DAMPING elseif not isFinite(dampingRatio)or dampingRatio<0 then
-error('Movere.spring: dampingRatio must be a finite number >= 0',3)end local
+return nil,'Movere.spring: dampingRatio must be a finite number >= 0'elseif
+dampingRatio>MAX_DAMPING_RATIO then dampingRatio=MAX_DAMPING_RATIO end local
 precision=options.precision if precision==nil then precision=
 DEFAULT_SPRING_PRECISION elseif not isFinite(precision)or precision<=0 then
-error('Movere.spring: precision must be a finite number > 0',3)end local
-onUpdate=options.onUpdate if type(onUpdate)~='function'then error(
-'Movere.spring: onUpdate must be a function',3)end local onComplete=options.
-onComplete if onComplete~=nil and type(onComplete)~='function'then error(
-'Movere.spring: onComplete must be a function or nil',3)end local explicitPolicy
-=options.policy if explicitPolicy~=nil then validatePolicy(explicitPolicy,
-'spring')end if group~=false and group._destroyed then return setmetatable({
-_kind=KIND_SPRING,_typeTag=typeTag,_active=false,_paused=false,_destroyed=true,
-_version=1,_schedIdx=0,_groupIdx=0,_bornStep=0,_group=false,_policy=false,_to=
-nil,_current=nil,_px=0,_py=0,_pz=0,_pw=0,_tx=0,_ty=0,_tz=0,_tw=0,_vx=0,_vy=0,_vz
-=0,_vw=0,_cf=false,_baseOmega=baseOmega,_baseZeta=dampingRatio,_precision=
+return nil,'Movere.spring: precision must be a finite number > 0'end local
+onUpdate=options.onUpdate if type(onUpdate)~='function'then return nil,
+'Movere.spring: onUpdate must be a function'end local onComplete=options.
+onComplete if onComplete~=nil and type(onComplete)~='function'then return nil,
+'Movere.spring: onComplete must be a function or nil'end local explicitPolicy=
+options.policy if explicitPolicy~=nil then local problem=policyError(
+explicitPolicy,'spring')if problem then return nil,problem end end if group~=
+false and group._destroyed then return setmetatable({_kind=KIND_SPRING,_typeTag=
+typeTag,_active=false,_paused=false,_destroyed=true,_version=1,_schedIdx=0,
+_groupIdx=0,_bornStep=0,_group=false,_policy=false,_to=nil,_current=nil,_px=0,
+_py=0,_pz=0,_pw=0,_tx=0,_ty=0,_tz=0,_tw=0,_vx=0,_vy=0,_vz=0,_vw=0,_cf=false,
+_baseOmega=baseOmega,_baseZeta=dampingRatio,_precision=precision,_omega=
+baseOmega,_zeta=dampingRatio,_omegaSq=baseOmega*baseOmega,_velEps=precision*
+baseOmega,_sMode=SPRING_CRITICAL,_sA=0,_sB=0,_sC=0,_sD=0,_onUpdate=false,
+_onComplete=false},SpringTrack),nil end local px,py,pz,pw=0,0,0,0 local tx,ty,tz
+,tw=0,0,0,0 local cfState:any=false if typeTag~=TYPE_CFRAME then px,py,pz,pw=
+unpack4(typeTag,fromVal)tx,ty,tz,tw=unpack4(typeTag,toVal)else local fpx,fpy,fpz
+,fr00,fr01,fr02,fr10,fr11,fr12,fr20,fr21,fr22=fromVal:GetComponents()local fqx,
+fqy,fqz,fqw=matToQuat(fr00,fr01,fr02,fr10,fr11,fr12,fr20,fr21,fr22)local tpx,tpy
+,tpz,tr00,tr01,tr02,tr10,tr11,tr12,tr20,tr21,tr22=toVal:GetComponents()local tqx
+,tqy,tqz,tqw=matToQuat(tr00,tr01,tr02,tr10,tr11,tr12,tr20,tr21,tr22)cfState={fpx
+,fpy,fpz,fqx,fqy,fqz,fqw,tpx,tpy,tpz,tqx,tqy,tqz,tqw,0,0,0,0,0,0}end local track
+=setmetatable({_kind=KIND_SPRING,_typeTag=typeTag,_active=false,_paused=false,
+_destroyed=false,_version=0,_schedIdx=0,_groupIdx=0,_bornStep=0,_group=group,
+_policy=if explicitPolicy~=nil then explicitPolicy else false,_to=toVal,_current
+=fromVal,_px=px,_py=py,_pz=pz,_pw=pw,_tx=tx,_ty=ty,_tz=tz,_tw=tw,_vx=0,_vy=0,_vz
+=0,_vw=0,_cf=cfState,_baseOmega=baseOmega,_baseZeta=dampingRatio,_precision=
 precision,_omega=baseOmega,_zeta=dampingRatio,_omegaSq=baseOmega*baseOmega,
 _velEps=precision*baseOmega,_sMode=SPRING_CRITICAL,_sA=0,_sB=0,_sC=0,_sD=0,
-_onUpdate=false,_onComplete=false},SpringTrack)end local px,py,pz,pw=0,0,0,0
-local tx,ty,tz,tw=0,0,0,0 local cfState:any=false if typeTag~=TYPE_CFRAME then
-px,py,pz,pw=unpack4(typeTag,fromVal)tx,ty,tz,tw=unpack4(typeTag,toVal)else local
-fpx,fpy,fpz,fr00,fr01,fr02,fr10,fr11,fr12,fr20,fr21,fr22=fromVal:GetComponents()
-local fqx,fqy,fqz,fqw=matToQuat(fr00,fr01,fr02,fr10,fr11,fr12,fr20,fr21,fr22)
-local tpx,tpy,tpz,tr00,tr01,tr02,tr10,tr11,tr12,tr20,tr21,tr22=toVal:
-GetComponents()local tqx,tqy,tqz,tqw=matToQuat(tr00,tr01,tr02,tr10,tr11,tr12,
-tr20,tr21,tr22)cfState={fpx,fpy,fpz,fqx,fqy,fqz,fqw,tpx,tpy,tpz,tqx,tqy,tqz,tqw,
-0,0,0,0,0,0}end local track=setmetatable({_kind=KIND_SPRING,_typeTag=typeTag,
-_active=false,_paused=false,_destroyed=false,_version=0,_schedIdx=0,_groupIdx=0,
-_bornStep=0,_group=group,_policy=if explicitPolicy~=nil then explicitPolicy else
-false,_to=toVal,_current=fromVal,_px=px,_py=py,_pz=pz,_pw=pw,_tx=tx,_ty=ty,_tz=
-tz,_tw=tw,_vx=0,_vy=0,_vz=0,_vw=0,_cf=cfState,_baseOmega=baseOmega,_baseZeta=
-dampingRatio,_precision=precision,_omega=baseOmega,_zeta=dampingRatio,_omegaSq=
-baseOmega*baseOmega,_velEps=precision*baseOmega,_sMode=SPRING_CRITICAL,_sA=0,_sB
-=0,_sC=0,_sD=0,_onUpdate=onUpdate,_onComplete=if onComplete~=nil then onComplete
-else false},SpringTrack)local policy,reducedScale=resolvePolicyAndScale(track)if
-policy=='Off'or(policy=='Reduced'and reducedScale==0)then finishTrackAtTarget(
-track)return track end configureSpringCoeffs(track,policy,reducedScale)if
-isSpringAtRest(track)then finishTrackAtTarget(track)return track end track.
+_onUpdate=onUpdate,_onComplete=if onComplete~=nil then onComplete else false},
+SpringTrack)local policy,reducedScale=resolvePolicyAndScale(track)if policy==
+'Off'or(policy=='Reduced'and reducedScale==0)then finishTrackAtTarget(track)
+return track,nil end configureSpringCoeffs(track,policy,reducedScale)if
+isSpringAtRest(track)then finishTrackAtTarget(track)return track,nil end track.
 _active=true if group~=false then groupAddTrack(group,track)end schedAdd(track)
-return track end local Group={}Group.__index=Group function Group:Tween(options:
-any):any return createTween(options,self)end function Group:Spring(options:any):
-any return createSpring(options,self)end function Group:GetPolicy():string if
-self._policy~=false then return self._policy end return globalPolicy end
-function Group:SetPolicy(policy:string)validatePolicy(policy,'Group:SetPolicy')
-if self._destroyed then return end self._policy=policy if policy=='Off'and self.
-_count>0 then local n=self._count local snap=table.create(n)local tracks=self.
-_tracks for i=1,n do snap[i]=tracks[i]end for i=1,n do local tr=snap[i]if tr.
-_groupIdx~=0 and tr._policy==false and not tr._destroyed then
+return track,nil end local Group={}Group.__index=Group function Group:Tween(
+options:any):any local track,problem=createTween(options,self)if problem then
+error(problem,2)end return track end function Group:Spring(options:any):any
+local track,problem=createSpring(options,self)if problem then error(problem,2)
+end return track end function Group:GetPolicy():string if self._policy~=false
+then return self._policy end return globalPolicy end function Group:SetPolicy(
+policy:string)local problem=policyError(policy,'Group:SetPolicy')if problem then
+error(problem,2)end if self._destroyed then return end self._policy=policy if
+policy=='Off'and self._count>0 then local n=self._count local snap=table.create(
+n)local tracks=self._tracks for i=1,n do snap[i]=tracks[i]end for i=1,n do local
+tr=snap[i]if tr._groupIdx~=0 and tr._policy==false and not tr._destroyed then
 finishTrackAtTarget(tr)end end end end function Group:Step(dt:number)if self.
 _destroyed then return end if type(dt)~='number'or dt~=dt or dt<=0 then return
 end local n=self._count if n==0 then return end stepId+=1 local myStep=stepId
@@ -3204,13 +3246,15 @@ self._tracks while self._count>0 do local tr=tracks[self._count]tr:Cancel()end
 end function Group:Destroy()if self._destroyed then return end self._destroyed=
 true local tracks=self._tracks while self._count>0 do local tr=tracks[self.
 _count]tr:Destroy()end table.clear(tracks)end function Movere.tween(options:any)
-:any return createTween(options,false)end function Movere.spring(options:any):
-any return createSpring(options,false)end function Movere.group(options:any?):
-any local explicitPolicy:any=false local reducedScale:any=false local autoStep=
-true if options~=nil then if type(options)~='table'then error(
-'Movere.group: options must be a table or nil',2)end if options.policy~=nil then
-validatePolicy(options.policy,'group')explicitPolicy=options.policy end if
-options.reducedScale~=nil then if not isFinite(options.reducedScale)or options.
+:any local track,problem=createTween(options,false)if problem then error(problem
+,2)end return track end function Movere.spring(options:any):any local track,
+problem=createSpring(options,false)if problem then error(problem,2)end return
+track end function Movere.group(options:any?):any local explicitPolicy:any=false
+local reducedScale:any=false local autoStep=true if options~=nil then if type(
+options)~='table'then error('Movere.group: options must be a table or nil',2)end
+if options.policy~=nil then local problem=policyError(options.policy,'group')if
+problem then error(problem,2)end explicitPolicy=options.policy end if options.
+reducedScale~=nil then if not isFinite(options.reducedScale)or options.
 reducedScale<0 or options.reducedScale>1 then error(
 [=[Movere.group: reducedScale must be a finite number in [0, 1]]=],2)end
 reducedScale=options.reducedScale end if options.autoStep~=nil then if type(
@@ -3224,15 +3268,16 @@ buf:{any}local useShared=stepDepth==0 if useShared then buf=stepBuf else buf=
 table.create(n)end for i=1,n do buf[i]=activeTracks[i]end stepDepth+=1 for i=1,n
 do local tr=buf[i]buf[i]=nil if tr._schedIdx~=0 and tr._bornStep~=myStep then
 stepTrack(tr,dt)end end stepDepth-=1 end function Movere.setPolicy(policy:string
-)validatePolicy(policy,'setPolicy')globalPolicy=policy if policy=='Off'and
-activeCount>0 then local n=activeCount local snap=table.create(n)for i=1,n do
-snap[i]=activeTracks[i]end for i=1,n do local tr=snap[i]if tr._schedIdx~=0 and
-tr._policy==false and not tr._destroyed then local grp=tr._group if grp==false
-or grp._policy==false then finishTrackAtTarget(tr)end end end end end function
-Movere.getPolicy():string return globalPolicy end function Movere.
-setReducedScale(scale:number)if not isFinite(scale)or scale<0 or scale>1 then
-error([=[Movere.setReducedScale: scale must be a finite number in [0, 1]]=],2)
-end globalReducedScale=scale end function Movere.getReducedScale():number return
+)local problem=policyError(policy,'setPolicy')if problem then error(problem,2)
+end globalPolicy=policy if policy=='Off'and activeCount>0 then local n=
+activeCount local snap=table.create(n)for i=1,n do snap[i]=activeTracks[i]end
+for i=1,n do local tr=snap[i]if tr._schedIdx~=0 and tr._policy==false and not tr
+._destroyed then local grp=tr._group if grp==false or grp._policy==false then
+finishTrackAtTarget(tr)end end end end end function Movere.getPolicy():string
+return globalPolicy end function Movere.setReducedScale(scale:number)if not
+isFinite(scale)or scale<0 or scale>1 then error(
+[=[Movere.setReducedScale: scale must be a finite number in [0, 1]]=],2)end
+globalReducedScale=scale end function Movere.getReducedScale():number return
 globalReducedScale end function Movere.activeCount():number return activeCount
 end return(Movere::any)::Movere__DARKLUA_TYPE_ae end function
 __DARKLUA_BUNDLE_MODULES.j():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
@@ -3255,7 +3300,7 @@ goal)=='number'then first+(goal-first)*t else first:Lerp(goal,t)end end,EASE_OUT
 __DARKLUA_BUNDLE_MODULES.k():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES
 .cache.k if not v then v={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.k=v end
 return v.c end end do local function __modImpl()local Fluere={}Fluere.VERSION=
-'0.1.0'local hasDebugTraceback=type(debug)=='table'and type(debug.traceback)==
+'0.1.1'local hasDebugTraceback=type(debug)=='table'and type(debug.traceback)==
 'function'local warnFn:(...any)->()=if type(warn)=='function'then warn else
 print local function errorHandler(err:any):string if hasDebugTraceback then
 return debug.traceback(tostring(err),2)end return tostring(err)end local
@@ -3269,30 +3314,30 @@ nil local batchDepth=0 local nesting=0 local flushing=false local queueA:{any}=
 table.create(16)local queueB:{any}=table.create(16)local pendingQueue:{any}=
 queueA local pendingLen=0 local propStack:{any}=table.create(64)local checkStack
 :{any}=table.create(64)local checkCursor:{number}=table.create(64)local checkTop
-=0 local flush:()->()local detachFromScope:(scope:any,child:any)->()local
-function addSub(producer:any,sub:any)local subs=producer._subs if not subs then
-subs=table.create(4)producer._subs=subs end local len=producer._subsLen+1 subs[
-len]=sub producer._subsLen=len local index=producer._subIndex if index then
-index[sub]=len elseif len>=SUB_INDEX_THRESHOLD then local map:{[any]:number}=
-table.create(len)::any for i=1,len do map[subs[i] ]=i end producer._subIndex=map
-end end local function removeSub(producer:any,sub:any)local subs=producer._subs
-if not subs then return end local len=producer._subsLen if len==0 then return
-end local index=producer._subIndex local slot:number?=nil if index then slot=
-index[sub]if slot==nil then return end index[sub]=nil else for i=1,len do if
-subs[i]==sub then slot=i break end end if slot==nil then return end end if slot<
-len then local last=subs[len]subs[slot]=last if index then index[last]=slot end
-end subs[len]=nil producer._subsLen=len-1 end local function removeDep(sub:any,
-producer:any)local deps=sub._deps if not deps then return end local len=sub.
-_depsLen if len==0 then return end local depVers=sub._depVers local evaluating=
-bit32.band(sub._flags,FLAG_EVALUATING)~=0 for i=1,len do if deps[i]==producer
-then if evaluating then deps[i]=false depVers[i]=0 sub._hasDeadDep=true else if
-i<len then deps[i]=deps[len]depVers[i]=depVers[len]end deps[len]=nil depVers[len
-]=nil sub._depsLen=len-1 end return end end end local function unlinkAllDeps(sub
-:any)local deps=sub._deps if not deps then return end local len=sub._depsLen
-local depVers=sub._depVers for i=1,len do local dep=deps[i]deps[i]=nil depVers[i
-]=nil if dep then removeSub(dep,sub)end end sub._deps=false sub._depVers=false
-sub._depsLen=0 sub._hasDeadDep=false end local function unlinkAllSubs(producer:
-any)local subs=producer._subs if not subs then return end local len=producer.
+=0 local detachFromScope:(scope:any,child:any)->()local function addSub(producer
+:any,sub:any)local subs=producer._subs if not subs then subs=table.create(4)
+producer._subs=subs end local len=producer._subsLen+1 subs[len]=sub producer.
+_subsLen=len local index=producer._subIndex if index then index[sub]=len elseif
+len>=SUB_INDEX_THRESHOLD then local map:{[any]:number}=table.create(len)::any
+for i=1,len do map[subs[i] ]=i end producer._subIndex=map end end local function
+removeSub(producer:any,sub:any)local subs=producer._subs if not subs then return
+end local len=producer._subsLen if len==0 then return end local index=producer.
+_subIndex local slot:number?=nil if index then slot=index[sub]if slot==nil then
+return end index[sub]=nil else for i=1,len do if subs[i]==sub then slot=i break
+end end if slot==nil then return end end if slot<len then local last=subs[len]
+subs[slot]=last if index then index[last]=slot end end subs[len]=nil producer.
+_subsLen=len-1 end local function removeDep(sub:any,producer:any)local deps=sub.
+_deps if not deps then return end local len=sub._depsLen if len==0 then return
+end local depVers=sub._depVers local evaluating=sub._kind==KIND_EFFECT or bit32.
+band(sub._flags,FLAG_EVALUATING)~=0 for i=1,len do if deps[i]==producer then if
+evaluating then deps[i]=false depVers[i]=0 sub._hasDeadDep=true else if i<len
+then deps[i]=deps[len]depVers[i]=depVers[len]end deps[len]=nil depVers[len]=nil
+sub._depsLen=len-1 end return end end end local function unlinkAllDeps(sub:any)
+local deps=sub._deps if not deps then return end local len=sub._depsLen local
+depVers=sub._depVers for i=1,len do local dep=deps[i]deps[i]=nil depVers[i]=nil
+if dep then removeSub(dep,sub)end end sub._deps=false sub._depVers=false sub.
+_depsLen=0 sub._hasDeadDep=false end local function unlinkAllSubs(producer:any)
+local subs=producer._subs if not subs then return end local len=producer.
 _subsLen producer._subs=false producer._subsLen=0 producer._subIndex=false for i
 =1,len do local sub=subs[i]subs[i]=nil if sub then removeDep(sub,producer)end
 end end local function trackDep(producer:any):number local sub=activeSub if
@@ -3408,123 +3453,137 @@ then if type(result)=='function'then invokeCleanupSafe(result)end if eff.
 _cleanups and#eff._cleanups>0 then drainCleanups(eff._cleanups)end eff._cleanups
 =false return end if type(result)=='function'then local list=eff._cleanups if
 not list then list=table.create(2)eff._cleanups=list end list[#list+1]=result
-end end flush=function()if flushing or pendingLen==0 then return end flushing=
-true local passes=0 while pendingLen>0 do passes+=1 if passes>MAX_FLUSH_PASSES
-then for i=1,pendingLen do local eff=pendingQueue[i]pendingQueue[i]=nil eff.
-_flags=bit32.band(eff._flags,bit32.bnot(FLAG_QUEUED))end pendingLen=0 flushing=
-false error(`Fluere: runaway effect loop detected (exceeded {MAX_FLUSH_PASSES} flush passes)`
-,2)end local batch=pendingQueue local len=pendingLen pendingQueue=if batch==
-queueA then queueB else queueA pendingLen=0 for i=1,len do local eff=batch[i]
-batch[i]=nil eff._flags=bit32.band(eff._flags,bit32.bnot(FLAG_QUEUED))if bit32.
-band(eff._flags,FLAG_DESTROYED)==0 then runEffect(eff)end end end flushing=false
-end local SourceMT={}SourceMT.__index=SourceMT function SourceMT:Get():any if
-activeSub~=nil and self._flags==0 then trackDep(self)end return self._value end
-function SourceMT:Peek():any return self._value end function SourceMT:Set(value:
-any)if self._flags~=0 then return end local prev=self._value local eq=self.
-_equals if eq then if eq(prev,value)then return end elseif prev==value or(prev~=
-prev and value~=value)then return end self._value=value self._version+=1
-propagate(self)if batchDepth==0 and pendingLen>0 and not flushing then flush()
-end end function SourceMT:Update(fn:(any)->any):any if self._flags~=0 then
-return self._value end if type(fn)~='function'then error(
+end end local function drainEffects():string?if flushing or pendingLen==0 then
+return nil end flushing=true local passes=0 while pendingLen>0 do passes+=1 if
+passes>MAX_FLUSH_PASSES then for i=1,pendingLen do local eff=pendingQueue[i]
+pendingQueue[i]=nil eff._flags=bit32.band(eff._flags,bit32.bnot(FLAG_QUEUED))end
+pendingLen=0 flushing=false return`Fluere: runaway effect loop detected (exceeded {
+MAX_FLUSH_PASSES} flush passes)`end local batch=pendingQueue local len=
+pendingLen pendingQueue=if batch==queueA then queueB else queueA pendingLen=0
+for i=1,len do local eff=batch[i]batch[i]=nil eff._flags=bit32.band(eff._flags,
+bit32.bnot(FLAG_QUEUED))if bit32.band(eff._flags,FLAG_DESTROYED)==0 then
+runEffect(eff)end end end flushing=false return nil end local SourceMT={}
+SourceMT.__index=SourceMT function SourceMT:Get():any if activeSub~=nil and self
+._flags==0 then trackDep(self)end return self._value end function SourceMT:Peek(
+):any return self._value end local function write(src:any,value:any):string?if
+src._flags~=0 then return nil end local prev=src._value local eq=src._equals if
+eq then if eq(prev,value)then return nil end elseif prev==value or(prev~=prev
+and value~=value)then return nil end src._value=value src._version+=1 propagate(
+src)if batchDepth==0 and pendingLen>0 and not flushing then return drainEffects(
+)end return nil end function SourceMT:Set(value:any)if self._flags~=0 then
+return end local prev=self._value local eq=self._equals if eq then if eq(prev,
+value)then return end elseif prev==value or(prev~=prev and value~=value)then
+return end self._value=value self._version+=1 propagate(self)if batchDepth==0
+and pendingLen>0 and not flushing then local problem=drainEffects()if problem
+then error(problem,2)end end end function SourceMT:Update(fn:(any)->any):any if
+self._flags~=0 then return self._value end if type(fn)~='function'then error(
 'Fluere: Source:Update expects a function',2)end local prevSub=activeSub local
 prevIdx=activeTrackIndex local prevSeen=activeSeen activeSub=nil
 activeTrackIndex=0 activeSeen=nil local ok,nextValue=pcall(fn,self._value)
 activeSub=prevSub activeTrackIndex=prevIdx activeSeen=prevSeen if not ok then
-error(nextValue,0)end self:Set(nextValue)return self._value end function
-SourceMT:Destroy()if self._flags~=0 then return end self._flags=FLAG_DESTROYED
-self._equals=false unlinkAllSubs(self)end local ComputedMT={}ComputedMT.__index=
-ComputedMT local function settle(self:any,slot:number):any refresh(self)if slot
-~=0 and activeSub._depVers then activeSub._depVers[slot]=self._version end if
-batchDepth==0 and pendingLen>0 and not flushing then flush()end if bit32.band(
-self._flags,FLAG_ERROR)~=0 then error(self._error,0)end return self._value end
-function ComputedMT:Get():any local flags=self._flags if flags==0 then if
-activeSub~=nil then trackDep(self)end return self._value end if bit32.band(flags
-,FLAG_DESTROYED)~=0 then return self._value end local slot=if activeSub~=nil
-then trackDep(self)else 0 if bit32.band(flags,FLAG_EVALUATING)~=0 then error(
-'Fluere: cyclic dependency detected in computed',2)end return settle(self,slot)
-end function ComputedMT:Peek():any local flags=self._flags if flags==0 or bit32.
-band(flags,FLAG_DESTROYED)~=0 then return self._value end if bit32.band(flags,
-FLAG_EVALUATING)~=0 then error('Fluere: cyclic dependency detected in computed',
-2)end return settle(self,0)end function ComputedMT:Destroy()if bit32.band(self.
-_flags,FLAG_DESTROYED)~=0 then return end self._flags=FLAG_DESTROYED local
-parent=self._parent if parent then detachFromScope(parent,self)end self._fn=
-false self._equals=false self._error=false unlinkAllDeps(self)unlinkAllSubs(self
-)end local EffectMT={}EffectMT.__index=EffectMT function EffectMT:Destroy()if
-bit32.band(self._flags,FLAG_DESTROYED)~=0 then return end self._flags=bit32.bor(
-bit32.band(self._flags,FLAG_EVALUATING),FLAG_DESTROYED)local parent=self._parent
-if parent then detachFromScope(parent,self)end unlinkAllDeps(self)self._fn=false
-local cleanups=self._cleanups if cleanups then self._cleanups=false
-drainCleanups(cleanups)end end function EffectMT:IsDestroyed():boolean return
-bit32.band(self._flags,FLAG_DESTROYED)~=0 end local DEAD_EFFECT=table.freeze(
-setmetatable({_kind=KIND_EFFECT,_flags=FLAG_DESTROYED,_fn=false,_deps=false,
-_depVers=false,_depsLen=0,_hasDeadDep=false,_cleanups=false,_parent=false,
-_parentSlot=0},EffectMT))local ScopeMT={}ScopeMT.__index=ScopeMT local function
-compactScope(scope:any)local items=scope._items local len=scope._len local write
-=0 for i=1,len do local item=items[i]if item then write+=1 if write~=i then
-items[write]=item if type(item)=='table'and item._parent==scope then item.
-_parentSlot=write end end end end for i=write+1,len do items[i]=nil end scope.
-_len=write scope._dead=0 end detachFromScope=function(scope:any,child:any)local
-slot=child._parentSlot child._parent=false child._parentSlot=0 if scope.
-_destroyed then return end local items=scope._items if items and slot>0 and
-items[slot]==child then items[slot]=false local dead=scope._dead+1 scope._dead=
-dead if dead>=SCOPE_COMPACT_MIN_DEAD and dead*2>=scope._len then compactScope(
-scope)end end end local function validateCleanup(cleanup:any)local t=type(
-cleanup)if t=='function'then return end if(t=='table'or t=='userdata')and(
-methodOf(cleanup,'Destroy')or methodOf(cleanup,'Disconnect'))then return end
-error([[Fluere: Scope:Add expects a function, Destroy-able, or Disconnect-able]]
-,3)end local function attachToScope(scope:any,item:any)local items=scope._items
-if not items then items=table.create(4)scope._items=items end local slot=scope.
-_len+1 items[slot]=item scope._len=slot if type(item)=='table'and item._parent==
-false then local mt=getmetatable(item)if mt==EffectMT or mt==ComputedMT or mt==
-ScopeMT then item._parent=scope item._parentSlot=slot end end end local function
-adopt(node:any)local owner=activeOwner if owner==nil then return end if owner.
-_kind==KIND_EFFECT then local list=owner._cleanups if not list then list=table.
-create(2)owner._cleanups=list end list[#list+1]=node elseif not owner._destroyed
-then attachToScope(owner,node)end end function ScopeMT:Add(cleanup:any)
-validateCleanup(cleanup)if self._destroyed then invokeCleanupSafe(cleanup)return
-end attachToScope(self,cleanup)end local function createEffect(fn:()->(()->())?,
-ownerScope:any):any if type(fn)~='function'then error(
-'Fluere.effect expects a function',3)end if ownerScope and ownerScope._destroyed
-then return DEAD_EFFECT end local eff=setmetatable({_kind=KIND_EFFECT,_flags=
-FLAG_DIRTY,_fn=fn,_deps=false,_depVers=false,_depsLen=0,_hasDeadDep=false,
-_cleanups=false,_parent=false,_parentSlot=0},EffectMT)if ownerScope then
-attachToScope(ownerScope,eff)elseif activeOwner~=nil then if activeOwner._kind==
-KIND_SCOPE and activeOwner._destroyed then return DEAD_EFFECT end adopt(eff)end
-local prevDepth=batchDepth batchDepth=prevDepth+1 runEffect(eff)batchDepth=
-prevDepth if batchDepth==0 and pendingLen>0 and not flushing then flush()end
-return eff end function ScopeMT:Effect(fn:()->(()->())?):any if self._destroyed
-then if type(fn)~='function'then error('Fluere: Scope:Effect expects a function'
-,2)end return DEAD_EFFECT end return createEffect(fn,self)end function ScopeMT:
-Destroy()if self._destroyed then return end self._destroyed=true local parent=
-self._parent if parent then detachFromScope(parent,self)end local items=self.
-_items local len=self._len self._items=false self._len=0 self._dead=0 if items
-then for i=len,1,-1 do local item=items[i]items[i]=nil if item then if type(item
-)=='table'and item._parent==self then item._parent=false item._parentSlot=0 end
-invokeCleanupSafe(item)end end end end function ScopeMT:IsDestroyed():boolean
-return self._destroyed end function Fluere.source(initial:any,equals:any):any if
-equals~=nil and type(equals)~='function'then error(
-'Fluere.source: equals must be a function or nil',2)end return setmetatable({
-_kind=KIND_SOURCE,_flags=FLAG_CLEAN,_value=initial,_version=1,_equals=if equals
-~=nil then equals else false,_subs=false,_subsLen=0,_subIndex=false},SourceMT)
-end function Fluere.signal(initial:any,equals:any):(()->any,(any)->())local src=
-Fluere.source(initial,equals)local function get():any if activeSub~=nil and src.
-_flags==0 then trackDep(src)end return src._value end local function set(value:
-any)src:Set(value)end return get,set end function Fluere.computed(fn:()->any,
-equals:any):any if type(fn)~='function'then error(
-'Fluere.computed expects a function',2)end if equals~=nil and type(equals)~=
-'function'then error('Fluere.computed: equals must be a function or nil',2)end
-local node=setmetatable({_kind=KIND_COMPUTED,_flags=FLAG_DIRTY,_value=nil,_error
-=false,_version=0,_fn=fn,_equals=if equals~=nil then equals else false,_deps=
-false,_depVers=false,_depsLen=0,_hasDeadDep=false,_subs=false,_subsLen=0,
-_subIndex=false,_parent=false,_parentSlot=0},ComputedMT)adopt(node)return node
-end function Fluere.effect(fn:()->(()->())?):any return createEffect(fn,nil)end
-function Fluere.onCleanup(fn:()->())if type(fn)~='function'then error(
-'Fluere.onCleanup expects a function',2)end local owner=activeOwner if owner==
-nil then error('Fluere.onCleanup must be called inside an effect or scope',2)end
-if owner._kind==KIND_EFFECT then if bit32.band(owner._flags,FLAG_DESTROYED)~=0
-then invokeCleanupSafe(fn)return end local list=owner._cleanups if not list then
-list=table.create(2)owner._cleanups=list end list[#list+1]=fn elseif owner._kind
-==KIND_SCOPE then if owner._destroyed then invokeCleanupSafe(fn)return end
+error(nextValue,0)end local problem=write(self,nextValue)if problem then error(
+problem,2)end return self._value end function SourceMT:Destroy()if self._flags~=
+0 then return end self._flags=FLAG_DESTROYED self._equals=false unlinkAllSubs(
+self)end local ComputedMT={}ComputedMT.__index=ComputedMT local function settle(
+self:any,slot:number):any refresh(self)if slot~=0 and activeSub._depVers then
+activeSub._depVers[slot]=self._version end if batchDepth==0 and pendingLen>0 and
+not flushing then local problem=drainEffects()if problem then error(problem,0)
+end end if bit32.band(self._flags,FLAG_ERROR)~=0 then error(self._error,0)end
+return self._value end function ComputedMT:Get():any local flags=self._flags if
+flags==0 then if activeSub~=nil then trackDep(self)end return self._value end if
+bit32.band(flags,FLAG_DESTROYED)~=0 then return self._value end local slot=if
+activeSub~=nil then trackDep(self)else 0 if bit32.band(flags,FLAG_EVALUATING)~=0
+then error('Fluere: cyclic dependency detected in computed',2)end return settle(
+self,slot)end function ComputedMT:Peek():any local flags=self._flags if flags==0
+or bit32.band(flags,FLAG_DESTROYED)~=0 then return self._value end if bit32.
+band(flags,FLAG_EVALUATING)~=0 then error(
+'Fluere: cyclic dependency detected in computed',2)end return settle(self,0)end
+function ComputedMT:Destroy()if bit32.band(self._flags,FLAG_DESTROYED)~=0 then
+return end self._flags=FLAG_DESTROYED local parent=self._parent if parent then
+detachFromScope(parent,self)end self._fn=false self._equals=false self._error=
+false unlinkAllDeps(self)unlinkAllSubs(self)end local EffectMT={}EffectMT.
+__index=EffectMT function EffectMT:Destroy()if bit32.band(self._flags,
+FLAG_DESTROYED)~=0 then return end self._flags=bit32.bor(bit32.band(self._flags,
+FLAG_EVALUATING),FLAG_DESTROYED)local parent=self._parent if parent then
+detachFromScope(parent,self)end unlinkAllDeps(self)self._fn=false local cleanups
+=self._cleanups if cleanups then self._cleanups=false drainCleanups(cleanups)end
+end function EffectMT:IsDestroyed():boolean return bit32.band(self._flags,
+FLAG_DESTROYED)~=0 end local DEAD_EFFECT=table.freeze(setmetatable({_kind=
+KIND_EFFECT,_flags=FLAG_DESTROYED,_fn=false,_deps=false,_depVers=false,_depsLen=
+0,_hasDeadDep=false,_cleanups=false,_parent=false,_parentSlot=0},EffectMT))local
+ScopeMT={}ScopeMT.__index=ScopeMT local function compactScope(scope:any)local
+items=scope._items local len=scope._len local write=0 for i=1,len do local item=
+items[i]if item then write+=1 if write~=i then items[write]=item if type(item)==
+'table'and item._parent==scope then item._parentSlot=write end end end end for i
+=write+1,len do items[i]=nil end scope._len=write scope._dead=0 end
+detachFromScope=function(scope:any,child:any)local slot=child._parentSlot child.
+_parent=false child._parentSlot=0 if scope._destroyed then return end local
+items=scope._items if items and slot>0 and items[slot]==child then items[slot]=
+false local dead=scope._dead+1 scope._dead=dead if dead>=SCOPE_COMPACT_MIN_DEAD
+and dead*2>=scope._len then compactScope(scope)end end end local function
+isCleanup(cleanup:any):boolean local t=type(cleanup)return t=='function'or((t==
+'table'or t=='userdata')and(methodOf(cleanup,'Destroy')or methodOf(cleanup,
+'Disconnect'))~=nil)end local function attachToScope(scope:any,item:any)local
+items=scope._items if not items then items=table.create(4)scope._items=items end
+local slot=scope._len+1 items[slot]=item scope._len=slot if type(item)=='table'
+and item._parent==false then local mt=getmetatable(item)if mt==EffectMT or mt==
+ComputedMT or mt==ScopeMT then item._parent=scope item._parentSlot=slot end end
+end local function adopt(node:any)local owner=activeOwner if owner==nil then
+return end if owner._kind==KIND_EFFECT then local list=owner._cleanups if not
+list then list=table.create(2)owner._cleanups=list end list[#list+1]=node elseif
+not owner._destroyed then attachToScope(owner,node)end end function ScopeMT:Add(
+cleanup:any)if not isCleanup(cleanup)then error(
+[[Fluere: Scope:Add expects a function, Destroy-able, or Disconnect-able]],2)end
+if self._destroyed then invokeCleanupSafe(cleanup)return end attachToScope(self,
+cleanup)end local function createEffect(fn:()->(()->())?,ownerScope:any):(any,
+string?)local eff=setmetatable({_kind=KIND_EFFECT,_flags=FLAG_DIRTY,_fn=fn,_deps
+=false,_depVers=false,_depsLen=0,_hasDeadDep=false,_cleanups=false,_parent=false
+,_parentSlot=0},EffectMT)if ownerScope then attachToScope(ownerScope,eff)elseif
+activeOwner~=nil then if activeOwner._kind==KIND_SCOPE and activeOwner.
+_destroyed then return DEAD_EFFECT end adopt(eff)end local prevDepth=batchDepth
+batchDepth=prevDepth+1 runEffect(eff)batchDepth=prevDepth if batchDepth==0 and
+pendingLen>0 and not flushing then return eff,drainEffects()end return eff,nil
+end function ScopeMT:Effect(fn:()->(()->())?):any if type(fn)~='function'then
+local message=if self._destroyed then'Fluere: Scope:Effect expects a function'
+else'Fluere.effect expects a function'error(message,2)end if self._destroyed
+then return DEAD_EFFECT end local eff,problem=createEffect(fn,self)if problem
+then error(problem,2)end return eff end function ScopeMT:Destroy()if self.
+_destroyed then return end self._destroyed=true local parent=self._parent if
+parent then detachFromScope(parent,self)end local items=self._items local len=
+self._len self._items=false self._len=0 self._dead=0 if items then for i=len,1,-
+1 do local item=items[i]items[i]=nil if item then if type(item)=='table'and item
+._parent==self then item._parent=false item._parentSlot=0 end invokeCleanupSafe(
+item)end end end end function ScopeMT:IsDestroyed():boolean return self.
+_destroyed end local function createSource(initial:any,equals:any):any return
+setmetatable({_kind=KIND_SOURCE,_flags=FLAG_CLEAN,_value=initial,_version=1,
+_equals=if equals~=nil then equals else false,_subs=false,_subsLen=0,_subIndex=
+false},SourceMT)end function Fluere.source(initial:any,equals:any):any if equals
+~=nil and type(equals)~='function'then error(
+'Fluere.source: equals must be a function or nil',2)end return createSource(
+initial,equals)end function Fluere.signal(initial:any,equals:any):(()->any,(any
+)->())if equals~=nil and type(equals)~='function'then error(
+'Fluere.source: equals must be a function or nil',2)end local src=createSource(
+initial,equals)local function get():any if activeSub~=nil and src._flags==0 then
+trackDep(src)end return src._value end local function set(value:any)local
+problem=write(src,value)if problem then error(problem,2)end end return get,set
+end function Fluere.computed(fn:()->any,equals:any):any if type(fn)~='function'
+then error('Fluere.computed expects a function',2)end if equals~=nil and type(
+equals)~='function'then error(
+'Fluere.computed: equals must be a function or nil',2)end local node=
+setmetatable({_kind=KIND_COMPUTED,_flags=FLAG_DIRTY,_value=nil,_error=false,
+_version=0,_fn=fn,_equals=if equals~=nil then equals else false,_deps=false,
+_depVers=false,_depsLen=0,_hasDeadDep=false,_subs=false,_subsLen=0,_subIndex=
+false,_parent=false,_parentSlot=0},ComputedMT)adopt(node)return node end
+function Fluere.effect(fn:()->(()->())?):any if type(fn)~='function'then error(
+'Fluere.effect expects a function',2)end local eff,problem=createEffect(fn,nil)
+if problem then error(problem,2)end return eff end function Fluere.onCleanup(fn:
+()->())if type(fn)~='function'then error('Fluere.onCleanup expects a function',2
+)end local owner=activeOwner if owner==nil then error(
+'Fluere.onCleanup must be called inside an effect or scope',2)end if owner._kind
+==KIND_EFFECT then if bit32.band(owner._flags,FLAG_DESTROYED)~=0 then
+invokeCleanupSafe(fn)return end local list=owner._cleanups if not list then list
+=table.create(2)owner._cleanups=list end list[#list+1]=fn elseif owner._kind==
+KIND_SCOPE then if owner._destroyed then invokeCleanupSafe(fn)return end
 attachToScope(owner,fn)end end local function finishScope(scope:any,prevOwner:
 any,prevSub:any,prevIdx:number,prevSeen:{[any]:number}?,ok:boolean,...:any):...
 any activeOwner=prevOwner activeSub=prevSub activeTrackIndex=prevIdx activeSeen=
@@ -3537,22 +3596,27 @@ activeSub local prevIdx=activeTrackIndex local prevSeen=activeSeen activeOwner=
 scope activeSub=nil activeTrackIndex=0 activeSeen=nil return finishScope(scope,
 prevOwner,prevSub,prevIdx,prevSeen,pcall(fn,scope))end local function
 finishBatch(prevDepth:number,ok:boolean,...:any):...any batchDepth=prevDepth if
-batchDepth==0 and pendingLen>0 and not flushing then flush()end if not ok then
-error((...),0)end return...end function Fluere.batch(fn:()->...any):...any if
-type(fn)~='function'then error('Fluere.batch expects a function',2)end local
-prevDepth=batchDepth batchDepth=prevDepth+1 return finishBatch(prevDepth,pcall(
-fn))end function Fluere.flush()flush()end local function finishUntrack(prevSub:
-any,prevIdx:number,prevSeen:{[any]:number}?,ok:boolean,...:any):...any activeSub
-=prevSub activeTrackIndex=prevIdx activeSeen=prevSeen if not ok then error((...)
-,0)end return...end function Fluere.untrack(fn:()->...any):...any if type(fn)~=
-'function'then error('Fluere.untrack expects a function',2)end local prevSub=
-activeSub local prevIdx=activeTrackIndex local prevSeen=activeSeen activeSub=nil
-activeTrackIndex=0 activeSeen=nil return finishUntrack(prevSub,prevIdx,prevSeen,
-pcall(fn))end function Fluere.peek(node:any):any return node:Peek()end return(
-Fluere::any)::Fluere__DARKLUA_TYPE_ao end function __DARKLUA_BUNDLE_MODULES.l():
-typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.l if not v then v={c=
-__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.l=v end return v.c end end do local
-function __modImpl()local Fluere=__DARKLUA_BUNDLE_MODULES.l()local _Purgare=
+batchDepth==0 and pendingLen>0 and not flushing then local problem=drainEffects(
+)if problem then error(problem,3)end end if not ok then error((...),0)end return
+...end function Fluere.batch(fn:()->...any):...any if type(fn)~='function'then
+error('Fluere.batch expects a function',2)end local prevDepth=batchDepth
+batchDepth=prevDepth+1 return finishBatch(prevDepth,pcall(fn))end function
+Fluere.flush()local problem=drainEffects()if problem then error(problem,2)end
+end local function finishUntrack(prevSub:any,prevIdx:number,prevSeen:{[any]:
+number}?,ok:boolean,...:any):...any activeSub=prevSub activeTrackIndex=prevIdx
+activeSeen=prevSeen if not ok then error((...),0)end return...end function
+Fluere.untrack(fn:()->...any):...any if type(fn)~='function'then error(
+'Fluere.untrack expects a function',2)end local prevSub=activeSub local prevIdx=
+activeTrackIndex local prevSeen=activeSeen activeSub=nil activeTrackIndex=0
+activeSeen=nil return finishUntrack(prevSub,prevIdx,prevSeen,pcall(fn))end
+function Fluere.peek(node:any):any if node.Peek==ComputedMT.Peek then local
+flags=node._flags if bit32.band(flags,FLAG_EVALUATING+FLAG_DESTROYED)==
+FLAG_EVALUATING then error('Fluere: cyclic dependency detected in computed',2)
+end end return node:Peek()end return(Fluere::any)::Fluere__DARKLUA_TYPE_ao end
+function __DARKLUA_BUNDLE_MODULES.l():typeof(__modImpl())local v=
+__DARKLUA_BUNDLE_MODULES.cache.l if not v then v={c=__modImpl()}
+__DARKLUA_BUNDLE_MODULES.cache.l=v end return v.c end end do local function
+__modImpl()local Fluere=__DARKLUA_BUNDLE_MODULES.l()local _Purgare=
 __DARKLUA_BUNDLE_MODULES.e()local function signal<T>(initial:T):(()->T,(T)->())
 return Fluere.signal(initial)end local function effect(owner:
 Purgare__DARKLUA_TYPE_F,render:()->())if not owner:IsDestroyed()then owner:Add(
@@ -4781,40 +4845,41 @@ portrait=portrait,person=person,info=info})end function __DARKLUA_BUNDLE_MODULES
 .q():typeof(__modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.q if not v then v
 ={c=__modImpl()}__DARKLUA_BUNDLE_MODULES.cache.q=v end return v.c end end do
 local function __modImpl()local bit32_band=bit32.band local bit32_countlz=bit32.
-countlz local bit32_lshift=bit32.lshift local bit32_rshift=bit32.rshift local
-math_ceil=math.ceil local math_clamp=math.clamp local math_floor=math.floor
-local math_huge=math.huge local math_max=math.max local math_min=math.min local
-os_clock=os.clock local table_create=table.create local function isFinite(value:
-any):boolean return type(value)=='number'and value==value and value~=math_huge
-and value~=-math_huge end local function assertNonNegInt(value:any,name:string):
-number if not isFinite(value)or value<0 or value~=math_floor(value)then error(`Volvere: {
-name} must be a non-negative integer, got {tostring(value)}`,3)end return value
-end local function assertPosInt(value:any,name:string):number if not isFinite(
-value)or value<1 or value~=math_floor(value)then error(`Volvere: {name} must be a positive integer, got {
-tostring(value)}`,3)end return value end local function assertFinitePos(value:
-any,name:string):number if not isFinite(value)or value<=0 then error(`Volvere: {
-name} must be a finite positive number, got {tostring(value)}`,3)end return
-value end local function assertFiniteNonNeg(value:any,name:string):number if not
-isFinite(value)or value<0 then error(`Volvere: {name} must be a finite non-negative number, got {
-tostring(value)}`,3)end return value end local function assertFinite(value:any,
-name:string):number if not isFinite(value)then error(`Volvere: {name} must be a finite number, got {
-tostring(value)}`,3)end return value end local function assertIndex(index:any,
-count:number,name:string):number if not isFinite(index)or index<1 or index>count
-or index~=math_floor(index)then error(`Volvere: {name} out of range (expected integer in 1..{
-count}, got {tostring(index)})`,3)end return index end local function
-computeHighestBit(n:number):number if n<=0 then return 0 end return
-bit32_lshift(1,31-bit32_countlz(n))end local function bitPrefixSum(bit:{number},
-index:number):number local sum=0 local i=index while i>0 do sum+=bit[i]i-=
-bit32_band(i,-i)end return sum end local function bitUpperBound(bit:{number},
-count:number,highestBit:number,target:number):number if target<0 then return 0
-end local pos=0 local acc=0 local step=highestBit while step>0 do local nextPos=
-pos+step if nextPos<=count then local candidate=acc+bit[nextPos]if candidate<=
-target then pos=nextPos acc=candidate end end step=bit32_rshift(step,1)end
-return pos end local function bitLowerBound(bit:{number},count:number,highestBit
-:number,target:number):number if target<=0 then return 0 end local pos=0 local
-acc=0 local step=highestBit while step>0 do local nextPos=pos+step if nextPos<=
-count then local candidate=acc+bit[nextPos]if candidate<target then pos=nextPos
-acc=candidate end end step=bit32_rshift(step,1)end return pos end local function
+countlz local bit32_lshift=bit32.lshift local math_ceil=math.ceil local
+math_clamp=math.clamp local math_floor=math.floor local math_huge=math.huge
+local math_max=math.max local math_min=math.min local os_clock=os.clock local
+table_create=table.create local function isFinite(value:any):boolean return
+type(value)=='number'and value==value and value~=math_huge and value~=-math_huge
+end local function checkNonNegInt(value:any,name:string):string?if not isFinite(
+value)or value<0 or value~=math_floor(value)then return`Volvere: {name} must be a non-negative integer, got {
+tostring(value)}`end return nil end local function checkPosInt(value:any,name:
+string):string?if not isFinite(value)or value<1 or value~=math_floor(value)then
+return`Volvere: {name} must be a positive integer, got {tostring(value)}`end
+return nil end local function checkFinitePos(value:any,name:string):string?if
+not isFinite(value)or value<=0 then return`Volvere: {name} must be a finite positive number, got {
+tostring(value)}`end return nil end local function checkFiniteNonNeg(value:any,
+name:string):string?if not isFinite(value)or value<0 then return`Volvere: {name} must be a finite non-negative number, got {
+tostring(value)}`end return nil end local function checkFinite(value:any,name:
+string):string?if not isFinite(value)then return`Volvere: {name} must be a finite number, got {
+tostring(value)}`end return nil end local function checkIndex(index:any,count:
+number,name:string):string?if not isFinite(index)or index<1 or index>count or
+index~=math_floor(index)then return`Volvere: {name} out of range (expected integer in 1..{
+count}, got {tostring(index)})`end return nil end local function checkAlign(
+align:any):string?if align~=nil and align~='start'and align~='center'and align~=
+'end'and align~='nearest'then return`Volvere: invalid align "{tostring(align)}" (expected "start", "center", "end", or "nearest")`
+end return nil end local function computeHighestBit(n:number):number if n<=0
+then return 0 end return bit32_lshift(1,31-bit32_countlz(n))end local function
+bitPrefixSum(bit:{number},index:number):number local sum=0 local i=index while i
+>0 do sum+=bit[i]i-=bit32_band(i,-i)end return sum end local function
+bitUpperBound(bit:{number},count:number,highestBit:number,target:number):number
+if target<0 then return 0 end local pos=0 local acc=0 local step=highestBit
+while step>=1 do local nextPos=pos+step if nextPos<=count then local candidate=
+acc+bit[nextPos]if candidate<=target then pos=nextPos acc=candidate end end step
+*=0.5 end return pos end local function bitLowerBound(bit:{number},count:number,
+highestBit:number,target:number):number if target<=0 then return 0 end local pos
+=0 local acc=0 local step=highestBit while step>=1 do local nextPos=pos+step if
+nextPos<=count then local candidate=acc+bit[nextPos]if candidate<target then pos
+=nextPos acc=candidate end end step*=0.5 end return pos end local function
 buildBit(sizes:{number},count:number,gap:number):({number},number)local bit=
 table_create(count)local total=0 for i=1,count do local effective=sizes[i]+gap
 bit[i]=effective total+=effective end for i=1,count do local parent=i+
@@ -4827,25 +4892,25 @@ itemSize local viewEnd=currentOffset+viewportSize if itemStart<currentOffset and
 itemEnd<=viewEnd then target=itemStart elseif itemEnd>viewEnd and itemStart>=
 currentOffset then target=itemEnd-viewportSize else target=currentOffset end
 elseif align=='start'then target=itemStart elseif align=='end'then target=
-itemStart+itemSize-viewportSize elseif align=='center'then target=itemStart+(
-itemSize-viewportSize)*0.5 else error(`Volvere: invalid align "{tostring(align)}" (expected "start", "center", "end", or "nearest")`
-,3)end return math_clamp(target,0,maxScroll)end local VirtualList={}VirtualList.
-__index=VirtualList function VirtualList:SetCount(count:number)assertNonNegInt(
-count,'count')local oldCount=self._count if count==oldCount then return end
-local bit=self._bit if not bit then self._count=count self._totalSum=count*self.
-_stride return end if count==0 then self._count=0 self._totalSum=0 self.
-_highestBit=0 self._sizes=false self._bit=false return end local sizes=self.
-_sizes if count<oldCount then for i=count+1,oldCount do sizes[i]=nil bit[i]=nil
-end self._count=count self._highestBit=computeHighestBit(count)self._totalSum=
-bitPrefixSum(bit,count)else local itemSize=self._itemSize local stride=self.
-_stride local oldTotal=self._totalSum for i=oldCount+1,count do sizes[i]=
-itemSize local low=bit32_band(i,-i)local left=i-low if left>=oldCount then bit[i
-]=low*stride else bit[i]=(oldTotal-bitPrefixSum(bit,left))+(i-oldCount)*stride
-end end self._count=count self._highestBit=computeHighestBit(count)self.
-_totalSum=oldTotal+(count-oldCount)*stride end end function VirtualList:GetCount
-():number return self._count end function VirtualList:SetItemSize(index:number,
-size:number)local count=self._count assertIndex(index,count,'index')
-assertFiniteNonNeg(size,'size')local bit=self._bit if not bit then local
+itemStart+itemSize-viewportSize else target=itemStart+(itemSize-viewportSize)*
+0.5 end return math_clamp(target,0,maxScroll)end local VirtualList={}VirtualList
+.__index=VirtualList function VirtualList:SetCount(count:number)local err=
+checkNonNegInt(count,'count')if err then error(err,2)end local oldCount=self.
+_count if count==oldCount then return end local bit=self._bit if not bit then
+self._count=count self._totalSum=count*self._stride return end if count==0 then
+self._count=0 self._totalSum=0 self._highestBit=0 self._sizes=false self._bit=
+false return end local sizes=self._sizes if count<oldCount then for i=count+1,
+oldCount do sizes[i]=nil bit[i]=nil end self._count=count self._highestBit=
+computeHighestBit(count)self._totalSum=bitPrefixSum(bit,count)else local
+itemSize=self._itemSize local stride=self._stride local oldTotal=self._totalSum
+for i=oldCount+1,count do sizes[i]=itemSize local low=bit32_band(i,-i)local left
+=i-low if left>=oldCount then bit[i]=low*stride else bit[i]=(oldTotal-
+bitPrefixSum(bit,left))+(i-oldCount)*stride end end self._count=count self.
+_highestBit=computeHighestBit(count)self._totalSum=oldTotal+(count-oldCount)*
+stride end end function VirtualList:GetCount():number return self._count end
+function VirtualList:SetItemSize(index:number,size:number)local count=self.
+_count local err=checkIndex(index,count,'index')or checkFiniteNonNeg(size,'size'
+)if err then error(err,2)end local bit=self._bit if not bit then local
 defaultSize=self._itemSize if size==defaultSize then return end local sizes=
 table_create(count,defaultSize)sizes[index]=size local newBit,total=buildBit(
 sizes,count,self._gap)self._sizes=sizes self._bit=newBit self._totalSum=total
@@ -4863,135 +4928,138 @@ tostring(s)}`,2)end sizes[i]=s local effective=s+gap bit[i]=effective total+=
 effective end for i=1,count do local parent=i+bit32_band(i,-i)if parent<=count
 then bit[parent]+=bit[i]end end self._count=count self._sizes=sizes self._bit=
 bit self._totalSum=total self._highestBit=computeHighestBit(count)end function
-VirtualList:GetItemSize(index:number):number assertIndex(index,self._count,
-'index')local sizes=self._sizes if sizes then return sizes[index]end return self
-._itemSize end function VirtualList:GetOffset(index:number):number assertIndex(
-index,self._count,'index')if index==1 then return 0 end local bit=self._bit if
-not bit then return(index-1)*self._stride end return bitPrefixSum(bit,index-1)
-end function VirtualList:GetTotalSize():number if self._count==0 then return 0
-end local total=self._totalSum-self._gap return if total>0 then total else 0 end
-function VirtualList:IndexAtOffset(offset:number):number assertFinite(offset,
-'offset')local count=self._count if count==0 then return 0 end if offset<=0 then
-return 1 end local totalSize=self._totalSum-self._gap if offset>=totalSize then
-return count end local bit=self._bit if not bit then local idx=math_floor(offset
-/self._stride)+1 return if idx>count then count else idx end local pos=
-bitUpperBound(bit,count,self._highestBit,offset)return if pos>=count then count
-else pos+1 end function VirtualList:Query(scrollOffset:number,viewportSize:
-number,overscan:number?)assertFinite(scrollOffset,'scrollOffset')assertFinite(
-viewportSize,'viewportSize')local over=0 if overscan~=nil then over=
-assertNonNegInt(overscan,'overscan')end local count=self._count local gap=self.
-_gap local totalSize=if count==0 then 0 else math_max(0,self._totalSum-gap)if
-count==0 or viewportSize<=0 then return{firstIndex=1,lastIndex=0,totalSize=
-totalSize,paddingBefore=0,paddingAfter=totalSize,visibleCount=0}end local
-viewStart=scrollOffset local viewEnd=scrollOffset+viewportSize if viewEnd<=0 or
-viewStart>=totalSize then return{firstIndex=1,lastIndex=0,totalSize=totalSize,
-paddingBefore=0,paddingAfter=totalSize,visibleCount=0}end local bit=self._bit
-local rawFirst:number local rawLast:number if not bit then local stride=self.
-_stride rawFirst=if viewStart<=0 then 1 else math_floor((viewStart+gap)/stride)+
-1 rawLast=math_ceil(viewEnd/stride)if rawLast>count then rawLast=count end else
-local highestBit=self._highestBit rawFirst=bitUpperBound(bit,count,highestBit,
-viewStart+gap)+1 rawLast=bitLowerBound(bit,count,highestBit,viewEnd)+1 if
-rawLast>count then rawLast=count end end if rawFirst>rawLast and over==0 then
-return{firstIndex=1,lastIndex=0,totalSize=totalSize,paddingBefore=0,paddingAfter
-=totalSize,visibleCount=0}end local first=rawFirst-over if first<1 then first=1
-end local last=rawLast+over if last>count then last=count end if first>last then
-return{firstIndex=1,lastIndex=0,totalSize=totalSize,paddingBefore=0,paddingAfter
-=totalSize,visibleCount=0}end local paddingBefore:number local paddingAfter:
-number if not bit then local stride=self._stride paddingBefore=(first-1)*stride
-if last==count then paddingAfter=0 else local lastEnd=(last-1)*stride+self.
-_itemSize paddingAfter=math_max(0,totalSize-lastEnd)end else paddingBefore=if
-first==1 then 0 else bitPrefixSum(bit,first-1)if last==count then paddingAfter=0
-else local lastEnd=bitPrefixSum(bit,last)-gap paddingAfter=math_max(0,totalSize-
-lastEnd)end end return{firstIndex=first,lastIndex=last,totalSize=totalSize,
-paddingBefore=paddingBefore,paddingAfter=paddingAfter,visibleCount=last-first+1}
-end function VirtualList:ScrollOffsetFor(index:number,viewportSize:number,
-currentOffset:number,align:string?):number assertFinite(index,'index')
-assertFiniteNonNeg(viewportSize,'viewportSize')assertFinite(currentOffset,
-'currentOffset')local count=self._count if count==0 then if align~=nil and align
-~='start'and align~='center'and align~='end'and align~='nearest'then error(`Volvere: invalid align "{
-tostring(align)}" (expected "start", "center", "end", or "nearest")`,2)end
-return 0 end local clampedIndex=math_clamp(math_floor(index),1,count)local
-totalSize=math_max(0,self._totalSum-self._gap)local itemStart:number local
-itemSize:number local bit=self._bit if not bit then itemStart=(clampedIndex-1)*
-self._stride itemSize=self._itemSize else itemStart=if clampedIndex==1 then 0
-else bitPrefixSum(bit,clampedIndex-1)itemSize=self._sizes[clampedIndex]end
-return computeScrollOffset(itemStart,itemSize,totalSize,viewportSize,
-currentOffset,align)end function VirtualList:AssignSlots(firstIndex:number,
-lastIndex:number,slotCount:number?)assertFinite(firstIndex,'firstIndex')
-assertFinite(lastIndex,'lastIndex')if slotCount~=nil then assertPosInt(slotCount
-,'slotCount')end local count=self._count if count==0 or firstIndex>lastIndex
-then return{}end local first=math_max(1,math_floor(firstIndex))local last=
-math_min(count,math_floor(lastIndex))if first>last then return{}end local needed
-=last-first+1 local capacity=if slotCount~=nil and slotCount>needed then
-slotCount else needed local result=table_create(needed)local bit=self._bit if
-not bit then local itemSize=self._itemSize local stride=self._stride local
-offset=(first-1)*stride for i=first,last do result[i-first+1]={slot=((i-1)%
-capacity)+1,index=i,offset=offset,size=itemSize}offset+=stride end else local
-sizes=self._sizes local gap=self._gap local offset=if first==1 then 0 else
-bitPrefixSum(bit,first-1)for i=first,last do local size=sizes[i]result[i-first+1
-]={slot=((i-1)%capacity)+1,index=i,offset=offset,size=size}offset+=size+gap end
-end return result end local VirtualGrid={}VirtualGrid.__index=VirtualGrid
-function VirtualGrid:SetCount(count:number)self._count=assertNonNegInt(count,
-'count')end function VirtualGrid:GetCount():number return self._count end
-function VirtualGrid:SetViewportWidth(width:number)assertFiniteNonNeg(width,
-'width')local usable=width-2*self._paddingX local cols=math_floor((usable+self.
-_gapX)/(self._itemWidth+self._gapX))self._columns=if cols>1 then cols else 1 end
-function VirtualGrid:GetColumns():number return self._columns end function
-VirtualGrid:GetRowCount():number local count=self._count if count==0 then return
-0 end local columns=self._columns return(count+columns-1)//columns end function
-VirtualGrid:GetTotalHeight():number local count=self._count if count==0 then
-return 0 end local columns=self._columns local rows=(count+columns-1)//columns
-return 2*self._paddingY+rows*(self._itemHeight+self._gapY)-self._gapY end
-function VirtualGrid:GetCellRect(index:number):(number,number,number,number)
-assertIndex(index,self._count,'index')local columns=self._columns local zero=
-index-1 local row=zero//columns local col=zero%columns local itemWidth=self.
-_itemWidth local itemHeight=self._itemHeight local x=self._paddingX+col*(
-itemWidth+self._gapX)local y=self._paddingY+row*(itemHeight+self._gapY)return x,
-y,itemWidth,itemHeight end function VirtualGrid:GetCell(index:number)
-assertIndex(index,self._count,'index')local columns=self._columns local zero=
-index-1 local row=zero//columns local col=zero%columns local itemWidth=self.
-_itemWidth local itemHeight=self._itemHeight return{index=index,row=row+1,column
-=col+1,x=self._paddingX+col*(itemWidth+self._gapX),y=self._paddingY+row*(
-itemHeight+self._gapY),width=itemWidth,height=itemHeight}end function
-VirtualGrid:Query(scrollOffset:number,viewportHeight:number,overscan:number?)
-assertFinite(scrollOffset,'scrollOffset')assertFinite(viewportHeight,
-'viewportHeight')local over=0 if overscan~=nil then over=assertNonNegInt(
-overscan,'overscan')end local count=self._count local columns=self._columns if
-count==0 then return{firstIndex=1,lastIndex=0,firstRow=1,lastRow=0,columns=
-columns,totalHeight=0}end local itemHeight=self._itemHeight local gapY=self.
-_gapY local paddingY=self._paddingY local strideY=itemHeight+gapY local rows=(
-count+columns-1)//columns local contentHeight=rows*strideY-gapY local
-totalHeight=2*paddingY+contentHeight if viewportHeight<=0 then return{firstIndex
-=1,lastIndex=0,firstRow=1,lastRow=0,columns=columns,totalHeight=totalHeight}end
-local localStart=scrollOffset-paddingY local localEnd=scrollOffset+
-viewportHeight-paddingY if localEnd<=0 or localStart>=contentHeight then return{
-firstIndex=1,lastIndex=0,firstRow=1,lastRow=0,columns=columns,totalHeight=
-totalHeight}end local rawFirstRow=if localStart<=0 then 1 else math_floor((
-localStart+gapY)/strideY)+1 local rawLastRow=math_ceil(localEnd/strideY)if
-rawLastRow>rows then rawLastRow=rows end if rawFirstRow>rawLastRow and over==0
+VirtualList:GetItemSize(index:number):number local err=checkIndex(index,self.
+_count,'index')if err then error(err,2)end local sizes=self._sizes if sizes then
+return sizes[index]end return self._itemSize end function VirtualList:GetOffset(
+index:number):number local err=checkIndex(index,self._count,'index')if err then
+error(err,2)end if index==1 then return 0 end local bit=self._bit if not bit
+then return(index-1)*self._stride end return bitPrefixSum(bit,index-1)end
+function VirtualList:GetTotalSize():number if self._count==0 then return 0 end
+local total=self._totalSum-self._gap return if total>0 then total else 0 end
+function VirtualList:IndexAtOffset(offset:number):number local err=checkFinite(
+offset,'offset')if err then error(err,2)end local count=self._count if count==0
+then return 0 end if offset<=0 then return 1 end local totalSize=self._totalSum-
+self._gap if offset>=totalSize then return count end local bit=self._bit if not
+bit then local idx=math_floor(offset/self._stride)+1 return if idx>count then
+count else idx end local pos=bitUpperBound(bit,count,self._highestBit,offset)
+return if pos>=count then count else pos+1 end function VirtualList:Query(
+scrollOffset:number,viewportSize:number,overscan:number?)local err=checkFinite(
+scrollOffset,'scrollOffset')or checkFinite(viewportSize,'viewportSize')if err
+then error(err,2)end local over=0 if overscan~=nil then err=checkNonNegInt(
+overscan,'overscan')if err then error(err,2)end over=overscan end local count=
+self._count local gap=self._gap local totalSize=if count==0 then 0 else
+math_max(0,self._totalSum-gap)if count==0 or viewportSize<=0 then return{
+firstIndex=1,lastIndex=0,totalSize=totalSize,paddingBefore=0,paddingAfter=
+totalSize,visibleCount=0}end local viewStart=scrollOffset local viewEnd=
+scrollOffset+viewportSize if viewEnd<=0 or viewStart>=totalSize then return{
+firstIndex=1,lastIndex=0,totalSize=totalSize,paddingBefore=0,paddingAfter=
+totalSize,visibleCount=0}end local bit=self._bit local rawFirst:number local
+rawLast:number if not bit then local stride=self._stride rawFirst=if viewStart<=
+0 then 1 else math_floor((viewStart+gap)/stride)+1 rawLast=math_ceil(viewEnd/
+stride)if rawLast>count then rawLast=count end else local highestBit=self.
+_highestBit rawFirst=bitUpperBound(bit,count,highestBit,viewStart+gap)+1 rawLast
+=bitLowerBound(bit,count,highestBit,viewEnd)+1 if rawLast>count then rawLast=
+count end end if rawFirst>rawLast and over==0 then return{firstIndex=1,lastIndex
+=0,totalSize=totalSize,paddingBefore=0,paddingAfter=totalSize,visibleCount=0}end
+local first=rawFirst-over if first<1 then first=1 end local last=rawLast+over if
+last>count then last=count end if first>last then return{firstIndex=1,lastIndex=
+0,totalSize=totalSize,paddingBefore=0,paddingAfter=totalSize,visibleCount=0}end
+local paddingBefore:number local paddingAfter:number if not bit then local
+stride=self._stride paddingBefore=(first-1)*stride if last==count then
+paddingAfter=0 else local lastEnd=(last-1)*stride+self._itemSize paddingAfter=
+math_max(0,totalSize-lastEnd)end else paddingBefore=if first==1 then 0 else
+bitPrefixSum(bit,first-1)if last==count then paddingAfter=0 else local lastEnd=
+bitPrefixSum(bit,last)-gap paddingAfter=math_max(0,totalSize-lastEnd)end end
+return{firstIndex=first,lastIndex=last,totalSize=totalSize,paddingBefore=
+paddingBefore,paddingAfter=paddingAfter,visibleCount=last-first+1}end function
+VirtualList:ScrollOffsetFor(index:number,viewportSize:number,currentOffset:
+number,align:string?):number local err=checkFinite(index,'index')or
+checkFiniteNonNeg(viewportSize,'viewportSize')or checkFinite(currentOffset,
+'currentOffset')or checkAlign(align)if err then error(err,2)end local count=self
+._count if count==0 then return 0 end local clampedIndex=math_clamp(math_floor(
+index),1,count)local totalSize=math_max(0,self._totalSum-self._gap)local
+itemStart:number local itemSize:number local bit=self._bit if not bit then
+itemStart=(clampedIndex-1)*self._stride itemSize=self._itemSize else itemStart=
+if clampedIndex==1 then 0 else bitPrefixSum(bit,clampedIndex-1)itemSize=self.
+_sizes[clampedIndex]end return computeScrollOffset(itemStart,itemSize,totalSize,
+viewportSize,currentOffset,align)end function VirtualList:AssignSlots(firstIndex
+:number,lastIndex:number,slotCount:number?)local err=checkFinite(firstIndex,
+'firstIndex')or checkFinite(lastIndex,'lastIndex')if err then error(err,2)end if
+slotCount~=nil then err=checkPosInt(slotCount,'slotCount')if err then error(err,
+2)end end local count=self._count if count==0 or firstIndex>lastIndex then
+return{}end local first=math_max(1,math_floor(firstIndex))local last=math_min(
+count,math_floor(lastIndex))if first>last then return{}end local needed=last-
+first+1 local capacity=if slotCount~=nil and slotCount>needed then slotCount
+else needed local result=table_create(needed)local bit=self._bit if not bit then
+local itemSize=self._itemSize local stride=self._stride local offset=(first-1)*
+stride for i=first,last do result[i-first+1]={slot=((i-1)%capacity)+1,index=i,
+offset=offset,size=itemSize}offset+=stride end else local sizes=self._sizes
+local gap=self._gap local offset=if first==1 then 0 else bitPrefixSum(bit,first-
+1)for i=first,last do local size=sizes[i]result[i-first+1]={slot=((i-1)%capacity
+)+1,index=i,offset=offset,size=size}offset+=size+gap end end return result end
+local VirtualGrid={}VirtualGrid.__index=VirtualGrid function VirtualGrid:
+SetCount(count:number)local err=checkNonNegInt(count,'count')if err then error(
+err,2)end self._count=count end function VirtualGrid:GetCount():number return
+self._count end function VirtualGrid:SetViewportWidth(width:number)local err=
+checkFiniteNonNeg(width,'width')if err then error(err,2)end local usable=width-2
+*self._paddingX local cols=math_floor((usable+self._gapX)/(self._itemWidth+self.
+_gapX))self._columns=if cols>1 then cols else 1 end function VirtualGrid:
+GetColumns():number return self._columns end function VirtualGrid:GetRowCount():
+number local count=self._count if count==0 then return 0 end local columns=self.
+_columns return(count+columns-1)//columns end function VirtualGrid:
+GetTotalHeight():number local count=self._count if count==0 then return 0 end
+local columns=self._columns local rows=(count+columns-1)//columns return 2*self.
+_paddingY+rows*(self._itemHeight+self._gapY)-self._gapY end function VirtualGrid
+:GetCellRect(index:number):(number,number,number,number)local err=checkIndex(
+index,self._count,'index')if err then error(err,2)end local columns=self.
+_columns local zero=index-1 local row=zero//columns local col=zero%columns local
+itemWidth=self._itemWidth local itemHeight=self._itemHeight local x=self.
+_paddingX+col*(itemWidth+self._gapX)local y=self._paddingY+row*(itemHeight+self.
+_gapY)return x,y,itemWidth,itemHeight end function VirtualGrid:GetCell(index:
+number)local err=checkIndex(index,self._count,'index')if err then error(err,2)
+end local columns=self._columns local zero=index-1 local row=zero//columns local
+col=zero%columns local itemWidth=self._itemWidth local itemHeight=self.
+_itemHeight return{index=index,row=row+1,column=col+1,x=self._paddingX+col*(
+itemWidth+self._gapX),y=self._paddingY+row*(itemHeight+self._gapY),width=
+itemWidth,height=itemHeight}end function VirtualGrid:Query(scrollOffset:number,
+viewportHeight:number,overscan:number?)local err=checkFinite(scrollOffset,
+'scrollOffset')or checkFinite(viewportHeight,'viewportHeight')if err then error(
+err,2)end local over=0 if overscan~=nil then err=checkNonNegInt(overscan,
+'overscan')if err then error(err,2)end over=overscan end local count=self._count
+local columns=self._columns if count==0 then return{firstIndex=1,lastIndex=0,
+firstRow=1,lastRow=0,columns=columns,totalHeight=0}end local itemHeight=self.
+_itemHeight local gapY=self._gapY local paddingY=self._paddingY local strideY=
+itemHeight+gapY local rows=(count+columns-1)//columns local contentHeight=rows*
+strideY-gapY local totalHeight=2*paddingY+contentHeight if viewportHeight<=0
 then return{firstIndex=1,lastIndex=0,firstRow=1,lastRow=0,columns=columns,
-totalHeight=totalHeight}end local firstRow=rawFirstRow-over if firstRow<1 then
-firstRow=1 end local lastRow=rawLastRow+over if lastRow>rows then lastRow=rows
-end if firstRow>lastRow then return{firstIndex=1,lastIndex=0,firstRow=1,lastRow=
-0,columns=columns,totalHeight=totalHeight}end local firstIndex=(firstRow-1)*
-columns+1 local lastIndex=lastRow*columns if lastIndex>count then lastIndex=
+totalHeight=totalHeight}end local localStart=scrollOffset-paddingY local
+localEnd=scrollOffset+viewportHeight-paddingY if localEnd<=0 or localStart>=
+contentHeight then return{firstIndex=1,lastIndex=0,firstRow=1,lastRow=0,columns=
+columns,totalHeight=totalHeight}end local rawFirstRow=if localStart<=0 then 1
+else math_floor((localStart+gapY)/strideY)+1 local rawLastRow=math_ceil(localEnd
+/strideY)if rawLastRow>rows then rawLastRow=rows end if rawFirstRow>rawLastRow
+and over==0 then return{firstIndex=1,lastIndex=0,firstRow=1,lastRow=0,columns=
+columns,totalHeight=totalHeight}end local firstRow=rawFirstRow-over if firstRow<
+1 then firstRow=1 end local lastRow=rawLastRow+over if lastRow>rows then lastRow
+=rows end if firstRow>lastRow then return{firstIndex=1,lastIndex=0,firstRow=1,
+lastRow=0,columns=columns,totalHeight=totalHeight}end local firstIndex=(firstRow
+-1)*columns+1 local lastIndex=lastRow*columns if lastIndex>count then lastIndex=
 count end return{firstIndex=firstIndex,lastIndex=lastIndex,firstRow=firstRow,
 lastRow=lastRow,columns=columns,totalHeight=totalHeight}end function VirtualGrid
 :ScrollOffsetFor(index:number,viewportHeight:number,currentOffset:number,align:
-string?):number assertFinite(index,'index')assertFiniteNonNeg(viewportHeight,
-'viewportHeight')assertFinite(currentOffset,'currentOffset')local count=self.
-_count if count==0 then if align~=nil and align~='start'and align~='center'and
-align~='end'and align~='nearest'then error(`Volvere: invalid align "{tostring(
-align)}" (expected "start", "center", "end", or "nearest")`,2)end return 0 end
-local clampedIndex=math_clamp(math_floor(index),1,count)local columns=self.
-_columns local row=(clampedIndex-1)//columns local itemHeight=self._itemHeight
-local gapY=self._gapY local paddingY=self._paddingY local strideY=itemHeight+
-gapY local rows=(count+columns-1)//columns local totalHeight=2*paddingY+rows*
-strideY-gapY local rowStart=paddingY+row*strideY return computeScrollOffset(
-rowStart,itemHeight,totalHeight,viewportHeight,currentOffset,align)end local
-BudgetHandle={}BudgetHandle.__index=BudgetHandle function BudgetHandle:Step(
-budgetSeconds:number?):boolean local limit=self._budget if budgetSeconds~=nil
-then limit=assertFiniteNonNeg(budgetSeconds,'budgetSeconds')end if self.
+string?):number local err=checkFinite(index,'index')or checkFiniteNonNeg(
+viewportHeight,'viewportHeight')or checkFinite(currentOffset,'currentOffset')or
+checkAlign(align)if err then error(err,2)end local count=self._count if count==0
+then return 0 end local clampedIndex=math_clamp(math_floor(index),1,count)local
+columns=self._columns local row=(clampedIndex-1)//columns local itemHeight=self.
+_itemHeight local gapY=self._gapY local paddingY=self._paddingY local strideY=
+itemHeight+gapY local rows=(count+columns-1)//columns local totalHeight=2*
+paddingY+rows*strideY-gapY local rowStart=paddingY+row*strideY return
+computeScrollOffset(rowStart,itemHeight,totalHeight,viewportHeight,currentOffset
+,align)end local BudgetHandle={}BudgetHandle.__index=BudgetHandle function
+BudgetHandle:Step(budgetSeconds:number?):boolean local limit=self._budget if
+budgetSeconds~=nil then local err=checkFiniteNonNeg(budgetSeconds,
+'budgetSeconds')if err then error(err,2)end limit=budgetSeconds end if self.
 _cancelled or self._cursor>=self._count then return true end local count=self.
 _count local work=self._work local start=os_clock()repeat local nextIndex=self.
 _cursor+1 self._cursor=nextIndex work(nextIndex)if self._cancelled or self.
@@ -5001,33 +5069,39 @@ IsDone():boolean return self._cancelled or self._cursor>=self._count end
 function BudgetHandle:GetCursor():number return self._cursor end function
 BudgetHandle:Reset()self._cursor=0 self._cancelled=false end function
 BudgetHandle:Cancel()self._cancelled=true end local Volvere={}Volvere.VERSION=
-'0.1.0'function Volvere.list(options:{count:number?,itemSize:number,gap:number?}
+'0.1.1'function Volvere.list(options:{count:number?,itemSize:number,gap:number?}
 )if type(options)~='table'then error(`Volvere.list: options must be a table, got {
-typeof(options)}`,2)end local itemSize=assertFinitePos(options.itemSize,
-'options.itemSize')local gap=if options.gap~=nil then assertFiniteNonNeg(options
-.gap,'options.gap')else 0 local count=if options.count~=nil then
-assertNonNegInt(options.count,'options.count')else 0 local stride=itemSize+gap
+typeof(options)}`,2)end local err=checkFinitePos(options.itemSize,
+'options.itemSize')or(if options.gap~=nil then checkFiniteNonNeg(options.gap,
+'options.gap')else nil)or(if options.count~=nil then checkNonNegInt(options.
+count,'options.count')else nil)if err then error(err,2)end local itemSize=
+options.itemSize local gap=if options.gap~=nil then options.gap else 0 local
+count=if options.count~=nil then options.count else 0 local stride=itemSize+gap
 return setmetatable({_count=count,_itemSize=itemSize,_gap=gap,_stride=stride,
 _totalSum=count*stride,_highestBit=0,_sizes=false,_bit=false},VirtualList)end
 function Volvere.grid(options:{count:number?,itemWidth:number,itemHeight:number,
 gapX:number?,gapY:number?,paddingX:number?,paddingY:number?})if type(options)~=
 'table'then error(`Volvere.grid: options must be a table, got {typeof(options)}`
-,2)end local itemWidth=assertFinitePos(options.itemWidth,'options.itemWidth')
-local itemHeight=assertFinitePos(options.itemHeight,'options.itemHeight')local
-count=if options.count~=nil then assertNonNegInt(options.count,'options.count')
-else 0 local gapX=if options.gapX~=nil then assertFiniteNonNeg(options.gapX,
-'options.gapX')else 0 local gapY=if options.gapY~=nil then assertFiniteNonNeg(
-options.gapY,'options.gapY')else 0 local paddingX=if options.paddingX~=nil then
-assertFiniteNonNeg(options.paddingX,'options.paddingX')else 0 local paddingY=if
-options.paddingY~=nil then assertFiniteNonNeg(options.paddingY,
-'options.paddingY')else 0 return setmetatable({_count=count,_itemWidth=itemWidth
-,_itemHeight=itemHeight,_gapX=gapX,_gapY=gapY,_paddingX=paddingX,_paddingY=
-paddingY,_columns=1},VirtualGrid)end function Volvere.budget(count:number,
-budgetSeconds:number,workFn:(index:number)->())assertNonNegInt(count,'count')
-assertFiniteNonNeg(budgetSeconds,'budgetSeconds')if type(workFn)~='function'then
-error(`Volvere.budget: workFn must be a function, got {typeof(workFn)}`,2)end
-return setmetatable({_count=count,_budget=budgetSeconds,_work=workFn,_cursor=0,
-_cancelled=false},BudgetHandle)end return(Volvere::any)::
+,2)end local err=checkFinitePos(options.itemWidth,'options.itemWidth')or
+checkFinitePos(options.itemHeight,'options.itemHeight')or(if options.count~=nil
+then checkNonNegInt(options.count,'options.count')else nil)or(if options.gapX~=
+nil then checkFiniteNonNeg(options.gapX,'options.gapX')else nil)or(if options.
+gapY~=nil then checkFiniteNonNeg(options.gapY,'options.gapY')else nil)or(if
+options.paddingX~=nil then checkFiniteNonNeg(options.paddingX,'options.paddingX'
+)else nil)or(if options.paddingY~=nil then checkFiniteNonNeg(options.paddingY,
+'options.paddingY')else nil)if err then error(err,2)end local itemWidth=options.
+itemWidth local itemHeight=options.itemHeight local count=if options.count~=nil
+then options.count else 0 local gapX=if options.gapX~=nil then options.gapX else
+0 local gapY=if options.gapY~=nil then options.gapY else 0 local paddingX=if
+options.paddingX~=nil then options.paddingX else 0 local paddingY=if options.
+paddingY~=nil then options.paddingY else 0 return setmetatable({_count=count,
+_itemWidth=itemWidth,_itemHeight=itemHeight,_gapX=gapX,_gapY=gapY,_paddingX=
+paddingX,_paddingY=paddingY,_columns=1},VirtualGrid)end function Volvere.budget(
+count:number,budgetSeconds:number,workFn:(index:number)->())local err=
+checkNonNegInt(count,'count')or checkFiniteNonNeg(budgetSeconds,'budgetSeconds')
+if err then error(err,2)end if type(workFn)~='function'then error(`Volvere.budget: workFn must be a function, got {
+typeof(workFn)}`,2)end return setmetatable({_count=count,_budget=budgetSeconds,
+_work=workFn,_cursor=0,_cancelled=false},BudgetHandle)end return(Volvere::any)::
 Volvere__DARKLUA_TYPE_aZ end function __DARKLUA_BUNDLE_MODULES.r():typeof(
 __modImpl())local v=__DARKLUA_BUNDLE_MODULES.cache.r if not v then v={c=
 __modImpl()}__DARKLUA_BUNDLE_MODULES.cache.r=v end return v.c end end do local

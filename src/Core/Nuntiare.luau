@@ -420,7 +420,7 @@ end
 -- `_fn`, `_signal`, `_prev` and `_next` to `nil` so nothing is retained.
 function Signal:Connect(fn: (...any) -> ())
 	if type(fn) ~= "function" then
-		error(`Signal: Connect expected function, got {typeof(fn)}`)
+		error(`Signal: Connect expected function, got {typeof(fn)}`, 2)
 	end
 	local seq = self._seq + 1
 	self._seq = seq
@@ -450,7 +450,7 @@ end
 
 function Signal:ConnectAsync(fn: (...any) -> ())
 	if type(fn) ~= "function" then
-		error(`Signal: ConnectAsync expected function, got {typeof(fn)}`)
+		error(`Signal: ConnectAsync expected function, got {typeof(fn)}`, 2)
 	end
 	local seq = self._seq + 1
 	self._seq = seq
@@ -480,7 +480,7 @@ end
 
 function Signal:Once(fn: (...any) -> ())
 	if type(fn) ~= "function" then
-		error(`Signal: Once expected function, got {typeof(fn)}`)
+		error(`Signal: Once expected function, got {typeof(fn)}`, 2)
 	end
 	local seq = self._seq + 1
 	self._seq = seq
@@ -959,9 +959,11 @@ local function deferOwned(...: any)
 		coroutine.resume(scheduler)
 	end
 	local ok, err = coroutine.resume(scheduler, ...)
-	if not ok then
-		error(err, 2)
+	if not ok and coroutine.status(scheduler) == "dead" then
+		-- A failed coroutine can keep the arguments on its error stack.
+		coroutine.close(scheduler)
 	end
+	return ok, err
 end
 
 -- Native deferred Once becomes visibly disconnected as soon as Fire returns.
@@ -1052,12 +1054,15 @@ local function fireDeferred(self: any, ...: any)
 	if not head._next then
 		local mode = head._mode
 		if mode == 0 then
-			deferOwned(deliverSingle, head, ...)
+			local ok, err = deferOwned(deliverSingle, head, ...)
+			if not ok then
+				error(err, 2)
+			end
 		elseif not head._reservedBy then
-			if mode == 2 then
-				deferOwned(deliverSingleOnce, head, ...)
-			else
-				deferOwned(deliverSingleWait, head, ...)
+			local deliver = if mode == 2 then deliverSingleOnce else deliverSingleWait
+			local ok, err = deferOwned(deliver, head, ...)
+			if not ok then
+				error(err, 2)
 			end
 			-- Commit only once scheduling succeeds. task.defer never runs inline.
 			head._reservedBy = self._seq
@@ -1068,10 +1073,16 @@ local function fireDeferred(self: any, ...: any)
 	end
 	local last = self._seq
 	if self._firstUnclaimed then
-		deferOwned(deliverWalk, self, last, last, ...)
+		local ok, err = deferOwned(deliverWalk, self, last, last, ...)
+		if not ok then
+			error(err, 2)
+		end
 		reserveOneShots(self, last)
 	else
-		deferOwned(deliverWalk, self, last, nil, ...)
+		local ok, err = deferOwned(deliverWalk, self, last, nil, ...)
+		if not ok then
+			error(err, 2)
+		end
 	end
 end
 
@@ -1085,7 +1096,12 @@ local function fireDetect(self: any, ...: any)
 		Signal.Fire = if deferred then fireDeferred else fireImmediate
 	end
 	if deferred then
-		fireDeferred(self, ...)
+		-- Under pcall, fireDeferred adds no location of its own, so the error
+		-- can be raised again at this function's caller.
+		local ok, err = pcall(fireDeferred, self, ...)
+		if not ok then
+			error(err, 2)
+		end
 	else
 		fireImmediate(self, ...)
 	end
@@ -1825,12 +1841,12 @@ function Signal._setFireBehavior(behavior: string?)
 		Signal.Fire = fireImmediate
 	elseif behavior == "Deferred" then
 		if taskDefer == nil then
-			error("Signal: Deferred fire needs task.defer")
+			error("Signal: Deferred fire needs task.defer", 2)
 		end
 		deferredFire = true
 		Signal.Fire = fireDeferred
 	else
-		error(`Signal: unknown fire behavior {tostring(behavior)}`)
+		error(`Signal: unknown fire behavior {tostring(behavior)}`, 2)
 	end
 end
 

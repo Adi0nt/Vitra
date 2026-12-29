@@ -129,15 +129,18 @@ local function clamp01(x: number): number
 	return 0
 end
 
+local HEX_NIBBLES = buffer.create(256)
+buffer.fill(HEX_NIBBLES, 0, 255, 256)
+for n = 0, 9 do
+	buffer.writeu8(HEX_NIBBLES, 48 + n, n)
+end
+for n = 0, 5 do
+	buffer.writeu8(HEX_NIBBLES, 65 + n, 10 + n)
+	buffer.writeu8(HEX_NIBBLES, 97 + n, 10 + n)
+end
+
 local function hexNibble(b: number): number
-	if b >= 48 and b <= 57 then
-		return b - 48
-	elseif b >= 65 and b <= 70 then
-		return b - 55
-	elseif b >= 97 and b <= 102 then
-		return b - 87
-	end
-	return -1
+	return buffer.readu8(HEX_NIBBLES, b)
 end
 
 local function parseHex(hex: string): Color3?
@@ -157,7 +160,7 @@ local function parseHex(hex: string): Color3?
 		local g2 = hexNibble(sbyte(hex, offset + 3))
 		local b1 = hexNibble(sbyte(hex, offset + 4))
 		local b2 = hexNibble(sbyte(hex, offset + 5))
-		if r1 < 0 or r2 < 0 or g1 < 0 or g2 < 0 or b1 < 0 or b2 < 0 then
+		if r1 == 255 or r2 == 255 or g1 == 255 or g2 == 255 or b1 == 255 or b2 == 255 then
 			return nil
 		end
 		return color3New((r1 * 16 + r2) / 255, (g1 * 16 + g2) / 255, (b1 * 16 + b2) / 255)
@@ -165,7 +168,7 @@ local function parseHex(hex: string): Color3?
 		local r = hexNibble(sbyte(hex, offset))
 		local g = hexNibble(sbyte(hex, offset + 1))
 		local b = hexNibble(sbyte(hex, offset + 2))
-		if r < 0 or g < 0 or b < 0 then
+		if r == 255 or g == 255 or b == 255 then
 			return nil
 		end
 		return color3New((r * 17) / 255, (g * 17) / 255, (b * 17) / 255)
@@ -448,7 +451,7 @@ local function oklchStopColor(L: number, C: number, dl: number, dm: number, ds: 
 end
 
 local TingereImpl = {}
-TingereImpl.VERSION = "0.1.0"
+TingereImpl.VERSION = "0.1.1"
 
 function TingereImpl.tryFromHex(hex: string): Color3?
 	return parseHex(hex)

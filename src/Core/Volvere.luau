@@ -26,7 +26,6 @@
 local bit32_band = bit32.band
 local bit32_countlz = bit32.countlz
 local bit32_lshift = bit32.lshift
-local bit32_rshift = bit32.rshift
 local math_ceil = math.ceil
 local math_clamp = math.clamp
 local math_floor = math.floor
@@ -40,46 +39,53 @@ local function isFinite(value: any): boolean
 	return type(value) == "number" and value == value and value ~= math_huge and value ~= -math_huge
 end
 
-local function assertNonNegInt(value: any, name: string): number
+local function checkNonNegInt(value: any, name: string): string?
 	if not isFinite(value) or value < 0 or value ~= math_floor(value) then
-		error(`Volvere: {name} must be a non-negative integer, got {tostring(value)}`, 3)
+		return `Volvere: {name} must be a non-negative integer, got {tostring(value)}`
 	end
-	return value
+	return nil
 end
 
-local function assertPosInt(value: any, name: string): number
+local function checkPosInt(value: any, name: string): string?
 	if not isFinite(value) or value < 1 or value ~= math_floor(value) then
-		error(`Volvere: {name} must be a positive integer, got {tostring(value)}`, 3)
+		return `Volvere: {name} must be a positive integer, got {tostring(value)}`
 	end
-	return value
+	return nil
 end
 
-local function assertFinitePos(value: any, name: string): number
+local function checkFinitePos(value: any, name: string): string?
 	if not isFinite(value) or value <= 0 then
-		error(`Volvere: {name} must be a finite positive number, got {tostring(value)}`, 3)
+		return `Volvere: {name} must be a finite positive number, got {tostring(value)}`
 	end
-	return value
+	return nil
 end
 
-local function assertFiniteNonNeg(value: any, name: string): number
+local function checkFiniteNonNeg(value: any, name: string): string?
 	if not isFinite(value) or value < 0 then
-		error(`Volvere: {name} must be a finite non-negative number, got {tostring(value)}`, 3)
+		return `Volvere: {name} must be a finite non-negative number, got {tostring(value)}`
 	end
-	return value
+	return nil
 end
 
-local function assertFinite(value: any, name: string): number
+local function checkFinite(value: any, name: string): string?
 	if not isFinite(value) then
-		error(`Volvere: {name} must be a finite number, got {tostring(value)}`, 3)
+		return `Volvere: {name} must be a finite number, got {tostring(value)}`
 	end
-	return value
+	return nil
 end
 
-local function assertIndex(index: any, count: number, name: string): number
+local function checkIndex(index: any, count: number, name: string): string?
 	if not isFinite(index) or index < 1 or index > count or index ~= math_floor(index) then
-		error(`Volvere: {name} out of range (expected integer in 1..{count}, got {tostring(index)})`, 3)
+		return `Volvere: {name} out of range (expected integer in 1..{count}, got {tostring(index)})`
 	end
-	return index
+	return nil
+end
+
+local function checkAlign(align: any): string?
+	if align ~= nil and align ~= "start" and align ~= "center" and align ~= "end" and align ~= "nearest" then
+		return `Volvere: invalid align "{tostring(align)}" (expected "start", "center", "end", or "nearest")`
+	end
+	return nil
 end
 
 -- Highest power of 2 <= n, or 0 if n <= 0.
@@ -109,7 +115,8 @@ local function bitUpperBound(bit: { number }, count: number, highestBit: number,
 	local pos = 0
 	local acc = 0
 	local step = highestBit
-	while step > 0 do
+	-- Halving a power-of-two double keeps pos and step out of int/float conversions.
+	while step >= 1 do
 		local nextPos = pos + step
 		if nextPos <= count then
 			local candidate = acc + bit[nextPos]
@@ -118,7 +125,7 @@ local function bitUpperBound(bit: { number }, count: number, highestBit: number,
 				acc = candidate
 			end
 		end
-		step = bit32_rshift(step, 1)
+		step *= 0.5
 	end
 	return pos
 end
@@ -131,7 +138,7 @@ local function bitLowerBound(bit: { number }, count: number, highestBit: number,
 	local pos = 0
 	local acc = 0
 	local step = highestBit
-	while step > 0 do
+	while step >= 1 do
 		local nextPos = pos + step
 		if nextPos <= count then
 			local candidate = acc + bit[nextPos]
@@ -140,7 +147,7 @@ local function bitLowerBound(bit: { number }, count: number, highestBit: number,
 				acc = candidate
 			end
 		end
-		step = bit32_rshift(step, 1)
+		step *= 0.5
 	end
 	return pos
 end
@@ -190,10 +197,8 @@ local function computeScrollOffset(
 		target = itemStart
 	elseif align == "end" then
 		target = itemStart + itemSize - viewportSize
-	elseif align == "center" then
-		target = itemStart + (itemSize - viewportSize) * 0.5
 	else
-		error(`Volvere: invalid align "{tostring(align)}" (expected "start", "center", "end", or "nearest")`, 3)
+		target = itemStart + (itemSize - viewportSize) * 0.5
 	end
 	return math_clamp(target, 0, maxScroll)
 end
@@ -206,7 +211,10 @@ local VirtualList = {}
 VirtualList.__index = VirtualList
 
 function VirtualList:SetCount(count: number)
-	assertNonNegInt(count, "count")
+	local err = checkNonNegInt(count, "count")
+	if err then
+		error(err, 2)
+	end
 	local oldCount = self._count
 	if count == oldCount then
 		return
@@ -260,8 +268,10 @@ end
 
 function VirtualList:SetItemSize(index: number, size: number)
 	local count = self._count
-	assertIndex(index, count, "index")
-	assertFiniteNonNeg(size, "size")
+	local err = checkIndex(index, count, "index") or checkFiniteNonNeg(size, "size")
+	if err then
+		error(err, 2)
+	end
 	local bit = self._bit
 	if not bit then
 		local defaultSize = self._itemSize
@@ -333,7 +343,10 @@ function VirtualList:SetItemSizes(sizesInput: { number })
 end
 
 function VirtualList:GetItemSize(index: number): number
-	assertIndex(index, self._count, "index")
+	local err = checkIndex(index, self._count, "index")
+	if err then
+		error(err, 2)
+	end
 	local sizes = self._sizes
 	if sizes then
 		return sizes[index]
@@ -342,7 +355,10 @@ function VirtualList:GetItemSize(index: number): number
 end
 
 function VirtualList:GetOffset(index: number): number
-	assertIndex(index, self._count, "index")
+	local err = checkIndex(index, self._count, "index")
+	if err then
+		error(err, 2)
+	end
 	if index == 1 then
 		return 0
 	end
@@ -362,7 +378,10 @@ function VirtualList:GetTotalSize(): number
 end
 
 function VirtualList:IndexAtOffset(offset: number): number
-	assertFinite(offset, "offset")
+	local err = checkFinite(offset, "offset")
+	if err then
+		error(err, 2)
+	end
 	local count = self._count
 	if count == 0 then
 		return 0
@@ -384,11 +403,17 @@ function VirtualList:IndexAtOffset(offset: number): number
 end
 
 function VirtualList:Query(scrollOffset: number, viewportSize: number, overscan: number?)
-	assertFinite(scrollOffset, "scrollOffset")
-	assertFinite(viewportSize, "viewportSize")
+	local err = checkFinite(scrollOffset, "scrollOffset") or checkFinite(viewportSize, "viewportSize")
+	if err then
+		error(err, 2)
+	end
 	local over = 0
 	if overscan ~= nil then
-		over = assertNonNegInt(overscan, "overscan")
+		err = checkNonNegInt(overscan, "overscan")
+		if err then
+			error(err, 2)
+		end
+		over = overscan
 	end
 	local count = self._count
 	local gap = self._gap
@@ -492,14 +517,15 @@ function VirtualList:Query(scrollOffset: number, viewportSize: number, overscan:
 end
 
 function VirtualList:ScrollOffsetFor(index: number, viewportSize: number, currentOffset: number, align: string?): number
-	assertFinite(index, "index")
-	assertFiniteNonNeg(viewportSize, "viewportSize")
-	assertFinite(currentOffset, "currentOffset")
+	local err = checkFinite(index, "index")
+		or checkFiniteNonNeg(viewportSize, "viewportSize")
+		or checkFinite(currentOffset, "currentOffset")
+		or checkAlign(align)
+	if err then
+		error(err, 2)
+	end
 	local count = self._count
 	if count == 0 then
-		if align ~= nil and align ~= "start" and align ~= "center" and align ~= "end" and align ~= "nearest" then
-			error(`Volvere: invalid align "{tostring(align)}" (expected "start", "center", "end", or "nearest")`, 2)
-		end
 		return 0
 	end
 	local clampedIndex = math_clamp(math_floor(index), 1, count)
@@ -518,10 +544,15 @@ function VirtualList:ScrollOffsetFor(index: number, viewportSize: number, curren
 end
 
 function VirtualList:AssignSlots(firstIndex: number, lastIndex: number, slotCount: number?)
-	assertFinite(firstIndex, "firstIndex")
-	assertFinite(lastIndex, "lastIndex")
+	local err = checkFinite(firstIndex, "firstIndex") or checkFinite(lastIndex, "lastIndex")
+	if err then
+		error(err, 2)
+	end
 	if slotCount ~= nil then
-		assertPosInt(slotCount, "slotCount")
+		err = checkPosInt(slotCount, "slotCount")
+		if err then
+			error(err, 2)
+		end
 	end
 	local count = self._count
 	if count == 0 or firstIndex > lastIndex then
@@ -575,7 +606,11 @@ local VirtualGrid = {}
 VirtualGrid.__index = VirtualGrid
 
 function VirtualGrid:SetCount(count: number)
-	self._count = assertNonNegInt(count, "count")
+	local err = checkNonNegInt(count, "count")
+	if err then
+		error(err, 2)
+	end
+	self._count = count
 end
 
 function VirtualGrid:GetCount(): number
@@ -583,7 +618,10 @@ function VirtualGrid:GetCount(): number
 end
 
 function VirtualGrid:SetViewportWidth(width: number)
-	assertFiniteNonNeg(width, "width")
+	local err = checkFiniteNonNeg(width, "width")
+	if err then
+		error(err, 2)
+	end
 	local usable = width - 2 * self._paddingX
 	local cols = math_floor((usable + self._gapX) / (self._itemWidth + self._gapX))
 	self._columns = if cols > 1 then cols else 1
@@ -613,7 +651,10 @@ function VirtualGrid:GetTotalHeight(): number
 end
 
 function VirtualGrid:GetCellRect(index: number): (number, number, number, number)
-	assertIndex(index, self._count, "index")
+	local err = checkIndex(index, self._count, "index")
+	if err then
+		error(err, 2)
+	end
 	local columns = self._columns
 	local zero = index - 1
 	local row = zero // columns
@@ -626,7 +667,10 @@ function VirtualGrid:GetCellRect(index: number): (number, number, number, number
 end
 
 function VirtualGrid:GetCell(index: number)
-	assertIndex(index, self._count, "index")
+	local err = checkIndex(index, self._count, "index")
+	if err then
+		error(err, 2)
+	end
 	local columns = self._columns
 	local zero = index - 1
 	local row = zero // columns
@@ -645,11 +689,17 @@ function VirtualGrid:GetCell(index: number)
 end
 
 function VirtualGrid:Query(scrollOffset: number, viewportHeight: number, overscan: number?)
-	assertFinite(scrollOffset, "scrollOffset")
-	assertFinite(viewportHeight, "viewportHeight")
+	local err = checkFinite(scrollOffset, "scrollOffset") or checkFinite(viewportHeight, "viewportHeight")
+	if err then
+		error(err, 2)
+	end
 	local over = 0
 	if overscan ~= nil then
-		over = assertNonNegInt(overscan, "overscan")
+		err = checkNonNegInt(overscan, "overscan")
+		if err then
+			error(err, 2)
+		end
+		over = overscan
 	end
 	local count = self._count
 	local columns = self._columns
@@ -746,14 +796,15 @@ function VirtualGrid:ScrollOffsetFor(
 	currentOffset: number,
 	align: string?
 ): number
-	assertFinite(index, "index")
-	assertFiniteNonNeg(viewportHeight, "viewportHeight")
-	assertFinite(currentOffset, "currentOffset")
+	local err = checkFinite(index, "index")
+		or checkFiniteNonNeg(viewportHeight, "viewportHeight")
+		or checkFinite(currentOffset, "currentOffset")
+		or checkAlign(align)
+	if err then
+		error(err, 2)
+	end
 	local count = self._count
 	if count == 0 then
-		if align ~= nil and align ~= "start" and align ~= "center" and align ~= "end" and align ~= "nearest" then
-			error(`Volvere: invalid align "{tostring(align)}" (expected "start", "center", "end", or "nearest")`, 2)
-		end
 		return 0
 	end
 	local clampedIndex = math_clamp(math_floor(index), 1, count)
@@ -779,7 +830,11 @@ BudgetHandle.__index = BudgetHandle
 function BudgetHandle:Step(budgetSeconds: number?): boolean
 	local limit = self._budget
 	if budgetSeconds ~= nil then
-		limit = assertFiniteNonNeg(budgetSeconds, "budgetSeconds")
+		local err = checkFiniteNonNeg(budgetSeconds, "budgetSeconds")
+		if err then
+			error(err, 2)
+		end
+		limit = budgetSeconds
 	end
 	if self._cancelled or self._cursor >= self._count then
 		return true
@@ -820,15 +875,21 @@ end
 --------------------------------------------------------------------------------
 
 local Volvere = {}
-Volvere.VERSION = "0.1.0"
+Volvere.VERSION = "0.1.1"
 
 function Volvere.list(options: { count: number?, itemSize: number, gap: number? })
 	if type(options) ~= "table" then
 		error(`Volvere.list: options must be a table, got {typeof(options)}`, 2)
 	end
-	local itemSize = assertFinitePos(options.itemSize, "options.itemSize")
-	local gap = if options.gap ~= nil then assertFiniteNonNeg(options.gap, "options.gap") else 0
-	local count = if options.count ~= nil then assertNonNegInt(options.count, "options.count") else 0
+	local err = checkFinitePos(options.itemSize, "options.itemSize")
+		or (if options.gap ~= nil then checkFiniteNonNeg(options.gap, "options.gap") else nil)
+		or (if options.count ~= nil then checkNonNegInt(options.count, "options.count") else nil)
+	if err then
+		error(err, 2)
+	end
+	local itemSize = options.itemSize
+	local gap = if options.gap ~= nil then options.gap else 0
+	local count = if options.count ~= nil then options.count else 0
 	local stride = itemSize + gap
 	return setmetatable({
 		_count = count,
@@ -854,13 +915,23 @@ function Volvere.grid(options: {
 	if type(options) ~= "table" then
 		error(`Volvere.grid: options must be a table, got {typeof(options)}`, 2)
 	end
-	local itemWidth = assertFinitePos(options.itemWidth, "options.itemWidth")
-	local itemHeight = assertFinitePos(options.itemHeight, "options.itemHeight")
-	local count = if options.count ~= nil then assertNonNegInt(options.count, "options.count") else 0
-	local gapX = if options.gapX ~= nil then assertFiniteNonNeg(options.gapX, "options.gapX") else 0
-	local gapY = if options.gapY ~= nil then assertFiniteNonNeg(options.gapY, "options.gapY") else 0
-	local paddingX = if options.paddingX ~= nil then assertFiniteNonNeg(options.paddingX, "options.paddingX") else 0
-	local paddingY = if options.paddingY ~= nil then assertFiniteNonNeg(options.paddingY, "options.paddingY") else 0
+	local err = checkFinitePos(options.itemWidth, "options.itemWidth")
+		or checkFinitePos(options.itemHeight, "options.itemHeight")
+		or (if options.count ~= nil then checkNonNegInt(options.count, "options.count") else nil)
+		or (if options.gapX ~= nil then checkFiniteNonNeg(options.gapX, "options.gapX") else nil)
+		or (if options.gapY ~= nil then checkFiniteNonNeg(options.gapY, "options.gapY") else nil)
+		or (if options.paddingX ~= nil then checkFiniteNonNeg(options.paddingX, "options.paddingX") else nil)
+		or (if options.paddingY ~= nil then checkFiniteNonNeg(options.paddingY, "options.paddingY") else nil)
+	if err then
+		error(err, 2)
+	end
+	local itemWidth = options.itemWidth
+	local itemHeight = options.itemHeight
+	local count = if options.count ~= nil then options.count else 0
+	local gapX = if options.gapX ~= nil then options.gapX else 0
+	local gapY = if options.gapY ~= nil then options.gapY else 0
+	local paddingX = if options.paddingX ~= nil then options.paddingX else 0
+	local paddingY = if options.paddingY ~= nil then options.paddingY else 0
 	return setmetatable({
 		_count = count,
 		_itemWidth = itemWidth,
@@ -874,8 +945,10 @@ function Volvere.grid(options: {
 end
 
 function Volvere.budget(count: number, budgetSeconds: number, workFn: (index: number) -> ())
-	assertNonNegInt(count, "count")
-	assertFiniteNonNeg(budgetSeconds, "budgetSeconds")
+	local err = checkNonNegInt(count, "count") or checkFiniteNonNeg(budgetSeconds, "budgetSeconds")
+	if err then
+		error(err, 2)
+	end
 	if type(workFn) ~= "function" then
 		error(`Volvere.budget: workFn must be a function, got {typeof(workFn)}`, 2)
 	end
