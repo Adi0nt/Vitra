@@ -82,7 +82,7 @@ local objects: any = setmetatable({}, {
 		return nil
 	end,
 })
-local tweenCount = 0
+local tweenCount, tweenStep = 0, 1e9
 local function instance(class: string): any
 	liveObjects += 1
 	local object: any = {
@@ -254,7 +254,7 @@ do
 	movere.tween = function(options)
 		tweenCount += 1
 		local track = tween(options)
-		movere.step(1e9)
+		movere.step(tweenStep)
 		return track
 	end
 end
@@ -1668,6 +1668,12 @@ do
 	assert(check:GetValue() and changes == 1)
 	local radios = section:AddRadioButtons({ Title = "Mode", Values = { "One", "Two" } })
 	assert(radios:GetValue() == "One" and not objects.RadioDot.Visible)
+	-- Holding an empty button shows a small dot, and leaving takes it back.
+	objects.Radio_Two.MouseEnter.fire()
+	objects.Radio_Two.MouseButton1Down.fire()
+	assert(objects.RadioDot.Visible and objects.RadioDot.Size.X.Offset == 10)
+	objects.Radio_Two.MouseLeave.fire()
+	assert(not objects.RadioDot.Visible and radios:GetValue() == "One")
 	objects.Radio_Two.Activated.fire()
 	radios:SetValue("Unknown")
 	assert(radios:GetValue() == "Two" and objects.RadioDot.Visible)
@@ -1702,8 +1708,29 @@ do
 	local rating = section:AddRatingControl({ Title = "Stars" })
 	objects.Star5.MouseEnter.fire()
 	assert(objects.Glyph.Visible and rating:GetValue() == 0)
-	objects.Star5.MouseLeave.fire()
-	assert(not objects.Glyph.Visible)
+	-- The star under the pointer is the largest, and all of them rest at 16px.
+	local star = objects.Star5
+	star.AbsoluteSize = rb.Vector2.new(24, 32)
+	star.MouseMoved.fire(12, 0)
+	assert(objects.Glyph.Size.X.Offset == 26, objects.Glyph.Size.X.Offset)
+	-- Crossing to another star does not fall back to the rest state in between.
+	star.MouseLeave.fire()
+	objects.Star4.MouseEnter.fire()
+	local function resets(): number
+		local count = 0
+		for token in table.clone(timers) do
+			if token.seconds == 0.05 then
+				timers[token] = nil
+				token.run()
+				count += 1
+			end
+		end
+		return count
+	end
+	assert(resets() == 0 and objects.Glyph.Size.X.Offset == 26)
+	objects.Star4.MouseLeave.fire()
+	assert(resets() == 1)
+	assert(not objects.Glyph.Visible and objects.Glyph.Size.X.Offset == 16)
 	objects.Star4.Activated.fire()
 	assert(rating:GetValue() == 4)
 	objects.Star4.Activated.fire()
@@ -2151,10 +2178,10 @@ do
 	objects.NextPage.Activated.fire()
 	objects.Pip_3.Activated.fire()
 	assert(pager:GetValue() == 3 and pagerChanges == 2 and not objects.NextPage.Interactable)
-	-- The last pip is current: neutral ink, not accent, and it brightens on hover like the rest.
-	assert(objects.Dot.BackgroundColor3 == core.Theme.Dark.TextSecondary)
+	-- The last pip is current: larger in the same neutral ink, and it brightens on hover like the rest.
+	assert(objects.Dot.Size.X.Offset == 6 and objects.Dot.BackgroundColor3 == core.Theme.Dark.StrokeStrong)
 	pager:SetValue(1)
-	assert(objects.Dot.BackgroundColor3 == core.Theme.Dark.StrokeStrong)
+	assert(objects.Dot.Size.X.Offset == 4 and objects.Dot.BackgroundColor3 == core.Theme.Dark.StrokeStrong)
 	objects.Pip_3.MouseEnter.fire()
 	assert(objects.Dot.BackgroundColor3 == core.Theme.Dark.TextSecondary)
 	objects.Pip_3.MouseLeave.fire()
@@ -2661,6 +2688,32 @@ assert(not pcall(function()
 end))
 w:Destroy()
 assert(shell.disposed and input.InputChanged.empty() and input.InputEnded.empty() and input.WindowFocusReleased.empty())
+do
+	-- Look at animations partway through instead of at their end.
+	local win = Window.new({ Parent = {}, Title = "Motion", Scale = 1 })
+	win.Navigation.AbsoluteSize = rb.Vector2.new(200, 560)
+	win.Navigation.Changed.fire()
+	win:AddTab({ Title = "Upper" })
+	local lower = win:AddTab({ Title = "Lower" })
+	objects.Lower.AbsolutePosition = rb.Vector2.new(0, 40)
+	-- After 200ms the indicator reaches both items. It then lets go of the old one.
+	tweenStep = 0.2
+	lower:Select()
+	assert(objects.Indicator.Size.Y.Offset == 56, objects.Indicator.Size.Y.Offset)
+	assert(objects.Indicator.Position.Y.Offset == 38, objects.Indicator.Position.Y.Offset)
+	core.Movere.step(1)
+	assert(objects.Indicator.Size.Y.Offset == 16 and objects.Indicator.Position.Y.Offset == 58)
+	-- A menu opens from half its height and clips its items until it is done.
+	tweenStep = 0
+	local menu = win:MenuFlyout({ Position = rb.Vector2.new(20, 20), Items = { { Title = "One" }, { Title = "Two" } } })
+	local panel, inner = objects.Flyout, objects.Inner
+	assert(panel.ClipsDescendants and panel.Size.Y.Offset == 34 and inner.Position.Y.Offset == 4 - 34)
+	core.Movere.step(1)
+	assert(not panel.ClipsDescendants and panel.Size.Y.Offset == 68 and inner.Position.Y.Offset == 4)
+	tweenStep = 1e9
+	menu:Destroy()
+	win:Destroy()
+end
 local topWindow = Window.new({ Parent = {}, Title = "Navigation", NavigationMode = "Top" })
 topWindow:AddTab({ Title = "Home" })
 local settings = topWindow:AddTab({ Title = "Settings", Footer = true })
@@ -4717,7 +4770,9 @@ do
 	})
 	local shell = objects.Window
 	assert(shell.BackgroundTransparency > 0 and win:GetAppearance().GlassBlur == true)
-	assert(objects.Title.Text == "Monsoon" and objects.Subtitle.Text == "dev" and objects.CaptionDivider)
+	assert(objects.Title.Text == "Monsoon" and objects.Subtitle.Text == "dev")
+	-- Only 8px separates the subtitle from the title, as in WinUI's TitleBar.
+	assert(objects.Subtitle.Position.X.Offset == objects.Title.Position.X.Offset + 48 + 2 + 8)
 	win.Navigation.AbsoluteSize = rb.Vector2.new(200, 560)
 	win.Navigation.Changed.fire()
 	win:AddTab({ Title = "Home", Icon = "home" })
@@ -4931,6 +4986,10 @@ do
 		button.Activated.fire()
 		assert(boost:IsOn() and state.Text == "On" and fill.BackgroundColor3 == dark.AccentFillDefault)
 		assert(track.BackgroundColor3 == dark.SliderTrack and dot.BackgroundColor3 == dark.AccentFillDefault)
+		drag.MouseEnter.fire()
+		assert(fill.BackgroundColor3 == dark.AccentFillHover and dot.BackgroundColor3 == dark.AccentFillHover)
+		drag.MouseLeave.fire()
+		assert(fill.BackgroundColor3 == dark.AccentFillDefault and dot.Size.X.Offset == 10)
 		boost:SetOn(true)
 		boost:SetOn(false)
 		assert(#log == 3 and log[1] == 10 and log[2] == true and log[3] == false)

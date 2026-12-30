@@ -22,8 +22,8 @@ concurrency:
 
 env:
   # Keep in sync with rokit.toml and the release archive checksum.
-  LUNE_VERSION: '0.11.1'
-  LUNE_SHA256: '39859282ce677fce19e6eb45c37596a90a25c324c95b4e7e02d428b6cae294a1'
+  LUNE_VERSION: '0.11.2'
+  LUNE_SHA256: '319d7ffaca3a0c18ce3bea918f05a9c4d92baec66b9dde4b497d528bdead6b7e'
 
 jobs:
   build:

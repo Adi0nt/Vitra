@@ -155,7 +155,7 @@ export type Premere = {
 }
 
 local Premere = {}
-Premere.VERSION = "0.1.1"
+Premere.VERSION = "0.1.4"
 
 local MOD_CTRL = 1
 local MOD_SHIFT = 2
@@ -247,7 +247,6 @@ local UIT_MOUSE3: Enum.UserInputType?
 local UIT_MOUSEMOVE: Enum.UserInputType?
 local UIT_TOUCH: Enum.UserInputType?
 
-local MODIFIER_OF_KEY: { [number]: number } = {}
 local KEY_BY_LOWER: { [string]: Enum.KeyCode } = {}
 local CANONICAL_KEY_NAME: { [number]: string } = {}
 
@@ -272,7 +271,10 @@ do
 	for _, item in Enum.KeyCode:GetEnumItems() do
 		local name = item.Name
 		keyByName[name] = item
-		if name ~= "Unknown" then
+		-- An unidentified key. Roblox renamed it from Unknown to None, so go by its value.
+		if item.Value == 0 then
+			KC_UNKNOWN = item
+		else
 			KEY_BY_LOWER[string.lower(name)] = item
 		end
 	end
@@ -288,7 +290,6 @@ do
 	KC_LSUPER = keyByName.LeftSuper
 	KC_RSUPER = keyByName.RightSuper
 	KC_ESCAPE = keyByName.Escape
-	KC_UNKNOWN = keyByName.Unknown
 
 	local uitByName: { [string]: Enum.UserInputType } = {}
 	for _, item in Enum.UserInputType:GetEnumItems() do
@@ -301,23 +302,6 @@ do
 	UIT_MOUSE3 = uitByName.MouseButton3
 	UIT_MOUSEMOVE = uitByName.MouseMovement
 	UIT_TOUCH = uitByName.Touch
-
-	-- The modifier each physical modifier key holds down, by KeyCode value.
-	local function bindMod(item: Enum.KeyCode?, mask: number)
-		if item ~= nil then
-			MODIFIER_OF_KEY[item.Value] = mask
-		end
-	end
-	bindMod(KC_LCTRL, MOD_CTRL)
-	bindMod(KC_RCTRL, MOD_CTRL)
-	bindMod(KC_LSHIFT, MOD_SHIFT)
-	bindMod(KC_RSHIFT, MOD_SHIFT)
-	bindMod(KC_LALT, MOD_ALT)
-	bindMod(KC_RALT, MOD_ALT)
-	bindMod(KC_LMETA, MOD_META)
-	bindMod(KC_RMETA, MOD_META)
-	bindMod(KC_LSUPER, MOD_META)
-	bindMod(KC_RSUPER, MOD_META)
 
 	-- Compact pair strings keep [top level] small and avoid dozens of inlined pcall closures.
 	local keyAliasSpec =
@@ -533,26 +517,33 @@ Premere.matchesChord = matchesChord
 -- Priority action router
 -- ============================================================================
 
-local function readModifiersMask(input: any): number
-	local isKeyDown = input.IsKeyDown
-	if type(isKeyDown) ~= "function" then
+local function isHeld(input: any, key: Enum.KeyCode?, pressed: Enum.KeyCode): boolean
+	-- Comparing two keys is slow, so do it only for a key that is down.
+	return key ~= nil and input:IsKeyDown(key) and key ~= pressed
+end
+
+-- The modifiers held besides `pressed`. A modifier key is already down when its own press
+-- arrives. Not counting it lets a chord such as "LeftShift" or "Ctrl+LeftShift" match,
+-- while the other Shift key still counts.
+local function readModifiersMask(input: any, pressed: Enum.KeyCode): number
+	if type(input.IsKeyDown) ~= "function" then
 		return 0
 	end
 	local mask = 0
-	if (KC_LCTRL ~= nil and isKeyDown(input, KC_LCTRL)) or (KC_RCTRL ~= nil and isKeyDown(input, KC_RCTRL)) then
+	if isHeld(input, KC_LCTRL, pressed) or isHeld(input, KC_RCTRL, pressed) then
 		mask += MOD_CTRL
 	end
-	if (KC_LSHIFT ~= nil and isKeyDown(input, KC_LSHIFT)) or (KC_RSHIFT ~= nil and isKeyDown(input, KC_RSHIFT)) then
+	if isHeld(input, KC_LSHIFT, pressed) or isHeld(input, KC_RSHIFT, pressed) then
 		mask += MOD_SHIFT
 	end
-	if (KC_LALT ~= nil and isKeyDown(input, KC_LALT)) or (KC_RALT ~= nil and isKeyDown(input, KC_RALT)) then
+	if isHeld(input, KC_LALT, pressed) or isHeld(input, KC_RALT, pressed) then
 		mask += MOD_ALT
 	end
 	if
-		(KC_LMETA ~= nil and isKeyDown(input, KC_LMETA))
-		or (KC_RMETA ~= nil and isKeyDown(input, KC_RMETA))
-		or (KC_LSUPER ~= nil and isKeyDown(input, KC_LSUPER))
-		or (KC_RSUPER ~= nil and isKeyDown(input, KC_RSUPER))
+		isHeld(input, KC_LMETA, pressed)
+		or isHeld(input, KC_RMETA, pressed)
+		or isHeld(input, KC_LSUPER, pressed)
+		or isHeld(input, KC_RSUPER, pressed)
 	then
 		mask += MOD_META
 	end
@@ -646,7 +637,19 @@ local function dispatchRouter(
 						end
 						allowed = ok and (if res then true else false)
 						if not b._alive then
-							-- Predicate destroyed this binding; bucket shifted down.
+							-- The predicate destroyed this binding, and perhaps others ahead of
+							-- it. Go on with the first one that ranked below it.
+							i = 1
+							while i <= #bucket do
+								local other = bucket[i]
+								if
+									other._priority < b._priority
+									or (other._priority == b._priority and other._order < b._order)
+								then
+									break
+								end
+								i += 1
+							end
 							continue
 						end
 						-- It may have added or destroyed others ahead of this one.
@@ -685,13 +688,7 @@ local function ensureRouterConnected(self: any): string?
 		if keyCode == nil or self._byKey[keyCode.Value] == nil then
 			return
 		end
-		local modMask = readModifiersMask(input)
-		-- A modifier key is already down when its own press arrives. Not counting it
-		-- lets a chord such as "LeftShift" or "Ctrl+LeftShift" match.
-		local own = MODIFIER_OF_KEY[keyCode.Value]
-		if own ~= nil then
-			modMask = bit32.band(modMask, bit32.bnot(own))
-		end
+		local modMask = readModifiersMask(input, keyCode)
 		local inTextBox = false
 		local getFocused = input.GetFocusedTextBox
 		if type(getFocused) == "function" then
@@ -737,7 +734,7 @@ function RouterMT:Bind(chord: string | ParsedChord, callback: () -> (), options:
 
 	if opts ~= nil then
 		if opts.priority ~= nil then
-			if type(opts.priority) ~= "number" or opts.priority ~= opts.priority then
+			if type(opts.priority) ~= "number" or not (math.abs(opts.priority) < math.huge) then
 				error("Premere: Bind options.priority must be a finite number", 2)
 			end
 			priority = opts.priority

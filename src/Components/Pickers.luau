@@ -80,10 +80,10 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 	prev.Position = UDim2.new(1, -68, 0, 0)
 	nextMonth.Position = UDim2.new(1, -32, 0, 0)
 	local function ink(p: typeof(Theme.Dark)): Color3
-		return p.TextSecondary
+		return p.StrokeStrong
 	end
-	UI.glyph(pop, prev, "up", 10, 10, ink, 12)
-	UI.glyph(pop, nextMonth, "down", 10, 10, ink, 12)
+	UI.caret(pop, prev, "caretUp", ink)
+	UI.caret(pop, nextMonth, "caretDown", ink)
 	UI.tooltip(pop, prev, "Previous month")
 	UI.tooltip(pop, nextMonth, "Next month")
 	hairlineRule(pop, pop.host, "CalendarRule", UDim2.fromOffset(0, 38), UDim2.new(1, 0, 0, 1))
@@ -112,6 +112,7 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 	type Cell = { button: TextButton, stroke: UIStroke, iso: string, inMonth: boolean }
 	local cells: { Cell } = {}
 	local hovered: number? = nil
+	local held: number? = nil
 	-- Today selected is a filled circle with a second ring just inside its edge.
 	local ring = UI.frame(pop, grid, "TodayRing", UDim2.fromOffset(30, 30))
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -128,24 +129,33 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 		local p = UI.palette(pop)
 		local chosen = cell.iso == current
 		local isToday = cell.iso == today
-		local hot = hovered == index
+		local down = held == index
+		local hot = hovered == index or down
 		-- WinUI fills today and outlines the selected day.
 		if isToday then
 			cell.button.BackgroundTransparency = 0
-			cell.button.BackgroundColor3 = if hot then p.AccentFillHover else p.AccentFillDefault
+			cell.button.BackgroundColor3 = if down
+				then p.AccentFillPressed
+				elseif hot then p.AccentFillHover
+				else p.AccentFillDefault
 			cell.button.TextColor3 = p.TextOnAccent
 			ringStroke.Color = p.TextOnAccent
 			ring.Position = cell.button.Position
 			ring.Visible = chosen
 		else
-			cell.button.BackgroundTransparency = if hot then p.SubtleFillHoverTransparency else 1
-			cell.button.BackgroundColor3 = p.SubtleFillHover
+			cell.button.BackgroundTransparency = if down
+				then p.SubtleFillPressedTransparency
+				elseif hot then p.SubtleFillHoverTransparency
+				else 1
+			cell.button.BackgroundColor3 = if down then p.SubtleFillPressed else p.SubtleFillHover
+			-- Days of other months are quieter until the pointer reaches them.
 			cell.button.TextColor3 = if chosen
-				then p.AccentText
-				elseif cell.inMonth then p.TextPrimary
+				then (if down then p.AccentTextPressed else p.AccentText)
+				elseif down then (if cell.inMonth then p.TextSecondary else p.TextTertiary)
+				elseif cell.inMonth or hot then p.TextPrimary
 				else p.TextSecondary
 		end
-		cell.stroke.Color = p.AccentFillDefault
+		cell.stroke.Color = if hot then p.AccentFillHover else p.AccentFillDefault
 		cell.stroke.Transparency = if chosen and not isToday then 0 else 1
 	end
 	local compactMonth = false
@@ -220,6 +230,17 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 			if hovered == index then
 				hovered = nil
 			end
+			if held == index then
+				held = nil
+			end
+			paintCell(index)
+		end)
+		pop.owner:Connect(b.MouseButton1Down, function()
+			held = index
+			paintCell(index)
+		end)
+		pop.owner:Connect(b.MouseButton1Up, function()
+			held = nil
 			paintCell(index)
 		end)
 		pop.owner:Connect(b.Activated, function()
@@ -233,7 +254,7 @@ local function calendar(pop: UI.Scope, current: string, commit: (string) -> ())
 		local n = math.clamp((year - 1900) * 12 + month - 1 + delta, 0, 201 * 12 - 1)
 		month = n % 12 + 1
 		year = 1900 + math.floor(n / 12)
-		hovered = nil
+		hovered, held = nil, nil
 		render()
 		grid.Position = UDim2.fromOffset(0, delta * 7)
 		slide({ Position = UDim2.new() }, Theme.Motion.Slide)

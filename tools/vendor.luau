@@ -10,13 +10,13 @@ local serde = require("@lune/serde")
 local task = require("@lune/task")
 
 local PINS = {
-	{ name = "Purgare", ref = "v0.1.1", sha256 = "eab05e08b025d412ac54e6369e94760f21d76ba21aec478d1135ba0c85c426d7" },
-	{ name = "Nuntiare", ref = "v0.3.1", sha256 = "574e4fb66bd307b76dd3caad6889d31b7485cd480d9511ef68eb26b8d0279cc3" },
-	{ name = "Fluere", ref = "v0.1.1", sha256 = "86c3b908805c80753684b7820837eb20603c571c03d654f9e208e425e16c1533" },
-	{ name = "Movere", ref = "v0.1.2", sha256 = "4ca239f443695454dd36e9f1a6c919223f28d5513b7961d0ebe842fd1a2b5460" },
-	{ name = "Premere", ref = "v0.1.1", sha256 = "ec003870bf6cf4c61a85bb5f7cbfe20af1c342365af42f1b72f9ed782f4ae27e" },
-	{ name = "Volvere", ref = "v0.1.1", sha256 = "4feda0b84507383de7e9cc38bc3c4d7a8434fab96ceb46d82d7cec10216ca1af" },
-	{ name = "Tingere", ref = "v0.1.1", sha256 = "9c002022a3508c407efe4dddeff1c9942ac02f806aed5307f1316fd68b7274a1" },
+	{ name = "Purgare", ref = "v0.1.2", sha256 = "96fe5c307540dc00ea302d9856b037fd6c9c46bc4793757b088d616fed70e74b" },
+	{ name = "Nuntiare", ref = "v0.3.2", sha256 = "2006310405cb5e677ef4ddbc12081ccb9b68e421112fde63e468373a38479f3b" },
+	{ name = "Fluere", ref = "v0.1.2", sha256 = "e6e6128a5cc66f5cdc86a43def4349dccbc2da495ebc50dafcfe2261a665fd0d" },
+	{ name = "Movere", ref = "v0.1.3", sha256 = "99ce4c14592df0becae140a3d6b7dcf4e5d7c140e92585e02c322b9748d0dbf8" },
+	{ name = "Premere", ref = "v0.1.4", sha256 = "10e8098d6c896006b3f950f1eea7cc281554794223770c5a5e0bcdbfd38ae1e8" },
+	{ name = "Volvere", ref = "v0.1.2", sha256 = "07ef7d33bea8916596e9378469e30a7ba00bbb61ef0151a3d615dafc9822ed5b" },
+	{ name = "Tingere", ref = "v0.1.2", sha256 = "02849b265476ec49783a7e54e8303e8462f639183950e5a05cdaceddbc9ac0ba" },
 }
 
 local function normalized(source: string): string

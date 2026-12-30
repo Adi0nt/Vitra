@@ -290,17 +290,17 @@ local function unlinkNode(sig: any, node: any)
 	node.Connected = false
 	node._fn = nil
 	node._signal = nil
-	local prev = node._prev
-	local nextNode = node._next
-	node._prev = nil
-	node._next = nil
+	local prev = node._before
+	local nextNode = node._after
+	node._before = nil
+	node._after = nil
 	if prev then
-		prev._next = nextNode
+		prev._after = nextNode
 	elseif sig._head == node then
 		sig._head = nextNode
 	end
 	if nextNode then
-		nextNode._prev = prev
+		nextNode._before = prev
 	elseif sig._tail == node then
 		sig._tail = prev
 	end
@@ -319,7 +319,7 @@ local function unlinkNode(sig: any, node: any)
 		sig._flat = false
 	end
 	local head = sig._head
-	if head and not head._next and head._mode == 0 and head.Connected then
+	if head and not head._after and head._mode == 0 and head.Connected then
 		sig._singleFn = head._fn
 	else
 		sig._singleFn = nil
@@ -334,10 +334,10 @@ function Connection:Disconnect()
 	self.Connected = false
 	self._fn = nil
 	self._signal = nil
-	local prev = self._prev
-	local nextNode = self._next
-	self._prev = nil
-	self._next = nil
+	local prev = self._before
+	local nextNode = self._after
+	self._before = nil
+	self._after = nil
 	if not prev and not nextNode then
 		if sig._head == self then
 			sig._head = false
@@ -354,12 +354,12 @@ function Connection:Disconnect()
 		return
 	end
 	if prev then
-		prev._next = nextNode
+		prev._after = nextNode
 	elseif sig._head == self then
 		sig._head = nextNode
 	end
 	if nextNode then
-		nextNode._prev = prev
+		nextNode._before = prev
 	elseif sig._tail == self then
 		sig._tail = prev
 	end
@@ -414,10 +414,12 @@ function Signal.new(mode: DispatchMode?)
 	error('Signal: expected "Roblox", "Queued" or "Snapshot"', 2)
 end
 
+-- Field names matter here: a method whose name shares a hash slot with two or more fields
+-- is slower to call. Check a change with tools/slots.luau in struere/discere.
 -- Modes: 0 Connect / ConnectAsync (identical delivery), 2 Once, 3 Wait.
--- Connected nodes use `false` for absent `_prev`/`_next` (and `_reservedBy` on
+-- Connected nodes use `false` for absent `_before`/`_after` (and `_reservedBy` on
 -- one-shots) to avoid `Connection.__index` fallthrough; disconnecting clears
--- `_fn`, `_signal`, `_prev` and `_next` to `nil` so nothing is retained.
+-- `_fn`, `_signal`, `_before` and `_after` to `nil` so nothing is retained.
 function Signal:Connect(fn: (...any) -> ())
 	if type(fn) ~= "function" then
 		error(`Signal: Connect expected function, got {typeof(fn)}`, 2)
@@ -430,12 +432,12 @@ function Signal:Connect(fn: (...any) -> ())
 		_signal = self,
 		_fn = fn,
 		_mode = 0,
-		_prev = tail,
-		_next = false,
+		_before = tail,
+		_after = false,
 		Connected = true,
 	}, Connection)
 	if tail then
-		tail._next = node
+		tail._after = node
 		self._singleFn = nil
 		if self._flat then
 			self._flat = false
@@ -460,12 +462,12 @@ function Signal:ConnectAsync(fn: (...any) -> ())
 		_signal = self,
 		_fn = fn,
 		_mode = 0,
-		_prev = tail,
-		_next = false,
+		_before = tail,
+		_after = false,
 		Connected = true,
 	}, Connection)
 	if tail then
-		tail._next = node
+		tail._after = node
 		self._singleFn = nil
 		if self._flat then
 			self._flat = false
@@ -491,13 +493,13 @@ function Signal:Once(fn: (...any) -> ())
 		_signal = self,
 		_fn = fn,
 		_mode = 2,
-		_prev = tail,
-		_next = false,
+		_before = tail,
+		_after = false,
 		_reservedBy = false,
 		Connected = true,
 	}, Connection)
 	if tail then
-		tail._next = node
+		tail._after = node
 		self._singleFn = nil
 		if self._flat then
 			self._flat = false
@@ -532,21 +534,21 @@ function Signal:Wait()
 		node._seq = seq
 		node._signal = self
 		node._fn = running
-		node._prev = tail
-		node._next = false
+		node._before = tail
+		node._after = false
 	else
 		node = {
 			_seq = seq,
 			_signal = self,
 			_fn = running,
 			_mode = 3,
-			_prev = tail,
-			_next = false,
+			_before = tail,
+			_after = false,
 			_reservedBy = false,
 		}
 	end
 	if tail then
-		tail._next = node
+		tail._after = node
 		self._oneShots += 1
 		if not self._firstUnclaimed then
 			self._firstUnclaimed = node
@@ -577,7 +579,7 @@ local function buildFlat(self: any): ({ any }, number)
 	local node: any = self._head
 	while node do
 		count += 1
-		node = node._next
+		node = node._after
 	end
 	local flat = table.create(count * 2)
 	local i = 0
@@ -586,7 +588,7 @@ local function buildFlat(self: any): ({ any }, number)
 		i += 1
 		flat[i] = node._fn
 		flat[count + i] = node
-		node = node._next
+		node = node._after
 	end
 	self._flat = flat
 	return flat, count
@@ -731,12 +733,12 @@ local function runList(st: any, ...: any)
 
 		if not unlinked and node._signal ~= nil then
 			st.anchor = node
-			st.node = node._next
+			st.node = node._after
 		else
 			local anchor = st.anchor
-			local nextNode = if anchor and anchor._signal ~= nil then anchor._next else st.sig._head
+			local nextNode = if anchor and anchor._signal ~= nil then anchor._after else st.sig._head
 			while nextNode and nextNode._seq <= seq do
-				nextNode = nextNode._next
+				nextNode = nextNode._after
 			end
 			st.node = nextNode
 		end
@@ -783,11 +785,11 @@ local function dispatchListFrom(self: any, node: any, anchor: any, last: number,
 		local seq = curNode._seq
 		if curNode._signal ~= nil then
 			anchor = curNode
-			node = curNode._next
+			node = curNode._after
 		else
-			node = if anchor and anchor._signal ~= nil then anchor._next else self._head
+			node = if anchor and anchor._signal ~= nil then anchor._after else self._head
 			while node and node._seq <= seq do
-				node = node._next
+				node = node._after
 			end
 		end
 	end
@@ -800,7 +802,7 @@ local function handoffFlatToList(self: any, flat: { any }, n: number, stoppedAt:
 	local nextNode: any
 	if curNode._signal ~= nil then
 		anchor = curNode
-		nextNode = curNode._next
+		nextNode = curNode._after
 	else
 		if stoppedAt > 1 then
 			local prevNode = flat[n + stoppedAt - 1]
@@ -808,9 +810,9 @@ local function handoffFlatToList(self: any, flat: { any }, n: number, stoppedAt:
 				anchor = prevNode
 			end
 		end
-		nextNode = if anchor then anchor._next else self._head
+		nextNode = if anchor then anchor._after else self._head
 		while nextNode and nextNode._seq <= seq do
-			nextNode = nextNode._next
+			nextNode = nextNode._after
 		end
 	end
 	dispatchListFrom(self, nextNode, anchor, last, nil, ...)
@@ -905,7 +907,7 @@ local function fireImmediate(self: any, ...: any)
 	if not head then
 		return
 	end
-	if not head._next then
+	if not head._after then
 		local mode = head._mode
 		if mode == 0 then
 			spawnListener(head._fn, ...)
@@ -919,8 +921,8 @@ local function fireImmediate(self: any, ...: any)
 			self._firstUnclaimed = false
 			if mode == 2 then
 				head.Connected = false
-				head._prev = nil
-				head._next = nil
+				head._before = nil
+				head._after = nil
 				spawnListener(target, ...)
 			else
 				-- A sole waiter has no neighbours or reservation to clear.
@@ -977,7 +979,7 @@ local function reserveOneShots(self: any, last: number)
 			node._reservedBy = last
 			node.Connected = false
 		end
-		node = node._next
+		node = node._after
 	end
 	self._firstUnclaimed = false
 end
@@ -1018,7 +1020,7 @@ local function deliverWalk(self: any, last: number, reservation: number?, ...: a
 	if seq > last then
 		return
 	end
-	local nextNode = head._next
+	local nextNode = head._after
 	if not nextNode or nextNode._seq > last then
 		-- Exactly one eligible node for this fire (common in deferred Once queues).
 		local mode = head._mode
@@ -1051,7 +1053,7 @@ local function fireDeferred(self: any, ...: any)
 	if not head then
 		return
 	end
-	if not head._next then
+	if not head._after then
 		local mode = head._mode
 		if mode == 0 then
 			local ok, err = deferOwned(deliverSingle, head, ...)
@@ -1116,11 +1118,11 @@ function Signal:DisconnectAll()
 		return
 	end
 	while node do
-		local nextNode = node._next
+		local nextNode = node._after
 		node.Connected = false
 		node._fn = nil
-		node._prev = nil
-		node._next = nil
+		node._before = nil
+		node._after = nil
 		node._signal = nil
 		if node._mode == 3 and not node._reservedBy and freeWaitNode == nil then
 			freeWaitNode = node
@@ -1145,7 +1147,7 @@ local function buildSnapshotFlat(self: any): ({ any }, number)
 	local node: any = self._head
 	while node do
 		count += 1
-		node = node._next
+		node = node._after
 	end
 	local callbacks = table.create(count)
 	local i = 0
@@ -1153,7 +1155,7 @@ local function buildSnapshotFlat(self: any): ({ any }, number)
 	while node do
 		i += 1
 		callbacks[i] = node._fn
-		node = node._next
+		node = node._after
 	end
 	self._flat = callbacks
 	return callbacks, count
@@ -1165,7 +1167,7 @@ local function snapshotCallbacks(self: any): ({ any }, number, boolean)
 	local hasWait = false
 	local node: any = self._head
 	while node do
-		local nextNode = node._next
+		local nextNode = node._after
 		n += 1
 		callbacks[n] = node._fn
 		if node._mode ~= 0 then
@@ -1437,7 +1439,7 @@ local function deliverQueued(self: any, ...: any)
 	if not head then
 		return
 	end
-	if not head._next then
+	if not head._after then
 		local mode = head._mode
 		if mode == 0 then
 			spawnListener(head._fn, ...)
@@ -1451,8 +1453,8 @@ local function deliverQueued(self: any, ...: any)
 			self._firstUnclaimed = false
 			if mode == 2 then
 				head.Connected = false
-				head._prev = nil
-				head._next = nil
+				head._before = nil
+				head._after = nil
 				spawnListener(target, ...)
 			else
 				if coroutine.status(target) == "suspended" then
@@ -1477,7 +1479,7 @@ local function deliverSnapshot(self: any, ...: any)
 	if not head then
 		return
 	end
-	if not head._next then
+	if not head._after then
 		local mode = head._mode
 		if mode == 0 then
 			spawnSnapshot(self, head._fn, ...)
@@ -1491,8 +1493,8 @@ local function deliverSnapshot(self: any, ...: any)
 			self._firstUnclaimed = false
 			if mode == 2 then
 				head.Connected = false
-				head._prev = nil
-				head._next = nil
+				head._before = nil
+				head._after = nil
 				spawnSnapshot(self, target, ...)
 			else
 				if coroutine.status(target) == "suspended" then
@@ -1661,7 +1663,7 @@ local function fireQueued(self: any, ...: any)
 			return
 		end
 		firingMap[self] = true
-		if not head._next and head._mode == 0 then
+		if not head._after and head._mode == 0 then
 			spawnListener(head._fn, ...)
 		else
 			deliverQueued(self, ...)
@@ -1683,7 +1685,7 @@ local function fireQueued(self: any, ...: any)
 		return
 	end
 	firingSig = self
-	if not head._next then
+	if not head._after then
 		local mode = head._mode
 		if mode == 0 then
 			spawnListener(head._fn, ...)
@@ -1697,8 +1699,8 @@ local function fireQueued(self: any, ...: any)
 			self._firstUnclaimed = false
 			if mode == 2 then
 				head.Connected = false
-				head._prev = nil
-				head._next = nil
+				head._before = nil
+				head._after = nil
 				spawnListener(target, ...)
 			else
 				if coroutine.status(target) == "suspended" then
@@ -1752,7 +1754,7 @@ local function fireSnapshotOrdered(self: any, ...: any)
 			return
 		end
 		firingMap[self] = true
-		if not head._next and head._mode == 0 then
+		if not head._after and head._mode == 0 then
 			spawnSnapshot(self, head._fn, ...)
 		else
 			deliverSnapshot(self, ...)
@@ -1774,7 +1776,7 @@ local function fireSnapshotOrdered(self: any, ...: any)
 		return
 	end
 	firingSig = self
-	if not head._next then
+	if not head._after then
 		local mode = head._mode
 		if mode == 0 then
 			spawnSnapshot(self, head._fn, ...)
@@ -1788,8 +1790,8 @@ local function fireSnapshotOrdered(self: any, ...: any)
 			self._firstUnclaimed = false
 			if mode == 2 then
 				head.Connected = false
-				head._prev = nil
-				head._next = nil
+				head._before = nil
+				head._after = nil
 				spawnSnapshot(self, target, ...)
 			else
 				if coroutine.status(target) == "suspended" then

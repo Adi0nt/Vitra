@@ -36,18 +36,28 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 		return if narrow then maxW else ideal
 	end
 	local refresh = UI.trailing(s, host, layoutHost)
-	local prevBtn = UI.ghostButton(s, host, "PrevPage", UDim2.fromOffset(28, 28))
+	local prevBtn = UI.plainButton(s, host, "PrevPage", UDim2.fromOffset(28, 28))
 	prevBtn.AnchorPoint = Vector2.new(0, 0.5)
 	prevBtn.Position = UDim2.fromScale(0, 0.5)
-	local nextBtn = UI.ghostButton(s, host, "NextPage", UDim2.fromOffset(28, 28))
+	local nextBtn = UI.plainButton(s, host, "NextPage", UDim2.fromOffset(28, 28))
 	nextBtn.AnchorPoint = Vector2.new(1, 0.5)
 	nextBtn.Position = UDim2.fromScale(1, 0.5)
-	UI.glyph(s, prevBtn, "chevronLeft", 9, 9, function(p)
-		return if o.Wrap or read() > 1 then p.TextPrimary else p.TextDisabled
-	end, 10)
-	UI.glyph(s, nextBtn, "chevronRight", 9, 9, function(p)
-		return if o.Wrap or read() < count then p.TextPrimary else p.TextDisabled
-	end, 10)
+	-- These buttons have no fill in WinUI. Only the caret changes color.
+	local function caret(button: TextButton, name: string, available: () -> boolean)
+		local hover = UI.pointer(s, button)
+		UI.caret(s, button, name, function(p)
+			return if not available()
+				then p.StrokeStrongDisabled
+				elseif hover() then p.TextSecondary
+				else p.StrokeStrong
+		end)
+	end
+	caret(prevBtn, "caretLeft", function()
+		return o.Wrap == true or read() > 1
+	end)
+	caret(nextBtn, "caretRight", function()
+		return o.Wrap == true or read() < count
+	end)
 	UI.tooltip(s, prevBtn, "Previous page")
 	UI.tooltip(s, nextBtn, "Next page")
 	local strip = UI.frame(s, host, "Pips", UDim2.new(1, -60, 1, 0))
@@ -83,7 +93,7 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 		pipOwner:Clean()
 		local sub: UI.Scope = { owner = pipOwner, ctx = s.ctx, host = strip }
 		for i = 1, count do
-			local btn = UI.ghostButton(sub, strip, "Pip_" .. i, UDim2.fromOffset(16, 20))
+			local btn = UI.plainButton(sub, strip, "Pip_" .. i, UDim2.fromOffset(16, 20))
 			btn.LayoutOrder = i
 			local dot = UI.frame(sub, btn, "Dot", UDim2.fromOffset(4, 4))
 			dot.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -95,7 +105,7 @@ local function pipsPager(parent: UI.Scope, o: PipsOptions)
 			Reactive.effect(pipOwner, function()
 				local active = read() == i
 				local p = UI.palette(s)
-				dot.BackgroundColor3 = if active or hover() then p.TextSecondary else p.StrokeStrong
+				dot.BackgroundColor3 = if hover() then p.TextSecondary else p.StrokeStrong
 				local d = if active then 6 elseif hover() then 5 else 4
 				tween({ Size = UDim2.fromOffset(d, d) }, Theme.Motion.Control)
 			end)

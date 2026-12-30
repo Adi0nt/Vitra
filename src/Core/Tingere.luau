@@ -215,11 +215,7 @@ local function colorFromLinear(r: number, g: number, b: number): Color3
 end
 
 -- OKLab (Bjorn Ottosson exact matrices).
-local function toOKLab(color: Color3): (number, number, number)
-	local r = toLinear(clamp01(color.R))
-	local g = toLinear(clamp01(color.G))
-	local b = toLinear(clamp01(color.B))
-
+local function linearToOKLab(r: number, g: number, b: number): (number, number, number)
 	local l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
 	local m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
 	local s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
@@ -232,6 +228,10 @@ local function toOKLab(color: Color3): (number, number, number)
 	local a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
 	local bv = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
 	return L, a, bv
+end
+
+local function toOKLab(color: Color3): (number, number, number)
+	return linearToOKLab(toLinear(clamp01(color.R)), toLinear(clamp01(color.G)), toLinear(clamp01(color.B)))
 end
 
 local function fromOKLab(L: number, a: number, b: number): Color3
@@ -265,23 +265,39 @@ local function toOKLCH(color: Color3): (number, number, number)
 	return L, C, H
 end
 
+-- Chroma and the hue as a unit LMS' direction, for callers that keep the hue. a / C and
+-- b / C are its cosine and sine, so no angle is needed. A gray gets hue 0, as in toOKLCH.
+local function chromaRay(a: number, b: number): (number, number, number, number)
+	local C = sqrt(a * a + b * b)
+	if C < ACHROMATIC_EPS then
+		return 0, 0.3963377774, -0.1055613458, -0.0894841775
+	end
+	local cosH = a / C
+	local sinH = b / C
+	return C,
+		0.3963377774 * cosH + 0.2158037573 * sinH,
+		-0.1055613458 * cosH - 0.0638541728 * sinH,
+		-0.0894841775 * cosH - 1.2914855480 * sinH
+end
+
 -- Maps (L, C) along a precomputed unit-hue LMS' direction (dl, dm, ds) into
 -- the linear sRGB cube [0, 1]^3 by smooth chroma reduction at constant L and H.
+-- Also returns the chroma it kept.
 local function oklchToLinearGamut(
 	L: number,
 	C: number,
 	dl: number,
 	dm: number,
 	ds: number
-): (number, number, number)
+): (number, number, number, number)
 	if L <= 0 then
-		return 0, 0, 0
+		return 0, 0, 0, 0
 	elseif L >= 1 then
-		return 1, 1, 1
+		return 1, 1, 1, 0
 	end
 	if C <= 0 then
 		local gray = L * L * L
-		return gray, gray, gray
+		return gray, gray, gray, 0
 	end
 
 	-- Fast path: test requested chroma directly before searching.
@@ -303,7 +319,7 @@ local function oklchToLinearGamut(
 			and b >= -GAMUT_EPS
 			and b <= 1 + GAMUT_EPS
 		then
-			return clamp01(r), clamp01(g), clamp01(b)
+			return clamp01(r), clamp01(g), clamp01(b), C
 		end
 	end
 
@@ -336,10 +352,10 @@ local function oklchToLinearGamut(
 		end
 	end
 
-	return bestR, bestG, bestB
+	return bestR, bestG, bestB, lo
 end
 
-local function fromOKLCH(L: number, C: number, H: number): Color3
+local function fromRay(L: number, C: number, dl: number, dm: number, ds: number): Color3
 	if L <= 0 then
 		return BLACK
 	elseif L >= 1 then
@@ -349,14 +365,18 @@ local function fromOKLCH(L: number, C: number, H: number): Color3
 		local v = fromLinearClamped(L * L * L)
 		return color3New(v, v, v)
 	end
+	local r, g, b = oklchToLinearGamut(L, C, dl, dm, ds)
+	return color3New(fromLinearClamped(r), fromLinearClamped(g), fromLinearClamped(b))
+end
+
+local function fromOKLCH(L: number, C: number, H: number): Color3
 	local rad = H * DEG_TO_RAD
 	local cosH = cos(rad)
 	local sinH = sin(rad)
 	local dl = 0.3963377774 * cosH + 0.2158037573 * sinH
 	local dm = -0.1055613458 * cosH - 0.0638541728 * sinH
 	local ds = -0.0894841775 * cosH - 1.2914855480 * sinH
-	local r, g, b = oklchToLinearGamut(L, C, dl, dm, ds)
-	return color3New(fromLinearClamped(r), fromLinearClamped(g), fromLinearClamped(b))
+	return fromRay(L, C, dl, dm, ds)
 end
 
 -- Exact WCAG 2.1 relative luminance and contrast ratio.
@@ -451,7 +471,7 @@ local function oklchStopColor(L: number, C: number, dl: number, dm: number, ds: 
 end
 
 local TingereImpl = {}
-TingereImpl.VERSION = "0.1.1"
+TingereImpl.VERSION = "0.1.2"
 
 function TingereImpl.tryFromHex(hex: string): Color3?
 	return parseHex(hex)
@@ -609,31 +629,40 @@ function TingereImpl.mixOKLCH(a: Color3, b: Color3, t: number): Color3
 end
 
 function TingereImpl.lighten(color: Color3, amount: number): Color3
-	local L, C, H = toOKLCH(color)
-	return fromOKLCH(clamp01(L + amount), C, H)
+	local L, a, b = toOKLab(color)
+	local C, dl, dm, ds = chromaRay(a, b)
+	return fromRay(clamp01(L + amount), C, dl, dm, ds)
 end
 
 function TingereImpl.darken(color: Color3, amount: number): Color3
-	local L, C, H = toOKLCH(color)
-	return fromOKLCH(clamp01(L - amount), C, H)
+	local L, a, b = toOKLab(color)
+	local C, dl, dm, ds = chromaRay(a, b)
+	return fromRay(clamp01(L - amount), C, dl, dm, ds)
 end
 
 function TingereImpl.saturate(color: Color3, amount: number): Color3
-	local L, C, H = toOKLCH(color)
+	local L, a, b = toOKLab(color)
+	local C, dl, dm, ds = chromaRay(a, b)
 	local nextC = C + amount
-	if nextC < 0 then
-		nextC = 0
+	if nextC <= 0 or L <= 0 or L >= 1 then
+		return fromRay(L, 0, dl, dm, ds)
 	end
-	return fromOKLCH(L, nextC, H)
+	local r, g, b2, kept = oklchToLinearGamut(L, nextC, dl, dm, ds)
+	-- Near blue the gamut has a gap along the chroma axis, and the search can stop below it.
+	if amount > 0 and kept < C then
+		return color
+	end
+	return color3New(fromLinearClamped(r), fromLinearClamped(g), fromLinearClamped(b2))
 end
 
 function TingereImpl.desaturate(color: Color3, amount: number): Color3
-	local L, C, H = toOKLCH(color)
+	local L, a, b = toOKLab(color)
+	local C, dl, dm, ds = chromaRay(a, b)
 	local nextC = C - amount
 	if nextC < 0 then
 		nextC = 0
 	end
-	return fromOKLCH(L, nextC, H)
+	return fromRay(L, nextC, dl, dm, ds)
 end
 
 function TingereImpl.shiftHue(color: Color3, degrees: number): Color3
@@ -660,7 +689,10 @@ TingereImpl.pickInk = pickInk
 function TingereImpl.ensureContrast(fg: Color3, bg: Color3, minRatio: number?): Color3
 	local target = if minRatio ~= nil then minRatio else 4.5
 	local bgLum = luminance(bg)
-	local fgLum = luminance(fg)
+	local fgR = toLinear(clamp01(fg.R))
+	local fgG = toLinear(clamp01(fg.G))
+	local fgB = toLinear(clamp01(fg.B))
+	local fgLum = 0.2126 * fgR + 0.7152 * fgG + 0.0722 * fgB
 	if contrastFromLuminance(fgLum, bgLum) >= target then
 		return fg
 	end
@@ -674,16 +706,8 @@ function TingereImpl.ensureContrast(fg: Color3, bg: Color3, minRatio: number?): 
 		return if lightMax >= darkMax then WHITE else BLACK
 	end
 
-	local L0, C0, H0 = toOKLCH(fg)
-	local dl, dm, ds = 0, 0, 0
-	if C0 >= ACHROMATIC_EPS then
-		local rad = H0 * DEG_TO_RAD
-		local cosH = cos(rad)
-		local sinH = sin(rad)
-		dl = 0.3963377774 * cosH + 0.2158037573 * sinH
-		dm = -0.1055613458 * cosH - 0.0638541728 * sinH
-		ds = -0.0894841775 * cosH - 1.2914855480 * sinH
-	end
+	local L0, a0, b0 = linearToOKLab(fgR, fgG, fgB)
+	local C0, dl, dm, ds = chromaRay(a0, b0)
 
 	-- Small luminance cushion absorbs float32 quantization in Color3.new.
 	local minLum = min(1, target * (bgLum + 0.05) - 0.05 + 1e-5)
@@ -751,16 +775,8 @@ function TingereImpl.ramp(accent: Color3, options: RampOptions?): Ramp
 		lightChroma = 0
 	end
 
-	local L0, C0, H0 = toOKLCH(accent)
-	local dl, dm, ds = 0, 0, 0
-	if C0 >= ACHROMATIC_EPS then
-		local rad = H0 * DEG_TO_RAD
-		local cosH = cos(rad)
-		local sinH = sin(rad)
-		dl = 0.3963377774 * cosH + 0.2158037573 * sinH
-		dm = -0.1055613458 * cosH - 0.0638541728 * sinH
-		ds = -0.0894841775 * cosH - 1.2914855480 * sinH
-	end
+	local L0, a0, b0 = toOKLab(accent)
+	local C0, dl, dm, ds = chromaRay(a0, b0)
 
 	local effectiveMinL = if L0 > minL then minL else L0 * 0.15
 	local effectiveMaxL = if L0 < maxL then maxL else L0 + (1 - L0) * 0.85

@@ -55,7 +55,12 @@ local function choice(
 				then (if down() then p.AccentFillPressed elseif hover() then p.AccentFillHover else p.AccentFillDefault)
 				else (if down() then p.ControlAltPressed elseif hover() then p.ControlAltHover else p.ControlAlt)
 			border.Color = if on then mark.BackgroundColor3 elseif down() then p.StrokeStrongDisabled else p.StrokeStrong
-			dot.Visible = on
+			-- Holding an empty button previews the dot, which grows from 4px.
+			local preview = down() and not on
+			if preview and not dot.Visible then
+				dot.Size = UDim2.fromOffset(4, 4)
+			end
+			dot.Visible = on or preview
 			dot.BackgroundColor3 = p.TextOnAccent
 			local d = if down() then 10 elseif hover() then 14 else 12
 			zoom({ Size = UDim2.fromOffset(d, d) }, Theme.Motion.Control)

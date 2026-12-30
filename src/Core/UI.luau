@@ -394,7 +394,15 @@ function UI.tween(s: Scope, target: Instance)
 		cancel
 end
 -- A linear clock lets geometry and opacity share the same interruptible transition.
-function UI.transition(owner: Purgare.Purgare, initial: number, apply: (number) -> (), symmetric: boolean?, motion: (() -> MotionMode)?)
+-- With `linear`, `apply` gets the clock itself and does its own easing.
+function UI.transition(
+	owner: Purgare.Purgare,
+	initial: number,
+	apply: (number) -> (),
+	symmetric: boolean?,
+	motion: (() -> MotionMode)?,
+	linear: boolean?
+)
 	local current: Motion.Stop? = nil
 	local value, start, goal = initial, initial, initial
 	local function cancel()
@@ -416,7 +424,10 @@ function UI.transition(owner: Purgare.Purgare, initial: number, apply: (number) 
 		value = start
 		apply(start)
 		current = Motion.run(duration, function(x)
-			local t = if not symmetric and goal < start then 1 - Theme.Motion.Enter(1 - x) else Theme.Motion.Enter(x)
+			local t = if linear
+				then x
+				elseif not symmetric and goal < start then 1 - Theme.Motion.Enter(1 - x)
+				else Theme.Motion.Enter(x)
 			value = start + (goal - start) * t
 			apply(value)
 		end)
@@ -564,24 +575,6 @@ local function shadowMask(): EditableImage?
 	return image
 end
 
-function UI.thumbShadow(s: Scope, thumb: Frame)
-	if hasNativeShadow then
-		UI.shadow(s, thumb.Parent :: GuiObject, thumb, 10, 1, 3, 1, 0.60, 0.82)
-	else
-		local shade = UI.frame(s, thumb.Parent :: GuiObject, "ThumbShadow", thumb.Size)
-		shade.AnchorPoint = thumb.AnchorPoint
-		shade.BackgroundColor3 = Color3.new()
-		shade.BackgroundTransparency = 0.84
-		shade.ZIndex = 1
-		UI.round(s, shade, "Pill")
-		local function follow()
-			shade.Position = (thumb.Position or UDim2.new()) + UDim2.fromOffset(0, 1)
-		end
-		follow()
-		s.owner:Connect(thumb:GetPropertyChangedSignal("Position"), follow)
-	end
-end
-
 function UI.windowShadow(s: Scope, shell: Frame, strength: () -> number)
 	if hasNativeShadow then
 		UI.shadow(s, s.ctx.view, shell, Theme.Radius.Surface, 1, 28, 8, 0.48, 0.78, strength)
@@ -668,8 +661,9 @@ function UI.padText(s: Scope, object: GuiObject, left: number, right: number)
 	end)
 end
 -- WinUI elevation brushes transition over the first or last three pixels
--- of a standard 32px control. Cache the sequences across all buttons.
-local function elevation(lightEdge: boolean, edgeAlpha: number, faceAlpha: number, accent: boolean)
+-- of a control, 32px tall unless given. Cache the sequences across all buttons.
+local function elevation(lightEdge: boolean, edgeAlpha: number, faceAlpha: number, accent: boolean, size: number?)
+	local height = size or 32
 	local edge = if lightEdge then Color3.new(1, 1, 1) else Color3.new()
 	local face = if accent then Color3.new(1, 1, 1) else edge
 	local function opacity(alpha: number)
@@ -678,14 +672,14 @@ local function elevation(lightEdge: boolean, edgeAlpha: number, faceAlpha: numbe
 	return {
 		color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, edge),
-			ColorSequenceKeypoint.new(1 / 32, edge),
-			ColorSequenceKeypoint.new(3 / 32, face),
+			ColorSequenceKeypoint.new(1 / height, edge),
+			ColorSequenceKeypoint.new(3 / height, face),
 			ColorSequenceKeypoint.new(1, face),
 		}),
 		transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, opacity(edgeAlpha)),
-			NumberSequenceKeypoint.new(1 / 32, opacity(edgeAlpha)),
-			NumberSequenceKeypoint.new(3 / 32, opacity(faceAlpha)),
+			NumberSequenceKeypoint.new(1 / height, opacity(edgeAlpha)),
+			NumberSequenceKeypoint.new(3 / height, opacity(faceAlpha)),
 			NumberSequenceKeypoint.new(1, opacity(faceAlpha)),
 		}),
 	}
@@ -694,6 +688,49 @@ local darkControl = elevation(true, 0x18, 0x12, false)
 local lightControl = elevation(false, 0x29, 0x0F, false)
 local darkAccent = elevation(false, 0x23, 0x14, true)
 local lightAccent = elevation(false, 0x66, 0x14, true)
+local THUMB_SIZE = 22
+local darkThumb = elevation(true, 0x18, 0x12, false, THUMB_SIZE)
+local lightThumb = elevation(false, 0x29, 0x0F, false, THUMB_SIZE)
+
+-- WinUI's slider thumb: a solid disc with an elevation border, and an accent dot inside.
+function UI.sliderThumb(s: Scope, parent: GuiObject, name: string): (Frame, Frame)
+	local thumb = UI.frame(s, parent, name, UDim2.fromOffset(THUMB_SIZE, THUMB_SIZE))
+	thumb.AnchorPoint = Vector2.new(0.5, 0.5)
+	thumb.ZIndex = 2
+	thumb.BackgroundTransparency = 0
+	UI.round(s, thumb, "Pill")
+	local stroke = UI.hairline(s.owner, thumb, s.ctx.scale)
+	local edge = create(s.owner, "UIGradient", stroke, function(g: UIGradient)
+		g.Name = "ThumbEdge"
+	end)
+	UI.paint(s, function(p)
+		thumb.BackgroundColor3 = p.ControlSolid
+		edge.Enabled = not p.IsContrast
+		if p.IsContrast then
+			stroke.Color = p.StrokeDefault
+			return
+		end
+		local brush = if p.IsDark then darkThumb else lightThumb
+		stroke.Color = Color3.new(1, 1, 1)
+		edge.Rotation = if p.IsDark then 90 else -90
+		edge.Color = brush.color
+		edge.Transparency = brush.transparency
+	end)
+	local dot = UI.frame(s, thumb, "Dot", UDim2.fromOffset(10, 10))
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.BackgroundTransparency = 0
+	UI.round(s, dot, "Pill")
+	return thumb, dot
+end
+-- The accent a slider's dot and filled track take under the pointer and while dragged.
+export type SliderState = "Rest" | "Hover" | "Pressed"
+function UI.sliderAccent(p: Palette, state: SliderState): Color3
+	return if state == "Pressed"
+		then p.AccentFillPressed
+		elseif state == "Hover" then p.AccentFillHover
+		else p.AccentFillDefault
+end
 
 function UI.button(
 	s: Scope,
@@ -925,12 +962,29 @@ function UI.checkBox(
 	box.BackgroundTransparency = 0
 	UI.round(s, box, radius)
 	local border = UI.hairline(s.owner, box, s.ctx.scale)
-	local mark = UI.glyph(s, box, "check", 4, 4, function(p)
+	-- WinUI draws the mark from left to right, which a widening clip does as well.
+	local clip = UI.frame(s, box, "CheckClip", UDim2.fromOffset(12, 12))
+	clip.Position = UDim2.fromOffset(4, 4)
+	clip.ClipsDescendants = true
+	local mark = UI.glyph(s, clip, "check", 0, 0, function(p)
 		return if down() then p.TextOnAccentSecondary else p.TextOnAccent
 	end, 12)
 	mark.Name = "CheckGlyph"
+	local draw = UI.transition(s.owner, 1, function(t)
+		clip.Size = UDim2.fromOffset(math.round(12 * t), 12)
+	end, true, s.ctx.motion)
+	local was = checked()
 	UI.paint(s, function(p)
 		local on = checked()
+		if on ~= was then
+			was = on
+			-- Only for a click. A recycled row or a value set from code shows the mark at once.
+			if on and hover() then
+				draw(1, Theme.Motion.Control, 0)
+			else
+				draw(1, 0)
+			end
+		end
 		box.BackgroundColor3 = if on
 			then (if down() then p.AccentFillPressed elseif hover() then p.AccentFillHover else p.AccentFillDefault)
 			else (if down() then p.ControlAltPressed elseif hover() then p.ControlAltHover else p.ControlAlt)
@@ -942,22 +996,45 @@ function UI.checkBox(
 	end)
 	return box
 end
--- WinUI's animated chevron dips while its button is held. It does not flip when the list opens.
-function UI.pressChevron(s: Scope, button: GuiButton, chevron: GuiObject)
-	local rest = chevron.Position
-	local move = UI.tween(s, chevron)
-	local function to(offset: number)
-		move({ Position = rest + UDim2.fromOffset(0, offset) }, Theme.Motion.Control)
+-- WinUI's animated icons lean the way they point while their button is held.
+function UI.pressShift(s: Scope, button: GuiButton, icon: GuiObject, x: number, y: number)
+	local rest = icon.Position
+	local move = UI.tween(s, icon)
+	local function to(offset: UDim2)
+		move({ Position = rest + offset }, Theme.Motion.Control)
 	end
 	s.owner:Connect(button.MouseButton1Down, function()
-		to(2)
+		to(UDim2.fromOffset(x, y))
 	end)
 	s.owner:Connect(button.MouseButton1Up, function()
-		to(0)
+		to(UDim2.new())
 	end)
 	s.owner:Connect(button.MouseLeave, function()
-		to(0)
+		to(UDim2.new())
 	end)
+end
+-- The chevron dips and does not flip when the list opens.
+function UI.pressChevron(s: Scope, button: GuiButton, chevron: GuiObject)
+	UI.pressShift(s, button, chevron, 0, 2)
+end
+-- The solid 8px caret on WinUI's pagers and calendars. It shrinks to 87.5% while held.
+function UI.caret(s: Scope, button: GuiButton, name: string, ink: (Palette) -> Color3): Frame
+	local glyph = UI.glyph(s, button, name, 0, 0, ink, 8)
+	glyph.AnchorPoint = Vector2.new(0.5, 0.5)
+	glyph.Position = UDim2.fromScale(0.5, 0.5)
+	local function resize(size: number)
+		glyph.Size = UDim2.fromOffset(size, size)
+	end
+	s.owner:Connect(button.MouseButton1Down, function()
+		resize(7)
+	end)
+	s.owner:Connect(button.MouseButton1Up, function()
+		resize(8)
+	end)
+	s.owner:Connect(button.MouseLeave, function()
+		resize(8)
+	end)
+	return glyph
 end
 export type CommandButton = {
 	button: TextButton,
@@ -1253,6 +1330,14 @@ local variants: { [string]: { from: string, bold: boolean? } } = {
 	checkBold = { from = "check", bold = true },
 	closeBold = { from = "close", bold = true },
 	up = { from = "down" },
+	caretUp = { from = "caretDown" },
+}
+-- The outlined chevrons stand in where masks are unavailable.
+local caretFallbacks: { [string]: string } = {
+	caretUp = "up",
+	caretDown = "down",
+	caretLeft = "chevronLeft",
+	caretRight = "chevronRight",
 }
 local function decode(mask: string, variant: { from: string, bold: boolean? }?): EditableImage?
 	local pixels = buffer.create(40 * 40 * 4)
@@ -1339,6 +1424,10 @@ end
 -- WinUI measures fills its em, so a 16px WinUI icon has the ink of a 20px mask.
 local inkScale: { [string]: number } = {
 	add = 1.08,
+	caretDown = 1.75,
+	caretLeft = 1.75,
+	caretRight = 1.75,
+	caretUp = 1.75,
 	check = 0.96,
 	checkBold = 0.96,
 	checkFilled = 0.96,
@@ -1427,6 +1516,7 @@ function UI.glyph(
 	if name ~= "starFilled" then
 		name = name:gsub("Filled$", "")
 	end
+	name = caretFallbacks[name] or name
 	if name == "star" or name == "starFilled" then
 		local fallback = UI.label(s, root, utf8.char(if name == "star" then 0x2606 else 0x2605), false)
 		fallback.TextSize = dim
@@ -2155,12 +2245,44 @@ function UI.dismiss(ctx: Context)
 		ctx.capture()
 	end
 end
+-- WinUI menus open from half their height. The far edge moves away from the anchor and the items
+-- slide along with it. Returns the panel's look at 0 (closed) to 1 (open).
+function UI.unfold(
+	panel: GuiObject,
+	inner: GuiObject,
+	goal: UDim2,
+	full: UDim2,
+	size: Vector2,
+	pad: number,
+	above: boolean?
+): (number) -> ()
+	return function(t: number)
+		local moving = t < 1
+		local hidden = math.round(size.Y / 2 * (1 - t))
+		panel.ClipsDescendants = moving
+		panel.Position = if above and moving then goal + UDim2.fromOffset(0, hidden) else goal
+		panel.Size = if moving then UDim2.fromOffset(size.X, size.Y - hidden) else full
+		inner.Position = UDim2.fromOffset(pad, if above then pad else pad - hidden)
+		inner.Size = if moving
+			then UDim2.new(1, -2 * pad, 0, size.Y - 2 * pad)
+			else UDim2.new(1, -2 * pad, 1, -2 * pad)
+	end
+end
 function UI.popup(
 	parent: Scope,
 	anchor: GuiObject?,
 	width: number,
 	height: number,
-	options: { pad: number?, modal: boolean?, alignLeft: boolean?, lightDismiss: boolean?, escaped: (() -> ())?, cover: number? }?
+	options: {
+		pad: number?,
+		modal: boolean?,
+		alignLeft: boolean?,
+		lightDismiss: boolean?,
+		escaped: (() -> ())?,
+		cover: number?,
+		-- Opens like a menu instead of sliding into place.
+		unfold: boolean?,
+	}?
 ): Scope
 	local ctx = parent.ctx
 	local isSameAnchor = anchor ~= nil and ctx.popupAnchor == anchor
@@ -2325,6 +2447,14 @@ function UI.popup(
 				entering = false
 				open(1, Theme.Motion.Slide)
 			else
+				settle(shown)
+			end
+		elseif anchor and options and options.unfold then
+			settle = UI.unfold(panel, inner, goal, full, Vector2.new(w, h), pad, travel > 0)
+			if entering then
+				entering = false
+				open(1, Theme.Motion.Slide)
+			elseif settle then
 				settle(shown)
 			end
 		elseif entering then

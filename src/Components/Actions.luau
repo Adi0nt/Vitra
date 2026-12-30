@@ -357,6 +357,14 @@ local function fillMenu(
 				sub.host = UI.frame(sub, panel, "SubMenuInner", UDim2.new(1, -2 * MENU_PAD, 1, -2 * MENU_PAD))
 				sub.host.Position = UDim2.fromOffset(MENU_PAD, MENU_PAD)
 				sub.host.ZIndex = panel.ZIndex + 1
+				local open = UI.transition(
+					sub.owner,
+					0,
+					UI.unfold(panel, sub.host, panel.Position, panel.Size, Vector2.new(width, h), MENU_PAD),
+					false,
+					sub.ctx.motion
+				)
+				open(1, Theme.Motion.Slide)
 			else
 				list.Visible = false
 			end
@@ -449,6 +457,7 @@ local function menuFlyout(parent: UI.Scope, o: MenuFlyoutOptions): UI.Handle
 		-- A context menu grows right and down from the pointer.
 		alignLeft = if o.AlignLeft == nil then o.Anchor == nil else o.AlignLeft,
 		lightDismiss = true,
+		unfold = true,
 	})
 	if tempOwner then
 		pop.owner:Add(tempOwner)
@@ -492,7 +501,7 @@ local function menu(s: UI.Scope, host: GuiObject, more: TextButton, arrow: Frame
 	s.owner:Connect(more.Activated, function()
 		local entries = actionItems(items)
 		local width = math.max(menuWidth(entries), math.round(host.AbsoluteSize.X / s.ctx.scale()))
-		local pop = UI.popup(s, host, width, menuHeight(entries), { pad = MENU_PAD })
+		local pop = UI.popup(s, host, width, menuHeight(entries), { pad = MENU_PAD, unfold = true })
 		if pop.owner:IsDestroyed() then
 			return
 		end
@@ -522,7 +531,13 @@ local function bar(parent: UI.Scope, o: BarOptions)
 		local button = headers[i]
 		local items = o.Menus[i].Items
 		local entries = actionItems(items)
-		local pop = UI.popup(s, button, menuWidth(entries), menuHeight(entries), { pad = MENU_PAD, alignLeft = true })
+		local pop = UI.popup(
+			s,
+			button,
+			menuWidth(entries),
+			menuHeight(entries),
+			{ pad = MENU_PAD, alignLeft = true, unfold = true }
+		)
 		if pop.owner:IsDestroyed() then
 			return
 		end

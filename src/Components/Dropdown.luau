@@ -205,6 +205,7 @@ local function new(parent: UI.Scope, o: Options, mount: Frame?)
 		local pop = UI.popup(s, anchor, popWidth, 10 + offset + listHeight, {
 			pad = 5,
 			cover = if o.Multi or o.Search or editable then nil else 5 + middle - scrolled,
+			unfold = true,
 		})
 		if pop.owner:IsDestroyed() then
 			return

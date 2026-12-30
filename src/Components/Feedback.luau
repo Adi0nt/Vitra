@@ -205,6 +205,30 @@ local function rating(parent: UI.Scope, o: RatingOptions)
 			o.Callback(v)
 		end
 	end
+	-- Stars grow as the pointer nears them, from 16px to 25.6px, by the formula WinUI animates them with.
+	local stars: { { button: TextButton, icons: { Frame } } } = {}
+	local function swell(pointer: number?)
+		local scale = s.ctx.scale()
+		local motion = if s.ctx.motion then s.ctx.motion() else "Full"
+		for _, entry in stars do
+			local size = 16
+			if pointer and motion == "Full" then
+				local b = entry.button
+				local distance = (b.AbsolutePosition.X + b.AbsoluteSize.X / 2 - pointer) / scale
+				size = math.round(32 * math.max(0.8 - 0.0004 * distance * distance, 0.5))
+			end
+			for _, icon in entry.icons do
+				icon.Size = UDim2.fromOffset(size, size)
+			end
+		end
+	end
+	-- Leaving a star is reported before entering the next one, so the reset waits for that.
+	local leaveKey = {}
+	local function rest()
+		point(0)
+		swell(nil)
+	end
+	UI.onDisabled(s, rest)
 	for i = 1, 5 do
 		local b = UI.plainButton(s, host, "Star" .. i, UDim2.new(0, 24, 1, 0))
 		-- 16px stars with 8px between them, flush with both ends of the control.
@@ -218,17 +242,28 @@ local function rating(parent: UI.Scope, o: RatingOptions)
 			return icon
 		end
 		local empty, full = star(false), star(true)
+		stars[i] = { button = b, icons = { empty, full } }
 		Reactive.effect(s.owner, function()
 			local count = if preview() > 0 then preview() else read()
 			empty.Visible = i > count
 			full.Visible = i <= count
 		end)
 		s.owner:Connect(b.MouseEnter, function()
+			s.owner:RemoveKey(leaveKey)
 			point(i)
+		end)
+		s.owner:Connect(b.MouseMoved, function(x: number)
+			swell(x)
 		end)
 		s.owner:Connect(b.MouseLeave, function()
 			if preview() == i then
-				point(0)
+				s.owner:Set(
+					leaveKey,
+					task.delay(0.05, function()
+						s.owner:DetachKey(leaveKey)
+						rest()
+					end)
+				)
 			end
 		end)
 		s.owner:Connect(b.Activated, function()

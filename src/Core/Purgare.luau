@@ -29,7 +29,7 @@
 
 local Purgare = {}
 Purgare.__index = Purgare
-Purgare.VERSION = "0.1.1"
+Purgare.VERSION = "0.1.2"
 
 local hasTask = type(task) == "table" and type(task.cancel) == "function"
 local taskCancel: (thread) -> () = if hasTask then task.cancel else coroutine.close
@@ -354,7 +354,7 @@ local function runItem(obj: any, kind: any)
 		cancelThread(obj)
 	elseif kind == KIND_CHILD then
 		obj._parent = false
-		obj._parentSlot = 0
+		obj._parentIndex = 0
 		obj:Destroy()
 	elseif kind == KIND_RENDER_STEP then
 		local rs = getRunService()
@@ -422,7 +422,7 @@ end
 
 local function buildObjIndex(self: any): { [any]: number }
 	local items = self._items
-	local len = self._len
+	local len = self._size
 	local idx: { [any]: number } = setmetatable({}, WEAK_KEYS_MT) :: any
 	for i = 1, len, 2 do
 		if items[i + 1] ~= KIND_NONE then
@@ -442,8 +442,8 @@ end
 -- Slow-path bookkeeping executed ONLY when `_state ~= STATE_IDLE` (cleaning or
 -- indexed) on a live insertion. Never runs on the common `state == 0` path.
 local function onInsertNonIdle(self: any, state: number, obj: any, slot: number)
-	if bit32.band(state, STATE_CLEANING) ~= 0 and self._keys then
-		pruneStaleKeys(self._keys, slot - 1)
+	if bit32.band(state, STATE_CLEANING) ~= 0 and self._named then
+		pruneStaleKeys(self._named, slot - 1)
 	end
 	if bit32.band(state, STATE_INDEXED) ~= 0 then
 		indexAdd(self, obj, slot)
@@ -452,8 +452,8 @@ end
 
 local function compact(self: any)
 	local items = self._items
-	local len = self._len
-	local keys = self._keys
+	local len = self._size
+	local keys = self._named
 	local remap: { [number]: number }? = if keys then {} else nil
 	local idx = if bit32.band(self._state, STATE_INDEXED) ~= 0 then objIndex[self] else nil
 	if idx ~= nil then
@@ -482,7 +482,7 @@ local function compact(self: any)
 				items[read] = nil
 				items[read + 1] = nil
 				if kind == KIND_CHILD then
-					obj._parentSlot = dst
+					obj._parentIndex = dst
 				end
 			end
 		else
@@ -495,7 +495,7 @@ local function compact(self: any)
 			keys[k] = remap[oldSlot]
 		end
 	end
-	self._len = write
+	self._size = write
 	self._dead = 0
 end
 
@@ -503,7 +503,7 @@ local function clearSlot(self: any, slot: number, knownKey: any?): (any, any)
 	local items = self._items
 	local obj = items[slot]
 	local kind = items[slot + 1]
-	local keys = self._keys
+	local keys = self._named
 	if keys then
 		if knownKey ~= nil then
 			keys[knownKey] = nil
@@ -525,9 +525,9 @@ local function clearSlot(self: any, slot: number, knownKey: any?): (any, any)
 	end
 	if kind == KIND_CHILD then
 		obj._parent = false
-		obj._parentSlot = 0
+		obj._parentIndex = 0
 	end
-	local len = self._len
+	local len = self._size
 	if slot == len - 1 then
 		items[slot] = nil
 		items[slot + 1] = nil
@@ -538,7 +538,7 @@ local function clearSlot(self: any, slot: number, knownKey: any?): (any, any)
 			newLen -= 2
 			self._dead -= 1
 		end
-		self._len = newLen
+		self._size = newLen
 	else
 		items[slot] = false
 		items[slot + 1] = KIND_NONE
@@ -552,7 +552,7 @@ local function clearSlot(self: any, slot: number, knownKey: any?): (any, any)
 end
 
 local function findLastSlot(self: any, object: any): number?
-	local len = self._len
+	local len = self._size
 	if len == 0 then
 		return nil
 	end
@@ -601,7 +601,7 @@ end
 -- O(1) fast-path detach using a recorded slot hint; falls back to `findLastSlot`
 -- (which itself is O(1) on indexed large cleaners) if compaction shifted slots.
 local function detachHint(self: any, object: any, hintSlot: number): boolean
-	local len = self._len
+	local len = self._size
 	if len == 0 then
 		return false
 	end
@@ -659,6 +659,8 @@ local function isAlreadyDestroyedInstance(instance: any): boolean
 	return not ok
 end
 
+-- Field names matter here: a method whose name shares a hash slot with two or more fields
+-- is slower to call. Check a change with tools/slots.luau in struere/discere.
 -- Kept to 7 fields (7/8 load factor in an 8-slot Luau hash table) with non-nil
 -- sentinels (`false` / `0`) so internal reads hit the table slot directly with
 -- zero `__index` metatable fallthrough and zero rehash on `Extend()`.
@@ -666,12 +668,12 @@ end
 function Purgare.new()
 	return setmetatable({
 		_items = false,
-		_len = 0,
+		_size = 0,
 		_dead = 0,
-		_keys = false,
+		_named = false,
 		_state = STATE_IDLE,
 		_parent = false,
-		_parentSlot = 0,
+		_parentIndex = 0,
 	}, Purgare)
 end
 
@@ -722,21 +724,28 @@ function Purgare:Add(object: any, cleanup: any): any
 		self._items = items
 		items[1] = object
 		items[2] = kind
-		self._len = 2
+		self._size = 2
 		if state ~= STATE_IDLE then
 			onInsertNonIdle(self, state, object, 1)
 		end
 		return object
 	end
-	local len = self._len
+	local len = self._size
 	local slot = len + 1
 	items[slot] = object
 	items[len + 2] = kind
-	self._len = len + 2
+	self._size = len + 2
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, object, slot)
 	end
 	return object
+end
+
+-- Whether `key` already holds `object`. While cleaning, a key can outlive its slot.
+local function isKeyed(self: any, key: any, object: any): boolean
+	local keys = self._named
+	local slot = keys and keys[key]
+	return slot ~= nil and slot ~= false and slot < self._size and self._items[slot] == object
 end
 
 function Purgare:Set(key: any, object: any, cleanup: any): any
@@ -760,15 +769,16 @@ function Purgare:Set(key: any, object: any, cleanup: any): any
 					kind = KIND_DESTROY
 				elseif type(object.Disconnect) == "function" then
 					kind = KIND_DISCONNECT
-				else
-					kind = resolveKindSlow(object, nil)
 				end
-			else
-				kind = resolveKindSlow(object, nil)
 			end
 		elseif t == "thread" then
 			kind = KIND_THREAD
-		else
+		end
+		if kind == nil then
+			-- Its cleanup may have been given to an earlier Set, so look there first.
+			if isKeyed(self, key, object) then
+				return object
+			end
 			kind = resolveKindSlow(object, nil)
 		end
 	else
@@ -781,9 +791,9 @@ function Purgare:Set(key: any, object: any, cleanup: any): any
 		return object
 	end
 
-	local keys = self._keys
+	local keys = self._named
 	if keys then
-		local len = self._len
+		local len = self._size
 		if state ~= STATE_IDLE and bit32.band(state, STATE_CLEANING) ~= 0 then
 			pruneStaleKeys(keys, len)
 		end
@@ -799,7 +809,7 @@ function Purgare:Set(key: any, object: any, cleanup: any): any
 				local oldKind = items[len]
 				if oldKind == KIND_CHILD then
 					oldObj._parent = false
-					oldObj._parentSlot = 0
+					oldObj._parentIndex = 0
 				end
 				if state ~= STATE_IDLE and bit32.band(state, STATE_INDEXED) ~= 0 then
 					local idx = objIndex[self]
@@ -824,11 +834,11 @@ function Purgare:Set(key: any, object: any, cleanup: any): any
 			end
 			local oldKind: any
 			oldObj, oldKind = clearSlot(self, existingSlot, key)
-			len = self._len
+			len = self._size
 			local slot = len + 1
 			items[slot] = object
 			items[len + 2] = kind
-			self._len = len + 2
+			self._size = len + 2
 			keys[key] = slot
 			if state ~= STATE_IDLE and bit32.band(state, STATE_INDEXED) ~= 0 then
 				indexAdd(self, object, slot)
@@ -845,7 +855,7 @@ function Purgare:Set(key: any, object: any, cleanup: any): any
 		else
 			keys = acquireKeys()
 		end
-		self._keys = keys
+		self._named = keys
 	end
 
 	local items = self._items
@@ -859,18 +869,18 @@ function Purgare:Set(key: any, object: any, cleanup: any): any
 		self._items = items
 		items[1] = object
 		items[2] = kind
-		self._len = 2
+		self._size = 2
 		keys[key] = 1
 		if state ~= STATE_IDLE and bit32.band(state, STATE_INDEXED) ~= 0 then
 			indexAdd(self, object, 1)
 		end
 		return object
 	end
-	local len = self._len
+	local len = self._size
 	local slot = len + 1
 	items[slot] = object
 	items[len + 2] = kind
-	self._len = len + 2
+	self._size = len + 2
 	keys[key] = slot
 	if state ~= STATE_IDLE and bit32.band(state, STATE_INDEXED) ~= 0 then
 		indexAdd(self, object, slot)
@@ -879,12 +889,12 @@ function Purgare:Set(key: any, object: any, cleanup: any): any
 end
 
 function Purgare:Get(key: any): any
-	local keys = self._keys
+	local keys = self._named
 	if not keys or key == nil then
 		return nil
 	end
 	local slot = keys[key]
-	if slot == nil or slot > self._len then
+	if slot == nil or slot > self._size then
 		return nil
 	end
 	local items = self._items
@@ -908,7 +918,7 @@ function Purgare:Remove(object: any): boolean
 end
 
 function Purgare:RemoveKey(key: any): boolean
-	local keys = self._keys
+	local keys = self._named
 	if not keys or key == nil then
 		return false
 	end
@@ -916,7 +926,7 @@ function Purgare:RemoveKey(key: any): boolean
 	if slot == nil then
 		return false
 	end
-	if slot > self._len then
+	if slot > self._size then
 		keys[key] = nil
 		return false
 	end
@@ -938,7 +948,7 @@ function Purgare:Detach(object: any): boolean
 end
 
 function Purgare:DetachKey(key: any): any
-	local keys = self._keys
+	local keys = self._named
 	if not keys or key == nil then
 		return nil
 	end
@@ -946,7 +956,7 @@ function Purgare:DetachKey(key: any): any
 	if slot == nil then
 		return nil
 	end
-	if slot > self._len then
+	if slot > self._size then
 		keys[key] = nil
 		return nil
 	end
@@ -979,17 +989,17 @@ function Purgare:Connect(signal: any, fn: (...any) -> ()): any
 		self._items = items
 		items[1] = conn
 		items[2] = KIND_DISCONNECT
-		self._len = 2
+		self._size = 2
 		if state ~= STATE_IDLE then
 			onInsertNonIdle(self, state, conn, 1)
 		end
 		return conn
 	end
-	local len = self._len
+	local len = self._size
 	local slot = len + 1
 	items[slot] = conn
 	items[len + 2] = KIND_DISCONNECT
-	self._len = len + 2
+	self._size = len + 2
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, conn, slot)
 	end
@@ -1024,14 +1034,14 @@ function Purgare:Once(signal: any, fn: (...any) -> ()): any
 				self._items = items
 				items[1] = conn
 				items[2] = KIND_DISCONNECT
-				self._len = 2
+				self._size = 2
 				hintSlot = 1
 			else
-				local len = self._len
+				local len = self._size
 				hintSlot = len + 1
 				items[hintSlot] = conn
 				items[len + 2] = KIND_DISCONNECT
-				self._len = len + 2
+				self._size = len + 2
 			end
 			if state ~= STATE_IDLE then
 				onInsertNonIdle(self, state, conn, hintSlot)
@@ -1060,17 +1070,17 @@ function Purgare:ConnectParallel(signal: any, fn: (...any) -> ()): any
 		self._items = items
 		items[1] = conn
 		items[2] = KIND_DISCONNECT
-		self._len = 2
+		self._size = 2
 		if state ~= STATE_IDLE then
 			onInsertNonIdle(self, state, conn, 1)
 		end
 		return conn
 	end
-	local len = self._len
+	local len = self._size
 	local slot = len + 1
 	items[slot] = conn
 	items[len + 2] = KIND_DISCONNECT
-	self._len = len + 2
+	self._size = len + 2
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, conn, slot)
 	end
@@ -1106,17 +1116,17 @@ function Purgare:BindToRenderStep(name: string, priority: number, fn: (number) -
 		self._items = items
 		items[1] = name
 		items[2] = KIND_RENDER_STEP
-		self._len = 2
+		self._size = 2
 		if state ~= STATE_IDLE then
 			onInsertNonIdle(self, state, name, 1)
 		end
 		return
 	end
-	local len = self._len
+	local len = self._size
 	local slot = len + 1
 	items[slot] = name
 	items[len + 2] = KIND_RENDER_STEP
-	self._len = len + 2
+	self._size = len + 2
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, name, slot)
 	end
@@ -1155,17 +1165,17 @@ function Purgare:Clone(instance: any): any
 		self._items = items
 		items[1] = cloned
 		items[2] = KIND_DESTROY
-		self._len = 2
+		self._size = 2
 		if state ~= STATE_IDLE then
 			onInsertNonIdle(self, state, cloned, 1)
 		end
 		return cloned
 	end
-	local len = self._len
+	local len = self._size
 	local slot = len + 1
 	items[slot] = cloned
 	items[len + 2] = KIND_DESTROY
-	self._len = len + 2
+	self._size = len + 2
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, cloned, slot)
 	end
@@ -1195,14 +1205,14 @@ function Purgare:Spawn(fn: (...any) -> (), ...: any): thread
 				self._items = items
 				items[1] = thread
 				items[2] = KIND_THREAD
-				self._len = 2
+				self._size = 2
 				slot = 1
 			else
-				local len = self._len
+				local len = self._size
 				slot = len + 1
 				items[slot] = thread
 				items[len + 2] = KIND_THREAD
-				self._len = len + 2
+				self._size = len + 2
 			end
 			if state ~= STATE_IDLE then
 				onInsertNonIdle(self, state, thread, slot)
@@ -1226,7 +1236,7 @@ function Purgare:Delay(seconds: number, fn: (...any) -> (), ...: any): thread
 	if state >= STATE_DESTROYED then
 		return DEAD_THREAD
 	end
-	local hintSlot = self._len + 1
+	local hintSlot = self._size + 1
 	local thread: thread
 	thread = (taskDelay :: any)(seconds, function(...: any)
 		local ok, err = xpcall(fn, errorHandler, ...)
@@ -1242,14 +1252,14 @@ function Purgare:Delay(seconds: number, fn: (...any) -> (), ...: any): thread
 		self._items = items
 		items[1] = thread
 		items[2] = KIND_THREAD
-		self._len = 2
+		self._size = 2
 		slot = 1
 	else
-		local len = self._len
+		local len = self._size
 		slot = len + 1
 		items[slot] = thread
 		items[len + 2] = KIND_THREAD
-		self._len = len + 2
+		self._size = len + 2
 	end
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, thread, slot)
@@ -1268,7 +1278,7 @@ function Purgare:Defer(fn: (...any) -> (), ...: any): thread
 	if state >= STATE_DESTROYED then
 		return DEAD_THREAD
 	end
-	local hintSlot = self._len + 1
+	local hintSlot = self._size + 1
 	local thread = (taskDefer :: any)(runTrackedThread, self, hintSlot, fn, ...)
 	local items = self._items
 	local slot: number
@@ -1277,14 +1287,14 @@ function Purgare:Defer(fn: (...any) -> (), ...: any): thread
 		self._items = items
 		items[1] = thread
 		items[2] = KIND_THREAD
-		self._len = 2
+		self._size = 2
 		slot = 1
 	else
-		local len = self._len
+		local len = self._size
 		slot = len + 1
 		items[slot] = thread
 		items[len + 2] = KIND_THREAD
-		self._len = len + 2
+		self._size = len + 2
 	end
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, thread, slot)
@@ -1316,14 +1326,14 @@ function Purgare:AddPromise(promise: any): any
 		self._items = items
 		items[1] = promise
 		items[2] = KIND_CANCEL
-		self._len = 2
+		self._size = 2
 		hintSlot = 1
 	else
-		local len = self._len
+		local len = self._size
 		hintSlot = len + 1
 		items[hintSlot] = promise
 		items[len + 2] = KIND_CANCEL
-		self._len = len + 2
+		self._size = len + 2
 	end
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, promise, hintSlot)
@@ -1342,20 +1352,20 @@ function Purgare:Extend(key: any?)
 	if state >= STATE_DESTROYED then
 		return setmetatable({
 			_items = false,
-			_len = 0,
+			_size = 0,
 			_dead = 0,
-			_keys = false,
+			_named = false,
 			_state = STATE_DESTROYED,
 			_parent = false,
-			_parentSlot = 0,
+			_parentIndex = 0,
 		}, Purgare)
 	end
 	if key ~= nil then
-		local keys = self._keys
+		local keys = self._named
 		local oldObj: any = nil
 		local oldKind: any = KIND_NONE
 		if keys then
-			local len = self._len
+			local len = self._size
 			if state ~= STATE_IDLE and bit32.band(state, STATE_CLEANING) ~= 0 then
 				pruneStaleKeys(keys, len)
 			end
@@ -1370,7 +1380,7 @@ function Purgare:Extend(key: any?)
 			else
 				keys = acquireKeys()
 			end
-			self._keys = keys
+			self._named = keys
 		end
 		local items = self._items
 		local slot: number
@@ -1383,20 +1393,20 @@ function Purgare:Extend(key: any?)
 			end
 			self._items = items
 			slot = 1
-			self._len = 2
+			self._size = 2
 		else
-			local len = self._len
+			local len = self._size
 			slot = len + 1
-			self._len = len + 2
+			self._size = len + 2
 		end
 		local child = setmetatable({
 			_items = false,
-			_len = 0,
+			_size = 0,
 			_dead = 0,
-			_keys = false,
+			_named = false,
 			_state = STATE_IDLE,
 			_parent = self,
-			_parentSlot = slot,
+			_parentIndex = slot,
 		}, Purgare)
 		items[slot] = child
 		items[slot + 1] = KIND_CHILD
@@ -1420,35 +1430,35 @@ function Purgare:Extend(key: any?)
 		self._items = items
 		local child = setmetatable({
 			_items = false,
-			_len = 0,
+			_size = 0,
 			_dead = 0,
-			_keys = false,
+			_named = false,
 			_state = STATE_IDLE,
 			_parent = self,
-			_parentSlot = 1,
+			_parentIndex = 1,
 		}, Purgare)
 		items[1] = child
 		items[2] = KIND_CHILD
-		self._len = 2
+		self._size = 2
 		if state ~= STATE_IDLE then
 			onInsertNonIdle(self, state, child, 1)
 		end
 		return child
 	end
-	local len = self._len
+	local len = self._size
 	local slot = len + 1
 	local child = setmetatable({
 		_items = false,
-		_len = 0,
+		_size = 0,
 		_dead = 0,
-		_keys = false,
+		_named = false,
 		_state = STATE_IDLE,
 		_parent = self,
-		_parentSlot = slot,
+		_parentIndex = slot,
 	}, Purgare)
 	items[slot] = child
 	items[len + 2] = KIND_CHILD
-	self._len = len + 2
+	self._size = len + 2
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, child, slot)
 	end
@@ -1485,14 +1495,14 @@ function Purgare:AttachToInstance(instance: any): any
 		self._items = items
 		items[1] = conn
 		items[2] = KIND_DISCONNECT
-		self._len = 2
+		self._size = 2
 		slot = 1
 	else
-		local len = self._len
+		local len = self._size
 		slot = len + 1
 		items[slot] = conn
 		items[len + 2] = KIND_DISCONNECT
-		self._len = len + 2
+		self._size = len + 2
 	end
 	if state ~= STATE_IDLE then
 		onInsertNonIdle(self, state, conn, slot)
@@ -1514,7 +1524,7 @@ end
 
 local function drain(self: any): number
 	local items = self._items
-	local len = self._len
+	local len = self._size
 	local peak = len
 	local reentrant = 0
 	while len > 0 do
@@ -1522,7 +1532,7 @@ local function drain(self: any): number
 		local kind = items[len]
 		local obj = items[slot]
 		local expectedLen = len - 2
-		self._len = expectedLen
+		self._size = expectedLen
 		if kind == KIND_FN then
 			obj()
 		elseif kind == KIND_DESTROY then
@@ -1534,30 +1544,30 @@ local function drain(self: any): number
 		elseif kind == KIND_CHILD then
 			-- Drain child directly inside parent's active xpcall (zero nested
 			-- xpcalls across arbitrarily deep Extend() trees). Re-anchor `child`
-			-- at `slot..len` while its own `_len > 0` so if a task inside `child`
+			-- at `slot..len` while its own `_size > 0` so if a task inside `child`
 			-- throws, parent's retry loop finishes draining `child` first.
-			-- `_parentSlot` stays: a callback that takes the child out of this slot resets it.
+			-- `_parentIndex` stays: a callback that takes the child out of this slot resets it.
 			obj._parent = false
 			-- The child may also be inside its own Clean(), which releases its array itself.
 			local retried = bit32.band(obj._state, STATE_CLEANING) ~= 0
-			local childLen = obj._len
+			local childLen = obj._size
 			local childPeak = childLen
 			if childLen > 0 then
 				items[slot] = obj
 				items[len] = KIND_CHILD
-				self._len = len
+				self._size = len
 				obj._state = STATE_DESTROYED + STATE_CLEANING
 				childPeak = drain(obj)
 				obj._dead = 0
-				if obj._parentSlot == slot then
-					if self._len == len then
-						self._len = expectedLen
+				if obj._parentIndex == slot then
+					if self._size == len then
+						self._size = expectedLen
 					else
 						clearSlot(self, slot, nil)
 					end
 				end
 			end
-			obj._parentSlot = 0
+			obj._parentIndex = 0
 			obj._state = STATE_DESTROYED
 			objIndex[obj] = nil
 			local childItems = obj._items
@@ -1569,9 +1579,9 @@ local function drain(self: any): number
 					releaseItems(childItems, childPeak)
 				end
 			end
-			local childKeys = obj._keys
+			local childKeys = obj._named
 			if childKeys then
-				obj._keys = false
+				obj._named = false
 				releaseKeys(childKeys)
 			end
 		elseif kind == KIND_NONE then
@@ -1579,12 +1589,12 @@ local function drain(self: any): number
 		else
 			runItem(obj, kind)
 		end
-		local curLen = self._len
+		local curLen = self._size
 		if curLen > expectedLen then
 			reentrant += 1
 			if reentrant > MAX_REENTRANT_CLEAN_STEPS then
 				warnFn("Purgare: Clean exceeded maximum re-entrant steps; discarding remaining tasks")
-				self._len = 0
+				self._size = 0
 				self._dead = 0
 				return peak
 			end
@@ -1602,7 +1612,7 @@ function Purgare:Clean()
 	if state ~= STATE_IDLE and bit32.band(state, STATE_CLEANING) ~= 0 then
 		return
 	end
-	local len = self._len
+	local len = self._size
 	if len == 0 then
 		if state ~= STATE_IDLE and bit32.band(state, STATE_INDEXED) ~= 0 then
 			objIndex[self] = nil
@@ -1622,7 +1632,7 @@ function Purgare:Clean()
 		-- lookup strictly inside xpcall.
 		local obj = items[1]
 		local kind = items[2]
-		self._len = 0
+		self._size = 0
 		if kind == KIND_FN then
 			local ok, err = xpcall(obj, errorHandler)
 			if not ok then
@@ -1638,6 +1648,9 @@ function Purgare:Clean()
 			if not ok then
 				warnFn("Purgare cleanup error:\n" .. tostring(err))
 			end
+		elseif kind == KIND_CHILD then
+			-- drain() finishes a child that is already inside its own Clean().
+			self._size = len
 		elseif kind ~= KIND_NONE then
 			local ok, err = xpcall(runItem, errorHandler, obj, kind)
 			if not ok then
@@ -1645,10 +1658,10 @@ function Purgare:Clean()
 			end
 		end
 	end
-	if self._len > 0 then
+	if self._size > 0 then
 		local maxRetries = (len // 2) + MAX_REENTRANT_CLEAN_STEPS
 		local retries = 0
-		while self._len > 0 do
+		while self._size > 0 do
 			local ok, res = xpcall(drain, errorHandler, self)
 			if ok then
 				if (res :: number) > peakLen then
@@ -1656,13 +1669,13 @@ function Purgare:Clean()
 				end
 			else
 				warnFn("Purgare cleanup error:\n" .. tostring(res))
-				if self._len > peakLen then
-					peakLen = self._len
+				if self._size > peakLen then
+					peakLen = self._size
 				end
 				retries += 1
 				if retries > maxRetries then
 					warnFn("Purgare: Clean exceeded maximum re-entrant error retries; discarding remaining tasks")
-					self._len = 0
+					self._size = 0
 					self._dead = 0
 					break
 				end
@@ -1672,9 +1685,9 @@ function Purgare:Clean()
 	self._dead = 0
 	self._items = false
 	releaseItems(items, peakLen)
-	local keys = self._keys
+	local keys = self._named
 	if keys then
-		self._keys = false
+		self._named = false
 		releaseKeys(keys)
 	end
 	if self._state >= STATE_DESTROYED then
@@ -1687,9 +1700,9 @@ end
 function Purgare:Destroy()
 	local parent = self._parent
 	if parent then
-		local slot = self._parentSlot
+		local slot = self._parentIndex
 		self._parent = false
-		self._parentSlot = 0
+		self._parentIndex = 0
 		if slot ~= 0 and parent._items and parent._items[slot] == self then
 			clearSlot(parent, slot, nil)
 		end
@@ -1708,7 +1721,7 @@ function Purgare:Destroy()
 		end
 	end
 	self._state = STATE_DESTROYED
-	if self._len > 0 then
+	if self._size > 0 then
 		self:Clean()
 	else
 		local items = self._items
@@ -1716,16 +1729,16 @@ function Purgare:Destroy()
 			self._items = false
 			releaseItems(items, 0)
 		end
-		local keys = self._keys
+		local keys = self._named
 		if keys then
-			self._keys = false
+			self._named = false
 			releaseKeys(keys)
 		end
 	end
 end
 
 function Purgare:Count(): number
-	return (self._len // 2) - self._dead
+	return (self._size // 2) - self._dead
 end
 
 function Purgare:IsCleaning(): boolean

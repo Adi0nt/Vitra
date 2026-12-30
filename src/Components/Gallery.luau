@@ -125,19 +125,31 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 			moves[current]({ Position = UDim2.fromOffset(0, 0) }, Theme.Motion.Slide)
 			previous = current
 		end)
-		local navButtons: { { btn: TextButton, right: boolean, glyph: Frame } } = {}
+		local navButtons: { { btn: TextButton, right: boolean } } = {}
 		for _, step in { -1, 1 } do
 			local right = step == 1
-			local b = UI.ghostButton(s, body, if right then "FlipNext" else "FlipPrevious", UDim2.fromOffset(32, 40))
+			-- A 16px plate with a caret, inside a wider hit area.
+			local b = UI.plainButton(s, body, if right then "FlipNext" else "FlipPrevious", UDim2.fromOffset(32, 40))
 			b.Position = UDim2.new(if right then 1 else 0, if right then -36 else 4, 0.5, -20)
-			local glyph = UI.glyph(s, b, if right then "chevronRight" else "chevronLeft", 8, 12, nil, 16)
+			local plate = UI.frame(s, b, "FlipPlate", UDim2.new(0, 16, 1, -2))
+			plate.AnchorPoint = Vector2.new(0.5, 0.5)
+			plate.Position = UDim2.fromScale(0.5, 0.5)
+			UI.surface(s, plate, Theme.Radius.Control)
+			UI.paint(s, function(p)
+				plate.BackgroundColor3 = p.FlyoutFillDefault
+			end)
+			local hover = UI.pointer(s, b)
+			local caret = UI.caret(s, b, if right then "caretRight" else "caretLeft", function(p)
+				return if hover() then p.TextSecondary else p.StrokeStrong
+			end)
+			caret.ZIndex = 2
 			UI.paint(s, function()
 				b.Visible = items[index() + step] ~= nil
 			end)
 			s.owner:Connect(b.Activated, function()
 				selectIndex(index() + step)
 			end)
-			table.insert(navButtons, { btn = b, right = right, glyph = glyph })
+			table.insert(navButtons, { btn = b, right = right })
 		end
 		local function layoutFlip()
 			local rawW = s.host.AbsoluteSize.X / s.ctx.scale()
@@ -153,7 +165,6 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 				for _, nav in navButtons do
 					nav.btn.Size = UDim2.fromOffset(28, 28)
 					nav.btn.Position = UDim2.new(if nav.right then 1 else 0, if nav.right then -32 else 4, 1, -32)
-					nav.glyph.Position = UDim2.fromOffset(6, 6)
 				end
 			else
 				s.host.Size = UDim2.new(1, 0, 0, 158)
@@ -165,7 +176,6 @@ local function new(parent: UI.Scope, o: Options, flip: boolean)
 				for _, nav in navButtons do
 					nav.btn.Size = UDim2.fromOffset(32, 40)
 					nav.btn.Position = UDim2.new(if nav.right then 1 else 0, if nav.right then -36 else 4, 0.5, -20)
-					nav.glyph.Position = UDim2.fromOffset(8, 12)
 				end
 			end
 		end

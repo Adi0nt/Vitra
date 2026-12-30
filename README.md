@@ -2,7 +2,7 @@
 
 A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark, Light, four contrast themes and 15 color themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 72 components.
 
-**Version:** [`0.2.1`](https://github.com/Adi0nt/Vitra/releases/tag/v0.2.1) · **License:** [MIT](LICENSE) · **[Documentation](https://adi0nt.github.io/Vitra/)**
+**Version:** [`0.3.0`](https://github.com/Adi0nt/Vitra/releases/tag/v0.3.0) · **License:** [MIT](LICENSE) · **[Documentation](https://adi0nt.github.io/Vitra/)**
 
 ---
 
@@ -24,13 +24,13 @@ More captures (Shortcuts, Practice, Schedule, Explore, combo box, CommandBarFlyo
 
 - **72 components** — 62 section controls (63 entry points including the GridSplitter alias) plus `StatusBar`, `Window`, `Tab`, `Section`, `Dialog`, `Notification`, `TeachingTip`, `MenuFlyout`, `CommandBarFlyout`, and `Flyout`.
 - **WinUI 3 theming & accents** — Dark, Light, the four Windows contrast themes and 15 color themes such as Dracula, Nord and Catppuccin Mocha. Optional accent title bar and borders, HSL accent ramp calibrated against 10 captured Windows 11 palettes, and exact `Vitra.AccentRamp` passthrough.
-- **Zero-upload Fluent icons** — 90 embedded Microsoft Fluent System Icons masks (65 distinct symbols and 25 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
+- **Zero-upload Fluent icons** — 93 embedded Microsoft Fluent System Icons masks (68 distinct symbols and 25 filled variants) rendered via shared 40×40 `EditableImage` instances, with vector-drawing fallbacks.
 - **Native engine features with fallbacks** — Automatic load-time detection for `UIShadow`, inner `UIStroke` borders, and conical `UIGradient` progress rings with layered backdrops and optional Studio acrylic previews.
 - **Responsive & accessible** — 1920×1080 reference scaling, narrow-window reflow (`< 350 px`), compact and minimal navigation modes, touch-only target sizing, shared theme-aware keyboard/gamepad focus rings, and modal focus trapping.
 - **Built on [Struere](https://github.com/struere)** — Seven small libraries, all embedded in the one file, cover state (`Fluere`), cleanup (`Purgare`), signals (`Nuntiare`), animation (`Movere`), shortcuts and dragging (`Premere`), long lists (`Volvere`) and color (`Tingere`).
 - **Custom fonts** — Load Selawik, Segoe UI or any other `.ttf` or `.otf` file at runtime through the [sUNC](https://docs.sunc.io/) file functions, with text sizes matched automatically.
 - **Optional persistence** — Explicit `Vitra.Config` JSON save/load API with pluggable storage; Vitra never persists settings automatically.
-- **Strict Luau & offline tests** — Tested with Lune 0.11.1 (`Foundation`, `WindowLayout`, and full simulated `Window` + demo runs).
+- **Strict Luau & offline tests** — Tested with Lune 0.11.2 (`Foundation`, `WindowLayout`, and full simulated `Window` + demo runs).
 
 ## Contents
 
@@ -222,7 +222,8 @@ Use `tab:AddSection({ Title = "Audio", Description = "Choose your output device 
 
 Tabs, window titles, rows, paragraphs, and menu items accept bare built-in names, `vitra:<name>`, or Roblox image strings (`rbxassetid://`, `rbxthumb://`, `rbxasset://`, `http://`, `https://`). Empty strings render no icon.
 
-- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock`, `arrowLeft`, `arrowRight`, `play`, `pause`, `stop`, `filter`, `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `tag`, `braces`, `text`, `number`, `checkbox`, `table`, `pin`, `plug`, `open`, `checkCircle`, `errorCircle` (plus filled variants for `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `plug`, `pin`, `star`, `monitor`, `keyboard`, `brush`, `calendar`, `search`, `folder`, `settings`, `home`, `person`, `bell`, `globe`, `grid`, `music`, `shield`, and `check`). Append `Filled` to request one explicitly.
+- **Fluent masks:** `settings`, `person`, `edit`, `people`, `music`, `volume`, `globe`, `keyboard`, `brush`, `bell`, `monitor`, `menu`, `search`, `check`, `close`, `minimize`, `info`, `warning`, `down`, `chevronRight`, `chevronLeft`, `more`, `lightbulb`, `grid`, `list`, `eye`, `eyeOff`, `home`, `folder`, `save`, `delete`, `lock`, `shield`, `color`, `add`, `refresh`, `copy`, `link`, `star`, `calendar`, `clock`, `arrowLeft`, `arrowRight`, `play`, `pause`, `stop`, `filter`, `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `tag`, `braces`, `text`, `number`, `checkbox`, `table`, `pin`, `plug`, `open`, `checkCircle`, `errorCircle`, `caretDown`, `caretLeft`, `caretRight` (plus filled variants for `history`, `bookmark`, `code`, `database`, `document`, `bug`, `cube`, `plug`, `pin`, `star`, `monitor`, `keyboard`, `brush`, `calendar`, `search`, `folder`, `settings`, `home`, `person`, `bell`, `globe`, `grid`, `music`, `shield`, and `check`). Append `Filled` to request one explicitly.
+- **Flipped masks:** `up`, `caretUp`.
 - **Vector glyphs:** `sword`, `wind`.
 - **Aliases:** `user` → `person`, `earth` / `world` → `globe`.
 
@@ -639,11 +640,12 @@ Set `Motion` when creating a window or call `window:SetMotion("Reduced")` at run
 
 Change the interface size with `window:SetScale(0.85)`, or use `window:SetScale(nil)` to resume automatic sizing. `window:GetScale()` returns the effective factor. The demo includes both controls under **Appearance → Visual effects**.
 
-Transitions follow [WinUI timing](https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing) using the WinUI entrance curve for page, navigation indicator, pane, and window transitions (and the reverse curve when closing the pane or minimizing). Other control tweens use Roblox cubic easing:
+Transitions follow [WinUI timing](https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing) using the WinUI entrance curve for page, menu, pane, and window transitions (and the reverse curve when closing the pane or minimizing). The navigation indicator uses NavigationView's own two curves. Other control tweens use Roblox cubic easing:
 
 - **Press / hover feedback:** `83 ms`
 - **Control state changes:** `167 ms`
-- **Page & toast entrances:** `250 ms`
+- **Page, menu & toast entrances:** `250 ms`
+- **Navigation indicator:** `600 ms`, of which `200 ms` stretch it to the new item
 
 ### Engine feature detection
 
@@ -688,7 +690,7 @@ Read the frozen palette with `window:GetPalette()`. `owner:Extend(key?)` creates
 
 ## Development, Building & Testing
 
-Tool versions are pinned in [`rokit.toml`](rokit.toml) (`lune 0.11.1`, `darklua 0.19.0`, `stylua 2.6.0`).
+Tool versions are pinned in [`rokit.toml`](rokit.toml) (`lune 0.11.2`, `darklua 0.19.0`, `stylua 2.7.0`).
 
 ```bash
 rokit install                               # Install pinned tools (once)
@@ -811,7 +813,7 @@ Vitra/
 ## Third-Party Notices
 
 - **[Microsoft Fluent System Icons](https://github.com/microsoft/fluentui-system-icons)** — MIT License ([`tools/FluentIcons.LICENSE`](tools/FluentIcons.LICENSE)).
-- **[Struere](https://github.com/struere)** — Purgare 0.1.1, Nuntiare 0.3.1, Fluere 0.1.1, Movere 0.1.2, Premere 0.1.1, Volvere 0.1.1 and Tingere 0.1.1, all MIT License.
+- **[Struere](https://github.com/struere)** — Purgare 0.1.2, Nuntiare 0.3.2, Fluere 0.1.2, Movere 0.1.3, Premere 0.1.4, Volvere 0.1.2 and Tingere 0.1.2, all MIT License.
 - **[Selawik 1.01](https://github.com/microsoft/Selawik)** — SIL Open Font License 1.1 ([`assets/fonts/LICENSE.txt`](assets/fonts/LICENSE.txt)). It is not part of the library file.
 - The editor themes use the published colors of [Dracula](https://draculatheme.com), [Nord](https://www.nordtheme.com), [Gruvbox](https://github.com/morhetz/gruvbox), [Catppuccin](https://github.com/catppuccin/palette), [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme), [One Dark](https://github.com/atom/one-dark-syntax), [Monokai](https://github.com/textmate/monokai.tmbundle), [GitHub](https://github.com/primer/github-vscode-theme), [Rosé Pine](https://rosepinetheme.com) and [Solarized](https://ethanschoonover.com/solarized/). Windows XP and Windows Vista are approximations and contain no Microsoft assets. None of these projects or companies made or endorsed Vitra.
 - Window reference scaling is inspired by [Fluent Renewed](https://github.com/ActualMasterOogway/Fluent-Renewed/blob/main/src/init.luau).

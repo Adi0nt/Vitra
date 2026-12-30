@@ -39,14 +39,16 @@ Sizes, states and type follow the numbers in the WinUI 3 control templates. Buil
 | Tooltips | Above the target, or below when there is no room |
 | Buttons in rows | Text plus 12 px at each side. Drop-down and split buttons also fit their label. |
 | Text fields | 11 px to the text. Search boxes keep a 12 px search icon at the right. The lower edge is one screen pixel at rest and 2 px when focused, at any interface scale. |
-| Check boxes and radio buttons | 20 px marks |
+| Title bar | 48 px tall with 40 px buttons at the left. The icon is 16 px from the title, and the subtitle follows 8 px after it. An inactive window uses tertiary text. Caption icons are 10 px with lines one screen pixel wide up to 175% scale. |
+| Check boxes and radio buttons | 20 px marks. A click draws the check from left to right. Holding an empty radio button shows a dot that grows from 4 to 10 px. |
 | Data grids | 32 px headers with a one pixel rule and a line after each column except the last, where it shows on hover |
-| Sliders | 4 px track that runs 9 px past the thumb at both ends, a 22 px thumb and a dot of 10 px at rest, 14 px on hover and 8 px when pressed |
+| Sliders | 4 px track that runs 9 px past the thumb at both ends, a 22 px thumb and a dot of 10 px at rest, 14 px on hover and 8 px when pressed. The thumb has an elevation border and no shadow. The dot and the filled track use the hover and pressed accent. |
 | Slider or combo box with a switch | One settings card with both controls at the right, 16 px apart. The On and Off text is left out below 480 px, and below 350 px the other control moves under the name. WinUI has no ready-made control for this. |
-| Rating | 16 px stars with 8 px between them |
+| Rating | 16 px stars with 8 px between them. They grow to 25.6 px as the pointer nears them. |
+| Pagers and calendars | Solid 8 px carets that shrink to 87.5% while held. The buttons of a pips pager have no fill, and those of a flip view are 16 px wide. |
 | Info bars and notifications | 16 px status disc, 14 px gap to the text |
-| Navigation items | 36 px with 4 px gaps, 16 px icons and a 16 px selection pill. Selected items use the filled icon. Category headers use secondary text. An overlay pane has 8 px corners on its open side and a shadow, and does not dim the page. Groups point down when closed and up when open. Top navigation items fit their label. |
-| Menus | 28 px rows, or 36 px on touch-only devices, inset by 4 px, with full-width separators |
+| Navigation items | 36 px with 4 px gaps, 16 px icons and a 16 px selection pill. Selected items use the filled icon. Category headers use secondary text. An overlay pane has 8 px corners on its open side and a shadow, and does not dim the page. Groups point down when closed and up when open. Top navigation items fit their label. The pill stretches to the new item in 200 ms and leaves the old one over the next 400 ms. |
+| Menus | 28 px rows, or 36 px on touch-only devices, inset by 4 px, with full-width separators. They open from half their height in 250 ms. |
 | List popups | 32 px rows inset by 4 px. A combo box opens over its button with the current item on top of it. Search, multiple choice and editable lists open below. |
 | Document tabs | 32 px tabs under 8 px of a strip in the window's base color, 100 to 240 px wide, caption text, dividers between resting tabs |
 | Dialogs | 320 to 548 px wide with an 80 px command area. They open by settling from 105% to 100%. |

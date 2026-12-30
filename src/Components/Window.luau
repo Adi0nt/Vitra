@@ -299,7 +299,8 @@ local function build(owner: Purgare.Purgare, options: Options): Window
 		local ink = if accented() then Theme.accentInk(p.AccentBase) else p.TextPrimary
 		return if active() or p.IsContrast
 			then ink
-			else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.38)
+			elseif accented() then ink:Lerp(p.AccentBase, 0.38)
+			else p.TextTertiary
 	end
 	local header = frame(shell, "TitleBar")
 	local headerCorner = UI.corner(owner, header, Theme.Radius.Surface)
@@ -320,7 +321,7 @@ local function build(owner: Purgare.Purgare, options: Options): Window
 	local hasWindowIcon = options.Icon ~= nil and options.Icon ~= ""
 	local isGlyphWindowIcon = hasWindowIcon
 		and ((options.Icon :: string):sub(1, 6) == "vitra:" or UI.isGlyphName(options.Icon :: string))
-	local inset = if hasWindowIcon then 28 else 0
+	local inset = if hasWindowIcon then 32 else 0
 	if hasWindowIcon and not isGlyphWindowIcon then
 		local icon = options.Icon :: string
 		create(owner, "ImageLabel", drag, function(i: ImageLabel)
@@ -340,13 +341,13 @@ local function build(owner: Purgare.Purgare, options: Options): Window
 			l.TextTruncate = Enum.TextTruncate.AtEnd
 			l.TextXAlignment = Enum.TextXAlignment.Left
 			l.Font = Theme.Typography.Body
-			l.FontFace = if secondary then Theme.Typography.BodyFace else Theme.Typography.MediumFace
+			l.FontFace = Theme.Typography.BodyFace
 			l.TextSize = Theme.Typography.CaptionSize
 			l.Position = UDim2.fromOffset(inset, 14)
 			l.Size = UDim2.new(1, -inset, 0, 20)
 		end)
 		bind(function(p)
-			label.TextColor3 = if secondary and not accented() then p.TextSecondary else captionInk(p)
+			label.TextColor3 = if secondary and active() and not accented() then p.TextSecondary else captionInk(p)
 		end)
 		return label
 	end
@@ -355,23 +356,16 @@ local function build(owner: Purgare.Purgare, options: Options): Window
 		local subtitle = caption(options.Subtitle, true)
 		local subtitleWidth =
 			UI.measure(options.Subtitle, subtitle.TextSize, Theme.Typography.Body, Vector2.new(10000, 20)).X
-		local separator = frame(drag, "CaptionDivider")
-		separator.BackgroundTransparency = 0
-		separator.Size = UDim2.fromOffset(1, 14)
-		bind(function(p)
-			separator.BackgroundColor3 = if accented() then p.AccentBase:Lerp(captionInk(p), 0.35) else p.StrokeDefault
-		end)
 		local function align()
 			local width = math.min(
 				math.ceil(primary.TextBounds.X / scale()) + 2,
 				math.max(0, drag.AbsoluteSize.X / scale() - inset)
 			)
 			primary.Size = UDim2.new(1, -inset, 0, 20)
-			separator.Position = UDim2.fromOffset(inset + width + 9, 17)
-			subtitle.Position = UDim2.fromOffset(inset + width + 20, 14)
-			subtitle.Visible = drag.AbsoluteSize.X / scale() >= inset + width + 20 + subtitleWidth + 2
-			separator.Visible = subtitle.Visible
-			subtitle.Size = UDim2.new(1, -inset - width - 20, 0, 20)
+			local start = inset + width + 8
+			subtitle.Position = UDim2.fromOffset(start, 14)
+			subtitle.Visible = drag.AbsoluteSize.X / scale() >= start + subtitleWidth + 2
+			subtitle.Size = UDim2.new(1, -start, 0, 20)
 		end
 		owner:Connect(primary:GetPropertyChangedSignal("TextBounds"), align)
 		owner:Connect(drag:GetPropertyChangedSignal("AbsoluteSize"), align)
@@ -962,9 +956,11 @@ local function build(owner: Purgare.Purgare, options: Options): Window
 		end
 	end
 	local function layoutCaptionStrokes()
-		-- Use Scale thickness so fractional scale < 1 never truncates 1.11px Offset down to 0.9px physical.
-		local t = math.max(1, Theme.StrokeWidth / scale())
-		local ct = math.max(1.25, 1.2 / scale())
+		-- Whole screen pixels: one up to 175%, as Windows draws them. Scale sizes keep a fractional
+		-- interface scale from truncating or doubling them.
+		local pixels = math.max(1, math.floor(scale() + 0.25))
+		local t = Theme.StrokeWidth * pixels / scale()
+		local ct = 1.25 * t
 		local sqDim = if maximized then 8 else 10
 		minBar.Size = UDim2.fromScale(10 / capW, t / capH)
 		restoreBar.Size = UDim2.fromScale(t / capW, 10 / capH)
@@ -1091,13 +1087,14 @@ local function build(owner: Purgare.Purgare, options: Options): Window
 		local button = backButton
 		UI.focusRing(root, button, Theme.Radius.Control)
 		UI.tooltip(root, button, "Back")
-		UI.glyph(root, button, "arrowLeft", 12, 10, function(p)
+		local arrow = UI.glyph(root, button, "arrowLeft", 12, 10, function(p)
 			local ink = captionInk(p)
 			return if tabs.canGoBack()
 				then ink
 				elseif p.IsContrast then (if accented() then ink else p.TextDisabled)
 				else ink:Lerp(if accented() then p.AccentBase else p.LayerFillAlt, 0.64)
 		end, 16)
+		UI.pressShift(root, button, arrow, -2, 0)
 		Reactive.effect(owner, function()
 			local enabled = tabs.canGoBack()
 			button.Interactable = enabled

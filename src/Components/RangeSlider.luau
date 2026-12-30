@@ -118,20 +118,13 @@ local function new(parent: UI.Scope, o: Options)
 	UI.round(s, fill, "Pill")
 
 	local function makeThumb(name: string)
-		local thumb = UI.frame(s, bar, name, UDim2.fromOffset(22, 22))
-		thumb.AnchorPoint = Vector2.new(0.5, 0.5)
-		thumb.ZIndex = 2
-		UI.thumbShadow(s, thumb)
-		local stroke = UI.surface(s, thumb, "Pill")
-		local dot = UI.frame(s, thumb, "Dot", UDim2.fromOffset(10, 10))
-		dot.AnchorPoint = Vector2.new(0.5, 0.5)
-		dot.Position = UDim2.fromScale(0.5, 0.5)
-		dot.BackgroundTransparency = 0
-		UI.round(s, dot, "Pill")
-		return thumb, stroke, dot, UI.tween(s, dot)
+		local thumb, dot = UI.sliderThumb(s, bar, name)
+		return thumb, dot, UI.tween(s, dot)
 	end
-	local lowThumb, lowStroke, lowDot, lowZoom = makeThumb("LowThumb")
-	local highThumb, highStroke, highDot, highZoom = makeThumb("HighThumb")
+	local lowThumb, lowDot, lowZoom = makeThumb("LowThumb")
+	local highThumb, highDot, highZoom = makeThumb("HighThumb")
+	local lowLook, setLowLook = Reactive.signal("Rest" :: UI.SliderState)
+	local highLook, setHighLook = Reactive.signal("Rest" :: UI.SliderState)
 	local scroll = host:FindFirstAncestorWhichIsA("ScrollingFrame")
 	local tip = UI.label(s, bar, "", false, "RangeTip")
 	tip.TextXAlignment = Enum.TextXAlignment.Center
@@ -145,15 +138,12 @@ local function new(parent: UI.Scope, o: Options)
 	UI.paint(s, function(p)
 		bar.BackgroundColor3 = p.SliderTrack
 		-- A disabled fill is the background color in contrast themes. Show the whole track instead.
-		fill.BackgroundColor3 = if p.AccentFillDefault == p.CardFillDefault then p.SliderTrack else p.AccentFillDefault
-		lowDot.BackgroundColor3 = p.AccentFillDefault
-		highDot.BackgroundColor3 = p.AccentFillDefault
-		lowThumb.BackgroundColor3 = p.ControlSolid
-		highThumb.BackgroundColor3 = p.ControlSolid
-		lowStroke.Color = p.StrokeDefault
-		lowStroke.Transparency = if p.IsDark then 0 else 0.45
-		highStroke.Color = lowStroke.Color
-		highStroke.Transparency = lowStroke.Transparency
+		local low, high = lowLook(), highLook()
+		fill.BackgroundColor3 = if p.AccentFillDefault == p.CardFillDefault
+			then p.SliderTrack
+			else UI.sliderAccent(p, if low == "Rest" then high else low)
+		lowDot.BackgroundColor3 = UI.sliderAccent(p, low)
+		highDot.BackgroundColor3 = UI.sliderAccent(p, high)
 		UI.paintFlyout(p, tip, tipStroke)
 	end)
 
@@ -191,6 +181,8 @@ local function new(parent: UI.Scope, o: Options)
 	local function updateDots()
 		local ld = if activeThumb == "low" then 8 elseif hoverThumb == "low" then 14 else 10
 		local hd = if activeThumb == "high" then 8 elseif hoverThumb == "high" then 14 else 10
+		setLowLook(if activeThumb == "low" then "Pressed" elseif hoverThumb == "low" then "Hover" else "Rest")
+		setHighLook(if activeThumb == "high" then "Pressed" elseif hoverThumb == "high" then "Hover" else "Rest")
 		lowZoom(
 			{ Size = UDim2.fromOffset(ld, ld) },
 			if activeThumb == "low" then Theme.Motion.Press else Theme.Motion.Control

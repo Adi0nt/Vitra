@@ -1057,6 +1057,7 @@ return table.freeze({
 		Hover = 0.083,
 		Control = 0.167,
 		Slide = 0.250,
+		Indicator = 0.600,
 		Style = Enum.EasingStyle.Cubic,
 		Direction = Enum.EasingDirection.Out,
 	}),

@@ -5,6 +5,7 @@ local Core = script.Parent.Parent.Core
 local Section = require(script.Parent.Section)
 local UI = require(Core.UI)
 local Purgare = require(Core.Purgare)
+local Motion = require(Core.Motion)
 local Reactive = require(Core.Reactive)
 local Theme = require(Core.Theme)
 local Layout = require(Core.WindowLayout)
@@ -100,6 +101,10 @@ local ITEM_STRIDE = ITEM_HEIGHT + ITEM_GAP
 local HEADER_HEIGHT = 40
 local SEPARATOR_HEIGHT = 8
 local INDENT = 28
+-- The easing of NavigationView's selection indicator, which stretches to the new item for 200ms and
+-- then lets go of the old one over 400ms.
+local STRETCH = Motion.bezier(0.9, 0.1, 1, 0.2)
+local RELEASE = Motion.bezier(0.1, 0.9, 0.2, 1)
 -- Below this logical pane width, labels, headers and nested items are hidden.
 local OPEN_WIDTH = 140
 local function depthOf(group: GroupEntry?): number
@@ -435,33 +440,36 @@ local function attach(
 	UI.adaptiveScroll(navScope, footer, 2)
 
 	-- A single indicator can travel through intervening rows without being clipped.
-	local offset, travel = 0, 0
+	local offset, stretch, travel = 0, 0, 0
 	local function placeIndicator()
 		local item = current()
 		pill.Visible = item ~= nil
 		if item then
 			local button = anchor(item)
 			if horizontal then
-				pill.Size = UDim2.fromOffset(16, 3)
+				pill.Size = UDim2.fromOffset(16 + stretch, 3)
 				pill.Position = UDim2.fromOffset(
 					math.round(
 						(button.AbsolutePosition.X - rail.AbsolutePosition.X) / ctx.scale()
-							+ (button.Size.X.Offset - 16) / 2
+							+ (button.Size.X.Offset - 16 - stretch) / 2
+							+ offset
 					),
 					ITEM_HEIGHT - 2
 				)
 				return
 			end
 			local y = (button.AbsolutePosition.Y - rail.AbsolutePosition.Y) / ctx.scale()
+			pill.Size = UDim2.fromOffset(3, 16 + stretch)
 			pill.Position = UDim2.fromOffset(0, math.round(y + ITEM_HEIGHT / 2 + offset))
 		end
 	end
 	local moveIndicator = UI.transition(parent, 1, function(t)
-		offset = travel * (1 - t)
-		local stretch = math.min(math.abs(travel) * 0.55, 28) * 4 * t * (1 - t)
-		pill.Size = UDim2.fromOffset(3, 16 + math.round(stretch))
+		local front = travel * (1 - STRETCH(math.min(1, t * 3)))
+		local back = travel * (1 - RELEASE(math.max(0, t * 3 - 1) / 2))
+		offset = (front + back) / 2
+		stretch = math.round(math.abs(back - front))
 		placeIndicator()
-	end, false, ctx.motion)
+	end, false, ctx.motion, true)
 	Reactive.effect(parent, function()
 		local p = ctx.palette()
 		pill.BackgroundColor3 = p.AccentFillDefault
@@ -567,9 +575,17 @@ local function attach(
 				group = group.parent
 			end
 		end
-		travel = if previous
-			then (anchor(previous).AbsolutePosition.Y - anchor(item).AbsolutePosition.Y) / ctx.scale() + offset
-			else 0
+		travel = 0
+		if previous then
+			local from, to = anchor(previous), anchor(item)
+			-- An item in the overflow menu has no place on the bar to leave from or go to.
+			if from.Visible ~= false and to.Visible ~= false then
+				local gap = from.AbsolutePosition - to.AbsolutePosition
+				travel = (if horizontal then gap.X + (from.AbsoluteSize.X - to.AbsoluteSize.X) / 2 else gap.Y)
+						/ ctx.scale()
+					+ offset
+			end
+		end
 		-- A clicked list holds the selection for its arrow keys. Once its page hides, Roblox would
 		-- pass that selection to a neighbour and draw a focus ring for a mouse user.
 		local guiService = game:GetService("GuiService")
@@ -591,7 +607,7 @@ local function attach(
 		choose(item)
 		syncHistory()
 		refreshGroups()
-		moveIndicator(1, if travel ~= 0 then motion.Slide else 0, 0)
+		moveIndicator(1, if travel ~= 0 then motion.Indicator else 0, 0)
 		reveal()
 		if onSelect then
 			onSelect(item.handle)

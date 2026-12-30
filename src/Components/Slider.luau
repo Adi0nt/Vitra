@@ -88,16 +88,10 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 	local fill = UI.frame(s, bar, "Fill", UDim2.fromScale(0, 1))
 	fill.BackgroundTransparency = if extra and extra.hideFill then 1 else 0
 	UI.round(s, fill, "Pill")
-	local thumb = UI.frame(s, bar, "Thumb", UDim2.fromOffset(22, 22))
-	thumb.AnchorPoint = Vector2.new(0.5, 0.5)
-	thumb.ZIndex = 2
-	UI.thumbShadow(s, thumb)
-	local thumbStroke = UI.surface(s, thumb, "Pill")
-	local dot = UI.frame(s, thumb, "Dot", UDim2.fromOffset(10, 10))
-	dot.AnchorPoint = Vector2.new(0.5, 0.5)
-	dot.Position = UDim2.fromScale(0.5, 0.5)
-	dot.BackgroundTransparency = 0
-	UI.round(s, dot, "Pill")
+	local thumb, dot = UI.sliderThumb(s, bar, "Thumb")
+	local look, setLook = Reactive.signal("Rest" :: UI.SliderState)
+	-- Set by a color slider, whose dot shows the color under it.
+	local dotColor: Color3? = nil
 	local barGradient: UIGradient? = nil
 	local barStroke: UIStroke? = nil
 	local dotStroke: UIStroke? = nil
@@ -123,12 +117,10 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 			dotStroke.Color = p.StrokeDefault
 			dotStroke.Transparency = if p.IsDark then 0.55 else 0.30
 		end
+		local accent = UI.sliderAccent(p, look())
 		-- A disabled fill is the background color in contrast themes. Show the whole track instead.
-		fill.BackgroundColor3 = if p.AccentFillDefault == p.CardFillDefault then p.SliderTrack else p.AccentFillDefault
-		dot.BackgroundColor3 = p.AccentFillDefault
-		thumb.BackgroundColor3 = p.ControlSolid
-		thumbStroke.Color = p.StrokeDefault
-		thumbStroke.Transparency = if p.IsDark then 0 else 0.45
+		fill.BackgroundColor3 = if p.AccentFillDefault == p.CardFillDefault then p.SliderTrack else accent
+		dot.BackgroundColor3 = dotColor or accent
 	end)
 	-- Keep the value attached to the thumb as the panel moves or scrolls.
 	local tip: TextLabel? = nil
@@ -176,6 +168,7 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 			tip.Visible = drag ~= nil
 			positionTip()
 		end
+		setLook(if drag then "Pressed" elseif hover then "Hover" else "Rest")
 		local target = if drag then 8 elseif hover then 14 else 10
 		zoom({ Size = UDim2.fromOffset(target, target) }, if drag then Theme.Motion.Press else Theme.Motion.Control)
 	end
@@ -278,6 +271,7 @@ local function track(s: UI.Scope, host: GuiObject, o: Options, inline: boolean?,
 			return bar
 		end,
 		SetDotColor = function(_self: unknown, color: Color3)
+			dotColor = color
 			dot.BackgroundColor3 = color
 		end,
 		Destroy = function(_self: unknown)

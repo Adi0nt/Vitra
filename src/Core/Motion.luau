@@ -51,4 +51,4 @@ local function to(target: Instance, goals: { [string]: any }, seconds: number): 
 	end, EASE_OUT)
 end
 
-return table.freeze({ run = run, loop = loop, to = to })
+return table.freeze({ run = run, loop = loop, to = to, bezier = Movere.bezier })

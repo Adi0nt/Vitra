@@ -19,7 +19,7 @@
 --     references after :Destroy().
 
 local Movere = {}
-Movere.VERSION = "0.1.2"
+Movere.VERSION = "0.1.3"
 
 local TWO_PI = 2 * math.pi
 local BEZIER_SAMPLES = 11
@@ -37,6 +37,7 @@ local CRITICAL_EPS = 1e-4
 local MAX_DAMPING_RATIO = 1e100 -- its square is still finite
 local DECAY_SNAP_EXP = 50 -- exp(-50) < 2e-22 -> exact settle, zero sin(inf)/NaN
 local MAX_UNDAMPED_DT = 0.1
+local MAX_OMEGA = 1e150 -- its square still fits in a double
 
 local TYPE_NUMBER = 1
 local TYPE_VECTOR2 = 2
@@ -676,6 +677,9 @@ local function configureSpringCoeffs(track: any, policy: string, reducedScale: n
 			zeta = 1
 		end
 	end
+	if omega > MAX_OMEGA then
+		omega = MAX_OMEGA
+	end
 	track._omega = omega
 	track._zeta = zeta
 	track._omegaSq = omega * omega
@@ -697,8 +701,10 @@ local function configureSpringCoeffs(track: any, policy: string, reducedScale: n
 		track._sD = 1 / wd
 	else
 		track._sMode = SPRING_OVER
-		local gamma = omega * math.sqrt(zeta * zeta - 1)
-		local r1 = -zeta * omega + gamma
+		local root = math.sqrt(zeta * zeta - 1)
+		local gamma = omega * root
+		-- Equal to -zeta * omega + gamma, which cancels to zero under heavy damping.
+		local r1 = -omega / (zeta + root)
 		local r2 = -zeta * omega - gamma
 		track._sA = r1
 		track._sB = r2
@@ -907,7 +913,8 @@ local function stepSpring(track: any, dt: number)
 
 	local typeTag = track._typeTag
 	local eps = track._precision
-	local velEps = track._velEps
+	-- An undamped spring never settles, even when it passes slowly close to the target.
+	local velEps = if track._zeta == 0 then -1 else track._velEps
 
 	if typeTag == TYPE_NUMBER then
 		local tx = track._tx
@@ -1220,6 +1227,15 @@ function TweenTrack:Resume()
 	if policy == "Off" or (policy == "Reduced" and reducedScale == 0) then
 		finishTrackAtTarget(self)
 		return
+	end
+	-- The policy may have changed while paused. Keep the fraction already played.
+	local duration = if policy == "Reduced" then self._baseDuration * reducedScale else self._baseDuration
+	local previous = self._duration
+	if duration ~= previous and previous > 0 then
+		local ratio = duration / previous
+		self._duration = duration
+		self._elapsed *= ratio
+		self._delay *= ratio
 	end
 	self._active = true
 	schedAdd(self)
@@ -1926,7 +1942,7 @@ function Group:Step(dt: number)
 	for i = 1, n do
 		local tr = buf[i]
 		buf[i] = nil
-		if tr._groupIdx ~= 0 and tr._active and tr._bornStep ~= myStep then
+		if tr._groupIdx ~= 0 and tr._active and tr._bornStep < myStep then
 			stepTrack(tr, dt)
 		end
 	end
@@ -2041,7 +2057,7 @@ function Movere.step(dt: number)
 	for i = 1, n do
 		local tr = buf[i]
 		buf[i] = nil
-		if tr._schedIdx ~= 0 and tr._bornStep ~= myStep then
+		if tr._schedIdx ~= 0 and tr._bornStep < myStep then
 			stepTrack(tr, dt)
 		end
 	end
