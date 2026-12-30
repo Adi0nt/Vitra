@@ -39,7 +39,7 @@ Sizes, states and type follow the numbers in the WinUI 3 control templates. Buil
 | Tooltips | Above the target, or below when there is no room |
 | Buttons in rows | Text plus 12 px at each side. Drop-down and split buttons also fit their label. |
 | Text fields | 11 px to the text. Search boxes keep a 12 px search icon at the right. The lower edge is one screen pixel at rest and 2 px when focused, at any interface scale. |
-| Title bar | 48 px tall with 40 px buttons at the left. The icon is 16 px from the title, and the subtitle follows 8 px after it. An inactive window uses tertiary text. Caption icons are 10 px with lines one screen pixel wide up to 175% scale. |
+| Title bar | 48 px tall with 40 px buttons at the left. The icon is 16 px from the title, and the subtitle follows 8 px after it. An inactive window uses tertiary text. The title hides when a narrow window has room for only a few letters of it. Caption icons are 10 px with lines one screen pixel wide up to 175% scale. |
 | Check boxes and radio buttons | 20 px marks. A click draws the check from left to right. Holding an empty radio button shows a dot that grows from 4 to 10 px. |
 | Data grids | 32 px headers with a one pixel rule and a line after each column except the last, where it shows on hover |
 | Sliders | 4 px track that runs 9 px past the thumb at both ends, a 22 px thumb and a dot of 10 px at rest, 14 px on hover and 8 px when pressed. The thumb has an elevation border and no shadow. The dot and the filled track use the hover and pressed accent. |

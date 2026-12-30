@@ -2,7 +2,7 @@
 
 A **WinUI 3** UI library for **Roblox** written in strict Luau — featuring Dark, Light, four contrast themes and 15 color themes, calibrated Windows 11 accent ramps, embedded Fluent System Icons, WinUI timing and motion, responsive desktop-to-phone layouts, and 72 components.
 
-**Version:** [`0.3.0`](https://github.com/Adi0nt/Vitra/releases/tag/v0.3.0) · **License:** [MIT](LICENSE) · **[Documentation](https://adi0nt.github.io/Vitra/)**
+**Version:** [`0.3.1`](https://github.com/Adi0nt/Vitra/releases/tag/v0.3.1) · **License:** [MIT](LICENSE) · **[Documentation](https://adi0nt.github.io/Vitra/)**
 
 ---
 

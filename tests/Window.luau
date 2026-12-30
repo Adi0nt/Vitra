@@ -4773,6 +4773,29 @@ do
 	assert(objects.Title.Text == "Monsoon" and objects.Subtitle.Text == "dev")
 	-- Only 8px separates the subtitle from the title, as in WinUI's TitleBar.
 	assert(objects.Subtitle.Position.X.Offset == objects.Title.Position.X.Offset + 48 + 2 + 8)
+	-- A title that cannot fit hides instead of shrinking to an ellipsis. A long one still truncates.
+	do
+		local region, title = objects.DragRegion, objects.Title
+		local saved, savedMeasure = region.AbsoluteSize, services.TextService.GetTextSize
+		services.TextService.GetTextSize = function(_, text)
+			return rb.Vector2.new(#text * 7, 14)
+		end
+		local function visibleAt(width: number, text: string): boolean
+			title.Text = text
+			region.AbsoluteSize = rb.Vector2.new(width, 48)
+			region.Changed.fire()
+			return title.Visible
+		end
+		assert(visibleAt(400, "Monsoon"))
+		assert(visibleAt(60, "A title much longer than its window"))
+		assert(not visibleAt(20, "Monsoon"))
+		assert(not visibleAt(20, "A title much longer than its window"))
+		assert(visibleAt(20, "V"), "A short title that fits stays visible")
+		services.TextService.GetTextSize = savedMeasure
+		title.Text = "Monsoon"
+		region.AbsoluteSize = saved
+		region.Changed.fire()
+	end
 	win.Navigation.AbsoluteSize = rb.Vector2.new(200, 560)
 	win.Navigation.Changed.fire()
 	win:AddTab({ Title = "Home", Icon = "home" })

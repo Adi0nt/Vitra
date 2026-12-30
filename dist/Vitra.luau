@@ -10429,68 +10429,73 @@ TextTruncate=Enum.TextTruncate.AtEnd l.TextXAlignment=Enum.TextXAlignment.Left l
 Theme.Typography.CaptionSize l.Position=UDim2.fromOffset(inset,14)l.Size=UDim2.
 new(1,-inset,0,20)end)bind(function(p)label.TextColor3=if secondary and active()
 and not accented()then p.TextSecondary else captionInk(p)end)return label end
-local primary=caption(options.Title,false)if options.Subtitle then local
-subtitle=caption(options.Subtitle,true)local subtitleWidth=UI.measure(options.
-Subtitle,subtitle.TextSize,Theme.Typography.Body,Vector2.new(10000,20)).X local
-function align()local width=math.min(math.ceil(primary.TextBounds.X/scale())+2,
-math.max(0,drag.AbsoluteSize.X/scale()-inset))primary.Size=UDim2.new(1,-inset,0,
-20)local start=inset+width+8 subtitle.Position=UDim2.fromOffset(start,14)
-subtitle.Visible=drag.AbsoluteSize.X/scale()>=start+subtitleWidth+2 subtitle.
-Size=UDim2.new(1,-start,0,20)end owner:Connect(primary:GetPropertyChangedSignal(
-'TextBounds'),align)owner:Connect(drag:GetPropertyChangedSignal('AbsoluteSize'),
-align)Reactive.effect(owner,align)end local isTouch=UI.isTouchOnly()local capW=
-46 local capH=Layout.Header local closeCorner:UICorner?=nil local function
-control(name:string,position:UDim2,destructive:boolean?,floating:boolean?):(
-TextButton,()->boolean)local button=create(owner,'TextButton',header,function(b:
-TextButton)b.Name=name b.AutoButtonColor=false b.BackgroundTransparency=1 b.
-BorderSizePixel=0 b.Size=if floating then UDim2.fromOffset(40,if isTouch then 40
-else 36)else UDim2.fromOffset(capW,capH)b.Position=position b.Font=Theme.
-Typography.Body b.TextSize=16 b.Text=''end)if floating then UI.corner(owner,
-button,Theme.Radius.Control)elseif destructive then local c=UI.corner(owner,
-button,Theme.Radius.Surface)closeCorner=c c.TopLeftRadius=UDim.new(0,0)c.
-BottomLeftRadius=UDim.new(0,0)c.BottomRightRadius=UDim.new(0,0)end local over,
-pressed=false,false local lastPalette:typeof(Theme.Dark)?=nil local function
-isHot()return destructive==true and(over or pressed)end local function update(
-snap:boolean?)local p=palette()if button.Interactable==false then over,pressed=
-false,false end local goalColor=if destructive then(if pressed then p.
-ClosePressed elseif over then p.CloseHover else p.SubtleFillHover)else(if
-pressed then p.SubtleFillPressed else p.SubtleFillHover)local goalTrans=if over
-or pressed then(if destructive then 0 elseif pressed then p.
-SubtleFillPressedTransparency else p.SubtleFillHoverTransparency)else 1 if
-accented()and not destructive then goalColor=if captionInk(p)==Color3.new()then
-Color3.new(1,1,1)else Color3.new()goalTrans=if pressed then 0.79 elseif over
-then 0.87 else 1 end if snap then local stop=running[button]if stop then stop()
-running[button]=nil end button.BackgroundColor3=goalColor button.
-BackgroundTransparency=goalTrans else animate(button,if pressed then motion.
-Press else motion.Hover,{BackgroundTransparency=goalTrans,BackgroundColor3=
-goalColor})end end bind(function(p)local snap=lastPalette~=nil and lastPalette~=
-p lastPalette=p update(snap or(not over and not pressed))end)owner:Connect(
-button.MouseEnter,function()over=true update()end)owner:Connect(button.
-MouseLeave,function()over,pressed=false,false update()end)owner:Connect(button.
-MouseButton1Down,function()pressed=true update()end)owner:Connect(button.
-MouseButton1Up,function()pressed=false update()end)return button,isHot end local
-capY=if isTouch then 4 else 6 local topNav=options.NavigationMode=='Top'local
-menu=control('ToggleNavigation',UDim2.fromOffset(4+backWidth,capY),false,true)
-local backButton:TextButton?=nil if options.BackButton then backButton=control(
-'NavigateBack',UDim2.fromOffset(4,capY),false,true)end local minimize=control(
-'Minimize',UDim2.new(1,-capW*2,0,0))local maximize=control('Maximize',UDim2.new(
-1,-capW*2,0,0))maximize.Visible=options.Resizable~=false if maximize.Visible
-then minimize.Position=UDim2.new(1,-capW*3,0,0)end local close,closeHot=control(
-'Close',UDim2.new(1,-capW,0,0),true)menu.Visible=not topNav local footer,
-setFooter=Reactive.signal(0)local status:Handle__DARKLUA_TYPE_df?=nil local clip
-=frame(shell,'Body')clip.Position=UDim2.fromOffset(0,Layout.Header)clip.Size=
-UDim2.new(1,0,1,-Layout.Header)clip.ClipsDescendants=true local body=frame(clip,
-'BodyLayout')local navigation=frame(body,'Navigation')navigation.
-ClipsDescendants=true navigation.ZIndex=4 local dismissPane=create(owner,
-'TextButton',body,function(b:TextButton)b.Name='DismissNavigation'b.Size=UDim2.
-fromScale(1,1)b.BackgroundTransparency=1 b.Text=''b.AutoButtonColor=false b.
-Selectable=false b.Visible=false b.ZIndex=3 end)local navSurface=frame(body,
-'PaneSurface')local navCorner=UI.corner(owner,navSurface,Theme.Radius.Surface)
-navCorner.TopLeftRadius=UDim.new(0,0)navSurface.ZIndex=3 navSurface.
-BackgroundTransparency=0 local navStroke=UI.hairline(owner,navSurface,scale)UI.
-acrylic(owner,navSurface,acrylicAmount)local content=frame(body,'Content')
-content.BackgroundTransparency=0 content.ClipsDescendants=true local
-contentCorner=UI.corner(owner,content,Theme.Radius.Surface)contentCorner.
+local primary=caption(options.Title,false)local MIN_TITLE=48 local function
+alignTitle()local room=drag.AbsoluteSize.X/scale()-inset primary.Visible=room>=
+MIN_TITLE or room>=UI.measure(primary.Text,primary.TextSize,Theme.Typography.
+Body,Vector2.new(10000,20)).X end owner:Connect(primary:
+GetPropertyChangedSignal('Text'),alignTitle)owner:Connect(drag:
+GetPropertyChangedSignal('AbsoluteSize'),alignTitle)Reactive.effect(owner,
+alignTitle)if options.Subtitle then local subtitle=caption(options.Subtitle,true
+)local subtitleWidth=UI.measure(options.Subtitle,subtitle.TextSize,Theme.
+Typography.Body,Vector2.new(10000,20)).X local function align()local width=math.
+min(math.ceil(primary.TextBounds.X/scale())+2,math.max(0,drag.AbsoluteSize.X/
+scale()-inset))primary.Size=UDim2.new(1,-inset,0,20)local start=inset+width+8
+subtitle.Position=UDim2.fromOffset(start,14)subtitle.Visible=drag.AbsoluteSize.X
+/scale()>=start+subtitleWidth+2 subtitle.Size=UDim2.new(1,-start,0,20)end owner:
+Connect(primary:GetPropertyChangedSignal('TextBounds'),align)owner:Connect(drag:
+GetPropertyChangedSignal('AbsoluteSize'),align)Reactive.effect(owner,align)end
+local isTouch=UI.isTouchOnly()local capW=46 local capH=Layout.Header local
+closeCorner:UICorner?=nil local function control(name:string,position:UDim2,
+destructive:boolean?,floating:boolean?):(TextButton,()->boolean)local button=
+create(owner,'TextButton',header,function(b:TextButton)b.Name=name b.
+AutoButtonColor=false b.BackgroundTransparency=1 b.BorderSizePixel=0 b.Size=if
+floating then UDim2.fromOffset(40,if isTouch then 40 else 36)else UDim2.
+fromOffset(capW,capH)b.Position=position b.Font=Theme.Typography.Body b.TextSize
+=16 b.Text=''end)if floating then UI.corner(owner,button,Theme.Radius.Control)
+elseif destructive then local c=UI.corner(owner,button,Theme.Radius.Surface)
+closeCorner=c c.TopLeftRadius=UDim.new(0,0)c.BottomLeftRadius=UDim.new(0,0)c.
+BottomRightRadius=UDim.new(0,0)end local over,pressed=false,false local
+lastPalette:typeof(Theme.Dark)?=nil local function isHot()return destructive==
+true and(over or pressed)end local function update(snap:boolean?)local p=
+palette()if button.Interactable==false then over,pressed=false,false end local
+goalColor=if destructive then(if pressed then p.ClosePressed elseif over then p.
+CloseHover else p.SubtleFillHover)else(if pressed then p.SubtleFillPressed else
+p.SubtleFillHover)local goalTrans=if over or pressed then(if destructive then 0
+elseif pressed then p.SubtleFillPressedTransparency else p.
+SubtleFillHoverTransparency)else 1 if accented()and not destructive then
+goalColor=if captionInk(p)==Color3.new()then Color3.new(1,1,1)else Color3.new()
+goalTrans=if pressed then 0.79 elseif over then 0.87 else 1 end if snap then
+local stop=running[button]if stop then stop()running[button]=nil end button.
+BackgroundColor3=goalColor button.BackgroundTransparency=goalTrans else animate(
+button,if pressed then motion.Press else motion.Hover,{BackgroundTransparency=
+goalTrans,BackgroundColor3=goalColor})end end bind(function(p)local snap=
+lastPalette~=nil and lastPalette~=p lastPalette=p update(snap or(not over and
+not pressed))end)owner:Connect(button.MouseEnter,function()over=true update()end
+)owner:Connect(button.MouseLeave,function()over,pressed=false,false update()end)
+owner:Connect(button.MouseButton1Down,function()pressed=true update()end)owner:
+Connect(button.MouseButton1Up,function()pressed=false update()end)return button,
+isHot end local capY=if isTouch then 4 else 6 local topNav=options.
+NavigationMode=='Top'local menu=control('ToggleNavigation',UDim2.fromOffset(4+
+backWidth,capY),false,true)local backButton:TextButton?=nil if options.
+BackButton then backButton=control('NavigateBack',UDim2.fromOffset(4,capY),false
+,true)end local minimize=control('Minimize',UDim2.new(1,-capW*2,0,0))local
+maximize=control('Maximize',UDim2.new(1,-capW*2,0,0))maximize.Visible=options.
+Resizable~=false if maximize.Visible then minimize.Position=UDim2.new(1,-capW*3,
+0,0)end local close,closeHot=control('Close',UDim2.new(1,-capW,0,0),true)menu.
+Visible=not topNav local footer,setFooter=Reactive.signal(0)local status:
+Handle__DARKLUA_TYPE_df?=nil local clip=frame(shell,'Body')clip.Position=UDim2.
+fromOffset(0,Layout.Header)clip.Size=UDim2.new(1,0,1,-Layout.Header)clip.
+ClipsDescendants=true local body=frame(clip,'BodyLayout')local navigation=frame(
+body,'Navigation')navigation.ClipsDescendants=true navigation.ZIndex=4 local
+dismissPane=create(owner,'TextButton',body,function(b:TextButton)b.Name=
+'DismissNavigation'b.Size=UDim2.fromScale(1,1)b.BackgroundTransparency=1 b.Text=
+''b.AutoButtonColor=false b.Selectable=false b.Visible=false b.ZIndex=3 end)
+local navSurface=frame(body,'PaneSurface')local navCorner=UI.corner(owner,
+navSurface,Theme.Radius.Surface)navCorner.TopLeftRadius=UDim.new(0,0)navSurface.
+ZIndex=3 navSurface.BackgroundTransparency=0 local navStroke=UI.hairline(owner,
+navSurface,scale)UI.acrylic(owner,navSurface,acrylicAmount)local content=frame(
+body,'Content')content.BackgroundTransparency=0 content.ClipsDescendants=true
+local contentCorner=UI.corner(owner,content,Theme.Radius.Surface)contentCorner.
 TopRightRadius=UDim.new(0,0)contentCorner.BottomLeftRadius=UDim.new(0,0)local
 contentTopEdge=frame(body,'ContentTopEdge')contentTopEdge.BackgroundTransparency
 =0 local contentLeftEdge=frame(body,'ContentLeftEdge')contentLeftEdge.
@@ -10998,6 +11003,6 @@ new(options)end,SetFont=function(_self:unknown,font:Typeface__DARKLUA_TYPE_u?):(
 boolean,string?)assert(Window.count()==0,'Set the font before creating a window'
 )if font then local ok,problem=Fonts.preload(font)if not ok then return false,
 problem end end Theme.setTypeface(if font then font.Family else nil,if font then
-font.Scale else nil)return true,nil end,Version='0.3.0',Theme=Theme,Config=
+font.Scale else nil)return true,nil end,Version='0.3.1',Theme=Theme,Config=
 Config,Fonts=Fonts,Purgare=Purgare,Maid=__DARKLUA_BUNDLE_MODULES.ap(),Nuntiare=
 Nuntiare,Creator=__DARKLUA_BUNDLE_MODULES.aq()})

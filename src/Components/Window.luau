@@ -352,6 +352,16 @@ local function build(owner: Purgare.Purgare, options: Options): Window
 		return label
 	end
 	local primary = caption(options.Title, false)
+	-- A narrow window can leave room for little more than an ellipsis. Hide the title then.
+	local MIN_TITLE = 48
+	local function alignTitle()
+		local room = drag.AbsoluteSize.X / scale() - inset
+		primary.Visible = room >= MIN_TITLE
+			or room >= UI.measure(primary.Text, primary.TextSize, Theme.Typography.Body, Vector2.new(10000, 20)).X
+	end
+	owner:Connect(primary:GetPropertyChangedSignal("Text"), alignTitle)
+	owner:Connect(drag:GetPropertyChangedSignal("AbsoluteSize"), alignTitle)
+	Reactive.effect(owner, alignTitle)
 	if options.Subtitle then
 		local subtitle = caption(options.Subtitle, true)
 		local subtitleWidth =
