@@ -708,7 +708,7 @@ rojo build demo.project.json -o VitraDemo.rbxl
 
 ### Documentation site
 
-The [documentation site](https://adi0nt.github.io/Vitra/) is an [Astro Starlight](https://starlight.astro.build) project in `tools/site`. Its pages are generated from the README and `docs/` on every build, so edit those files rather than the site. The colors of the theme gallery come from `src/Core/Theme.luau`. It needs Lune and Node 22.12 or later.
+The [documentation site](https://adi0nt.github.io/Vitra/) is an [Astro Starlight](https://starlight.astro.build) project in `tools/site`. Its pages are generated from the README and `docs/` on every build, so edit those files rather than the site. The colors of the theme gallery come from `src/Core/Theme.luau`. It needs Lune and Node 22.23.4 or later.
 
 ```bash
 cd tools/site

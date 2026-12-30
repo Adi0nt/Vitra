@@ -1,34 +1,32 @@
+import { satteri } from '@astrojs/markdown-satteri';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { BASE_PATH, REPO_URL, SITE_ORIGIN } from './src/lib/site.mjs';
 
 /** Wraps Markdown tables in a horizontally scrollable container so narrow viewports never overflow the page. */
-function rehypeWrapTables() {
-	function walk(node) {
-		if (!node || !Array.isArray(node.children)) return;
-		for (let i = 0; i < node.children.length; i++) {
-			const child = node.children[i];
-			if (child.type === 'element' && child.tagName === 'table') {
-				node.children[i] = {
-					type: 'element',
-					tagName: 'div',
-					properties: { className: ['vt-table-wrap'], tabIndex: 0 },
-					children: [child],
-				};
-			} else {
-				walk(child);
-			}
-		}
-	}
-	return walk;
-}
+const wrapTables = {
+	name: 'vitra-wrap-tables',
+	element: {
+		filter: ['table'],
+		visit(node, ctx) {
+			ctx.wrapNode(node, {
+				type: 'element',
+				tagName: 'div',
+				properties: { className: ['vt-table-wrap'], tabIndex: 0 },
+				children: [],
+			});
+		},
+	},
+};
 
 export default defineConfig({
 	site: SITE_ORIGIN,
 	base: BASE_PATH,
 	outDir: '../../public',
+	// Keep the space at a line break inside text. The default drops it, which joins words to inline code.
+	compressHTML: true,
 	markdown: {
-		rehypePlugins: [rehypeWrapTables],
+		processor: satteri({ hastPlugins: [wrapTables] }),
 	},
 	integrations: [
 		starlight({

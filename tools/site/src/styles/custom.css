@@ -1,5 +1,5 @@
 /*
- * Vitra documentation theme for Starlight 0.39.
+ * Vitra documentation theme for Starlight 0.43.
  *
  * Colors come directly from Vitra's Light and Dark WinUI 3 neutral palettes
  * (src/Core/Theme.luau), keeping >= 4.5:1 text contrast in both modes.
@@ -438,7 +438,7 @@ main:has([data-home-landing]) .content-panel {
 }
 
 /* A quiet menu button, like the other buttons of the header. */
-starlight-menu-button button {
+.sl-menu-button {
 	background: transparent;
 	color: var(--vt-text);
 	box-shadow: none;
